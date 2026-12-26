@@ -111,8 +111,10 @@ special cases and single scenes' effects in very long functions.
 **Done when** no function is longer than about 150 lines without a stated reason,
 no shared file holds code for a single scene, and the baseline still matches.
 
-**Until then:** new code goes into the right file from the start, as
-`six_moves.rs` does, and no new bare condition numbers go into shared code.
+**From now on:** new code goes into the right file from the start: what one
+game alone does into its own file (`six*.rs`, `five.rs` …), a difference no table
+names into a setting in `src/ways.rs`. Shared code never asks which game it is,
+and holds no bare condition numbers.
 
 ## Finding out how the original does it
 

@@ -23,6 +23,7 @@ mod three;
 mod two;
 mod words;
 
+use crate::ways::Screens;
 use crate::field::{dir_of_bits, Ent, Mv, DX, DY, LEADER};
 use crate::game::Game;
 use crate::map::Map;
@@ -101,7 +102,7 @@ impl Game {
             if std::env::var_os("FF1_TRACE").is_some() {
                 eprintln!("script {n}");
             }
-            if self.d.game == 5 {
+            if self.d.ways.jobs {
                 self.opening_skip(&n);
             }
             self.f.event = true;
@@ -218,10 +219,10 @@ impl Game {
                 }
                 "AddCondition" => self.add_condition(op),
                 "SubtractionHP" => self.lose_hp(op),
-                "OrganizePartySlot" if self.d.game == 6 => self.organize_slot(op),
+                "OrganizePartySlot" if self.d.ways.parties => self.organize_slot(op),
                 // FFVI: play party n; the second number 1 keeps the party
                 // where it stands, 0 goes to where that party was left.
-                "ChangePartySlot" if self.d.game == 6 => self.switch_slot(i[0].max(1) as usize, i[1] == 1),
+                "ChangePartySlot" if self.d.ways.parties => self.switch_slot(i[0].max(1) as usize, i[1] == 1),
                 "ChangeMapRenderArea" => self.stretch_map(op),
                 "SetTimer" => self.set_timer(op),
                 "FinishTimer" | "ResetTimer" => self.s.timer = None,
@@ -305,9 +306,9 @@ impl Game {
                 "OpenSaveWindow" => self.open_save_window(),
                 "GoToTitle" => end = self.go_to_title(),
                 "SetVehicle" if matches!((self.d.i("transportation", op.i[0], "type_id"), self.d.game), (11, _) | (9, 1..=4 | 6)) => self.set_chocobo(op),
-                "SetVehicle" if self.d.game == 6 && matches!(op.i[0], 4 | 5) => self.set_airship(op),
+                "SetVehicle" if self.d.ways.two_airships && matches!(op.i[0], 4 | 5) => self.set_airship(op),
                 "SetVehicle" => self.s.set_vehicle = op.i[0],
-                "OnTheVehicle" if self.d.game == 6 => self.on_the_vehicle(op),
+                "OnTheVehicle" if self.d.ways.two_airships => self.on_the_vehicle(op),
                 "SwitchVehicleActive" => self.s.airship_hidden = op.i[0] == 0,
                 "ChangeGpsData" => self.s.gps = op.i[0],
                 // Whether the leader's touch scripts run (0 off, 1 on) while
@@ -318,7 +319,7 @@ impl Game {
                 // and the bird as one.
                 "SetAnimOnlyJockey" | "ResetAnimOnlyJockey" => {}
                 "LoseVehicle" if op.i[0] == self.s.mount && self.s.mount > 0 => self.lose_chocobo(),
-                "LoseVehicle" if self.d.game == 6 && matches!(op.i[0], 4 | 5) => self.lose_airship(),
+                "LoseVehicle" if self.d.ways.two_airships && matches!(op.i[0], 4 | 5) => self.lose_airship(),
                 "LoseVehicle" => self.lose_armor(op),
                 "RideVehicleNPC" => self.ride_vehicle(op),
                 // The last fight's end, into the script's variable 0.

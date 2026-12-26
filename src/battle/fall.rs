@@ -67,7 +67,7 @@ impl Fall {
     pub fn of(d: &Data, monster: i32) -> Fall {
         let kind = d.i("monster", monster, "disappear_type_id");
         let secs = match kind {
-            2 | 5 if d.game == 6 && SLOW.contains(&monster) => SLOW_SECS,
+            2 | 5 if d.ways.battle == Rules::Six && SLOW.contains(&monster) => SLOW_SECS,
             2 | 5 => GREAT_SECS,
             4 => 1.0 / SLIDE.1,
             _ => SECS,

@@ -119,7 +119,7 @@ impl Battle {
     }
     /// The hero changes rows and steps there; the party keeps it.
     pub(super) fn six_row(&mut self, g: &mut Game, i: usize) {
-        let own = if g.d.game == 6 { ROW } else { 12 };
+        let own = if g.d.ways.battle == Rules::Six { ROW } else { 12 };
         let kind = self.six_kind();
         let u = &mut self.units[i];
         u.six.back = !u.six.back;
@@ -130,7 +130,7 @@ impl Battle {
             }
             // Where everyone was put in front, the row they step to is the one
             // kept; a back attack's swapped rows are not.
-            let front = self.opening == PINCER || g.d.game == 5 && self.opening == SIDE;
+            let front = self.opening == PINCER || g.d.ways.battle == Rules::Five && self.opening == SIDE;
             g.s.party[p].back = if front { self.units[i].six.back } else { !g.s.party[p].back };
         }
     }

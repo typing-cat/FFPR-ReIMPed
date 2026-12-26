@@ -59,7 +59,7 @@ impl Game {
     pub(super) fn recover(&mut self, op: &Op) {
         let i = &op.i;
         let hp = op.name == "RecoveryHP";
-        let charges = matches!(self.d.game, 1 | 3);
+        let charges = self.d.ways.charges;
         for c in self.s.meant(i[4]) {
             if c.cond.contains(&KO()) && i[1] == 0 || c.cond.contains(&STONE()) && i[2] == 0 {
                 continue;

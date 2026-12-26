@@ -187,7 +187,7 @@ impl Game {
                     return Flow::Go;
                 }
                 // Off the chocobo: it waits where it was left.
-                5 if self.d.game == 6 => return self.off_chocobo(),
+                5 if self.d.ways.birds_seat => return self.off_chocobo(),
                 5 => {
                     self.s.chocobo = Some((self.s.at.x, self.s.at.y));
                     self.s.chocobo_map = self.s.at.map;

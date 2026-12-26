@@ -83,7 +83,7 @@ impl Game {
     pub(super) fn ride_vehicle(&mut self, op: &Op) {
         let kind = self.d.i("transportation", op.i[0], "type_id");
         // FFVI's chocobos seat people and the party on any map.
-        let bird = kind == 9 && self.d.game == 6;
+        let bird = kind == 9 && self.d.ways.birds_seat;
         let armor = kind == 12;
         if bird {
             self.load_ride(op.i[0]);
@@ -160,11 +160,11 @@ impl Game {
                     (e.alpha, e.alpha_to) = (1.0, 1.0);
                 }
                 // FFVI's runs off home once left.
-                if self.d.game == 6 {
+                if self.d.ways.birds_seat {
                     self.s.chocobo = None;
                 }
             }
-            if self.d.game == 6 && self.s.ride == 3 {
+            if self.d.ways.two_airships && self.s.ride == 3 {
                 self.leave_ship();
             }
             return true;
@@ -175,7 +175,7 @@ impl Game {
         }
         // FFVI's airships: on board in the view from the air, and off again
         // where it then waits.
-        if self.d.game == 6 && name.starts_with("乗り物に乗る") && ["ブラックジャック", "ファルコン", "トランスティナ", "鳥"].iter().any(|n| name.contains(n)) {
+        if self.d.ways.two_airships && name.starts_with("乗り物に乗る") && ["ブラックジャック", "ファルコン", "トランスティナ", "鳥"].iter().any(|n| name.contains(n)) {
             // Esper Terra and the bird that carries the letter fly likewise.
             self.s.flown = if name.contains("ティナ") { 7 } else if name.contains("鳥") { 8 } else { 0 };
             if self.s.flown == 0 {
@@ -197,7 +197,7 @@ impl Game {
         if name.starts_with("乗り物に乗る") && name.contains("チョコボ") && self.s.chocobo.is_some() {
             self.s.ride = 5;
             // It stands where the scene put it; its rider is there too.
-            if let Some((x, y)) = self.s.chocobo.filter(|_| self.d.game == 6 && self.s.chocobo_map == self.s.at.map) {
+            if let Some((x, y)) = self.s.chocobo.filter(|_| self.d.ways.birds_seat && self.s.chocobo_map == self.s.at.map) {
                 (self.s.at.x, self.s.at.y) = (x, y);
                 if let Some(e) = self.f.men.first_mut() {
                     (e.x, e.y) = (x as f32, y as f32);

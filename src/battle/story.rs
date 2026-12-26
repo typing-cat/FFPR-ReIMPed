@@ -679,7 +679,7 @@ impl Battle {
             (s, w) => self.named(g, s, w).into_iter().collect(),
         };
         for k in hit {
-            if l.i[3] == 0 && matches!(l.i[2], 67 | 84) {
+            if l.i[3] == 0 && matches!(l.i[2], UNSEEN | TURNED_AWAY) {
                 self.dive(k, l.i[2], false);
                 continue;
             }
@@ -687,7 +687,7 @@ impl Battle {
                 self.units[k].cond.retain(|c| c.0 != l.i[2]);
                 continue;
             }
-            if matches!(l.i[2], 67 | 84) {
+            if matches!(l.i[2], UNSEEN | TURNED_AWAY) {
                 self.dive(k, l.i[2], true);
                 continue;
             }
@@ -740,7 +740,7 @@ impl Battle {
         if down {
             u.cond.push((cond, 0));
         }
-        u.hidden = u.cond.iter().any(|c| matches!(c.0, 67 | 84));
+        u.hidden = u.cond.iter().any(|c| matches!(c.0, UNSEEN | TURNED_AWAY));
         if !down {
             u.gone = false;
         }
@@ -833,8 +833,8 @@ impl Battle {
             // Nothing but magic and items in the Fanatics' Tower.
             "狂信者の塔状態異常付与" => {
                 for k in self.heroes().collect::<Vec<_>>() {
-                    if !self.units[k].has(78) {
-                        self.units[k].cond.push((78, 0));
+                    if !self.units[k].has(TOWER) {
+                        self.units[k].cond.push((TOWER, 0));
                     }
                 }
             }
@@ -1011,7 +1011,7 @@ impl Battle {
     /// up next (9) and what he says there (8).
     fn ultros_moves(&mut self, g: &mut Game) {
         let all: Vec<usize> = self.foes().collect();
-        if let Some(&k) = all.iter().find(|&&k| !self.units[k].has(67) && self.units[k].ai_vars[9] != 0 && self.units[k].up()) {
+        if let Some(&k) = all.iter().find(|&&k| !self.units[k].has(UNSEEN) && self.units[k].ai_vars[9] != 0 && self.units[k].up()) {
             let vars = self.units[k].ai_vars;
             (self.side_vars[1], self.side_vars[2], self.side_vars[3]) = (self.units[k].place + 1, vars[9], vars[8]);
             for &j in &all {
@@ -1026,21 +1026,21 @@ impl Battle {
     }
     fn ultros_dives(&mut self) {
         self.story.goes_on = true;
-        let seen = self.foes().find(|&k| !self.units[k].has(67));
+        let seen = self.foes().find(|&k| !self.units[k].has(UNSEEN));
         if let Some(k) = seen {
             self.units[k].ai_vars[14] = 1;
-            self.dive(k, 67, true);
+            self.dive(k, UNSEEN, true);
         }
     }
     fn ultros_surfaces(&mut self, g: &mut Game) {
         if let Some(k) = self.named(g, 2, self.side_vars[2]) {
-            self.dive(k, 67, false);
+            self.dive(k, UNSEEN, false);
         }
         (self.side_vars[1], self.side_vars[2]) = (0, 0);
     }
     fn ultros_speaks(&mut self, g: &mut Game) {
         self.story.goes_on = false;
-        let seen = self.foes().find(|&k| !self.units[k].has(67));
+        let seen = self.foes().find(|&k| !self.units[k].has(UNSEEN));
         if let Some(k) = seen {
             let say: &[i32] = match self.side_vars[3] {
                 1 | 6 => &[1118],
@@ -1058,7 +1058,7 @@ impl Battle {
         }
     }
     fn ultros_ends(&mut self, g: &mut Game) {
-        let seen = self.foes().find(|&k| !self.units[k].has(67) && self.units[k].hp <= 0);
+        let seen = self.foes().find(|&k| !self.units[k].has(UNSEEN) && self.units[k].hp <= 0);
         if let Some(k) = seen {
             if self.units[k].ai_vars[11] == 0 {
                 for j in self.foes().collect::<Vec<_>>() {
@@ -1073,21 +1073,21 @@ impl Battle {
     /// Ifrit and Shiva take turns.
     fn espers_swap(&mut self) {
         let all: Vec<usize> = self.foes().collect();
-        let next = all.iter().copied().find(|&k| self.units[k].has(67));
+        let next = all.iter().copied().find(|&k| self.units[k].has(UNSEEN));
         let now = all.iter().copied().find(|&k| self.units[k].ai_vars[9] == 1 && self.units[k].up());
         if let (Some(n), Some(k)) = (next, now) {
             self.side_vars[2] = self.units[n].place + 1;
             for &j in &all {
                 self.units[j].ai_vars[9] = 0;
             }
-            self.dive(k, 67, true);
+            self.dive(k, UNSEEN, true);
             self.story.goes_on = true;
             self.side_vars[1] = 1;
         }
     }
     fn esper_appears(&mut self, g: &mut Game) {
         if let Some(k) = self.named(g, 2, self.side_vars[2]) {
-            self.dive(k, 67, false);
+            self.dive(k, UNSEEN, false);
         }
         self.story.goes_on = false;
         (self.side_vars[1], self.side_vars[2]) = (0, 0);
@@ -1139,7 +1139,7 @@ impl Battle {
         if all.iter().any(|&k| self.units[k].hp <= 0) {
             for k in all {
                 if self.units[k].hidden {
-                    self.dive(k, 67, false);
+                    self.dive(k, UNSEEN, false);
                 }
             }
         }
@@ -1159,8 +1159,8 @@ impl Battle {
             self.units[n].ai_vars[3] = self.units[k].ai_vars[3];
             let ((x, y), (nx, ny)) = ((self.units[k].x, self.units[k].y), (self.units[n].x, self.units[n].y));
             self.cast(g, k, if self.units[k].monster == 329 { 1108 } else { 1107 }, k, None);
-            self.dive(k, 84, true);
-            self.dive(n, 84, false);
+            self.dive(k, TURNED_AWAY, true);
+            self.dive(n, TURNED_AWAY, false);
             (self.units[k].x, self.units[k].y, self.units[n].x, self.units[n].y) = (nx, ny, x, y);
         }
     }
@@ -1254,14 +1254,14 @@ impl Battle {
                 self.cast(g, a, 356, h, None);
             }
             self.units[a].ai_vars[7] = 0;
-            self.units[h].cond.retain(|c| c.0 != 63);
+            self.units[h].cond.retain(|c| c.0 != GRIPPED);
         }
         let free: Vec<usize> = self.foes_up().into_iter().filter(|&a| arms.contains(&self.units[a].monster) && !self.story.held_by.iter().any(|b| b.0 == a)).collect();
-        let slow: Vec<usize> = self.heroes_up().into_iter().filter(|&h| self.units[h].has(25) && !self.units[h].has(63)).collect();
+        let slow: Vec<usize> = self.heroes_up().into_iter().filter(|&h| self.units[h].has(SLOWED) && !self.units[h].has(GRIPPED)).collect();
         if let (false, Some(&h)) = (free.is_empty(), slow.first()) {
             let a = free[g.rng.range(0, free.len() as i32 - 1) as usize];
             self.cast(g, a, 337, h, None);
-            if self.units[h].has(63) {
+            if self.units[h].has(GRIPPED) {
                 self.units[a].ai_vars[7] = 1;
                 self.units[a].ai_vars[3] = self.units[h].hero.map_or(0, |p| g.s.party[p].cid);
                 self.story.held_by.push((a, h, self.clock));

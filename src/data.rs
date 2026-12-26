@@ -54,6 +54,8 @@ pub struct Data {
     pub root: PathBuf,
     /// Which game, 1 to 6.
     pub game: u8,
+    /// How this game differs from the others.
+    pub ways: &'static crate::ways::Ways,
     tables: HashMap<String, Table>,
     msg: HashMap<String, String>,
     /// The FFI number of a menu word -> this game's own key for it.
@@ -129,7 +131,7 @@ impl Data {
         // Menu words: the other games number them differently, so each is
         // found by its English text (the first key that has it).
         let mut words = HashMap::new();
-        if game != 1 {
+        if !crate::ways::of(game).ff1_words {
             let mut by_text: HashMap<String, String> = HashMap::new();
             let en = std::fs::read_to_string(root.join("message").join("system_en.txt")).unwrap_or_default();
             let mut keys: Vec<(String, String)> = en.trim_start_matches('\u{feff}').lines().filter_map(|l| l.split_once('\t')).map(|(k, v)| (k.to_string(), v.trim_end().to_string())).filter(|(k, _)| k.starts_with("MSG_SYSTEM_")).collect();
@@ -144,7 +146,7 @@ impl Data {
                 };
             }
         }
-        let mut d = Data { root: root.to_path_buf(), game, tables, msg, words, ja_names: vec![], ja_jobs: vec![], name_tags: HashMap::new(), misc: std::fs::read(root.join("misc.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(), extra: std::fs::read(root.join("battle/battle_extra_data.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(), empty: Table::default() };
+        let mut d = Data { root: root.to_path_buf(), game, ways: crate::ways::of(game), tables, msg, words, ja_names: vec![], ja_jobs: vec![], name_tags: HashMap::new(), misc: std::fs::read(root.join("misc.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(), extra: std::fs::read(root.join("battle/battle_extra_data.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(), empty: Table::default() };
         let mut ja = HashMap::new();
         for f in ["system", "story_cha", "story_mes"] {
             for l in std::fs::read_to_string(root.join("message").join(format!("{f}_ja.txt"))).unwrap_or_default().lines() {
@@ -217,7 +219,7 @@ impl Data {
     }
     /// A numbered interface text.
     pub fn sys(&self, n: i32) -> &str {
-        if self.game != 1 {
+        if !self.ways.ff1_words {
             return match self.words.get(&n) {
                 Some(k) if !k.is_empty() => self.msg.get(k).map_or("", |s| s.as_str()),
                 // A word this game doesn't have: the English one.
@@ -257,7 +259,7 @@ impl Data {
         let c = self.content_of_ability(ability);
         // FFVI names a summon's attack in battle (Ramuh: "Judgment Bolt").
         let b = self.s("content", c, "mes_id_battle");
-        if self.game == 6 && !b.is_empty() && b != "None" {
+        if self.ways.summon_names && !b.is_empty() && b != "None" {
             return strip(self.msg(b));
         }
         // Moves without a name of their own show none.

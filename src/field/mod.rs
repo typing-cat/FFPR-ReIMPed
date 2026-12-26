@@ -477,10 +477,6 @@ impl Leg {
     }
 }
 
-/// How far above their tile's lower edge people stand, by game (read off the
-/// originals' `SerialOffset`: feet 5, 4, 4, 6, 6 and 0 dots below its middle).
-/// Things stand on the edge itself.
-const FEET: [f32; 7] = [0.0, 3.0, 4.0, 4.0, 2.0, 2.0, 8.0];
 
 pub fn gw() -> i32 {
     crate::game::W
@@ -658,7 +654,7 @@ impl Game {
             }
             (x, y) = (x + e.nudge.0, y + e.nudge.1);
             if man || e.id < 0 || matches!(e.obj.kind(), 6 | 17) {
-                y -= FEET[usize::from(self.d.game).min(6)];
+                y -= self.d.ways.feet;
             }
             if m.wrap {
                 let (w, h) = ((m.w * 16) as f32, (m.h * 16) as f32);

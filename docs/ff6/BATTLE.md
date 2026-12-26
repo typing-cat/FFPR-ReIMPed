@@ -107,7 +107,7 @@ The script is a small program read from the top every time the monster has a tur
 - `VariableAssign [var, value]` and `ValueCalc [var, n] ＋` keep the monster's own numbers.
 - Ability 696 has no name and no effect: it is "do nothing" (Imperial Soldier: `CounterAct [378, 696] [35, 65]`, so it counters 35 % of the time). Abilities with function 46 are the monster changing itself, with the system text of their value ("Now immune to fire." is 52).
 
-Ours (`six_script`, `six_react` in battle.rs) reads them this way. Several Act lines in one table take turns in order (Vargas: attack, Gale Cut, attack). This is estimated: the original's code for it is native. Counters answer the hero who struck. Not made yet: `TimerAttackAct`, `IsCondition`, `IsReverseAttribute`, `IsWeakCheck`, `ModeSet`/`ModeCount`, `CounterActAttribute*`, the boss messages (`ExecMsg`, `AttackAfterMes`, the sValues on Act lines), and the change itself of the function-46 moves.
+Ours (`six_script`, `six_react` in `src/battle/`) reads them this way. Several Act lines in one table take turns in order (Vargas: attack, Gale Cut, attack). This is estimated: the original's code for it is native. Counters answer the hero who struck. Not made yet: `TimerAttackAct`, `IsCondition`, `IsReverseAttribute`, `IsWeakCheck`, `ModeSet`/`ModeCount`, `CounterActAttribute*`, the boss messages (`ExecMsg`, `AttackAfterMes`, the sValues on Act lines), and the change itself of the function-46 moves.
 
 Checked in a tour: a lone Imperial Soldier answered 3 of 9 blows with "Counterattack" (378) and did nothing when it fell.
 

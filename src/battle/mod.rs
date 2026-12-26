@@ -24,6 +24,7 @@ mod story;
 mod sums;
 mod turns;
 
+use crate::ways::Rules;
 use crate::data::{Data, Kind};
 use crate::fx;
 use crate::fx_paint;
@@ -212,7 +213,7 @@ impl Unit {
     }
     /// FFVI: in a tentacle's grip (condition 63).
     pub fn held(&self) -> bool {
-        self.hero.is_some() && self.has(63)
+        self.hero.is_some() && self.has(GRIPPED)
     }
     /// FFVI: healing harms it (species 1, or made so by Overcast's end).
     /// Off the ground (Float).
@@ -310,6 +311,19 @@ fn form<'a>(forms: &'a [Option<Rc<Sheet>>; 2], u: &Unit) -> Option<&'a Rc<Sheet>
 /// Umaro takes no orders (condition type 622).
 const OWN_WAY: i32 = 59;
 
+/// FFVI's conditions with rules of their own, by row of its table: Shell and
+/// Protect and their lasting kinds (types 412, 19), Slow (16), Zombie (34),
+/// countering (613), in a tentacle's grip (627), out of sight (625), not to be
+/// aimed at (667), the painting's face turned away (673).
+const SHELL: [i32; 2] = [22, 94];
+const PROTECT: [i32; 2] = [23, 93];
+const SLOWED: i32 = 25;
+const ZOMBIE: i32 = 15;
+const COUNTERS: i32 = 48;
+const GRIPPED: i32 = 63;
+const UNSEEN: i32 = 67;
+const NOT_AIMED_AT: i32 = 76;
+const TURNED_AWAY: i32 = 84;
 /// The Fanatics' Tower's rule (type 670), Imp (601), Shadow's dog (618).
 const TOWER: i32 = 78;
 const DOG: i32 = 52;
@@ -541,10 +555,19 @@ enum Ev {
 }
 
 /// Battle flags (`BattleFlagType`, numbered from 1 in the game's order).
+const MAY_LOSE: i32 = 1;
 const AUTO: i32 = 2;
 const NO_RESULT: i32 = 3;
 const NO_FANFARE: i32 = 4;
 const NO_FANFARE_NO_RESULT: i32 = 10;
+const NO_EXP: i32 = 11;
+const NO_GIL: i32 = 12;
+const NEVER_LOST: i32 = 23;
+
+/// Flags of FFVI's moves: sure to hit, the same for each of many, past defence.
+const SURE: i32 = 1;
+const UNDIVIDED: i32 = 2;
+const PIERCES: i32 = 5;
 
 /// `Act::Cast` level for a spell paid with MP rather than a charge.
 const MP_CAST: i32 = -2;
@@ -593,7 +616,7 @@ impl Battle {
     /// 76, NotTargeting) while anyone else stands.
     pub fn foes_open(&self) -> Vec<usize> {
         let up = self.foes_up();
-        let open: Vec<usize> = up.iter().copied().filter(|&i| !self.six_game || !self.units[i].has(76)).collect();
+        let open: Vec<usize> = up.iter().copied().filter(|&i| !self.six_game || !self.units[i].has(NOT_AIMED_AT)).collect();
         if open.is_empty() || self.atb.is_empty() { up } else { open }
     }
     pub fn heroes_up(&self) -> Vec<usize> {

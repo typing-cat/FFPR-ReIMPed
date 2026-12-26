@@ -81,7 +81,7 @@ pub(super) fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Un
         }
         dmg = dmg * rng.range(224, 255) / 256;
         if !a.six.raw && !a.six.pierce && !ultima && !valiant {
-            if t.has(23) || t.has(93) {
+            if PROTECT.iter().any(|&k| t.has(k)) {
                 // Protect
                 dmg = dmg * 170 / 256;
             }
@@ -170,9 +170,9 @@ pub(super) fn six_magic(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit,
         dmg *= 2;
     }
     dmg = dmg * rng.range(224, 255) / 256 + 1;
-    if harm && !flags.contains(&5) {
+    if harm && !flags.contains(&PIERCES) {
         dmg = dmg * (255 - t.six.mdef.clamp(0, 255)) / 256 + 1;
-        if t.has(22) || t.has(94) {
+        if SHELL.iter().any(|&k| t.has(k)) {
             // Shell
             dmg = dmg * 170 / 256 + 1;
         }
@@ -192,7 +192,7 @@ pub(super) fn six_magic(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit,
         }
     }
     dmg = dmg.min(0xffff);
-    if many && !machine && !flags.contains(&2) {
+    if many && !machine && !flags.contains(&UNDIVIDED) {
         dmg /= 2;
     }
     dmg.clamp(1, 9999)

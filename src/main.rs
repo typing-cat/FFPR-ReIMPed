@@ -44,6 +44,7 @@ mod six_sky;
 mod ui;
 mod unity;
 mod water;
+mod ways;
 mod words;
 
 use game::{Dirs, Game, Stop};

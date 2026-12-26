@@ -267,7 +267,7 @@ pub struct Look {
 }
 impl Look {
     /// Reads the settings of a map's water; the lowest layer can have its own.
-    pub fn read(props: &Value, bottom: bool, game: u8) -> Look {
+    pub fn read(props: &Value, bottom: bool, dims: bool) -> Look {
         let all: HashMap<&str, &Value> = props.as_array().into_iter().flatten().filter_map(|q| Some((q["name"].as_str()?, &q["value"]))).collect();
         let f = |k: &str, or: f32| all.get(k).and_then(|v| v.as_f64()).map_or(or, |v| v as f32);
         let colour = |k: &str| {
@@ -279,7 +279,7 @@ impl Look {
         // The later shader darkens the ground first; its defaults per game
         // are those of MapWaterLayerProperty's constructor. I, II and IV
         // have the older shader without this step.
-        let (grey, dim) = if matches!(game, 3 | 6) { (0.78, 0.45) } else { (1.0, 1.0) };
+        let (grey, dim) = if dims { (0.78, 0.45) } else { (1.0, 1.0) };
         let own = all.get("use_custom_water_color").and_then(|v| v.as_bool()).unwrap_or(false);
         Look {
             speed: f("noise_speed", 0.05),

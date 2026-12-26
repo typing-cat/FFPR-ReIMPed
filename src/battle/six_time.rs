@@ -259,7 +259,7 @@ impl Battle {
 pub(super) fn pace(g: &Game) -> f32 {
     if g.auto_battle {
         2.0
-    } else if matches!(g.d.game, 5 | 6) {
+    } else if g.d.ways.gauges {
         1.5
     } else {
         [1.0, 1.5, 2.0][g.settings.battle_speed.clamp(0, 2) as usize]
@@ -268,6 +268,6 @@ pub(super) fn pace(g: &Game) -> f32 {
 /// How fast the gauges fill (`GetBattleSpeedByConfigValue`), twice by itself.
 /// FFV's own rates are measured for half more (estimated).
 pub(super) fn gauge_pace(g: &Game) -> f32 {
-    let own = if g.d.game == 6 { 1.0 } else { 1.5 };
+    let own = if g.d.ways.battle == Rules::Six { 1.0 } else { 1.5 };
     own * [0.5, 0.75, 1.0, 1.5, 2.0][g.settings.atb_speed.clamp(0, 4) as usize] * if g.auto_battle { 2.0 } else { 1.0 }
 }

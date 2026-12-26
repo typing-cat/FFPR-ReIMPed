@@ -9,7 +9,7 @@ impl Game {
     /// Special requests of the scripts, by their original (Japanese) names.
     /// Long because it is a list: one line for each request.
     pub(super) fn sys_call(&mut self, name: &str) -> Option<End> {
-        if self.d.game == 5 {
+        if self.d.ways.jobs {
             if let Some(e) = self.five_sys_call(name) {
                 return e;
             }
@@ -118,8 +118,8 @@ impl Game {
             // settings, smoke following, the map manager and the ending's
             // stand-in copies of the heroes.
             "パペット入れ替え：解除" => self.end_cast(),
-            n if n.starts_with("パペット入れ替え：") && self.d.game == 6 => self.swap_puppets(n),
-            n if n.starts_with("パーティ配置：") && self.d.game == 6 => self.place_parties(&n["パーティ配置：".len()..]),
+            n if n.starts_with("パペット入れ替え：") && self.d.ways.parties => self.swap_puppets(n),
+            n if n.starts_with("パーティ配置：") && self.d.ways.parties => self.place_parties(&n["パーティ配置：".len()..]),
             n if n.starts_with("パペット入れ替え") || n.starts_with("パーティ配置") || n == "後列配置" => {}
             "後列配置：バナン" => self.banon_behind(),
             "最強装備：ティナ" | "最強装備：エドガー" => self.best_gear_for(name),
@@ -175,8 +175,8 @@ impl Game {
             "エンディングメッセージ" => self.story_page(&["MSG_EPL_01", "MSG_EPL_02", "MSG_EPL_03", "MSG_EPL_04", "MSG_EPL_05", "MSG_EPL_06", "MSG_EPL_07", "MSG_EPL_08", "MSG_EPL_09", "MSG_EPL_10"]),
             "エンディング：謝辞" | "スタッフロールメッセージ" => {}
             "プロローグメッセージ" => self.prologue(),
-            n if self.d.game == 3 && (n.starts_with("PRL：") || n.starts_with("OP：")) => self.prologue_line(n),
-            n if self.d.game == 2 && n.starts_with("OP") => self.opening_line(n),
+            n if self.d.ways.screens == Screens::Three && (n.starts_with("PRL：") || n.starts_with("OP：")) => self.prologue_line(n),
+            n if self.d.ways.screens == Screens::Two && n.starts_with("OP") => self.opening_line(n),
             n if n.contains("オープニングメッセージ") => self.opening_words(n),
             _ => {
                 if std::env::var_os("FF1_TRACE").is_some() {

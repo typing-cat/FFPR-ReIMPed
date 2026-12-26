@@ -48,7 +48,7 @@ pub(super) fn monster_unit(d: &Data, id: i32) -> Unit {
         // What it is born with: FFI names the condition, the others a group.
         cond: match g("initial_condition") {
             0 => vec![],
-            c if d.game == 1 => vec![(c, 0)],
+            c if d.ways.battle == Rules::One => vec![(c, 0)],
             c => d.cond_group(c).into_iter().map(|k| (k, 0)).collect(),
         },
         boss: g("boss") != 0,
@@ -86,16 +86,16 @@ pub(super) fn hero_unit(d: &Data, c: &Char, i: usize) -> Unit {
         u.hit_species = d.species(d.i("weapon", w, "effective_species"));
         u.armed = true;
     }
-    if d.game == 5 {
+    if d.ways.battle == Rules::Five {
         five::gear(d, c, &mut u);
     }
-    if d.game == 6 {
+    if d.ways.battle == Rules::Six {
         six_sums::gear(d, c, &mut u);
     }
     // Lasting conditions worn gear puts on (`wear_condition_group_id`:
     // FFVI's Protect Ring and Angel Wings' Float, FFV's Hermes' Sandals'
     // Haste, Reflect Ring, Cursed Ring's Doom …).
-    if matches!(d.game, 5 | 6) {
+    if d.ways.gauges {
         for &g in &c.gear {
             if let Kind::Armor(a) = d.kind(g) {
                 for k in d.cond_group(d.i("armor", a, "wear_condition_group_id")) {
@@ -106,7 +106,7 @@ pub(super) fn hero_unit(d: &Data, c: &Char, i: usize) -> Unit {
             }
         }
         // (Doom from a ring comes once.)
-        u.worn = u.cond.iter().map(|k| k.0).filter(|&k| k != DOOM[usize::from(d.game == 5)] && (k == TRANCE_LASTING || !c.cond.contains(&k))).collect();
+        u.worn = u.cond.iter().map(|k| k.0).filter(|&k| k != DOOM[usize::from(d.ways.battle == Rules::Five)] && (k == TRANCE_LASTING || !c.cond.contains(&k))).collect();
     }
     u
 }
@@ -116,13 +116,13 @@ impl Game {
     /// `boss`: opens the way the story's great fights do.
     pub fn fight(&mut self, party: i32, bg: i32, scripted: bool, boss: bool) -> Outcome {
         let m = self.mixer();
-        if self.d.game == 6 {
+        if self.d.ways.battle == Rules::Six {
             self.met(party);
         }
         let mut b = Battle::new(self, party, bg);
         b.flags = self.d.battle_flags(party);
         let bgm = self.d.i("monster_party", party, "battle_bgm_asset_id");
-        let bgm = if bgm > 0 { bgm } else if self.d.game == 1 { 77 } else { 0 };
+        let bgm = if bgm > 0 { bgm } else { self.d.ways.fight_tune };
         // Without a tune of its own the fight keeps whatever is playing.
         b.keep_music = bgm == 0 && m.lock().unwrap().music_id != 0;
         if std::env::var_os("FF1_TRACE").is_some() {
@@ -132,16 +132,16 @@ impl Game {
             m.lock().unwrap().push();
         }
         self.se(13);
-        if self.d.game == 6 {
+        if self.d.ways.battle == Rules::Six {
             b.side_start(self);
         }
-        if self.d.game == 6 {
+        if self.d.ways.battle == Rules::Six {
             b.six_line_up(self, scripted);
             b.story.home = b.units.iter().map(|u| (u.x, u.y)).collect();
         }
         b.open(self, bgm, boss);
         let no_escape = self.d.i("monster_party", party, "not_escape") != 0;
-        let out = match (b.flags.contains(&AUTO) && self.d.game != 6).then(|| b.event_code(self, party)).flatten() {
+        let out = match (b.flags.contains(&AUTO) && self.d.ways.battle != Rules::Six).then(|| b.event_code(self, party)).flatten() {
             Some(code) => b.run_event(self, &code).unwrap_or_else(|| b.run(self, no_escape, scripted)),
             None => b.run(self, no_escape, scripted),
         };
@@ -151,15 +151,15 @@ impl Game {
         b.keep(self);
         let guests = self.s.party.split_off(own);
         self.come_and_go(&mut b);
-        if out == Outcome::Lost && !self.may_lose && !b.flags.contains(&1) && !b.flags.contains(&23) {
+        if out == Outcome::Lost && !self.may_lose && !b.flags.contains(&MAY_LOSE) && !b.flags.contains(&NEVER_LOST) {
             // The end of the game still shows them.
             self.s.party.extend(guests);
         }
-        if out == Outcome::Lost && (b.flags.contains(&1) || b.flags.contains(&23)) {
+        if out == Outcome::Lost && (b.flags.contains(&MAY_LOSE) || b.flags.contains(&NEVER_LOST)) {
             // A fight the story means to be lost: everyone gets up and it goes on.
             // FFII's party wakes in Altair fully healed (original, after the
             // Black Knights).
-            let full = self.d.game == 2;
+            let full = self.d.ways.lost_heals;
             for c in &mut self.s.party {
                 c.cond.remove(&KO());
                 c.hp = if full { c.mhp } else { c.hp.max(1) };
@@ -215,7 +215,7 @@ impl Battle {
                 // What a scene laid on them stays until a scene lifts it.
                 let told: Vec<i32> = c.cond.iter().copied().filter(|&k| SCENE_GIVEN.contains(&g.d.i("condition", k, "condition_type"))).collect();
                 c.cond = u.cond.iter().map(|k| k.0).filter(|k| [KO(), SILENCE(), DARK(), POISON(), STONE()].contains(k)).filter(|&k| k != SILENCE() && k != DARK()).collect();
-                if g.d.game == 6 {
+                if g.d.ways.battle == Rules::Six {
                     // (`condition.until_type` 3 of the common ones)
                     c.cond.extend(u.cond.iter().map(|k| k.0).filter(|&k| matches!(k, 9 | IMP | 15 | 17) && !u.worn.contains(&k)));
                 }
@@ -260,7 +260,7 @@ impl Battle {
             sheets,
             // The machine's battle picture: the original names none in its
             // tables (bc_ff6_p022 is the only armour among the battle sheets).
-            mech: if g.d.game == 6 && g.s.armor > 0 { g.sheets.get("bc_ff6_p022") } else { None },
+            mech: if g.d.ways.battle == Rules::Six && g.s.armor > 0 { g.sheets.get("bc_ff6_p022") } else { None },
             aim: None,
             walked: Vec::new(),
             pops: vec![],
@@ -293,7 +293,7 @@ impl Battle {
             cast_at: Vec::new(),
             trance: 0.0,
             rings: Vec::new(),
-            forms: if g.d.game == 6 { [g.sheets.get("bc_ff6_p001_tr"), g.sheets.get("bc_ff6_p016")] } else { [None, None] },
+            forms: if g.d.ways.battle == Rules::Six { [g.sheets.get("bc_ff6_p001_tr"), g.sheets.get("bc_ff6_p016")] } else { [None, None] },
             dog: None,
             opening: 1,
             side: Vec::new(),
@@ -305,7 +305,7 @@ impl Battle {
             extra: Default::default(),
             twin: Vec::new(),
             golem: 0,
-            six_game: g.d.game == 6,
+            six_game: g.d.ways.battle == Rules::Six,
             passed: 0.0,
             warded: Vec::new(),
             auto: Vec::new(),
@@ -373,14 +373,14 @@ impl Battle {
         }
         // Squeeze very wide groups onto the small screen.
         let right = units.iter().map(|u| u.x + u.w / 2).max().unwrap_or(0);
-        if right > 218 && d.game != 6 {
+        if right > 218 && d.ways.battle != Rules::Six {
             let from = units.iter().map(|u| u.x - u.w / 2).min().unwrap_or(0);
             let f = 214.0 / (right - from) as f32;
             for u in &mut units {
                 u.x = 4 + u.w / 2 + ((u.x - u.w / 2 - from) as f32 * f) as i32;
             }
         }
-        if d.game == 6 {
+        if d.ways.battle == Rules::Six {
             // FFVI places each monster from its party's own numbers: one of
             // nine places, plus that monster's offset (x right, y up). The
             // places form three columns 35 dots apart going left from 40
@@ -401,7 +401,7 @@ impl Battle {
         let mut sheets = Vec::new();
         for (i, c) in g.s.party.iter().enumerate() {
             let mut u = hero_unit(d, c, i);
-            if d.game == 6 {
+            if d.ways.battle == Rules::Six {
                 // The original's places (anim logs at Narshe: feet at 82,16,
                 // 92,-3, 102,-22 and on, 10 right and 19 down each); the back
                 // row a step further from the foes.
