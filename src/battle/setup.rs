@@ -335,9 +335,21 @@ impl Battle {
                 continue;
             }
             let mut u = monster_unit(d, id);
+            let staged = d.ways.battle == Rules::Six && u.has(ON_STAGE);
             // Some foes are people: their picture is a character's.
             let man = d.misc_rows("animation_enemy_params").find(|r| r["monster_id"].as_i64() == Some(id as i64)).map(|r| (r["character_status_id"].as_i64().unwrap_or(0) as i32, r["character_status_job_id"].as_i64().unwrap_or(0) as i32));
-            if let Some(im) = man.filter(|_| !seen.contains_key(&id)).and_then(|(c, job)| d.char_asset(c, job)).and_then(|a| g.sheets.get(d.s("character_asset", a, "asset_name"))).and_then(|s| facing_foe(&s)) {
+            if let Some(im) = man.filter(|_| !seen.contains_key(&id)).and_then(|(c, job)| d.char_asset(c, job)).and_then(|a| g.sheets.get(d.s("character_asset", a, "asset_name"))).and_then(|s| {
+                if !staged {
+                    return facing_foe(&s);
+                }
+                for (name, &(x, y, w, h)) in &s.rects {
+                    u.guises.push((name.clone(), pics.len()));
+                    pics.push(s.img.dyed(x, y, w, h, &fx::PLAIN));
+                }
+                u.pose = "Idle_00";
+                let &(x, y, w, h) = s.rects.get(u.pose)?;
+                Some(s.img.dyed(x, y, w, h, &fx::PLAIN))
+            }) {
                 pics.push(im);
                 seen.insert(id, pics.len() - 1);
             }

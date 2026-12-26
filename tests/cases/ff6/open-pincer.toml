@@ -2,7 +2,7 @@ system = "battle layout"
 about = "A pincer: the party in the middle, foes on both sides (the formation allows no other opening)"
 at = [21, 1]
 party = "1:20 5:20 6:20 7:20"
-checks = ["foes", "party"]
+checks = ["foes", "party", "rests"]
 open = ["picture"]
 steps = """
 log on

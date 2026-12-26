@@ -2,7 +2,7 @@ system = "battle layout"
 about = "How each hero comes into a fight, stands, strikes and wins"
 at = [21, 1]
 party = "1:20 2:20 3:20 4:20"
-checks = []
+checks = ["rests"]
 open = ["picture"]
 steps = """
 log on

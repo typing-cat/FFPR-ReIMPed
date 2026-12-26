@@ -304,7 +304,10 @@ impl Battle {
     }
     /// One fighter, as the effects playing colour, move and dissolve them.
     fn draw_unit(&mut self, g: &mut Game, i: usize, rest: &'static str, cheer: Option<&'static str>) {
-        let dye = self.show.as_ref().map(|s| s.dye(i)).into_iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()).map(|s| s.dye(i))).chain(self.marks.iter().filter(|m| m.0 == i).map(|m| m.2.dye(i))).find(|d| *d != fx::PLAIN);
+        let dye = self.show.as_ref().map(|s| s.dye(i)).into_iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()).map(|s| s.dye(i))).chain(self.marks.iter().filter(|m| m.0 == i).map(|m| m.2.dye(i)))
+            // What a scene's effect left on them.
+            .chain(self.story.worn.iter().filter(|w| w.0 == i).map(|w| fx::Dye { mul: w.1, ..fx::PLAIN }))
+            .find(|d| *d != fx::PLAIN);
         let shows = || self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()));
         let melt = shows().find_map(|s| s.melt(i));
         let sway = shows().map(|s| s.sway(i)).find(|w| *w != (0.0, 0.0)).unwrap_or_default();
@@ -340,13 +343,14 @@ impl Battle {
         if u.fade <= 0.0 || flicker {
             return;
         }
-        let p = &self.pics[u.sprite];
+        let sprite = u.guises.iter().find(|q| q.0 == u.pose).map_or(u.sprite, |q| q.1);
+        let p = &self.pics[sprite];
         let going = u.fall.going(p.h);
         let x = u.x - p.w / 2 + u.shift as i32 + going.as_ref().map_or(0, |k| k.aside as i32);
         let down = going.as_ref().map_or(0, |k| k.down as i32);
         // Nothing under one that hangs in the air (Kefka at the last).
         if u.rises.is_none() && !u.ends && !story::last_kefka(g.d.game, u) {
-            let (sh, foot) = &self.shadows[u.sprite];
+            let (sh, foot) = &self.shadows[sprite];
             let thin = going.as_ref().map(|k| {
                 let mut im = sh.clone();
                 fall::crumble(&mut im, &self.dots, k.left);
@@ -382,7 +386,7 @@ impl Battle {
         }
         let hollow = u.ghost.then(|| six_states::outline(dyed.as_ref().unwrap_or(p)));
         lo.part(hollow.as_ref().or(dyed.as_ref()).unwrap_or(p), 0, 0, p.w, p.h, x + sway.0.round() as i32, u.y - p.h + down - above - sway.1.round() as i32, Opt { flip: u.turn, ..O });
-        crate::trace::body("foe", i, &u.name, (x, u.y - p.h + down, p.w, p.h), going.map_or(u.fade, |k| k.left), false);
+        crate::trace::body("foe", i, if u.guises.is_empty() { &u.name } else { u.pose }, (x, u.y - p.h + down, p.w, p.h), going.map_or(u.fade, |k| k.left), false);
     }
     /// The picture that shows how a hero is, and whether it is a walk.
     fn hero_pose(&self, g: &Game, u: &Unit, s: &Sheet, rest: &'static str, cheer: Option<&'static str>) -> (&'static str, bool) {

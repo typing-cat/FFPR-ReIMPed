@@ -2,7 +2,7 @@ system = "battle effects"
 about = "Edgar's Chainsaw: the walk to the foe, the saw or the mask"
 at = [21, 1]
 party = "5:30"
-checks = []
+checks = ["rests"]
 open = ["picture"]
 steps = """
 item 34 1

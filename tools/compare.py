@@ -28,6 +28,9 @@ Checks (each prints PASS, FAIL or SKIP with the numbers):
   people         who stands around the hero as the log ends: as many, each
                  within a tile (people wander)
   party          where the heroes stand in battle, their feet
+  rests          every spot where a hero stands still for a second in one
+                 battle log is one where somebody stops in the other: scenes
+                 that move people about
   picture        screenshots taken at the same step look alike, block by
                  block (tools/sidebyside.py gives these; windows, minimap
                  and button hints are left out)
@@ -35,6 +38,7 @@ Checks (each prints PASS, FAIL or SKIP with the numbers):
                  figure from its target machine's foot (#65)
 """
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -329,12 +333,53 @@ def pictures(pairs, battle):
 
 def battle_top(orig):
     """Where the battle picture starts in the log's rows. The camera's height
-    differs from game to game; the effects' quad is always 2 rows above it."""
+    differs from game to game; the effects' quad (256 rows) has the same
+    middle as the picture (216 rows)."""
     with read(orig) as f:
         for l in f:
             if "FxQuadParent/FxQuad2" in l and '"scr"' in l:
-                return json.loads(l)["scr"][1] + 2
+                x, y = json.loads(l)["scr"][:2]
+                if x < 1000:      # else put aside, before the fight opens
+                    return y + 20
     return 504
+
+
+def stays(log, pick):
+    """Where each one of a log stood still, on the screen: {(x, foot): seconds}."""
+    now, out = {}, {}
+    for t, st in frames(log):
+        for o in st.values():
+            r = pick(o)
+            if r is None or not 0 <= r[0] <= 320:
+                continue
+            key = o.get("id") if "id" in o else (o.get("side"), o.get("slot"))
+            if now.get(key, (None,))[0] != r:
+                now[key] = (r, t)
+            out[r] = max(out.get(r, 0.0), t - now[key][1])
+    return out
+
+
+def rests(orig, ours):
+    def theirs(o):
+        if o.get("k") == "mesh" and "scr" in o and o.get("path", "").endswith("BattlePlayer(Clone)/CharaObject/Mesh"):
+            x, y, w, h = bat(o)
+            return round(x + w / 2), round(y + h)
+
+    def mine(o):
+        # (a foe drawn from a hero's sheet is named by its pose)
+        if o.get("k") == "body" and (o["side"] == "hero" or re.search(r"_\d\d$", o["name"])):
+            x, y, w, h = o["scr"]
+            return round(x + w / 2), y + h
+    a, b = stays(orig, theirs), stays(ours, mine)
+
+    def lone(one, other):
+        return sorted(r for r, s in one.items() if s >= 1.0 and not any(v >= 0.25 and abs(q[0] - r[0]) <= 2 and abs(q[1] - r[1]) <= 2 for q, v in other.items()))
+    no, nu = lone(a, b), lone(b, a)
+    n = sum(s >= 1.0 for s in a.values())
+    if n:
+        report("rests", not no and not nu, f"{n} resting places in the original; only there {no}, only in ours {nu}")
+    else:
+        report("rests", None, "no hero stands still in the original's log")
 
 
 def battle_checks(orig, ours):
@@ -458,6 +503,7 @@ def compare(orig, ours, pairs=()):
         battle = any('"k":"body"' in l for l in f)
     if battle:
         battle_checks(orig, ours)
+        rests(orig, ours)
     else:
         first_alpha(orig, ours)
         armors(orig, ours)

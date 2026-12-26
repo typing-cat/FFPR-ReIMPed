@@ -1,0 +1,89 @@
+system = "scene scripts"
+about  = "Kefka's poses in the fight of sc_b_0460: he laughs, wags a finger, takes fright"
+at     = [21, 1]
+party  = "1:20 2:20 5:20"
+checks = ["rests"]
+open   = ["picture", "foes", "party"]
+steps  = """
+log on
+battle 454
+until battle 20
+wait 1.5
+shot a00
+press action
+wait 0.6
+shot a01
+press action
+wait 0.6
+shot a02
+press action
+wait 0.6
+shot a03
+press action
+wait 0.6
+shot a04
+press action
+wait 0.6
+shot a05
+press action
+wait 0.6
+shot a06
+press action
+wait 0.6
+shot a07
+press action
+wait 0.6
+shot a08
+press action
+wait 0.6
+shot a09
+press action
+wait 0.6
+shot a10
+press action
+wait 0.6
+shot a11
+press action
+wait 0.6
+shot a12
+press action
+wait 0.6
+shot a13
+press action
+wait 0.6
+shot a14
+press action
+wait 0.6
+shot a15
+press action
+wait 0.6
+shot a16
+press action
+wait 0.6
+shot a17
+press action
+wait 0.6
+shot a18
+press action
+wait 0.6
+shot a19
+press action
+wait 0.6
+shot a20
+press action
+wait 0.6
+shot a21
+press action
+wait 0.6
+shot a22
+press action
+wait 0.6
+shot a23
+press action
+wait 0.6
+shot a24
+press action
+wait 0.6
+shot a25
+log off
+"""

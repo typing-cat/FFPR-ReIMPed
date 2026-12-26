@@ -21,6 +21,7 @@ const CALLS: &[&str] = &[
     "プレゼンター死亡チェック", "プレゼンター頭非表示チェック", "プレゼンター頭表示チェック", "ResetATBGaugeAllEnemy", "チャダルヌーク切り替え処理", "魔神のカウンター処理", "ネラパ死の宣告",
     "デスゲイズHP設定", "デスゲイズHP保存", "狂信者の塔状態異常付与", "とりつくで離脱", "しょくしゅバトル", "フンババブレスで離脱", "ソウルセイバーチェック", "敵バトル行動：ヒューリー",
     "キングベヒーモス乱入", "魔列車逃走アニメーション開始",
+    "ケフカ笑う_0460", "ケフカ指振り_0460", "ケフカ指振り終了_0460", "ケフカ驚く_0460", "ケフカ指振りのみ",
     "WaitBattleEndEnemyDisappear", "CheckTimerIsUsing", "FinishBattleByTimeOut", "魔石化イベント用、ケフカの座標設定",
 ];
 const QUIET: &[&str] = &[
@@ -34,21 +35,25 @@ const QUIET: &[&str] = &[
     "ソウルセイバー座標保存",
     // The three stop for half a minute when everyone wears Reflect: not done.
     "夢の三兄弟バトル",
-    "ケフカ笑う_0460", "ケフカ指振り_0460", "ケフカ指振り終了_0460", "ケフカ驚く_0460", "ケフカ指振りのみ",
 ];
 /// Who a script brings into the fight, by the word in its SysCall.
 const GUESTS: &[(&str, i32)] = &[("マッシュ", 6), ("ティナ", 1), ("リルム", 9), ("ガストラ", 34), ("ケフカ", 33)];
 
+/// How long Kefka holds each picture of a laugh, a wag and a step.
+const KEFKA_STEP: f32 = 0.15;
 /// The pictures of `MotionType`, in its order.
 const MOTIONS: &[&str] = &[
     "Default_00", "Default_01", "Damage_00", "Down_00", "Dying_00", "LeftAttack_01", "LeftAttack_00", "Ready_00", "RightAttack_01", "RightAttack_00", "SkillReady_01", "SkillReady_00", "Win_00",
     "SkillActivate_00", "Spin_00", "Spin_01", "fingerUp", "FingerUp_00", "FingerUp_01", "HandsUp_00", "HandsUpB_00", "Laugh_00", "Laugh_01", "Surprise_00", "WalkB_00", "WalkL_00", "WalkL_01",
     "WalkL_02", "Idle_00", "Default_02", "DamageR_00", "DyingR_00", "LeftAttackR_00", "ReadyR_00", "WinR_00", "WalkB_01", "WalkB_02", "WalkR_00", "WalkR_01", "WalkR_02", "IdleR_00", "CloseEyes_00",
     "CloseEyesL_00", "CloseEyesR_00", "Fall_00", "LookLeft_00", "Wink_00", "LookDownB_00", "FallR_00",
+    // (not in the original's list)
+    "SurpriseR_00",
 ];
 
-/// A hero who goes to a target stands this far under the point meant (the
-/// logs of tests/cases/ff6/do-steal and do-bushido).
+/// A hero's middle above the feet: half of 32, less 4.  Who is moved stands
+/// this far under the point meant (`EffectReactionMoveCharaV2`; the logs of
+/// tests/cases/ff6/do-steal, do-bushido and kefka-leo).
 const UNDER: f32 = 12.0;
 
 /// An effect that moves someone about and has them take poses.
@@ -64,7 +69,8 @@ pub struct Play {
     target: Option<usize>,
     /// A hero's own move in a fight, not a scene's.
     act: bool,
-    /// 1, or -1 for one who faces the other way: the moves are mirrored.
+    /// 1, or -1 for the own move of one who faces the other way: it is
+    /// mirrored, a scene's isn't (tests/cases/ff6/kefka-espers).
     way: f32,
 }
 impl Play {
@@ -123,6 +129,8 @@ pub struct Story {
     pub above: f32,
     /// How the sky is coloured from now on.
     pub dim: Option<fx::Dye>,
+    /// The colour an effect left on someone, until another takes over.
+    pub worn: Vec<(usize, [f32; 4])>,
     /// Gau has leapt, and whose ways he takes with him.
     pub leapt: bool,
     pub prey: Vec<i32>,
@@ -139,6 +147,8 @@ pub struct Story {
     pub blown: Vec<i32>,
     /// When the script began to count the time.
     since: f64,
+    /// How long Kefka has been wagging his finger.
+    wags: Option<f32>,
 }
 
 /// The last fight's rounds: formation, where its backdrop ends up, and the
@@ -280,7 +290,7 @@ impl Battle {
         let n = deeds.len();
         // The newest has the say over the same one's looks.
         self.story.plays.retain(|p| p.who != who || p.show.is_some());
-        self.story.plays.push(Play { who, show: Some(show), t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target, act: false, way: self.units[who].way() });
+        self.story.plays.push(Play { who, show: Some(show), t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target, act: false, way: 1.0 });
     }
     /// The moves and poses of a hero's own act, while its pictures are shown
     /// by `Battle::effect`: the hero's, and those of the heroes it is for.
@@ -317,8 +327,25 @@ impl Battle {
         self.story.plays.retain(|p| p.who != who || p.show.is_some());
         self.story.plays.push(Play { who, show: None, t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target: None, act: false, way: 1.0 });
     }
+    /// Has Kefka take these poses at their times: the first foe (sc_b_0460),
+    /// or the one brought in (sc_b_0555).
+    fn kefka_acts(&mut self, who: Option<usize>, steps: Vec<(f32, &'static str)>) {
+        let Some(who) = who else { return };
+        let deeds: Vec<Deed> = steps.into_iter().filter_map(|(t, p)| MOTIONS.iter().position(|m| *m == p).map(|m| Deed::pose(t, m))).collect();
+        let n = deeds.len();
+        self.story.plays.retain(|p| p.who != who || p.show.is_some());
+        self.story.plays.push(Play { who, show: None, t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target: None, act: false, way: 1.0 });
+    }
     /// Moves the scene's effects on.
     pub(super) fn play_story(&mut self, g: &Game, dt: f32) {
+        if let Some(t) = &mut self.story.wags {
+            *t += dt;
+            let n = (*t / KEFKA_STEP) as i32;
+            let kefka = self.foes().next();
+            if let (true, Some(k)) = (n > 0, kefka) {
+                self.units[k].pose = if n % 2 == 1 { "FingerUp_01" } else { "FingerUp_00" };
+            }
+        }
         if let Some((now, to)) = &mut self.story.party {
             // A second and a half either way (estimated from the pictures).
             *now += (*to - *now).clamp(-dt / 1.5, dt / 1.5);
@@ -331,7 +358,16 @@ impl Battle {
             if let Some(s) = &mut p.show {
                 self.show_stands(g, s);
             }
-            if p.show.as_mut().is_some_and(|s| !s.step(dt)) {
+            let over = p.show.as_mut().is_some_and(|s| !s.step(dt));
+            if let Some(s) = &p.show {
+                for i in 0..self.units.len() {
+                    if let Some(c) = s.leaves(i) {
+                        self.story.worn.retain(|w| w.0 != i);
+                        self.story.worn.push((i, c));
+                    }
+                }
+            }
+            if over {
                 // What the last end did to the sky stays (Kefka's).
                 if p.target.is_some_and(|t| self.units[t].ends) {
                     self.story.dim = p.show.as_ref().map(|s| s.backdrop()).filter(|d| *d != fx::PLAIN);
@@ -379,7 +415,14 @@ impl Battle {
                         };
                         (q.0 + add[0] * p.way, q.1 + add[1])
                     };
-                    let (a, b) = (place(go.from, go.a, go.a2), place(go.to, go.b, go.b2));
+                    let (a, mut b) = (place(go.from, go.a, go.a2), place(go.to, go.b, go.b2));
+                    // The end is where the mover's middle comes to, not the feet.
+                    let middle = |u: &Unit| if u.hero.is_some() { UNDER } else { u.h as f32 * 0.5 };
+                    match (go.to, p.target) {
+                        (2, _) => b.1 -= middle(u),
+                        (1, Some(t)) if !p.act && go.spot == 5 => b.1 += middle(&self.units[t]) - middle(u),
+                        _ => {}
+                    }
                     let k = if d.time > 0.0 { ((p.t - d.delay) / d.time).min(1.0) } else { 1.0 };
                     let (x, y) = go.at(k, a, b);
                     let u = &mut self.units[p.who];
@@ -880,13 +923,15 @@ impl Battle {
             return;
         }
         if let Some(n) = name.strip_prefix("エフェクト再生：").and_then(|n| n.parse::<i32>().ok()) {
-            for k in self.heroes_up() {
-                if !self.story.guests.iter().any(|&c| Some(k) == self.named(g, 1, c)) {
-                    self.play(g, k, n, None);
-                }
+            // The first three but Terra, whose own part comes later
+            // (`Current.PlayEffectToPartyCommon`).
+            let tina = self.named(g, 1, 1);
+            for k in self.heroes_up().into_iter().filter(|&k| Some(k) != tina).take(3) {
+                self.play(g, k, n, None);
             }
             return;
         }
+        let (first, kefka) = (self.foes().next(), self.named(g, 1, 33));
         match name {
             "HideBattleUI" => self.hide_ui = true,
             "ShowBattleUI" => {
@@ -992,15 +1037,27 @@ impl Battle {
                 }
             }
             "ケフカ歩く" => {
-                if let Some(k) = self.named(g, 1, 33) {
-                    self.units[k].pose = "WalkL_01";
-                }
+                // Three rounds of the walk; the script waits.
+                let walk = ["WalkL_00", "WalkL_01", "WalkL_02", "WalkL_01"];
+                self.kefka_acts(kefka, (0..13).map(|k| (k as f32 * KEFKA_STEP, walk[k % 4])).collect());
+                self.rest(g, 1.8);
             }
-            "ケフカ正面向く" => {
-                if let Some(k) = self.named(g, 1, 33) {
-                    self.units[k].pose = "Idle_00";
-                }
+            "ケフカ正面向く" => self.kefka_acts(kefka, vec![(0.0, "Default_01")]),
+            "ケフカ笑う_0460" => {
+                // Two pictures, 0.15 s each, eight times over; the script waits.
+                self.kefka_acts(first, (0..16).map(|k| (k as f32 * KEFKA_STEP, if k % 2 == 0 { "Laugh_00" } else { "Laugh_01" })).chain([(2.4, "WalkL_01")]).collect());
+                self.rest(g, 2.4);
             }
+            "ケフカ指振り_0460" => {
+                self.kefka_acts(first, vec![(0.0, "WalkR_01")]);
+                self.story.wags = Some(0.0);
+            }
+            "ケフカ指振りのみ" => self.story.wags = Some(0.0),
+            "ケフカ指振り終了_0460" => self.story.wags = None,
+            "ケフカ驚く_0460" => self.kefka_acts(first, vec![(0.0, "SurpriseR_00"), (0.5, "Fall_00")]),
+            // The backdrop's `_TintColor` is red with a weight of 0.7, multiplied.
+            "バトル背景変更：0555" => self.story.dim = Some(fx::Dye { mul: [1.0, 0.3, 0.3, 1.0], ..fx::PLAIN }),
+            "バトル背景元に戻す" => self.story.dim = None,
             "CheckTimerIsUsing" => self.side_vars[2] = g.s.timer.is_some() as i32,
             "FinishBattleByTimeOut" => self.side_vars[1] = g.s.timer.as_ref().is_some_and(|t| t.0 <= 0.0) as i32,
             "WaitBattleEndEnemyDisappear" => self.rest(g, 0.5),

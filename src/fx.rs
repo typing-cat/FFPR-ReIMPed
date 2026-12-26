@@ -1374,6 +1374,13 @@ impl Show {
     pub fn dye(&self, unit: usize) -> Dye {
         self.dyes(|r| self.means(r, unit))
     }
+    /// The colour a tint that isn't taken back leaves on someone, once it has begun.
+    pub fn leaves(&self, unit: usize) -> Option<[f32; 4]> {
+        let r = self.fx.reacts.iter().filter(|r| r.kind == 3 && r.keep && self.means(r, unit) && self.t >= r.delay).max_by(|a, b| a.delay.total_cmp(&b.delay))?;
+        let k = ((self.t - r.delay) / r.time.max(1e-3)).min(1.0);
+        let (c, fade) = (r.tint.at(k), on_keys(&r.fade, k).clamp(0.0, 1.0));
+        Some(c.map(|c| 1.0 + (c - 1.0) * fade))
+    }
     fn means(&self, r: &React, unit: usize) -> bool {
         (r.who == 0 && self.targets.contains(&unit)) || (r.who == 3 && unit == self.from)
     }
@@ -1422,7 +1429,8 @@ impl Show {
             let w = fade * r.weight;
             match r.kind {
                 2 => d.run = ([r.c1[0], r.c1[1], r.c1[2]], [r.c2[0], r.c2[1], r.c2[2]], t * r.cspeed, fade * r.cweight),
-                3 => (0..4).for_each(|i| d.mul[i] *= 1.0 + (c[i] - 1.0) * w),
+                // (the original leaves `weight` out for this kind: it is 0 in many of FFVI's)
+                3 => (0..4).for_each(|i| d.mul[i] *= 1.0 + (c[i] - 1.0) * fade),
                 4 => (0..3).for_each(|i| d.add[i] += c[i] * w),
                 5 => {
                     d.invert = fade;

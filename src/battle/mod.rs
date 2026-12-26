@@ -116,6 +116,8 @@ pub struct Unit {
     pub h: i32,
     pub sprite: usize,
     pub pose: &'static str,
+    /// A foe who acts like a hero: the picture for each pose.
+    pub guises: Vec<(String, usize)>,
     pub shift: f32,
     pub blink: f32,
     /// Which of the nine places of the formation.
@@ -575,7 +577,10 @@ const MP_CAST: i32 = -2;
 /// FFVI: a command's own technique, free (Bushido, Blitz, Dance, Rage, Pray).
 const CMD_CAST: i32 = -5;
 
-/// A monster's picture.
+/// Kefka before the esper (condition type 669): he takes poses, and rests in
+/// `Idle_00` as his sheet has it, not turned about.
+const ON_STAGE: i32 = 81;
+
 /// A character's battle picture turned to face the party.
 fn facing_foe(s: &crate::map::Sheet) -> Option<Img> {
     let &(x, y, w, h) = s.rects.get("Default_00")?;

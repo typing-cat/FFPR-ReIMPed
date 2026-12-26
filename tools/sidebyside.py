@@ -36,7 +36,7 @@ Steps mean the same in both games:
   press KEY ...     action cancel menu shortcut up down left right pageup pagedown start select
   walk DIR N        N tiles (each game at its own speed)
   goto MAP POINT    gotocell MAP X Y [DIR]    script NAME    battle PARTY [BG]
-  party 2:7 1:5     item CONTENT N   gil N   strong (9999 HP)
+  party 2:7 1:5     item CONTENT N   gil N   strong (9999 HP)   foehp N
   flag S1:41 0|1    log on|off                shot NAME
   original: ...     ours: ...                 a raw driver command / tour order for one side
 """
@@ -126,7 +126,7 @@ class Case:
                 out.append(("rec on" if on else "rec off") if o else (f"log {self.dir}/ours.jsonl" if on else "log off"))
             elif op == "shot":
                 out.append(f"shot {self.dir}/{'orig' if o else 'ours'}-{a[0]}.png")
-            elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong"):
+            elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong", "foehp"):
                 out.append(s)
             else:
                 sys.exit(f"{self.name}: unknown step {s!r}")

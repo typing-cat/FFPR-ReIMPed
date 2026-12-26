@@ -2,7 +2,7 @@ system = "battle effects"
 about = "Relm's Sketch: how the hero moves, and when things show"
 at = [21, 1]
 party = "9:30"
-checks = []
+checks = ["rests"]
 open = ["picture"]
 steps = """
 battle 26

@@ -2,7 +2,7 @@ system = "battle effects"
 about = "Edgar's first tool: how the hero moves, and when things show"
 at = [21, 1]
 party = "5:30"
-checks = []
+checks = ["rests"]
 open = ["picture"]
 steps = """
 item 38 1
