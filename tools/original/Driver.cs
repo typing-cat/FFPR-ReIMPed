@@ -48,6 +48,8 @@
 //   until menu [S]      get past the title's first screen to its menu
 //   until battle [S]    wait until a battle runs
 //   until state NAME [S]  wait until `state` says NAME
+//   script NAME RIDE    FFVI: with that ride in place of its own, ending after it (needs `birdlog`)
+//   until ridden [S]    FFVI: wait until the ride along the Trench or in the mine cart is over
 //   until free [S]      wait until the party can walk (state Player) for half a second
 //   quit                close the game
 using System;
@@ -386,6 +388,7 @@ namespace AnimLogger
                     var fm = UnityEngine.Object.FindObjectOfType<FieldMap>();
                     var proc = fm != null && fm.fieldController != null ? fm.fieldController.eventHandle?.TryCast<Last.Map.EventProcedure>() : null;
                     if (proc == null) { Out("script: no event procedure"); break; }
+                    global::AnimLogger.State.Instead = a(2);
                     proc.EventRunScript(a(1), null);
                     Out("script " + a(1) + " started");
                     break;
@@ -413,6 +416,7 @@ namespace AnimLogger
                     else if (what == "scene") _cond = () => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
                     else if (what == "map") _cond = () => MapId() > 0 && PlayerAt() != null;
                     else if (what == "state") _cond = () => State().IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
+                    else if (what == "ridden") _cond = global::AnimLogger.State.Ridden;
                     else if (what == "started")
                     {
                         // New Game, and through whatever it asks first (names, a choice of heroes).

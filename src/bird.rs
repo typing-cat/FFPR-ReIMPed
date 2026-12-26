@@ -72,12 +72,15 @@ pub struct Sky {
     /// The clouds are one picture that scrolls up as a flight nears it
     /// (FFVI's imperial capital): how far, in heights of the picture.
     pub risen: Option<f32>,
+    /// The haze's height at the camera's point and for each dot ahead, where
+    /// the camera's lens doesn't tell it (FFVI's mine).
+    pub thick: Option<(f32, f32)>,
 }
 impl Sky {
     /// The lit capital under a black sky.
     pub fn capital(sky: &Path) -> Option<Sky> {
         let get = |n: &str| Img::load(&sky.join(n));
-        Some(Sky { clouds: get("castle_town.png")?, sky_fog: get("bird_view_skyfog_black.png")?, fog: get("bird_view_fogtex_black.png")?, backdrop: false, risen: Some(CAPITAL.0) })
+        Some(Sky { clouds: get("castle_town.png")?, sky_fog: get("bird_view_skyfog_black.png")?, fog: get("bird_view_fogtex_black.png")?, backdrop: false, risen: Some(CAPITAL.0), thick: None })
     }
     /// The ground's haze at a height of its picture (0 near, 1 far).
     pub fn haze(&self, v: f32) -> u32 {
@@ -115,12 +118,31 @@ impl Sky {
         };
         // FFVI's ruined world lies in a golden haze of its own.
         let twilight = if m == "map_10020" { Img::load(&sky.join("bird_view_fogtex_twilight.png")) } else { None };
-        Some(Sky { clouds: get("skybox")?, sky_fog: get("skyfog")?, fog: twilight.or_else(|| get("fogtex"))?, backdrop: false, risen: None })
+        Some(Sky { clouds: get("skybox")?, sky_fog: get("skyfog")?, fog: twilight.or_else(|| get("fogtex"))?, backdrop: false, risen: None, thick: None })
+    }
+    /// Nothing but dark above a ground that fades into it (the Serpent Trench).
+    pub fn night(sky: &Path) -> Option<Sky> {
+        let get = |n: &str| Img::load(&sky.join(n));
+        let mut dark = Img::new(1, 1);
+        dark.px[0] = 0xff000000;
+        Some(Sky { clouds: dark, sky_fog: get("bird_view_skyfog_black.png")?, fog: get("bird_view_fogtex_black.png")?, backdrop: false, risen: None, thick: None })
+    }
+    /// FFVI's mine under the Magitek factory: a dull brown far off, 54 rows high
+    /// and gone 12 rows further up, and haze of the same colour (by picture).
+    pub fn mine(sky: &Path) -> Option<Sky> {
+        const FAR: u32 = 0x1d1516;
+        let mut far = Img::new(1, 67);
+        for (i, p) in far.px.iter_mut().enumerate() {
+            *p = crate::gfx::mix(0xff000000, 0xff000000 | FAR, (i as u32 * 256 / 12).min(256));
+        }
+        let mut fog = Img::load(&sky.join("bird_view_fogtex_black.png"))?;
+        fog.px.iter_mut().for_each(|p| *p = *p & 0xff000000 | FAR);
+        Some(Sky { clouds: far, sky_fog: Img::new(1, 1), fog, backdrop: false, risen: None, thick: Some((0.895, 0.0035)) })
     }
     /// A skybox picture of its own (`nalshe_op`) with its ground haze.
     pub fn backdrop(sky: &Path, name: &str) -> Option<Sky> {
         let fog = Img::load(&sky.join(format!("bird_view_fogtex_{name}.png")))?;
-        Some(Sky { clouds: Img::load(&sky.join(format!("{name}.png")))?, sky_fog: Img::load(&sky.join("skyfogtex.png"))?, fog, backdrop: true, risen: None })
+        Some(Sky { clouds: Img::load(&sky.join(format!("{name}.png")))?, sky_fog: Img::load(&sky.join("skyfogtex.png"))?, fog, backdrop: true, risen: None, thick: None })
     }
 }
 

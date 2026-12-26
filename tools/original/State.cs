@@ -244,12 +244,13 @@ namespace AnimLogger
             _birdLog?.Dispose(); _birdLog = null;
             if (path == "") return "birdlog off";
             _birdLog = new StreamWriter(path); _birdFrom = Time.time;
-            _birdLog.WriteLine("time heading half camy campitch camroll fov shipy shipz x y cellx celly op");
+            _birdLog.WriteLine("time heading half camy campitch camroll fov shipy shipz x y cellx celly op ridex ridey lookx looky");
             return "birdlog: " + path;
         }
         internal static void BirdFrame(Transform p)
         {
             if (_birdLog == null) return;
+            if (Instead != "" && RideInstead(Instead)) Instead = "";
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             var cam = GameObject.Find("Cameras/BirdView/CameraParent/CameraBirdView");
             var rt = GameObject.Find("Cameras/CameraBirdViewRT");
@@ -262,11 +263,75 @@ namespace AnimLogger
             var follow = UnityEngine.Object.FindObjectOfType<CameraFollowing>();
             if ((p == null || at == Vector3.zero) && follow != null) at = follow.targetPosition;
             var cell = p == null || fm == null || fm.fieldController == null ? Vector3.zero : fm.fieldController.ConvertWorldPositionToCellPosition(at);
+            // A ride (Serpent Trench, mine cart) moves a figure of its own.
+            var ride = RideAt();
             var e = cam.transform.eulerAngles;
             var o = Op(); int k = o.IndexOf(" at "); o = k < 0 ? "-" : o.Substring(4).Replace(' ', '_');
-            _birdLog.WriteLine(string.Format(inv, "{0:0.###} {1:0.##} {2:0.#} {3:0.##} {4:0.##} {5:0.##} {6:0.##} {7:0.##} {8:0.##} {9:0.###} {10:0.###} {11:0.##} {12:0.##} {13}",
-                Time.time - _birdFrom, rt.transform.eulerAngles.z, rt.GetComponent<Camera>().orthographicSize, cam.transform.position.y, e.x, e.z, cam.GetComponent<Camera>().fieldOfView, s.y, s.z, at.x, at.y, cell.x, cell.y, o));
+            _birdLog.WriteLine(string.Format(inv, "{0:0.###} {1:0.##} {2:0.#} {3:0.##} {4:0.##} {5:0.##} {6:0.##} {7:0.##} {8:0.##} {9:0.###} {10:0.###} {11:0.##} {12:0.##} {13} {14:0.###} {15:0.###} {16:0.#} {17:0.#}",
+                Time.time - _birdFrom, rt.transform.eulerAngles.z, rt.GetComponent<Camera>().orthographicSize, cam.transform.position.y, e.x, e.z, cam.GetComponent<Camera>().fieldOfView, s.y, s.z, at.x, at.y, cell.x, cell.y, o, ride.x, ride.y, rt.transform.position.x, rt.transform.position.y));
             _birdLog.Flush();
+        }
+
+        // The figure FFVI's `BirdViewSmoothTrail` moves, by way of the static that holds the ride.
+        static System.Reflection.PropertyInfo _rider;
+        static readonly System.Collections.Generic.List<System.Reflection.PropertyInfo> _rides = new();
+        static bool _rideSought;
+        static Vector3 RideAt()
+        {
+            if (!_rideSought)
+            {
+                _rideSought = true;
+                foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                foreach (var c in asm.GetName().Name == "Assembly-CSharp" ? asm.GetTypes() : new Type[0])
+                {
+                    if (c.Name != "Current" || !(c.FullName ?? "").Contains("SystemCall")) continue;
+                    foreach (var t in c.GetProperties(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public))
+                        if (t.PropertyType.Name == "BirdViewSmoothTrail") _rides.Add(t);
+                }
+                if (_rides.Count > 0) foreach (var t in _rides[0].PropertyType.GetProperties())
+                    if (typeof(Component).IsAssignableFrom(t.PropertyType)) _rider = t;
+            }
+            // Before a fork two rides run at once; the view follows the active one.
+            var at = Vector3.zero;
+            foreach (var r in _rides)
+            {
+                if (r.GetValue(null) is not { } v || _rider?.GetValue(v) is not Component who || who == null) continue;
+                if (v.GetType().GetProperty("Active")?.GetValue(v) is true) return who.transform.position;
+                if (at == Vector3.zero) at = who.transform.position;
+            }
+            return at;
+        }
+
+        // Puts another ride's name into the running scene, before it gets there,
+        // and has the scene end once the ride is over (no fight, no other map).
+        internal static string Instead = "";
+        static bool RideInstead(string name)
+        {
+            var c = Last.Interpreter.Integrator.Instance?.mainCore;
+            if (c == null || c.mnemonics == null) return false;
+            int at = -1, exit = -1;
+            for (int k = 0; k < c.mnemonics.Length; k++)
+            {
+                var v = c.mnemonics[k]?.operands?.sValues;
+                if (at < 0 && v != null && v.Length > 0 && v[0] != null && (v[0].StartsWith("蛇の道移動：") || v[0].StartsWith("トロッコ移動："))) at = k;
+                if (at >= 0 && exit < 0 && c.mnemonics[k]?.mnemonic == "Exit") exit = k;
+            }
+            if (at < 0 || exit < 0) return false;
+            var s = c.mnemonics[at].operands.sValues;
+            s[0] = s[0].Substring(0, s[0].IndexOf('：') + 1) + name;
+            for (int k = at + 1; k < exit; k++)
+                if (c.mnemonics[k]?.mnemonic is "Encount" or "ChangeMap" or "FadeOut" or "Branch") c.mnemonics[k] = c.mnemonics[exit];
+            return true;
+        }
+
+        // Has the script gone on from the command that rides?
+        static bool _riding;
+        internal static bool Ridden()
+        {
+            var op = Op();
+            bool on = op.Contains("蛇の道移動") || op.Contains("トロッコ移動"), over = _riding && !on;
+            _riding = on;
+            return over;
         }
 
         // Which script the original is on, and at which command.

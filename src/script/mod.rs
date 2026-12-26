@@ -51,9 +51,6 @@ const BRISK: f32 = 3.0;
 /// original; 1, 2 and 4 estimated).
 const SHIP_TILES: [f32; 5] = [26.67, 13.33, 13.33, 6.67, 6.67];
 
-/// Tiles a second the mine cart and the Serpent Trench go by (estimated).
-const FLIGHT_TILES: f32 = 6.0;
-
 /// How long the capital rises ahead of the airship (at least; the log stops there).
 const CAPITAL_SECS: f32 = 26.4;
 

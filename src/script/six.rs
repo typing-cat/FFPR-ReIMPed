@@ -1,7 +1,38 @@
 //! FFVI's own SysCalls.
 use super::*;
 
+/// The stretches of the Serpent Trench that end where the way forks (the
+/// original has a function for each stretch; these three ask).
+const FORKS: [&str; 3] = ["sc_e_0246_3", "sc_e_0246_6", "sc_e_1501_1"];
+/// Seconds before such a stretch ends that its arrows show.
+const FORK_SECS: f32 = 3.0;
+
 impl Game {
+    /// A stretch of the Serpent Trench; the script waits for its end. Before a
+    /// fork its last seconds ask for a direction (left if nothing is pressed),
+    /// and the map's first variable tells the script which way to go on.
+    pub(super) fn ride_trench(&mut self, n: &str) {
+        let Some(way) = crate::flight_paths::path(n).filter(|_| FORKS.contains(&n)) else {
+            return self.fly_to(n);
+        };
+        let ui = self.d.root.join("ui");
+        self.f.arrows = ["unselected", "selected02", "selected01"].iter().filter_map(|n| crate::gfx::Img::load(&ui.join(format!("ui_ff6_arrow_{n}.png")))).collect();
+        self.f.path = Some((way, 0.0));
+        while let Some((_, t)) = self.f.path {
+            let asked = t - (way.secs() - FORK_SECS);
+            if asked >= 0.0 {
+                let now = self.f.fork.is_some_and(|f| f.0);
+                let to = if self.hit(crate::platform::LEFT) { false } else { now || self.hit(crate::platform::RIGHT) };
+                if to != now {
+                    self.move_sound();
+                }
+                self.f.fork = Some((to, asked));
+            }
+            self.field_frame();
+            self.end_frame();
+        }
+        self.f.vars[0] = self.f.fork.take().is_some_and(|f| f.0) as i32;
+    }
     /// The capital rises ahead of the airship while the scene holds.
     pub(super) fn capital_rises(&mut self) {
         if let Some(c) = &mut self.f.capital {

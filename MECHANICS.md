@@ -931,6 +931,18 @@ Wins: DDD 213, CCC 211, BBB 214, AAA 212, HHH 112, 777 216 (the foes die), 77B 2
 - **The ruined world's haze** is `fogtex_twilight`, not its own `fogtex` (by picture).
 - **Flights to a named place** follow `src/flight_paths.rs`, made by
   `tools/flightpaths.py` from logs of the original.
+- **The Serpent Trench's rides** (`蛇の道移動：NAME`, class `BirdViewSmoothTrail`) follow recorded
+  paths in the same file: place, heading, lens and tilt (22° to 40° down); no banking. Nothing but
+  dark above, `fogtex_black` on the ground. The script waits for the end.
+- **Its forks:** stretches 0246_3, 0246_6 and 1501_1 show two arrows for their last 3 seconds. Left is
+  chosen at first, the direction keys change it with the cursor's sound; `MapLocalVariable` 0 is then
+  0 for left, 1 for right. In the chosen row a lit head runs outward, 0.0833, 0.0833 and 0.1 s
+  (clip `select`). Read in the code; the arrows' size on our screen is ours.
+- **The mine cart's rides** (`トロッコ移動：NAME`, then `トロッコ移動終了待`) are recorded likewise. The
+  camera sits 38.4 dots lower than usual, level at 35° down, with a lens of 115°. Objects marked
+  `building` (only this map has them) stand upright and fade into the haze.
+- **The mine's distance** (by picture): (29, 21, 22) from the horizon up 54 rows, black 12 rows further up;
+  haze of that colour with the alpha of `fogtex_black`, height 0.895 + dots ahead × 0.0035.
 - **The capital** (map 575): its picture scrolls from -0.1016 by -0.01373 heights a
   second once called, for 26.4 seconds.
 
