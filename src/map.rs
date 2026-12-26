@@ -48,6 +48,11 @@ fn js(v: &Value, k: &str) -> f32 {
 }
 
 impl Sheet {
+    /// What a figure shows whose sheet has neither the animation asked for nor
+    /// a "Default": always the same one (which one is estimated).
+    pub fn any(&self) -> Option<&Anim> {
+        self.anims.iter().min_by(|a, b| a.0.cmp(b.0)).map(|a| a.1)
+    }
     pub fn load(dir: &Path, name: &str) -> Option<Sheet> {
         let img = Img::load(&dir.join(format!("{name}.png")))?;
         let mut rects = HashMap::new();
@@ -551,6 +556,14 @@ impl Map {
             }
         }
         m.walk_layers(d, &t, 1.0);
+        // Tiles beyond the end of the sheet show nothing (FFV's map 492 has
+        // water that names some).
+        let known = m.cover.len();
+        for t in m.layers.iter_mut().chain(m.water.iter_mut()).flatten() {
+            if *t as usize > known {
+                *t = 0;
+            }
+        }
         for i in 0..3 {
             if m.layers[i].is_empty() {
                 m.layers[i] = vec![0; (w * h) as usize];

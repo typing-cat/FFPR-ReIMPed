@@ -1529,7 +1529,7 @@ impl Game {
             }
             let Some(s) = &e.sheet else { continue };
             let key = if e.forced && s.anims.contains_key(&e.anim) { e.anim.as_str() } else { e.facing() };
-            let Some(a) = s.anims.get(key).or_else(|| s.anims.get("Default")).or_else(|| s.anims.values().next()) else { continue };
+            let Some(a) = s.anims.get(key).or_else(|| s.anims.get("Default")).or_else(|| s.any()) else { continue };
             let f = e.pick(a, e.t);
             let (rx, ry, rw, rh) = f.rect;
             let (fw, fh) = ((rw as f32 * k).round() as i32, (rh as f32 * k).round() as i32);
@@ -1669,7 +1669,7 @@ impl Game {
                 }
             }
             let key = if e.forced && s.anims.contains_key(&e.anim) { e.anim.as_str() } else { e.facing() };
-            let Some(a) = s.anims.get(key).or_else(|| s.anims.get("Default")).or_else(|| s.anims.values().next()) else { continue };
+            let Some(a) = s.anims.get(key).or_else(|| s.anims.get("Default")).or_else(|| s.any()) else { continue };
             let f = e.pick(a, e.t);
             let (rx, ry, rw, rh) = f.rect;
             let (fw, fh) = ((rw as f32 * size).round() as i32, (rh as f32 * size).round() as i32);
@@ -2276,7 +2276,7 @@ impl Game {
     /// The picture someone shows now.
     fn frame_of<'a>(&self, e: &Ent, s: &'a Sheet) -> Option<&'a crate::map::Frame> {
         let key = if e.forced && s.anims.contains_key(&e.anim) { e.anim.as_str() } else { e.facing() };
-        let Some(a) = s.anims.get(key).or_else(|| s.anims.get("Default")).or_else(|| s.anims.values().next()) else { return None };
+        let Some(a) = s.anims.get(key).or_else(|| s.anims.get("Default")).or_else(|| s.any()) else { return None };
         let speed = if e.forced && e.cycle > 0.0 { a.cycle / e.cycle } else { 1.0 };
         let man = e.id < -1000;
         // Walkers change their picture with the step itself (anim logs of

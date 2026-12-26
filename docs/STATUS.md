@@ -32,7 +32,13 @@ Phoenix Cave, which nobody needs for the ending, and can't solve its two-party
 puzzle; the solution kept in `tests/tours/ff6/phoenix-cave.txt` still goes through. What the runs
 don't show: in them nobody falls and every blow fells, so how hard the fights are is system 8's.
 
-**Tidying the code** (`GUIDE.md`): step 0, the baseline, is being made.
+**Tidying the code** (`GUIDE.md`): step 0, the baseline, is made (`tools/baseline.py`, 990 pieces in all six
+games). Step 1: `script.rs` is split; `battle.rs` and `field.rs` are next. Found on the way and fixed on their own:
+- All games: a figure without the animation asked for showed a random one, another on each start. Now
+  always the same (which one the original takes is not known: `estimated`).
+- V: map 492 crashed the game when entered: its water names tiles its sheet doesn't have. They show nothing now.
+- Sixteen rows of `map` have no files (III 186, 196, 202, 224, 302, 303; V 329, 570 to 575, 594; VI 602, 603);
+  the baseline leaves them out.
 
 FFVI's story progress is the only system closed yet. FFI's haven't been through the
 four steps either. FFI has been played and compared the most.
