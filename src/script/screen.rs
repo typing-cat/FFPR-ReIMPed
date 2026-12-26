@@ -1,5 +1,6 @@
 //! Commands for what the screen shows: fades, tints, the view, the map's look.
 use super::*;
+use crate::field::wash::Wash;
 
 impl Game {
     /// FFVI stretches the map picture: to [w, h] in r2 seconds,
@@ -40,32 +41,23 @@ impl Game {
     }
     pub(super) fn color_fade(&mut self, op: &Op) {
         let (i, r) = (&op.i, &op.r);
-        let (c, a) = rgba(i);
-        if i[4] == 1 {
-            return self.tint_map(c, r[0]);
-        }
-        // From a tint to a plain colour: it starts as that colour, solid.
-        if let Some(t) = self.f.tint.take() {
-            let n = t.now().map(|v| (v * 255.0).round() as u32);
-            self.f.wash = (0xff000000 | n[0] << 16 | n[1] << 8 | n[2], 1.0);
-        }
-        if a > 0.0 {
-            self.f.wash.0 = c;
-        }
+        let to = [i[0], i[1], i[2], i[3]].map(|v| v.clamp(0, 255) as f32 / 255.0);
         // In the sepia memory (FFIV's raid on Mysidia) the darkening,
         // flickers and light coming back around each attack play
         // BRISK times faster than the script says (owner's request);
         // the slashes and those who move keep their own pace.
-        if (self.f.sepia || self.f.looks[1].1 > 0.0) && a > 0.0 {
+        if (self.f.sepia || self.f.looks[1].1 > 0.0) && to[3] > 0.0 {
             self.f.brisk = BRISK;
         }
-        let secs = r[0] / self.f.brisk.max(1.0);
-        self.f.wash_to = (a, 1.0 / secs.abs().max(0.01));
-        if secs > 0.0 {
+        let secs = if self.f.brisk > 1.0 { r[0].abs() / self.f.brisk } else { Wash::lasts(r[0]) };
+        self.f.wash.times = i[4] == 1;
+        self.f.wash.go(to, secs);
+        // Less than no time: the script doesn't wait for it.
+        if r[0] > 0.0 {
             self.wait(secs);
+            self.f.wash.set(to);
         }
-        self.f.wash.1 = a;
-        if a <= 0.0 {
+        if to[3] <= 0.0 {
             self.f.brisk = 1.0;
         }
     }
