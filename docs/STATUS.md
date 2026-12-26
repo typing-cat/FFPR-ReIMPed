@@ -33,7 +33,7 @@ puzzle; the solution kept in `tests/tours/ff6/phoenix-cave.txt` still goes throu
 don't show: in them nobody falls and every blow fells, so how hard the fights are is system 8's.
 
 **Tidying the code** (`GUIDE.md`): step 0, the baseline, is made (`tools/baseline.py`, 990 pieces in all six
-games). Step 1: `script.rs` and `battle.rs` are split; `field.rs` is next. Found on the way and fixed on their own:
+games). Step 1: `script.rs`, `battle.rs` and `field.rs` are split into folders by subject. Next: step 2, the long functions. Found on the way and fixed on their own:
 - All games: a figure without the animation asked for showed a random one, another on each start. Now
   always the same (which one the original takes is not known: `estimated`).
 - V: map 492 crashed the game when entered: its water names tiles its sheet doesn't have. They show nothing now.
@@ -59,7 +59,7 @@ What the numbers do and don't say:
   fought: 2623 of 2637 reach their end with nothing to report. The other 14 are explained:
   four lead to `sc_map_30501_2`, a file the original doesn't have either; ten are the engine's own
   steps for landing, taking off, boarding and switching parties (`sc_e_bjlanding`, `sc_e_fatakeoff`,
-  `sc_sht_corps_after` …), which no script starts and `field.rs` does itself.
+  `sc_sht_corps_after` …), which no script starts and `field/` does itself.
 - **Scripts** were started from a new game with no story behind them. Many stop
   because the people or flags they need aren't there. The commands "not handled"
   are real gaps. Lists: `../../reference/runs/ffN/all-*.txt`.

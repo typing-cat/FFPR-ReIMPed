@@ -424,7 +424,7 @@ impl Game {
             "謎の幻獣戦バトルUI初期化" => {}
             "謎の幻獣戦バトルUI表示" => self.f.fight_windows = true,
             "謎の幻獣戦バトルUI非表示" => self.f.fight_windows = false,
-            // Ours switches parties by itself (field.rs) and plays no demo
+            // Ours switches parties by itself (field/) and plays no demo
             // before the title.
             "RTS：マップスクリプト実行" | "現在マップのBGM再生" | "アドバタイズデモからタイトル遷移" => {}
             "AndYou表示" => self.f.ed_name = Some((crate::field::EdStep::AndYou, 0, 0.0)),
