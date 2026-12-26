@@ -225,6 +225,7 @@ impl Game {
         if self.work.len() > 600 {
             self.work.drain(..300);
         }
+        crate::trace::digest(self.frame, &self.hi.px, self.s.gil as u64);
         self.p.present(&self.hi.px);
         gfx::set_scale(2);
         if self.p.width() != self.hi.w {

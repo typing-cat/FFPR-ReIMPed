@@ -96,3 +96,22 @@ pub fn event(kind: &str, what: &str) {
         put(&format!("{{\"k\":\"ev\",\"kind\":{},\"what\":{}}}", q(kind), q(what)), false);
     }
 }
+
+/// For `tools/baseline.py`: a checksum of every picture so far, printed every
+/// 60 frames when FF1_DIGEST is set, so two builds can be told apart.
+pub fn digest(frame: u64, px: &[u32], more: u64) {
+    use std::cell::Cell;
+    thread_local! {
+        static SUM: Cell<Option<u64>> = Cell::new(std::env::var_os("FF1_DIGEST").map(|_| 0xcbf2_9ce4_8422_2325));
+    }
+    let Some(mut sum) = SUM.get() else { return };
+    for two in px.chunks(2) {
+        let v = (two[0] as u64) << 32 | two.get(1).copied().unwrap_or(0) as u64;
+        sum = (sum ^ v).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29);
+    }
+    sum = (sum ^ more).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29);
+    SUM.set(Some(sum));
+    if frame % 60 == 0 {
+        eprintln!("frame {frame} {sum:016x}");
+    }
+}
