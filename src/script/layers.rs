@@ -91,3 +91,22 @@ impl Game {
         }
     }
 }
+
+impl Game {
+    pub(super) fn path_of_light(&mut self, run: &mut Run) {
+        run.local[0] = self.light_caught() as i32;
+        if std::env::var_os("FF1_TRACE").is_some() {
+            let m = &self.f.men[0];
+            println!("[{}]     light {:?}, party {},{} facing {}: {}", self.frame, self.f.ents.iter().find(|e| e.id == 16).map(|e| (e.x, e.y)), m.x, m.y, m.dir, run.local[0]);
+        }
+    }
+}
+
+impl Game {
+    pub(super) fn still_layers(&mut self) {
+        self.f.slides = Default::default();
+        self.f.slide_plan.clear();
+        self.f.far_speed = (0.0, 0.0);
+        self.f.far_shift = (0.0, 0.0);
+    }
+}
