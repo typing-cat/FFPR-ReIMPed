@@ -380,7 +380,7 @@ field's music fades in 0.2 s.
 
 ## Water, fire and other effects on the maps
 All pictures and settings here are the original's; `src/water.rs` and
-`src/field.rs` put them together the way its water shaders do.
+`src/field/` puts them together the way its water shaders do.
 - Sea: the wave pattern (`bg_far_sea_tex`) sways up to 16 dots each way, a
   noise picture nudges single dots by up to 2, and slow bands of light and a
   bright patch at the lower right of the screen lighten it. Compared with eight
@@ -1361,7 +1361,7 @@ its variables 8 and 9. In ours `boss_call` in `battle/story.rs`.
   screen: started out of order, the original stops at the first name.
 
 ## Layers over and under the map (all games)
-Measured against the originals on FFVI maps 22-609, FFV 129-629, FFIII 15-60; code in `map.rs` (`Pane`) and `field.rs`.
+Measured against the originals on FFVI maps 22-609, FFV 129-629, FFIII 15-60; code in `map.rs` (`Pane`) and `field/draw.rs`.
 - FFVI maps have a part of their own (object kind 27, MapRange): nothing outside it shows and the camera stops at it.
 - FFVI's camera looks 16 dots above whom it follows. People stand 3, 4, 4, 2, 2, 8 dots above their tile's lower edge (FFI to FFVI).
 - Far and near layers are one kind: measured from the corner of the map's part on the 320x180 view, times the layer's follow speed; positive speeds move right and up. A repeating picture hangs from its sheet's lower edge.

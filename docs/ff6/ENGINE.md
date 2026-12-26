@@ -22,7 +22,7 @@ The same Rust engine runs all six games (`src/`). The FFVI parts are:
 | Original | Ours |
 |---|---|
 | Master tables | `data.rs` reads the copied CSVs as they are |
-| Maps (tile layers, collision, objects) | `map.rs`, `field.rs` |
+| Maps (tile layers, collision, objects) | `map.rs`, `field/` |
 | Scene script machine | `script.rs` (`run`, `sys_call`, puppets/`Job`, `route_code` for routes) |
 | `BattleProgressATBFF6` | `battle.rs` `run_atb` (FFVI only); the other games keep their own order |
 | FFVI damage and magic | `battle.rs` `six_physical`, `six_magic` |
