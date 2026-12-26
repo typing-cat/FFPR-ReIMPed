@@ -36,7 +36,7 @@ def binary():
     if os.environ.get("FF1_BIN"):
         return os.environ["FF1_BIN"]
     exe = os.path.join(APP, "target", "fast", "ff1")
-    src = [os.path.join(APP, "Cargo.toml"), *glob.glob(os.path.join(APP, "src", "*.rs"))]
+    src = [os.path.join(APP, "Cargo.toml"), *glob.glob(os.path.join(APP, "src", "**", "*.rs"), recursive=True)]
     if not os.path.exists(exe) or max(map(os.path.getmtime, src)) > os.path.getmtime(exe):
         subprocess.run(["cargo", "build", "--profile", "fast", "-q"], cwd=APP, check=True)
     return exe

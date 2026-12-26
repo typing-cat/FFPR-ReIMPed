@@ -5,7 +5,7 @@ rebuild names it anywhere in its code, so gaps show up before a scene does.
   python3 -I tools/sweep.py [GAME ...]      (GAME 1..6; all by default)
 
 What it sweeps, from app/gamedata/ffN:
-  scene scripts   map/**/sc_*.json and ev_*.json mnemonics     (src/script.rs)
+  scene scripts   map/**/sc_*.json and ev_*.json mnemonics     (src/script/)
   battle scripts  ai/sc_b_*.json mnemonics and their SysCalls  (src/story_fight.rs)
   monster AI      ai/sc_ai_*.json mnemonics                    (src/battle.rs)
   functions       master/function_group.csv function ids used by abilities and
@@ -45,7 +45,7 @@ def literals():
     """Every quoted string in the code: a SysCall handled by its start
     ("メンバー加入：" for any member joining) counts too."""
     out = set()
-    for f in glob.glob(os.path.join(APP, "src", "*.rs")):
+    for f in glob.glob(os.path.join(APP, "src", "**", "*.rs"), recursive=True):
         out.update(x for x in re.findall(r'"([^"\n\\]{3,})"', open(f, encoding="utf-8").read()))
     return out
 
@@ -54,7 +54,7 @@ def tests():
     """Words the code looks for inside a name (name.contains("加入"),
     name.starts_with("控えに移動")): any name holding one counts."""
     out = set()
-    for f in glob.glob(os.path.join(APP, "src", "*.rs")):
+    for f in glob.glob(os.path.join(APP, "src", "**", "*.rs"), recursive=True):
         src = open(f, encoding="utf-8").read()
         out.update(re.findall(r'name\.(?:contains|starts_with|ends_with)\("([^"\n]+)"\)', src))
     return {t for t in out if len(t) >= 2}
@@ -62,7 +62,7 @@ def tests():
 
 # Names the search below can't find, looked up by hand.
 SETTLED = {
-    6: {"魔大陸遠景１のみ表示", "魔大陸遠景２のみ表示",  # any 遠景…のみ表示: script.rs, `far`
+    6: {"魔大陸遠景１のみ表示", "魔大陸遠景２のみ表示",  # any 遠景…のみ表示: script/calls.rs, `far`
         "BattleInteractive", "ExecBattleAI", "BattleSleepEnemy",  # a script stops the fight by itself in ours: story_fight.rs
         "PauseEscapeManipulate", "ResumeEscapeManipulate",  # likewise: nobody flees meanwhile
         "sc_b_0036のイベント起動",  # only in a split copy of sc_b_0036, which ours plays whole
@@ -158,7 +158,7 @@ def section(out, title, used, where, handled, note="", lits=(), settled=()):
 
 def main():
     games = [int(a) for a in sys.argv[1:]] or [1, 2, 3, 4, 5, 6]
-    scene_ok = set().union(*(arms(os.path.relpath(f, APP)) for f in glob.glob(os.path.join(APP, "src", "*.rs"))))
+    scene_ok = set().union(*(arms(os.path.relpath(f, APP)) for f in glob.glob(os.path.join(APP, "src", "**", "*.rs"), recursive=True)))
     lits = literals()
     battle_ok = arms("src/battle.rs") | arms("src/story_fight.rs") | arms("src/six_moves.rs")
     fn_ok = apply_numbers()

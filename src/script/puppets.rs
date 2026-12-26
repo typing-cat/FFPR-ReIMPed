@@ -1,0 +1,516 @@
+//! Puppets: people who walk, turn, pose and glide by a script's lines, or by
+//! a map's set routes, while the script waits or goes on.
+use super::*;
+
+/// One puppet working through its own lines.
+pub(super) struct Pup {
+    pub(super) who: i32,
+    pub(super) pc: usize,
+    pub(super) wait: f32,
+    pub(super) moving: bool,
+    pub(super) sound: bool,
+    pub(super) done: bool,
+}
+
+/// Puppets that carry on while the script goes ahead.
+pub struct Job {
+    pub(super) code: Rc<Code>,
+    pub(super) pups: Vec<Pup>,
+}
+
+impl Job {
+    /// Who walks this route, and the tiles it leads over.
+    pub fn stops(&self) -> impl Iterator<Item = (i32, i32, i32)> + '_ {
+        let who = self.pups.first().map_or(-1, |p| p.who);
+        self.code.ops.iter().filter(|o| o.name == "Route").map(move |o| (who, o.i[0], o.i[1]))
+    }
+}
+
+pub(super) fn rgba(i: &[i32; 8]) -> (u32, f32) {
+    (0xff000000 | (i[0] as u32 & 255) << 16 | (i[1] as u32 & 255) << 8 | (i[2] as u32 & 255), i[3].clamp(0, 255) as f32 / 255.0)
+}
+
+/// Seen from the air everyone moves this much slower: in the original's
+/// opening the Red Wings (speed 4) cross 5.3 tiles a second and are still
+/// flying north, near tile row 150, when the picture fades to white
+/// (anim log 20261222-175641: the camera rises 120 dots every 22.5 frames
+/// at 0.062 s a frame).
+const BIRD_PACE: f32 = 0.187 / 0.06;
+
+/// Seconds per tile for a script's speed number.
+pub fn speed(n: i32) -> f32 {
+    [0.24, 0.48, 0.12, 0.96, 0.06, 1.92, 0.16, 0.096, 0.08].get(n as usize).copied().unwrap_or(0.24)
+}
+
+impl Job {
+    /// Whether it leads this person.
+    pub fn moves(&self, who: i32) -> bool {
+        self.pups.iter().any(|p| p.who == who)
+    }
+    /// One frame; true while any puppet is still busy.
+    pub(super) fn step(&mut self, g: &mut Game) -> bool {
+        let code = self.code.clone();
+        let mut busy = false;
+        for p in self.pups.iter_mut().filter(|p| !p.done) {
+            p.wait -= g.dt;
+            if p.moving {
+                let still = if p.who == 0 { g.f.jobs_cam_moving } else { g.f.ent(p.who).is_some_and(|e| e.mv.is_some()) };
+                if still {
+                    busy = true;
+                    continue;
+                }
+                p.moving = false;
+            }
+            if p.sound {
+                if g.mixer().lock().unwrap().se_busy(0) && p.wait > -6.0 {
+                    busy = true;
+                    continue;
+                }
+                p.sound = false;
+            }
+            if p.wait > 0.0 {
+                busy = true;
+                continue;
+            }
+            let mut guard = 0;
+            while !p.done && p.wait <= 0.0 && !p.moving && !p.sound && guard < 500 {
+                guard += 1;
+                let Some(op) = code.ops.get(p.pc) else {
+                    p.done = true;
+                    break;
+                };
+                p.pc += 1;
+                puppet_op(g, p, op, &code);
+            }
+            busy |= !p.done;
+        }
+        busy
+    }
+}
+
+pub fn run_jobs(g: &mut Game) {
+    camera_step(g);
+    if !g.f.routes.is_empty() {
+        let mut routes = std::mem::take(&mut g.f.routes);
+        routes.retain_mut(|(j, again)| {
+            if j.step(g) {
+                return true;
+            }
+            // Round again from the start.
+            for p in &mut j.pups {
+                (p.pc, p.done, p.wait) = (0, false, 0.0);
+            }
+            *again
+        });
+        routes.append(&mut g.f.routes);
+        g.f.routes = routes;
+    }
+    if g.f.jobs.is_empty() {
+        return;
+    }
+    let mut jobs = std::mem::take(&mut g.f.jobs);
+    jobs.retain_mut(|j| j.step(g));
+    jobs.append(&mut g.f.jobs);
+    g.f.jobs = jobs;
+}
+
+/// The flag set a route's instruction names, counted from 0 as the original's
+/// `DataStorage` does (2 is ScenarioFlag3).
+fn route_set(n: i32) -> u8 {
+    match n {
+        0..=3 => n as u8 + 1,
+        4 | 5 => category("TreasureFlag1"),
+        _ => category("TreasureFlag3"),
+    }
+}
+
+/// A map's set route (`route_instruction_N.json` in the map's folder) as
+/// puppet lines: 1 walk to a tile, 2 wait, 3 play a picture so many times,
+/// 4 show a picture (the walking ones turn the person), 5 appear, 6 vanish,
+/// 7 glide to a tile (in a hop, if it has a height) on a layer, 8 a sound,
+/// 9 set a flag, 10 wait for one.
+pub(super) fn route_code(g: &Game, id: i32) -> Option<Code> {
+    let p = Map::folder(&g.d, g.s.at.map).join(format!("route_instruction_{id}.json"));
+    let v: Value = serde_json::from_slice(&std::fs::read(crate::games::resolve(&p)).ok()?).ok()?;
+    let mut ops = Vec::new();
+    for ins in v["instruction_list"].as_array()? {
+        let n = |k: &str| ins[k].as_f64().unwrap_or(0.0);
+        let key = ins["animation_key"].as_str().unwrap_or("").to_string();
+        let mut op = Op { name: String::new(), i: [0; 8], r: [0.0; 8], s: vec![String::new(); 4] };
+        match n("instruction_type") as i32 {
+            1 => {
+                op.name = "Route".into();
+                (op.i[0], op.i[1], op.i[3]) = (n("cellx") as i32, n("celly") as i32, n("speed_id") as i32);
+            }
+            7 => {
+                op.name = "Lerp".into();
+                (op.i[0], op.i[1], op.i[2]) = (n("cellx") as i32, n("celly") as i32, n("layer") as i32 + 1);
+                (op.r[0], op.r[1]) = (n("duration") as f32, n("jump_height") as f32);
+                op.s[0] = key;
+            }
+            5 | 6 => {
+                op.name = if n("instruction_type") == 5.0 { "Show" } else { "Hide" }.into();
+                op.r[0] = n("duration") as f32;
+            }
+            9 | 10 => {
+                op.name = if n("instruction_type") == 9.0 { "PutFlag" } else { "AwaitFlag" }.into();
+                (op.i[0], op.i[1], op.i[2]) = (n("category") as i32, n("index") as i32, n("value") as i32);
+            }
+            2 => {
+                op.name = "Wait".into();
+                op.r[0] = n("delay_sec") as f32;
+            }
+            3 => {
+                op.name = "PlayAnim".into();
+                op.s[0] = key;
+                op.i[1] = n("loop_cnt") as i32;
+            }
+            4 => {
+                op.name = "CueAnim".into();
+                op.s[0] = key;
+                op.r[0] = n("frame") as f32;
+            }
+            8 => {
+                op.name = "PlaySE".into();
+                op.i[0] = n("se_id") as i32;
+            }
+            _ => op.name = "Nop".into(),
+        }
+        ops.push(op);
+    }
+    Some(Code { ops, anims: Vec::new() })
+}
+
+/// The camera is puppet 0: it glides like a person with nothing to draw.
+fn camera_step(g: &mut Game) {
+    let Some(mut m) = g.f.cam_mv else {
+        g.f.jobs_cam_moving = false;
+        return;
+    };
+    let (mut x, mut y) = g.f.cam.unwrap_or_else(|| (g.man().x, g.man().y));
+    let d = (g.dt / m.secs).min(m.left);
+    x += m.dx * d;
+    y += m.dy * d;
+    m.left -= d;
+    g.f.cam = Some((x, y));
+    g.f.cam_mv = (m.left > 0.0001).then_some(m);
+    g.f.jobs_cam_moving = g.f.cam_mv.is_some();
+}
+
+fn pos_of(g: &mut Game, who: i32) -> (f32, f32) {
+    if who == 0 {
+        return g.f.cam.unwrap_or_else(|| (g.man().x, g.man().y));
+    }
+    g.f.ent(who).map_or((0.0, 0.0), |e| (e.x, e.y))
+}
+
+fn start_move(g: &mut Game, who: i32, dx: f32, dy: f32, secs: f32, anim: &str) -> bool {
+    let left = dx.abs().max(dy.abs());
+    if left < 0.01 {
+        return false;
+    }
+    let mv = Mv { dx: dx / left, dy: dy / left, left, secs };
+    if who == 0 {
+        g.f.cam_mv = Some(mv);
+        g.f.jobs_cam_moving = true;
+        return true;
+    }
+    let Some(e) = g.f.ent(who) else { return false };
+    e.mv = Some(mv);
+    if !anim.is_empty() {
+        e.set_anim(anim, -1, 0.0);
+    } else if !e.forced || e.anim.starts_with("Walk") || e.anim == "Default" || e.repeat >= 0 || e.cue.is_some() {
+        // A pose that has played out (FFV's king nodding) gives way to
+        // walking the way he goes; only looping ones carry on.
+        e.forced = false;
+        e.dir = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 2 } else { 0 };
+    }
+    true
+}
+
+/// Scripts may bring their own animations along.
+fn own_anim(g: &mut Game, who: i32, name: &str, code: &Code) {
+    let Some(e) = g.f.ent(who) else { return };
+    let Some(s) = &e.sheet else { return };
+    if s.anims.contains_key(name) {
+        return;
+    }
+    for a in &code.anims {
+        if a["name"].as_str().map(|s| s.trim()) == Some(name) {
+            if let Some((n, a)) = s.parse_anim(a) {
+                let mut c = crate::map::Sheet { img: s.img.clone(), rects: s.rects.clone(), anims: Default::default() };
+                c.anims.insert(n, a);
+                for (k, v) in &s.anims {
+                    c.anims.insert(k.clone(), v.copy());
+                }
+                e.sheet = Some(Rc::new(c));
+                return;
+            }
+        }
+    }
+}
+
+fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
+    let who = p.who;
+    let (i, r) = (&op.i, &op.r);
+    match op.name.as_str() {
+        "Exit" => p.done = true,
+        "Nop" | "Blank" => {}
+        "Jump" => p.pc = i[0] as usize,
+        "Wait" => p.wait = r[0],
+        "Hide" | "Show" => {
+            let to = if op.name == "Show" { 1.0 } else { 0.0 };
+            // A trigger tile hidden by its own scene is spent (one-time).
+            if g.f.ents.iter().any(|e| e.id == who && e.obj.kind() == 2) && who > 0 {
+                let k = (g.s.at.map, who);
+                g.s.spent.retain(|s| *s != k);
+                if to == 0.0 {
+                    g.s.spent.push(k);
+                }
+            }
+            if let Some(e) = g.f.ent(who) {
+                // Seconds to fade, seconds before it begins; the steps that
+                // follow don't wait for either.
+                e.alpha_to = to;
+                e.alpha_step = if r[0] > 0.0 { 1.0 / r[0] } else { 1000.0 };
+                e.alpha_wait = r[1].max(0.0);
+                if r[0] <= 0.0 && r[1] <= 0.0 {
+                    e.alpha = to;
+                }
+            }
+        }
+        "SetPos" => {
+            let (mut x, mut y) = (i[0] as f32, i[1] as f32);
+            if i[3] == 1 {
+                let o = pos_of(g, i[4]);
+                x += o.0;
+                y += o.1;
+            }
+            if who == 0 {
+                g.f.cam = Some((x, y));
+                g.f.cam_mv = None;
+            } else {
+                if let Some(e) = g.f.ent(who) {
+                    (e.x, e.y, e.mv, e.nudge, e.hop) = (x, y, None, (0.0, 0.0), None);
+                    if (1..=3).contains(&i[2]) {
+                        e.layer = i[2] as u8 - 1;
+                    }
+                    (e.offstage, e.fresh) = (who < -1000, who < -1000);
+                }
+                if !op.s[0].is_empty() {
+                    own_anim(g, who, &op.s[0], code);
+                    if let Some(e) = g.f.ent(who) {
+                        face_or_play(e, &op.s[0], 0, 0.0);
+                        // The leader and the story actors step onto the
+                        // scene when placed in a pose (FFIV's throne room
+                        // never shows them otherwise).
+                        if who < 0 && (who == LEADER || who > -100 || who < -1000 && g.s.armor > 0) {
+                            (e.alpha, e.alpha_to) = (1.0, 1.0);
+                        }
+                    }
+                }
+            }
+        }
+        // Flying puppets of the view from the air move the same way.
+        "Move" | "MoveBirdView" => {
+            let d = (i[0] & 3) as usize;
+            if !op.s[0].is_empty() {
+                own_anim(g, who, &op.s[0], code);
+            }
+            let pace = if g.f.bird { BIRD_PACE } else { 1.0 };
+            p.moving = start_move(g, who, (DX[d] * i[1]) as f32, (DY[d] * i[1]) as f32, speed(i[2]) * pace, &op.s[0]);
+        }
+        "MoveTo" => {
+            let (x, y) = pos_of(g, who);
+            let target = match i[1] {
+                1 => {
+                    let o = pos_of(g, i[2]);
+                    (if i[0] == 0 { o.0 } else { o.1 }) + i[3] as f32
+                }
+                2 => {
+                    let c = pos_of(g, 0);
+                    if i[0] == 0 {
+                        c.0 + (i[2] * 11) as f32
+                    } else {
+                        c.1 + (i[2] * 9) as f32
+                    }
+                }
+                _ => i[2] as f32,
+            };
+            let (dx, dy) = if i[0] == 0 { (target - x, 0.0) } else { (0.0, target - y) };
+            p.moving = start_move(g, who, dx, dy, speed(i[4]), &op.s[0]);
+        }
+        "Route" => {
+            // Straight there: these are only used on open ground.
+            let (x, y) = pos_of(g, who);
+            if (x - i[0] as f32).abs() > 0.01 {
+                p.moving = start_move(g, who, i[0] as f32 - x, 0.0, speed(i[3]), "");
+                p.pc -= 1;
+            } else {
+                p.moving = start_move(g, who, 0.0, i[1] as f32 - y, speed(i[3]), "");
+            }
+        }
+        // A smooth move straight to a spot in a set time, used by the later
+        // games' scenes: x, y, then seconds; the name is the picture to show.
+        "Lerp" => {
+            let (x, y) = pos_of(g, who);
+            let (dx, dy) = (i[0] as f32 - x, i[1] as f32 - y);
+            let left = dx.abs().max(dy.abs());
+            // How high it hops half way, and the layer: going up at once,
+            // going down on arrival.
+            if let Some(e) = g.f.ent(who).filter(|_| who != 0) {
+                let to = if (1..=3).contains(&i[2]) { i[2] as u8 - 1 } else { e.layer };
+                if r[0] > 0.0 {
+                    e.layer = e.layer.max(to);
+                    e.hop = Some(crate::field::Hop { t: 0.0, secs: r[0].max(0.01), high: r[1], layer: to });
+                } else {
+                    // (at once: the scene may end here, as after Zozo's jumps)
+                    (e.layer, e.hop) = (to, None);
+                }
+            }
+            if !op.s[0].is_empty() {
+                own_anim(g, who, &op.s[0], code);
+            }
+            if left > 0.01 {
+                p.moving = start_move(g, who, dx, dy, r[0].max(0.01) / left, &op.s[0]);
+            } else {
+                if let Some(e) = g.f.ent(who).filter(|_| !op.s[0].is_empty()) {
+                    e.set_anim(&op.s[0], -1, 0.0);
+                }
+                p.wait = r[0];
+            }
+        }
+        // Flags in the map's set routes.
+        "PutFlag" => {
+            let f = (route_set(i[0]), i[1]);
+            if i[2] != 0 {
+                g.s.flags.insert(f);
+            } else {
+                g.s.flags.remove(&f);
+            }
+        }
+        "AwaitFlag" if g.s.flag(route_set(i[0]), i[1]) != (i[2] != 0) => {
+            p.pc -= 1;
+            p.wait = 0.001;
+        }
+        "AwaitFlag" => {}
+        "LookAt" => {
+            if let Some(e) = g.f.ent(who) {
+                e.dir = (i[0] & 3) as u8;
+                e.forced = false;
+            }
+        }
+        "Orient" => {
+            let (x, y) = pos_of(g, who);
+            let o = pos_of(g, if i[0] == 0 { LEADER } else { i[0] });
+            let (dx, dy) = (o.0 - x, o.1 - y);
+            if let Some(e) = g.f.ent(who) {
+                e.dir = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy < 0.0 { 0 } else { 2 };
+                e.forced = false;
+            }
+        }
+        "PlayAnim" | "CueAnim" => {
+            let play = op.name == "PlayAnim";
+            own_anim(g, who, &op.s[0], code);
+            let Some(e) = g.f.ent(who) else { return };
+            let kind = e.obj.kind();
+            if kind == 1 || kind == 7 {
+                // Doors, bridges and chests swing to their other picture.
+                let id = if kind == 1 { e.obj.region() } else { e.obj.i("link_object_id") };
+                g.f.cued.remove(&id);
+                if kind == 1 && !play && r[0] > 0.0 && r[0] < 1.0 {
+                    let part = if g.f.backward.contains(&id) { 1.0 - r[0] } else { r[0] };
+                    g.f.cued.insert(id, part);
+                    return;
+                }
+                if !play && r[0] <= 0.0 {
+                    // Cued to its first picture: shut again (a reversed
+                    // region's first picture is its toggled one).
+                    if g.f.backward.contains(&id) {
+                        g.f.open.insert(id);
+                    } else {
+                        g.f.open.remove(&id);
+                    }
+                    g.f.opened_at.remove(&id);
+                    return;
+                }
+                if g.f.open.insert(id) && play {
+                    g.f.opened_at.insert(id, g.time);
+                }
+                p.wait = if play { 0.2 } else { 0.0 };
+                return;
+            }
+            let name = if op.s[0].is_empty() && !e.fx.is_empty() { "fx" } else { op.s[0].as_str() };
+            let repeat = if play { i[1] } else { 0 };
+            face_or_play(e, name, if play { repeat.max(-1) } else { 0 }, if play { r[0] } else { 0.0 });
+            if !play && e.forced && e.anim == name.trim() {
+                // Cued: held on the numbered picture (FFV's drake sleeps on
+                // Body 7 and wakes on Body 0; 'Default' 1 is the standing one).
+                e.cue = Some(r[0].max(0.0) as usize);
+            }
+            if e.film.is_some() {
+                e.show = None;
+                e.forced = true;
+                e.alpha = 1.0;
+                e.alpha_to = 1.0;
+                e.repeat = repeat.max(1);
+                // As long as the effect itself plays (FFIV's slashes in the
+                // memory of Mysidia take 0.6 s in the original's logs).
+                let secs = e.film.clone().map_or(1.2, crate::fx::Show::running_secs);
+                // Looping ones (-1) don't hold the scene up (FFV's meteor).
+                p.wait = if play && repeat >= 0 { secs * repeat.max(1) as f32 } else { 0.0 };
+                return;
+            }
+            if play && repeat >= 0 {
+                e.repeat = repeat.max(1);
+                p.wait = e.anim_secs() * repeat.max(1) as f32;
+            }
+        }
+        _ => g_common(g, p, op),
+    }
+}
+
+/// Standing pictures turn the person; everything else is played.
+fn face_or_play(e: &mut Ent, name: &str, repeat: i32, cycle: f32) {
+    let known = e.sheet.as_ref().is_some_and(|s| s.anims.contains_key(name));
+    let dir = match name {
+        "Default" => Some(2),
+        "WalkL" => Some(3),
+        "WalkR" => Some(1),
+        "WalkB" => Some(0),
+        _ => None,
+    };
+    if let Some(d) = dir {
+        e.dir = d;
+        if repeat >= 0 || name.is_empty() {
+            e.forced = false;
+            e.cycle = 0.0;
+            return;
+        }
+    }
+    if name.is_empty() {
+        e.forced = false;
+    } else if known || !e.fx.is_empty() {
+        e.set_anim(name, repeat, cycle);
+    }
+}
+
+/// Lines that mean the same for puppets and for the script itself.
+fn g_common(g: &mut Game, p: &mut Pup, op: &Op) {
+    match op.name.as_str() {
+        "PlaySE" => g.se_tag(op.i[0], op.i[2], op.i[1] == -1),
+        "StopSE" => g.mixer().lock().unwrap().stop_se(op.i[0], op.r[0]),
+        "PlayEnvSe" => {
+            g.mixer().lock().unwrap().stop_se(ENV_SE, 0.02);
+            g.se_tag(op.i[0], ENV_SE, true);
+        }
+        "StopEnvSe" => g.mixer().lock().unwrap().stop_se(ENV_SE, op.r[0].max(0.3)),
+        "SyncSE" => {
+            p.sound = true;
+            p.wait = 0.0;
+        }
+        "Flash" => g.f.flash = (rgba(&op.i).0, 0.9),
+        "Shake" => shake(g, op),
+        _ => {}
+    }
+}
