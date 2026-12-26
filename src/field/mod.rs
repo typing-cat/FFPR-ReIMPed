@@ -689,180 +689,15 @@ impl Game {
                 self.f.free = false;
                 self.end_frame();
             }
-            if let Some(s) = self.loading.take() {
-                self.s = *s;
-                return Flow::Reload;
+            match self.field_events() {
+                None => {}
+                Some(Flow::Go) => continue,
+                Some(f) => return f,
             }
-            // A scene asked for by a self-test plays now.
-            if self.jump.is_some() {
-                let map = self.s.at.map;
-                match self.run_script("", map) {
-                    Flow::Go => continue,
-                    f => return f,
-                }
-            }
-            // A scene's countdown: at zero its script plays.
-            if let Some((t, s)) = self.s.timer.as_mut().filter(|_| !self.s.timer_held) {
-                *t -= self.dt;
-                if *t <= 0.0 {
-                    let s = s.clone();
-                    self.s.timer = None;
-                    let map = self.s.at.map;
-                    if s.is_empty() {
-                        continue;
-                    }
-                    match self.run_script(&s, map) {
-                        Flow::Go => continue,
-                        f => return f,
-                    }
-                }
-            }
-            for g in &mut self.f.gimmicks {
-                g.1 -= self.dt;
-            }
-            if self.f.men[0].mv.is_some() {
-                continue;
-            }
-            if let Some(g) = self.f.gimmicks.iter_mut().find(|g| g.1 <= 0.0) {
-                g.1 += g.2;
-                let name = g.0;
-                match self.gimmick(name) {
-                    Flow::Go => continue,
-                    f => return f,
-                }
-            }
-            if let Some((script, whom)) = self.f.met.take() {
-                self.f.vars[0] = whom;
-                let name = self.d.s("script", script, "script_name").to_string();
-                let map = self.s.at.map;
-                match self.run_script(&name, map) {
-                    Flow::Go => continue,
-                    f => return f,
-                }
-            }
-            // Shortcuts used only when pictures of a screen are wanted.
-            if let Some(n) = self.probe.remove("go_parties") {
-                self.form_parties(n as usize);
-                self.rebuild_men();
-                continue;
-            }
-            if let Some(n) = self.probe.remove("go_shop") {
-                self.shop(n / 1000, "", "");
-                continue;
-            }
-            if let Some(n) = self.probe.remove("go_fight") {
-                let boss = self.probe.remove("go_boss").is_some();
-                if self.fight(n / 1000, n % 1000, false, boss) == crate::battle::Outcome::Lost {
-                    return Flow::Title;
-                }
-                if let Some(s) = self.after_fight.take() {
-                    let map = self.s.at.map;
-                    match self.run_script(&s, map) {
-                        Flow::Go => {}
-                        f => return f,
-                    }
-                }
-                self.f.fade_to = (0.0, 4.0);
-                continue;
-            }
-            if let Some(n) = self.probe.remove("go_map") {
-                match self.travel(n / 1000, n % 1000, 0) {
-                    Flow::Go => continue,
-                    f => return f,
-                }
-            }
-            if self.hit(pad::MINI) {
-                self.settings.minimap = !self.settings.minimap;
-                self.move_sound();
-            }
-            // Hurrying is for towns and dungeons only.
-            if self.hit(pad::WALKRUN) && !self.d.is_world(self.s.at.map) {
-                self.settings.run = !self.settings.run;
-                let n = if self.settings.run { 21 } else { 22 };
-                self.tell(&format!("MSG_SYSTEM_CS_0_{n:03}"));
-            }
-            if self.hit(pad::FIGHTS) {
-                self.settings.encounters = !self.settings.encounters;
-                let n = if self.settings.encounters { 19 } else { 20 };
-                self.tell(&format!("MSG_SYSTEM_CS_0_{n:03}"));
-            }
-            if self.hit(pad::PAUSE) {
-                // The original opens its menus with the same "choice" sound as
-                // any other selection.
-                self.move_sound();
-                match self.pause_menu() {
-                    Flow::Go => {}
-                    f => return f,
-                }
-                continue;
-            }
-            // FFVI in flight: the menu button goes inside the ship (the
-            // pause menu has the main menu too).
-            if self.hit(pad::MENU) && self.s.ride == 3 && self.s.flown == 0 && self.six_view() {
-                let name = if self.s.airship_kind == 5 { "sc_e_FAinboard" } else { "sc_e_BJinboard" };
-                match self.run_script(name, self.s.at.map) {
-                    Flow::Go => {}
-                    f => return f,
-                }
-                continue;
-            }
-            if self.hit(pad::MENU) {
-                self.move_sound();
-                match self.main_menu() {
-                    Flow::Go => {}
-                    f => return f,
-                }
-                continue;
-            }
-            if self.hit(pad::MAP) {
-                self.world_view();
-                continue;
-            }
-            // FFVI with two or three parties: the party key plays the next
-            // one, as the original's sc_sht_corps and sc_sht_corps_after do.
-            if self.d.game == 6 && self.s.flag(3, 45) && self.s.next_slot().is_some() && self.hit(pad::AUTO) {
-                // Their own steps: fade out, switch, the map's music, fade in.
-                if let Some(n) = self.s.next_slot() {
-                    let map = self.s.at.map;
-                    self.fade_out(0xff000000, 0.35);
-                    self.switch_slot(n, false);
-                    self.music(self.field_music());
-                    if self.s.at.map != map {
-                        if let f @ (Flow::Title | Flow::Reload) = self.map_script() {
-                            return f;
-                        }
-                    }
-                    self.fade_in(0.35);
-                }
-                continue;
-            }
-            if self.hit(pad::PGUP) || self.hit(pad::PGDN) {
-                // Another member takes the lead.
-                let n = self.s.party.len();
-                if self.hit(pad::PGUP) {
-                    self.s.party.rotate_left(1);
-                } else {
-                    self.s.party.rotate_right(1);
-                }
-                for i in 0..n {
-                    self.f.men[i].sheet = self.leader_sheet(i);
-                }
-                self.move_sound();
-                continue;
-            }
-            if self.s.ride == 3 && self.six_view() {
-                match self.fly_by_hand() {
-                    Flow::Go => {}
-                    f => return f,
-                }
-                continue;
-            }
-            if self.hit(pad::OK) {
-                match self.act() {
-                    Flow::Go => {}
-                    f => return f,
-                }
-                continue;
+            match self.field_buttons() {
+                None => {}
+                Some(Flow::Go) => continue,
+                Some(f) => return f,
             }
             // Surrounded by the lights of Narshe's mine nobody walks.
             if self.d.game == 6 && self.s.flag(3, 47) {
@@ -886,6 +721,157 @@ impl Game {
                 f => return f,
             }
         }
+    }
+    /// What happens by itself: scenes asked for, countdowns, traps, people met.
+    /// None when there was nothing.
+    fn field_events(&mut self) -> Option<crate::script::Flow> {
+        use crate::script::Flow;
+        if let Some(s) = self.loading.take() {
+            self.s = *s;
+            return Some(Flow::Reload);
+        }
+        // A scene asked for by a self-test plays now.
+        if self.jump.is_some() {
+            let map = self.s.at.map;
+            return Some(self.run_script("", map));
+        }
+        // A scene's countdown: at zero its script plays.
+        if let Some((t, s)) = self.s.timer.as_mut().filter(|_| !self.s.timer_held) {
+            *t -= self.dt;
+            if *t <= 0.0 {
+                let s = s.clone();
+                self.s.timer = None;
+                let map = self.s.at.map;
+                if s.is_empty() {
+                    return Some(Flow::Go);
+                }
+                return Some(self.run_script(&s, map));
+            }
+        }
+        for g in &mut self.f.gimmicks {
+            g.1 -= self.dt;
+        }
+        if self.f.men[0].mv.is_some() {
+            return Some(Flow::Go);
+        }
+        if let Some(g) = self.f.gimmicks.iter_mut().find(|g| g.1 <= 0.0) {
+            g.1 += g.2;
+            let name = g.0;
+            return Some(self.gimmick(name));
+        }
+        if let Some((script, whom)) = self.f.met.take() {
+            self.f.vars[0] = whom;
+            let name = self.d.s("script", script, "script_name").to_string();
+            let map = self.s.at.map;
+            return Some(self.run_script(&name, map));
+        }
+        // Shortcuts used only when pictures of a screen are wanted.
+        if let Some(n) = self.probe.remove("go_parties") {
+            self.form_parties(n as usize);
+            self.rebuild_men();
+            return Some(Flow::Go);
+        }
+        if let Some(n) = self.probe.remove("go_shop") {
+            self.shop(n / 1000, "", "");
+            return Some(Flow::Go);
+        }
+        if let Some(n) = self.probe.remove("go_fight") {
+            let boss = self.probe.remove("go_boss").is_some();
+            if self.fight(n / 1000, n % 1000, false, boss) == crate::battle::Outcome::Lost {
+                return Some(Flow::Title);
+            }
+            if let Some(s) = self.after_fight.take() {
+                let map = self.s.at.map;
+                match self.run_script(&s, map) {
+                    Flow::Go => {}
+                    f => return Some(f),
+                }
+            }
+            self.f.fade_to = (0.0, 4.0);
+            return Some(Flow::Go);
+        }
+        if let Some(n) = self.probe.remove("go_map") {
+            return Some(self.travel(n / 1000, n % 1000, 0));
+        }
+        None
+    }
+    /// The buttons other than the directions. None when none was pressed.
+    fn field_buttons(&mut self) -> Option<crate::script::Flow> {
+        use crate::script::Flow;
+        if self.hit(pad::MINI) {
+            self.settings.minimap = !self.settings.minimap;
+            self.move_sound();
+        }
+        // Hurrying is for towns and dungeons only.
+        if self.hit(pad::WALKRUN) && !self.d.is_world(self.s.at.map) {
+            self.settings.run = !self.settings.run;
+            let n = if self.settings.run { 21 } else { 22 };
+            self.tell(&format!("MSG_SYSTEM_CS_0_{n:03}"));
+        }
+        if self.hit(pad::FIGHTS) {
+            self.settings.encounters = !self.settings.encounters;
+            let n = if self.settings.encounters { 19 } else { 20 };
+            self.tell(&format!("MSG_SYSTEM_CS_0_{n:03}"));
+        }
+        if self.hit(pad::PAUSE) {
+            // The original opens its menus with the same "choice" sound as
+            // any other selection.
+            self.move_sound();
+            return Some(self.pause_menu());
+        }
+        // FFVI in flight: the menu button goes inside the ship (the
+        // pause menu has the main menu too).
+        if self.hit(pad::MENU) && self.s.ride == 3 && self.s.flown == 0 && self.six_view() {
+            let name = if self.s.airship_kind == 5 { "sc_e_FAinboard" } else { "sc_e_BJinboard" };
+            return Some(self.run_script(name, self.s.at.map));
+        }
+        if self.hit(pad::MENU) {
+            self.move_sound();
+            return Some(self.main_menu());
+        }
+        if self.hit(pad::MAP) {
+            self.world_view();
+            return Some(Flow::Go);
+        }
+        // FFVI with two or three parties: the party key plays the next
+        // one, as the original's sc_sht_corps and sc_sht_corps_after do.
+        if self.d.game == 6 && self.s.flag(3, 45) && self.s.next_slot().is_some() && self.hit(pad::AUTO) {
+            // Their own steps: fade out, switch, the map's music, fade in.
+            if let Some(n) = self.s.next_slot() {
+                let map = self.s.at.map;
+                self.fade_out(0xff000000, 0.35);
+                self.switch_slot(n, false);
+                self.music(self.field_music());
+                if self.s.at.map != map {
+                    if let f @ (Flow::Title | Flow::Reload) = self.map_script() {
+                        return Some(f);
+                    }
+                }
+                self.fade_in(0.35);
+            }
+            return Some(Flow::Go);
+        }
+        if self.hit(pad::PGUP) || self.hit(pad::PGDN) {
+            // Another member takes the lead.
+            let n = self.s.party.len();
+            if self.hit(pad::PGUP) {
+                self.s.party.rotate_left(1);
+            } else {
+                self.s.party.rotate_right(1);
+            }
+            for i in 0..n {
+                self.f.men[i].sheet = self.leader_sheet(i);
+            }
+            self.move_sound();
+            return Some(Flow::Go);
+        }
+        if self.s.ride == 3 && self.six_view() {
+            return Some(self.fly_by_hand());
+        }
+        if self.hit(pad::OK) {
+            return Some(self.act());
+        }
+        None
     }
     /// Shows the name of a quick setting in the place of the map's title.
     fn tell(&mut self, key: &str) {

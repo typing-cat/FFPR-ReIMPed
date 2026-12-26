@@ -31,30 +31,7 @@ impl Battle {
         let up: Vec<usize> = self.heroes_up().iter().map(|&i| self.units[i].hero.unwrap()).collect();
         let each = boost(exp / up.len().max(1) as i32, g.settings.exp);
         g.s.give(1, gil);
-        let mut found = Vec::new();
-        let mut finds: Vec<(i32, i32)> = std::mem::take(&mut self.prizes).into_iter().map(|c| (c, 1)).collect();
-        for &m in &beaten {
-            let (rate, c) = (g.d.i("monster", m, "drop_rate"), g.d.i("monster", m, "drop_content_id1"));
-            if c > 0 && rate > 0 && g.rng.range(1, 100) <= rate {
-                finds.push((c, g.d.i("monster", m, "drop_content_id1_value").max(1)));
-            }
-        }
-        for (c, n) in finds {
-            {
-                if g.s.give(c, n) {
-                    // FFVI lists each find with its count, alike ones once.
-                    let name = g.d.name(c).to_string();
-                    if g.d.game == 6 {
-                        match found.iter_mut().find(|f: &&mut (String, i32)| f.0 == name) {
-                            Some(f) => f.1 += n,
-                            None => found.push((name, n)),
-                        }
-                    } else {
-                        found.push((name, 0));
-                    }
-                }
-            }
-        }
+        let found = self.finds(g, &beaten);
         // Everyone's share, before and after.
         let mut grown: Vec<(usize, Char, Char, i32)> = Vec::new();
         for &h in &up {
@@ -71,56 +48,14 @@ impl Battle {
         // FFVI: Magic AP for the formation (`get_value`; `get_ap` is 0 in
         // every row); each hero learns from the
         // magicite they hold ("(CHA_N) learned (MAGC_N)!").
-        let mut learnt = Vec::new();
         let ap = if g.d.game == 6 && !self.flags.contains(&11) { g.d.i("monster_party", self.formation, "get_value") } else { 0 };
         if g.s.trance && !g.alone && up.iter().any(|&h| g.s.party[h].cid == 1) {
             g.s.trance_ap = (g.s.trance_ap + ap).min(128);
         }
         // FFV: ABP for the job each standing member holds.
         let abp = if g.d.game == 5 && !self.flags.contains(&11) { g.d.i("monster_party", self.formation, "get_ap") } else { 0 };
-        if ap > 0 {
-            for &h in &up {
-                let got = {
-                    let (s, d) = (&mut g.s, &g.d);
-                    s.party[h].learn_from_esper(d, ap)
-                };
-                for ab in got {
-                    let name = g.d.plain_name(g.d.content_of_ability(ab));
-                    learnt.push(g.d.msg("MSG_SYSTEM_048").replace("(CHA_N)", &g.s.party[h].name).replace("(MAGC_N)", &name));
-                }
-            }
-        }
-        if g.d.game == 6 && !g.alone {
-            for &h in &up {
-                if let Some(ab) = self.dance_learnt(g, h) {
-                    let name = g.d.plain_name(g.d.content_of_ability(ab));
-                    learnt.push(g.d.msg("MSG_SYSTEM_048").replace("(CHA_N)", &g.s.party[h].name).replace("(MAGC_N)", &name));
-                }
-            }
-        }
-        let mut abp_lines: Vec<String> = Vec::new();
-        // "(CHA_N)'s job leveled up!", "Learned (MAGC_N)!", "(CHA_N)
-        // mastered (MAGC_N)!" (MSG_SYSTEM_091-093).
-        if abp > 0 {
-            for &h in &up {
-                let job = g.s.party[h].job;
-                let was = g.s.party[h].job_master(&g.d, job);
-                let got = {
-                    let (s, d) = (&mut g.s, &g.d);
-                    s.party[h].gain_abp(d, abp)
-                };
-                let name = g.s.party[h].name.clone();
-                if !got.is_empty() {
-                    abp_lines.push(crate::data::strip(&g.d.msg("MSG_SYSTEM_091").replace("(CHA_N)", &name)));
-                }
-                for c in got {
-                    abp_lines.push(crate::data::strip(&g.d.msg("MSG_SYSTEM_092").replace("(MAGC_N)", &g.d.plain_name(c))));
-                }
-                if !was && g.s.party[h].job_master(&g.d, job) {
-                    abp_lines.push(crate::data::strip(&g.d.msg("MSG_SYSTEM_093").replace("(CHA_N)", &name).replace("(MAGC_N)", &g.job_name(job))));
-                }
-            }
-        }
+        let learnt = self.learnt(g, &up, ap);
+        let abp_lines = if abp > 0 { Self::job_lines(g, &up, abp) } else { vec![] };
         self.pause(g, 0.9);
         self.share_out(g, gil, boost(exp, g.settings.exp), each, &grown);
         if abp > 0 {
@@ -143,6 +78,87 @@ impl Battle {
             let found: Vec<String> = found.into_iter().map(|(n, k)| if k > 0 { format!("{n}\t{k}") } else { n }).collect();
             self.results(g, &t, &found);
         }
+        self.level_ups(g, grown);
+    }
+    /// What the beaten leave behind, by name; goes into the bag.
+    fn finds(&mut self, g: &mut Game, beaten: &[i32]) -> Vec<(String, i32)> {
+        let mut found = Vec::new();
+        let mut finds: Vec<(i32, i32)> = std::mem::take(&mut self.prizes).into_iter().map(|c| (c, 1)).collect();
+        for &m in beaten {
+            let (rate, c) = (g.d.i("monster", m, "drop_rate"), g.d.i("monster", m, "drop_content_id1"));
+            if c > 0 && rate > 0 && g.rng.range(1, 100) <= rate {
+                finds.push((c, g.d.i("monster", m, "drop_content_id1_value").max(1)));
+            }
+        }
+        for (c, n) in finds {
+            {
+                if g.s.give(c, n) {
+                    // FFVI lists each find with its count, alike ones once.
+                    let name = g.d.name(c).to_string();
+                    if g.d.game == 6 {
+                        match found.iter_mut().find(|f: &&mut (String, i32)| f.0 == name) {
+                            Some(f) => f.1 += n,
+                            None => found.push((name, n)),
+                        }
+                    } else {
+                        found.push((name, 0));
+                    }
+                }
+            }
+        }
+        found
+    }
+    /// The spells and dances learnt in this fight, as lines to show.
+    fn learnt(&mut self, g: &mut Game, up: &[usize], ap: i32) -> Vec<String> {
+        let mut learnt = Vec::new();
+        if ap > 0 {
+            for &h in up {
+                let got = {
+                    let (s, d) = (&mut g.s, &g.d);
+                    s.party[h].learn_from_esper(d, ap)
+                };
+                for ab in got {
+                    let name = g.d.plain_name(g.d.content_of_ability(ab));
+                    learnt.push(g.d.msg("MSG_SYSTEM_048").replace("(CHA_N)", &g.s.party[h].name).replace("(MAGC_N)", &name));
+                }
+            }
+        }
+        if g.d.game == 6 && !g.alone {
+            for &h in up {
+                if let Some(ab) = self.dance_learnt(g, h) {
+                    let name = g.d.plain_name(g.d.content_of_ability(ab));
+                    learnt.push(g.d.msg("MSG_SYSTEM_048").replace("(CHA_N)", &g.s.party[h].name).replace("(MAGC_N)", &name));
+                }
+            }
+        }
+        learnt
+    }
+    /// "(CHA_N)'s job leveled up!", "Learned (MAGC_N)!", "(CHA_N)
+    /// mastered (MAGC_N)!" (MSG_SYSTEM_091-093).
+    fn job_lines(g: &mut Game, up: &[usize], abp: i32) -> Vec<String> {
+        let mut abp_lines: Vec<String> = Vec::new();
+        for &h in up {
+            let job = g.s.party[h].job;
+            let was = g.s.party[h].job_master(&g.d, job);
+            let got = {
+                let (s, d) = (&mut g.s, &g.d);
+                s.party[h].gain_abp(d, abp)
+            };
+            let name = g.s.party[h].name.clone();
+            if !got.is_empty() {
+                abp_lines.push(crate::data::strip(&g.d.msg("MSG_SYSTEM_091").replace("(CHA_N)", &name)));
+            }
+            for c in got {
+                abp_lines.push(crate::data::strip(&g.d.msg("MSG_SYSTEM_092").replace("(MAGC_N)", &g.d.plain_name(c))));
+            }
+            if !was && g.s.party[h].job_master(&g.d, job) {
+                abp_lines.push(crate::data::strip(&g.d.msg("MSG_SYSTEM_093").replace("(CHA_N)", &name).replace("(MAGC_N)", &g.job_name(job))));
+            }
+        }
+        abp_lines
+    }
+    /// A window for everyone who went up a level.
+    fn level_ups(&mut self, g: &mut Game, grown: Vec<(usize, Char, Char, i32)>) {
         for (h, before, c, n) in grown {
             if n == 0 {
                 continue;
