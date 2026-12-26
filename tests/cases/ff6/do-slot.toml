@@ -2,7 +2,7 @@ system = "battle effects"
 about = "Setzer's Slot: how the hero moves, and when things show"
 at = [21, 1]
 party = "10:30"
-checks = []
+checks = ["rests"]
 open = ["picture"]
 steps = """
 battle 26

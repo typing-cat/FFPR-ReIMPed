@@ -944,6 +944,21 @@ From recordings of fights 392, 44 and 41 in the original, started by the driver.
   Locke changes sheet: merchant `p025` (condition 80), soldier `p021_c01` (condition 79).
   He keeps the clothes after the fight, on the map and in the next fight, by ScenarioFlag1
   52 and 53, until `sc_e_0077` clears them. The foe leaves with move 331, "Flee".
+- Kefka before the esper (`sc_b_0460`, read in the code and recorded): his foe has condition 81 and is
+  drawn from his hero's sheet, at rest `Idle_00`, never mirrored. Laugh: `Laugh_00` and `_01` in turn,
+  0.15 s each, eight times, then `WalkL_01`; the script waits. Finger: `WalkR_01`, from 0.15 s on
+  `FingerUp_01` and `_00` in turn until told to stop. Fright: `SurpriseR_00`, after 0.5 s `Fall_00`.
+- The red sky of `sc_b_0555_1`: the backdrop's tint is red with weight 0.7, multiplied: green and blue
+  are left at 30 %, at once, until it is set back.
+- Kefka walks (`sc_b_0555_2`): `WalkL_00 01 02 01` three times and `00`, 0.15 s each.
+- An effect that moves someone (`EffectReactionMoveCharaV2`): the end point is where the mover's middle
+  comes to, so the feet end lower by it: 12 for a hero (half of 32, less 4), half the picture for a
+  foe. The start is taken as it is. Measured in fight 389: Leo and Kefka's feet to the dot.
+  A hero's own move is mirrored when they stand turned; a scene's effect is played as written, in a
+  back attack too (fight 454: the two heroes jump forward, 45 to the right).
+- An effect's multiplying tint (kind 3, `EffectReactionMultiplicationColor`) is as strong as its fade
+  curve; its own `weight` isn't used. With `isNotReset` the last colour stays on them after the effect, until another tint: so the false emperor,
+  faded to alpha 0, stays unseen.
 - Kefka and the esper (`sc_b_0555_2`): Kefka's feet are at 252,120. The espers' fire heals him:
   the whole amount shows in green even when little was missing.
 - An effect's Dissolve step makes its target disappear; what else it draws stays.

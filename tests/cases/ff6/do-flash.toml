@@ -2,7 +2,7 @@ system = "battle effects"
 about = "Edgar's Flash: how far its light reaches"
 at = [21, 1]
 party = "5:30"
-checks = []
+checks = ["rests"]
 open = ["picture"]
 steps = """
 item 33 1

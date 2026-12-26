@@ -2,7 +2,7 @@ system = "battle layout"
 about = "How a hero casts (Terra's first spell: a step, not a hop)"
 at = [21, 1]
 party = "1:20"
-checks = []
+checks = ["rests"]
 open = ["picture"]
 steps = """
 battle 26

@@ -2,7 +2,7 @@ system = "battle layout"
 about = "How a hero strikes: the step, the hop, the weapon, the way back (Sabin's claws or fists)"
 at = [21, 1]
 party = "6:20"
-checks = []
+checks = ["rests"]
 open = ["picture"]
 steps = """
 battle 26

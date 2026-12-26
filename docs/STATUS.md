@@ -12,7 +12,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 
 | # | System | VI | V | IV | III | II | I |
 |---|---|---|---|---|---|---|---|
-| 1 | Scene scripts | open; every scene ends, nothing unhandled; 8 blockers below | open | open | open | open | open |
+| 1 | Scene scripts | open; every scene ends, nothing unhandled; 6 blockers below | open | open | open | open | open |
 | 2 | Story progress | **closed 2026-12-26** | open | open | open | open | open |
 | 3 | Field sprites | open; armor and walking measured | open | open | open | open | open |
 | 4 | Maps | open | open | open | open | open | open |
@@ -98,14 +98,12 @@ By system. A finding goes here, not into the fix of something else.
 
 **What still blocks system 1 for VI.** The list runs clean; these kinds of things shown have
 no measured rule yet, each to be recorded once in the original:
-1. The backdrop's change in the fight of `sc_b_0555`.
-2. Kefka's poses in `sc_b_0460`.
-3. The path the Serpent Trench ride flies (ours goes straight on).
-4. The pace of the foes in split-party fights (`estimated`).
-5. `ColorFade` that multiplies (its fourth number 1) and the middle of `ScreenEffect` preset 2.
-6. `HideMob`'s black figures.
-7. Whether the rider stands before or behind the chocobo when getting off.
-8. The opera: the torches' flames, the spotlights' beams and dust, the stars.
+1. The path the Serpent Trench ride flies (ours goes straight on).
+2. The pace of the foes in split-party fights (`estimated`).
+3. `ColorFade` that multiplies (its fourth number 1) and the middle of `ScreenEffect` preset 2.
+4. `HideMob`'s black figures.
+5. Whether the rider stands before or behind the chocobo when getting off.
+6. The opera: the torches' flames, the spotlights' beams and dust, the stars.
 
 They belong to other systems: the capital's searchlights (7), the screen that orders the last
 battle's fighters, the place-name box and the map's mark inside the ship (10), the cost of filmed layers (12).
@@ -137,7 +135,15 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
   screen that puts all fighters in order (ours takes the four chosen, then the reserve).
 - All games: a scene's second set of people no longer sends the first away (2026-12-25). It had
   made the exits of Narshe's light mine vanish for good, so the story couldn't go on there.
-- VI, open in these: the backdrop's change in 0555, Kefka's poses in 0460.
+- Which cases check something: the fight cases of VI hold the heroes' resting places since 2026-12-26
+  (`rests` in `tools/compare.py`); most field cases and the pictures are still looked at by hand.
+  Not yet matching: `do-rage` (226 for the original, 218 ours) and `do-item`/`do-lore` (another formation drawn).
+- VI: effect 2912 strikes the heroes in the order of a list in the code (`Current.PlayEffect2912InOrder`);
+  ours takes the party's order.
+- All games (7): the multiplying tint has half its strength on a foe while some state of theirs holds
+  (`EffectReactionMultiplicationColor.StartReaction`, the interface's tenth question); which one is unread.
+- VI, since 2026-12-26 compared with the original: Kefka's poses in 0460 and the red backdrop in 0555
+  (`tests/cases/ff6/kefka-espers`, `kefka-leo`). The second half of 0460 (his fright) is only read in the code.
 - VI: the rides still fly straight on. The Trench's real path stands in its scripts
   as disabled flight steps (`Nop` with times and angles); the cart's doesn't.
 - VI: the split-party fights work: foes walk their routes (move type 3), meet

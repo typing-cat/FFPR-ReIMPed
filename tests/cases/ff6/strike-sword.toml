@@ -2,7 +2,7 @@ system = "battle layout"
 about = "How a hero strikes: the step, the hop, the weapon, the way back (Cyan's sword)"
 at = [21, 1]
 party = "3:20"
-checks = []
+checks = ["rests"]
 open = ["picture"]
 steps = """
 battle 26
