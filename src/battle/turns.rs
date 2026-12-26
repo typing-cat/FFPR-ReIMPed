@@ -39,7 +39,7 @@ impl Battle {
     // ---- the fight ----------------------------------------------------------
     pub(super) fn run(&mut self, g: &mut Game, no_escape: bool, scripted: bool) -> Outcome {
         let (first, ambushed) = self.open_with(g, scripted);
-        if matches!(g.d.game, 5 | 6) {
+        if g.d.ways.gauges {
             let out = self.run_atb(g, no_escape, first, ambushed);
             self.waits.clear();
             return out;
@@ -67,8 +67,8 @@ impl Battle {
             // (Ninja) makes first strikes likelier, as FFVI's relics do.
             let five = |a: i32| g.s.party.iter().any(|c| c.has_support(&g.d, a));
             let wears = |r: i32| match r {
-                crate::rules::relic::ALARM_EARRING if g.d.game == 5 => five(crate::jobs::sup::VIGILANCE),
-                crate::rules::relic::GALE_HAIRPIN if g.d.game == 5 => five(crate::jobs::sup::FIRST_STRIKE),
+                crate::rules::relic::ALARM_EARRING if g.d.ways.battle == Rules::Five => five(crate::jobs::sup::VIGILANCE),
+                crate::rules::relic::GALE_HAIRPIN if g.d.ways.battle == Rules::Five => five(crate::jobs::sup::FIRST_STRIKE),
                 r => g.s.party.iter().any(|c| c.wears(&g.d, r) > 0),
             };
             if wears(crate::rules::relic::ALARM_EARRING) {
@@ -87,10 +87,10 @@ impl Battle {
         // allows (1 normal, 2 back attack, 3 surrounded, 4 side attack, 5 a
         // first strike); a formation that allows only one always opens so.
         let mut said = None;
-        if g.d.game == 6 || g.d.game == 5 && !scripted {
+        if g.d.ways.battle == Rules::Six || g.d.ways.battle == Rules::Five && !scripted {
             let allowed: Vec<bool> = (1..=6).map(|k| g.d.i("monster_party", self.formation, &format!("battle_pattern{k}")) == 1).collect();
             let only = allowed.iter().filter(|&&a| a).count() == 1;
-            let pick = if g.d.game == 6 {
+            let pick = if g.d.ways.battle == Rules::Six {
                 self.opening as usize
             } else if only {
                 allowed.iter().position(|&a| a).unwrap_or(0) + 1
@@ -108,14 +108,14 @@ impl Battle {
             };
             (first, ambushed) = (matches!(pick, 4 | 5), matches!(pick, 2 | 3));
             self.opening = pick as u8;
-            if g.d.game == 5 && std::env::var_os("FF1_TOUR").is_some() {
+            if g.d.ways.battle == Rules::Five && std::env::var_os("FF1_TOUR").is_some() {
                 eprintln!("tour: opening {pick} (allowed {allowed:?})");
             }
             // "Back attack!", "Surrounded!", "Side attack!", "Preemptive strike!".
             said = match pick {
                 // FFV: "Back attack!" 42, "Preemptive strike!" 41.
-                2 if g.d.game == 5 => Some(42),
-                5 if g.d.game == 5 => Some(41),
+                2 if g.d.ways.battle == Rules::Five => Some(42),
+                5 if g.d.ways.battle == Rules::Five => Some(41),
                 2 => Some(36),
                 3 => Some(38),
                 4 => Some(37),
@@ -123,13 +123,13 @@ impl Battle {
                 _ => None,
             };
             // A back attack turns the rows about.
-            if pick == 2 && g.d.game == 5 {
+            if pick == 2 && g.d.ways.battle == Rules::Five {
                 for u in self.units.iter_mut().filter(|u| u.hero.is_some()) {
                     u.six.back = !u.six.back;
                 }
             }
             // Surrounded or from the side, rows don't count.
-            if matches!(pick, 3 | 4) && g.d.game == 5 {
+            if matches!(pick, 3 | 4) && g.d.ways.battle == Rules::Five {
                 for u in self.units.iter_mut() {
                     u.six.back = false;
                 }
@@ -235,7 +235,7 @@ impl Battle {
         self.six_trance_tick(g, gone);
         // FFVI: a scene's countdown keeps running through the fight; at
         // zero the fight ends and the field plays the countdown's script.
-        if matches!(g.d.game, 5 | 6) && !g.s.timer_held && !g.s.timer_ways.0 {
+        if g.d.ways.gauges && !g.s.timer_held && !g.s.timer_ways.0 {
             if let Some((t, _)) = g.s.timer.as_mut() {
                 // (one that ran out before the fight waits for its end)
                 if *t > 0.0 {
@@ -256,7 +256,7 @@ impl Battle {
                 _ => g.rng.range(0, 60) as f32 / 100.0,
             })
             .collect();
-        if g.d.game == 6 {
+        if g.d.ways.battle == Rules::Six {
             self.side_pass(g);
         }
         let mut at = Gauges::default();
@@ -314,7 +314,7 @@ impl Battle {
             }
             // The battle script looks on in between, too.
             at.idle += g.dt;
-            if at.idle > 0.5 && g.d.game == 6 {
+            if at.idle > 0.5 && g.d.ways.battle == Rules::Six {
                 at.idle = 0.0;
                 self.side_pass(g);
                 if self.story.forced > 0 || self.heroes_up().is_empty() || self.foes_up().is_empty() {
@@ -375,7 +375,7 @@ impl Battle {
             if let Some(o) = self.follow_ups(g, i, act, &before, no_escape) {
                 return Next::End(o);
             }
-            if g.d.game == 6 {
+            if g.d.ways.battle == Rules::Six {
                 self.six_answer(g, i, act, &before);
                 self.six_watch(g);
             }
@@ -415,14 +415,14 @@ impl Battle {
                 }
             }
         }
-        if matches!(g.d.game, 5 | 6) && self.units[i].hero.is_some() {
+        if g.d.ways.gauges && self.units[i].hero.is_some() {
             if let Some(o) = self.six_react(g, i, act, before, no_escape) {
                 return Some(o);
             }
         }
         // FFVI: what a monster says after its move (AttackAfterMes:
         // Vargas's taunts), once.
-        if matches!(g.d.game, 5 | 6) && self.units[i].hero.is_none() && !self.units[i].ai_after.is_empty() {
+        if g.d.ways.gauges && self.units[i].hero.is_none() && !self.units[i].ai_after.is_empty() {
             let secs = if self.units[i].ai_msg_secs > 0.0 { self.units[i].ai_msg_secs } else { 1.5 };
             self.units[i].ai_after_said = true;
             for w in std::mem::take(&mut self.units[i].ai_after) {
@@ -476,7 +476,7 @@ impl Battle {
             Some(Act::Nothing)
         } else if !self.six_game && self.units[i].has(CONFUSE()) {
             Some(Act::Attack(i))
-        } else if g.d.game == 6 && self.units[i].has(OWN_WAY) {
+        } else if g.d.ways.battle == Rules::Six && self.units[i].has(OWN_WAY) {
             Some(self.six_umaro(g, i))
         } else if let Some(grp) = auto {
             Some(self.auto_move(g, i, grp))
@@ -577,7 +577,7 @@ impl Battle {
             // Being blown away (Snort) isn't falling: condition 3 is no
             // `game_over_target`. The fight is over as if they had run
             // (estimated when some fell and others were blown away).
-            if g.d.game == 6 && self.heroes().any(|i| self.units[i].away && self.units[i].hp > 0) {
+            if g.d.ways.battle == Rules::Six && self.heroes().any(|i| self.units[i].away && self.units[i].hp > 0) {
                 return Some(Outcome::Fled);
             }
             return Some(Outcome::Lost);
@@ -631,7 +631,7 @@ impl Battle {
                 self.pop(i, n.to_string(), GREEN);
                 hurt = true;
             }
-            if g.d.game == 1 && self.units[i].has(29) {
+            if g.d.ways.battle == Rules::One && self.units[i].has(29) {
                 // Beasts that knit their wounds.
                 let n = (self.units[i].mhp / 20).max(1);
                 let u = &mut self.units[i];
@@ -671,7 +671,7 @@ impl Battle {
         } else {
             act
         };
-        if hero.is_some() && matches!(g.d.game, 5 | 6) && !matches!(act, Act::Nothing | Act::Flee) {
+        if hero.is_some() && g.d.ways.gauges && !matches!(act, Act::Nothing | Act::Flee) {
             self.last_hero = Some(act);
         }
         let act = self.desperation(g, i, act);
@@ -690,7 +690,7 @@ impl Battle {
             Act::Release(target) => return self.release(g, i, target),
             Act::Sketch(target) => self.six_draw(g, i, target),
             Act::Flee => return self.flee(g, i, no_escape),
-            Act::Attack(t) if g.d.game == 6 && hero.is_some() => self.six_attack(g, i, t),
+            Act::Attack(t) if g.d.ways.battle == Rules::Six && hero.is_some() => self.six_attack(g, i, t),
             Act::Attack(t) => self.attack(g, i, t),
             Act::Steal { target, mug } => self.steal(g, i, target, mug),
             Act::Cast { ab, target, level } => return self.pay_and_cast(g, i, ab, target, level),
@@ -726,7 +726,7 @@ impl Battle {
     fn jump(&mut self, g: &mut Game, i: usize, target: usize) -> Option<Outcome> {
         let mut t = if self.units[target].up() { target } else { self.foes_open().first().copied()? };
         let mut a = self.units[i].clone();
-        if g.d.game == 6 {
+        if g.d.ways.battle == Rules::Six {
             let spear = g.d.i("weapon", a.six.arm.max(1), "category_type") == 6;
             (a.six.jump, a.six.four, a.six.sure, a.six.bp2) = (if spear { 4 } else { 3 }, false, true, 0);
         } else {
@@ -801,7 +801,7 @@ impl Battle {
                 return None;
             }
             c.mp -= cost;
-            if g.d.game == 6 && g.d.i("ability", ab, "ability_group_id") == 2 {
+            if g.d.ways.battle == Rules::Six && g.d.i("ability", ab, "ability_group_id") == 2 {
                 self.summoned.push(h);
             }
         }
@@ -819,7 +819,7 @@ impl Battle {
             *c -= 1;
         }
         self.cast(g, i, ab, target, None);
-        if self.units[i].hero.is_none() && g.d.game == 5 {
+        if self.units[i].hero.is_none() && g.d.ways.battle == Rules::Five {
             self.blue_learn(g, ab, target);
         }
         None
@@ -847,7 +847,7 @@ impl Battle {
         self.units[i].pose = "Win_00";
         self.effect(g, g.d.i("item", it, "battle_effect_asset_id"), i, &targets);
         let (fg, v) = (g.d.i("item", it, "battle_function_group_id"), g.d.i("item", it, "standard_value"));
-        let own = if g.d.game == 6 { -it } else { 0 };
+        let own = if g.d.ways.battle == Rules::Six { -it } else { 0 };
         for &t in &targets {
             self.apply(g, i, t, own, fg, v);
         }

@@ -67,7 +67,7 @@ impl Game {
         let (mut cx, mut cy) = ((x * 16.0).round() as i32 + 8 - self.lo.w / 2, (y * 16.0).round() as i32 + 8 - self.lo.h / 2);
         // FFVI looks one tile above whoever it follows (read off its camera;
         // the other five games look straight at them).
-        if self.d.game == 6 {
+        if self.d.ways.looks_up {
             cy -= 16;
         }
         // The view stops at the edges of a place, and the party walks on alone.
@@ -412,7 +412,7 @@ impl Game {
                 let e = self.f.men.first().map_or((0.0, 0.0), |e| (e.x, e.y));
                 // The middle of the light goes with the feet (FFV), in FFVI 18
                 // dots over the tile's middle (measured, maps 328 and 539).
-                let up = if self.d.game == 6 { 18.0 } else { FEET[usize::from(self.d.game).min(6)] };
+                let up = self.d.ways.bird_feet;
                 let at = (e.0 * 16.0 + 8.0 - cx as f32, e.1 * 16.0 + 8.0 - up - cy as f32);
                 m.draw_pane(&mut lo, n, cx, cy, self.time, (0.0, 0.0), Some((at, self.f.hole.0)), self.f.films.get(i).and_then(|f| Some(&f.as_ref()?.1)));
             }
@@ -524,7 +524,7 @@ impl Game {
             }
             let px = (x + f.ox).round() as i32 + (16 - w) / 2 + lo.ox;
             let py = (y - e.lift() - f.oy).round() as i32 + 16 - h;
-            let head = if person { h - m.body_rows(self.d.game, h) } else { 0 };
+            let head = if person { h - m.body_rows(self.d.ways.low_body, h) } else { 0 };
             let here = (py * lo.w, (py + h) * lo.w);
             // Whoever stands in front covers the heads behind.
             dots.retain(|&(at, _)| {
@@ -699,7 +699,7 @@ impl Game {
         // steps in place there); elsewhere those whose data says so (`idling`,
         // and all of move type 1) step in place.
         let stands = man || matches!(e.obj.kind(), 6 | 17) && e.obj.i("move_type") != 1 && e.obj.i("idling") == 0;
-        let stepper = !e.forced && (stands || e.mv.is_some() || (self.d.game == 6 && s.anims.contains_key("WalkB-S")));
+        let stepper = !e.forced && (stands || e.mv.is_some() || (self.d.ways.steps_on_spot && s.anims.contains_key("WalkB-S")));
         Some(match stepper.then(|| step_frame(s, key, e)).flatten() {
             Some(f) => f,
             None => {
@@ -838,7 +838,7 @@ impl Game {
         let x = (e.x * 16.0) as i32 - cx + 7 + e.obj.i("interactive_icon_h_offset");
         // FFI to FFV give people an offset of 12 too but don't use it (seen in
         // all five).
-        let up = if person && self.d.game != 6 { 0 } else { e.obj.i("interactive_icon_v_offset") };
+        let up = if person && !self.d.ways.high_signs { 0 } else { e.obj.i("interactive_icon_v_offset") };
         let y = (e.y * 16.0) as i32 - cy - 12 - up;
         lo.part(p, k * 17, 0, 17, 15, x, y, O);
     }

@@ -50,7 +50,7 @@ impl Game {
         self.f = Default::default();
         // FFI's title tune; the other games' title tunes aren't known yet, so
         // they stay quiet rather than play a wrong one.
-        if self.d.game == 1 {
+        if self.d.ways.title_tune {
             self.music(69);
         }
         let slots: Vec<usize> = (0..=crate::save::SLOTS).chain([crate::save::QUICK]).collect();
@@ -110,7 +110,7 @@ impl Game {
                         }
                         self.screen = "title";
                     }
-                    (_, 1) if self.d.game != 1 => {
+                    (_, 1) if !self.d.ways.new_party => {
                         // The later games start with their own heroes, named as the game
                         // names them; FFIII's four have no names, so the player gives them.
                         let ideas: Vec<String> = (1..=60).map(|n| self.d.msg(&format!("MSG_NAME_LIST_{n:02}")).to_string()).filter(|s| !s.starts_with("MSG_")).collect();
@@ -118,7 +118,7 @@ impl Game {
                         let mut back = false;
                         // FFII and FFIII name their four heroes on one screen, as FFI
                         // does its party; FFIII's start without names.
-                        if self.d.game == 2 || self.d.game == 3 {
+                        if self.d.ways.names_first {
                             let mut p: Vec<Char> = self
                                 .d
                                 .init_list("INIT_PARTY_")
@@ -177,7 +177,7 @@ impl Game {
         self.hi.window(176, 8, 456, 36);
         self.hi.text(188, 19, head, WHITE);
         // Without a help line the main window runs down to the key bar (FFII's naming).
-        if help.is_empty() && self.d.game != 1 {
+        if help.is_empty() && !self.d.ways.new_party {
             self.hi.window(8, 48, 624, 388);
             return;
         }
@@ -324,7 +324,7 @@ impl Game {
                 self.finger(20 + (sel as i32 % 2) * 308 + 132, 58 + (sel as i32 / 2) * 146 + 60);
             }
             // FFIII offers names from its list; FFII's heroes have their own.
-            let suggest = self.d.game == 3 && !ideas.is_empty();
+            let suggest = self.d.ways.offers_names && !ideas.is_empty();
             let mut b = vec![];
             if suggest && sel < n {
                 b.push((Key::X, self.t(193)));

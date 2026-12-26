@@ -11,7 +11,7 @@ use crate::script::Flow;
 impl Game {
     /// From the lost fight to a game to go on with, or to the title.
     pub fn after_defeat(&mut self) -> Flow {
-        if self.d.game == 6 {
+        if self.d.ways.alone_after {
             return self.alone_in_the_dark();
         }
         match self.offer_last_save() {

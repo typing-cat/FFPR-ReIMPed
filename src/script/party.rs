@@ -160,7 +160,7 @@ impl Game {
             // FFVI's groups and doubles: the ten moogles of the defence, the
             // two ghosts (both nameless), the Mog who chooses a scenario.
             let several: &[i32] = match name.split('：').nth(1) {
-                _ if self.d.game != 6 => &[],
+                _ if !self.d.ways.people_named => &[],
                 Some("モーグリたち") => &[19, 20, 21, 22, 23, 24, 25, 26, 27, 28],
                 Some("ゆうれい-１") => &[17],
                 Some("ゆうれい-２") => &[18],
@@ -187,7 +187,7 @@ impl Game {
                     // FFII puts the leaver's gear in the bag: after the Black
                     // Knights, Leon's Broadsword, Buckler and Leather Armor
                     // are there (original, Altair).
-                    if self.d.game == 2 {
+                    if self.d.ways.leaver_gear {
                         if let Some(c) = self.s.reserve.iter_mut().find(|c| c.cid == cid) {
                             let mut gear: Vec<i32> = std::mem::take(&mut c.gear).into_iter().filter(|&g| g > 0).collect();
                             // Weapons first, then the rest, as the original lists them.
@@ -207,7 +207,7 @@ impl Game {
     /// Calls that form parties; true if this was one.
     pub(super) fn form_call(&mut self, name: &str) -> bool {
         // "Form a party" (FFVI), one, two or three.
-        if name.starts_with("パーティ編成") && self.d.game == 6 {
+        if name.starts_with("パーティ編成") && self.d.ways.parties {
             let n = if name.contains('３') { 3 } else if name.contains('２') { 2 } else { 1 };
             if n > 1 {
                 self.form_parties(n);

@@ -135,10 +135,10 @@ impl Battle {
             }
             u.fell |= c == KO();
             u.cond.push((c, 0));
-        } else if d.game <= 2 && matches!(c, 19..=22 | 12..=14) && u.cond.iter().filter(|k| k.0 == c).count() < 4 {
+        } else if d.ways.stacks && matches!(c, 19..=22 | 12..=14) && u.cond.iter().filter(|k| k.0 == c).count() < 4 {
             u.cond.push((c, 0));
         }
-        if d.game == 1 && c == 30 {
+        if d.ways.battle == Rules::One && c == 30 {
             u.mhp += 200;
             u.hp += 200;
         }
@@ -183,13 +183,13 @@ impl Battle {
         self.banner = g.d.plain_name(content);
         self.units[i].pose = if tool { "Default_00" } else { "Win_00" };
         let (mut fx, mut fg, mut v) = (g.d.i("item", it, "battle_effect_asset_id"), g.d.i("item", it, "battle_function_group_id"), g.d.i("item", it, "standard_value"));
-        let mut own = if g.d.game == 6 { -it } else { 0 };
+        let mut own = if g.d.ways.battle == Rules::Six { -it } else { 0 };
         if let Some(ab) = self.six_drawn(g, fg) {
             let a = |col| g.d.i("ability", ab, col);
             (own, fx, fg, v) = (ab, a("battle_effect_asset_id"), a("battle_function_group_id"), a("standard_value"));
         }
         self.effect(g, fx, i, &targets);
-        self.shared = g.d.game == 6 && targets.len() > 1;
+        self.shared = g.d.ways.battle == Rules::Six && targets.len() > 1;
         for &t in &targets {
             self.apply(g, i, t, own, fg, v);
         }
@@ -212,7 +212,7 @@ impl Battle {
         let mut h = physical(&g.d, &mut g.rng, &self.units[i], &self.units[t]);
         // Shadow's dog keeps off half the blows (`WildFangConditionFunction`),
         // and may strike back (`six_answer`).
-        if g.d.game == 6 && h.hits > 0 && self.dog_blocks(g, i, t) {
+        if g.d.ways.battle == Rules::Six && h.hits > 0 && self.dog_blocks(g, i, t) {
             (h.hits, h.dmg, h.added) = (0, 0, false);
         }
         // The Golem takes the blow.
@@ -407,7 +407,7 @@ impl Battle {
             let (a, b) = (&self.units[i], &self.units[target]);
             eprintln!("  move {:.1} {} (place {}, {} HP) {ab} on {} vars {:?}", self.clock, a.name, a.place + 1, a.hp, b.name, &a.ai_vars[..12]);
         }
-        if g.d.game == 6 && self.six_cast(g, i, ab, aimed) {
+        if g.d.ways.battle == Rules::Six && self.six_cast(g, i, ab, aimed) {
             return;
         }
         let d = &g.d;
@@ -420,7 +420,7 @@ impl Battle {
         if let Some(k) = self.takes_aim_at(g, ab) {
             targets = vec![k];
         }
-        if g.d.game == 6 && matches!(g.d.i("ability", ab, "type_id"), 34 | 35) {
+        if g.d.ways.battle == Rules::Six && matches!(g.d.i("ability", ab, "type_id"), 34 | 35) {
             return self.scene_move(g, i, ab, &targets);
         }
         let targets = self.six_reflect(g, i, ab, targets);
@@ -471,7 +471,7 @@ impl Battle {
             self.units[i].pose = "Default_00";
             self.step_out(g, i, false);
         }
-        self.shared = targets.len() > 1 && (g.d.game == 6 || g.d.game != 1 && matches!(range, 6 | 14 | 20 | 21));
+        self.shared = targets.len() > 1 && (g.d.ways.battle == Rules::Six || g.d.ways.battle != Rules::One && matches!(range, 6 | 14 | 20 | 21));
         for &t in &targets {
             self.apply(g, i, t, ab, fg, power);
         }
@@ -480,7 +480,7 @@ impl Battle {
         self.units[i].pose = "Default_00";
         self.step_out(g, i, false);
         self.wait(g, BETWEEN_SECS);
-        if g.d.game == 6 {
+        if g.d.ways.battle == Rules::Six {
             for &t in &targets {
                 self.six_spelled(g, t, ab);
             }
@@ -507,16 +507,16 @@ impl Battle {
         let foe = u.hero.is_none() && !sure;
         let mut say = Vec::new();
         if foe && flags.contains(&1) {
-            say.push(word(if d.game == 6 { "BATTLE_NO_SCAN" } else { "BATTLE_NO_EFFECT" }));
+            say.push(word(if d.ways.battle == Rules::Six { "BATTLE_NO_SCAN" } else { "BATTLE_NO_EFFECT" }));
         } else {
             let hp = word("BATTLE_HP_STATUS").replace("(FC_0)", &u.hp.max(0).to_string()).replace("(FC_9)", &u.mhp.to_string());
-            if d.game == 6 || what == 3 {
+            if d.ways.battle == Rules::Six || what == 3 {
                 say.push(word("BATTLE_LV_STATUS").replace("(LV_V)", &u.lv.to_string()));
             }
             // FFIII's great foes keep theirs to themselves (flag 14).
             let hidden = foe && flags.contains(&14);
             say.push(if hidden { word("BATTLE_HP_UNKNOWN") } else { hp });
-            if d.game == 6 {
+            if d.ways.battle == Rules::Six {
                 let (mp, most) = u.hero.map_or((u.mp, d.i("monster", u.monster, "mp")), |p| (g.s.party[p].mp, g.s.party[p].mmp));
                 say.push(word("BATTLE_MP_STATUS").replace("(MC_0)", &mp.to_string()).replace("(MC_9)", &most.to_string()));
             }
@@ -552,14 +552,14 @@ impl Battle {
         let mut done = false;
         // FFVI's Lv. 3/4/5 Lore only reach those whose level is a multiple
         // of it (`process_prog` LEVEL3, LEVEL4, LEVEL5).
-        if g.d.game == 6 {
+        if g.d.ways.battle == Rules::Six {
             if !self.six_level(g, t, ab) {
                 self.miss(g, t);
                 return;
             }
         }
         for f in g.d.functions(fg) {
-            if g.d.game == 6 {
+            if g.d.ways.battle == Rules::Six {
                 if let Some(did) = self.six_effect(g, i, t, ab, f, power) {
                     done |= did;
                     continue;
@@ -570,15 +570,15 @@ impl Battle {
                 1 => self.effect_cure(g, i, t, ab, f, power, done),
                 3 | 78 => self.effect_harm(g, i, t, ab, f, power),
                 6 => self.effect_slow_down(t),
-                9 if g.d.game == 6 && f[1] == 67 => self.effect_hide(t),
-                11 if g.d.game == 6 && f[1] == 67 => self.effect_show(t),
-                9 if g.d.game == 6 && f[1] == KO() && self.units[t].up() && self.units[t].undead() && !g.d.s("ability", ab, "process_prog").starts_with("LEVEL") => self.effect_life_to_undead(t),
-                11 | 12 if g.d.game == 6 && self.units[t].up() && self.units[t].undead() && (f[1] == KO() || f[0] == 12 && g.d.cond_group(f[1]).contains(&KO())) => self.effect_wake_undead(g, t),
+                9 if g.d.ways.battle == Rules::Six && f[1] == UNSEEN => self.effect_hide(t),
+                11 if g.d.ways.battle == Rules::Six && f[1] == UNSEEN => self.effect_show(t),
+                9 if g.d.ways.battle == Rules::Six && f[1] == KO() && self.units[t].up() && self.units[t].undead() && !g.d.s("ability", ab, "process_prog").starts_with("LEVEL") => self.effect_life_to_undead(t),
+                11 | 12 if g.d.ways.battle == Rules::Six && self.units[t].up() && self.units[t].undead() && (f[1] == KO() || f[0] == 12 && g.d.cond_group(f[1]).contains(&KO())) => self.effect_wake_undead(g, t),
                 9 => self.effect_afflict(g, i, t, ab, f),
                 11 => self.effect_wake(t, f),
                 12 => self.effect_heal_group(g, t, f),
-                2 if g.d.game != 1 => self.effect_strike(g, i, t, ab, power),
-                23 if g.d.game != 1 => self.effect_own_routine(g, i, t, ab, power),
+                2 if g.d.ways.battle != Rules::One => self.effect_strike(g, i, t, ab, power),
+                23 if g.d.ways.battle != Rules::One => self.effect_own_routine(g, i, t, ab, power),
                 23 => self.effect_first_routine(g, t, ab),
                 16 if self.units[i].hero.is_none() && self.units[t].hero.is_none() => self.effect_flee(t),
                 27 => self.effect_frighten(g, t, ab),
@@ -619,15 +619,15 @@ impl Battle {
         }
         let n = if f[1] == 1 {
             power
-        } else if g.d.game == 6 {
+        } else if g.d.ways.battle == Rules::Six {
             six_magic(&g.d, &mut g.rng, &self.units[i], &self.units[t], ab, power, false, self.shared)
-        } else if g.d.game == 5 {
+        } else if g.d.ways.battle == Rules::Five {
             five_magic(&g.d, &mut g.rng, &self.units[i], &self.units[t], ab, power, false)
         } else {
             heal_amount(&mut g.rng, self.units[i].int, power, f[3], self.units[t].luck)
         };
-        let n = if f[1] == 1 || g.d.game == 6 { n } else { self.share(n) };
-        if g.d.game == 6 && self.units[t].undead() {
+        let n = if f[1] == 1 || g.d.ways.battle == Rules::Six { n } else { self.share(n) };
+        if g.d.ways.battle == Rules::Six && self.units[t].undead() {
             self.hurt(t, n);
             self.units[t].blink = 0.35;
             self.pop(t, n.to_string(), WHITE);
@@ -645,16 +645,16 @@ impl Battle {
     }
     /// Hurts by magic.
     fn effect_harm(&mut self, g: &mut Game, i: usize, t: usize, ab: i32, f: [i32; 4], power: i32) -> Did {
-        if g.d.game == 6 && !six_moves::hits(&g.d, &mut g.rng, &self.units[t], ab) {
+        if g.d.ways.battle == Rules::Six && !six_moves::hits(&g.d, &mut g.rng, &self.units[t], ab) {
             self.miss(g, t);
             return Did::Enough;
         }
-        let n = if g.d.game == 6 {
+        let n = if g.d.ways.battle == Rules::Six {
             six_magic(&g.d, &mut g.rng, &self.units[i], &self.units[t], ab, power, true, self.shared)
         } else {
             self.share(magic(&g.d, &mut g.rng, &self.units[i], &self.units[t], ab, power))
         };
-        if g.d.game == 6 && f[1] == 2 {
+        if g.d.ways.battle == Rules::Six && f[1] == 2 {
             // Rasp: its MP go instead.
             self.six_harm_mp(g, t, n);
             return Did::Yes;
@@ -695,8 +695,8 @@ impl Battle {
     fn effect_hide(&mut self, t: usize) -> Did {
         let u = &mut self.units[t];
         u.hidden = true;
-        if !u.has(67) {
-            u.cond.push((67, 0));
+        if !u.has(UNSEEN) {
+            u.cond.push((UNSEEN, 0));
         }
         Did::Yes
     }
@@ -704,7 +704,7 @@ impl Battle {
     fn effect_show(&mut self, t: usize) -> Did {
         let u = &mut self.units[t];
         u.hidden = false;
-        u.cond.retain(|c| c.0 != 67);
+        u.cond.retain(|c| c.0 != UNSEEN);
         Did::Yes
     }
     /// Death gives the undead all their life back; what wakes the
@@ -733,7 +733,7 @@ impl Battle {
         let c = f[1];
         // (FFVI's machines and its moves on all foes aren't named
         // harmful by their range: there the sides tell)
-        let good = if g.d.game == 6 { self.units[i].hero.is_some() == self.units[t].hero.is_some() } else { helpful(&g.d, ab) || ab == 0 };
+        let good = if g.d.ways.battle == Rules::Six { self.units[i].hero.is_some() == self.units[t].hero.is_some() } else { helpful(&g.d, ab) || ab == 0 };
         if good || afflicts(&g.d, &mut g.rng, &self.units[t], ab, c) {
             if self.units[t].up() {
                 self.inflict(&g.d, t, c);
@@ -777,11 +777,11 @@ impl Battle {
             return Did::No;
         }
         let mut by = self.units[i].clone();
-        if g.d.game == 6 {
+        if g.d.ways.battle == Rules::Six {
             six_moves::own_power(&g.d, &mut by, ab, power);
         }
         let mut h = physical(&g.d, &mut g.rng, &by, &self.units[t]);
-        if g.d.game == 6 && h.hits > 0 && self.dog_blocks(g, i, t) {
+        if g.d.ways.battle == Rules::Six && h.hits > 0 && self.dog_blocks(g, i, t) {
             h.hits = 0;
         }
         self.six_struck(g, t, h.hits > 0);
@@ -789,7 +789,7 @@ impl Battle {
             self.miss(g, t);
         } else {
             let pct = if g.d.s("ability", ab, "process_prog") == "multiply" { g.d.i("ability", ab, "data_a").max(1) } else { 100 };
-            let n = (h.dmg * pct / 100).clamp(if g.d.game == 6 { -9999 } else { 1 }, 9999);
+            let n = (h.dmg * pct / 100).clamp(if g.d.ways.battle == Rules::Six { -9999 } else { 1 }, 9999);
             self.hurt(t, n);
             self.units[t].blink = 0.35;
             if n < 0 { self.pop(t, (-n).to_string(), GREEN) } else { self.pop(t, n.to_string(), WHITE) }
@@ -806,7 +806,7 @@ impl Battle {
     /// by the usual reckoning; the others are not done yet.
     fn effect_own_routine(&mut self, g: &mut Game, i: usize, t: usize, ab: i32, power: i32) -> Did {
         let prog = g.d.s("ability", ab, "process_prog").to_string();
-        if g.d.game == 6 {
+        if g.d.ways.battle == Rules::Six {
             let did = self.units[t].up() && !self.units[t].has(STONE()) && self.six_routine(g, i, t, ab, power);
             return if did || self.units[t].hero.is_none() || !self.units[t].up() { Did::Yes } else { Did::No };
         }

@@ -24,8 +24,8 @@ pub(super) fn own_power(d: &Data, by: &mut Unit, ab: i32, power: i32) {
     // (the Chainsaw's moves are the thing's still: MECHANICS.md)
     let item = if matches!(ab, CHAINSAW | CHAINSAW_KO) { 33 } else { -ab };
     let machine = item > 0 && d.i("item", item, "machine_flag") != 0;
-    six.sure |= flags.contains(&1) || machine;
-    six.pierce = flags.contains(&5) || matches!(item, 33 | 35);
+    six.sure |= flags.contains(&SURE) || machine;
+    six.pierce = flags.contains(&PIERCES) || matches!(item, 33 | 35);
     six.element = move_i(d, ab, "attribute_id");
     if by.hero.is_none() {
         six.bp += power;
@@ -285,7 +285,7 @@ impl Battle {
         } || drew_blow;
         for k in self.heroes_up() {
             let hit = before.get(k).is_some_and(|b| self.units[k].hp < b.0) || self.landed && act == Act::Attack(k);
-            if blow && hit && self.units[k].has(48) && self.units[k].can_act() && self.units[i].up() && !self.units[i].hidden && g.rng.range(0, 99) < 75 {
+            if blow && hit && self.units[k].has(COUNTERS) && self.units[k].can_act() && self.units[i].up() && !self.units[i].hidden && g.rng.range(0, 99) < 75 {
                 if std::env::var_os("FF1_TRACE").is_some() {
                     eprintln!("  {} strikes back", self.units[k].name);
                 }
@@ -754,7 +754,7 @@ impl Battle {
                 own[3] = 0;
                 own[4] = 0;
                 for k in self.heroes().collect::<Vec<_>>() {
-                    self.units[k].cond.retain(|c| c.0 != 63);
+                    self.units[k].cond.retain(|c| c.0 != GRIPPED);
                 }
             }
             "SM_RAGNAROK" | "SM_RAGNAROK_ITEM" => {
@@ -767,7 +767,7 @@ impl Battle {
             "BAKU" => {
                 for &t in targets {
                     let u = &self.units[t];
-                    if !u.up() || !u.has(SLEEP()) && !u.has(15) {
+                    if !u.up() || !u.has(SLEEP()) && !u.has(ZOMBIE) {
                         continue;
                     }
                     let n = if u.has(SLEEP()) { 9999 } else { u.mhp / 8 };
@@ -927,7 +927,7 @@ impl Battle {
     /// estimated).
     pub(super) fn desperation(&mut self, g: &mut Game, i: usize, act: Act) -> Act {
         match (act, self.units[i].hero) {
-            (Act::Attack(t), Some(h)) if g.d.game == 6 && !self.desperate && self.mech.is_none() && self.units[i].hp * 8 < self.units[i].mhp && self.units[t].hero.is_none() && g.rng.range(0, 15) == 0 => {
+            (Act::Attack(t), Some(h)) if g.d.ways.battle == Rules::Six && !self.desperate && self.mech.is_none() && self.units[i].hp * 8 < self.units[i].mhp && self.units[t].hero.is_none() && g.rng.range(0, 15) == 0 => {
                 let grp = g.d.i("character_status", g.s.party[h].cid, "ability_random_group_id");
                 let t2 = g.d.t("ability_random_group");
                 match t2.ids.iter().map(|&r| t2.i(r, "ability_id")).find(|&a| t2.ids.iter().any(|&r| t2.i(r, "group_id") == grp && t2.i(r, "ability_id") == a) && (228..=239).contains(&a)) {
@@ -984,7 +984,7 @@ impl Battle {
     }
     /// Ultros' tentacles go for someone he knows, while they stand.
     pub(super) fn takes_aim_at(&self, g: &Game, ab: i32) -> Option<usize> {
-        if g.d.game != 6 || g.d.s("ability", ab, "process_prog") != "ALIVE_PLAYER_TO_USE_TAKOASHI" {
+        if g.d.ways.battle != Rules::Six || g.d.s("ability", ab, "process_prog") != "ALIVE_PLAYER_TO_USE_TAKOASHI" {
             return None;
         }
         let who = g.d.i("ability", ab, "data_c");

@@ -330,7 +330,7 @@ impl Game {
             return;
         }
         // FFVI's 68 leads into Kefka's own (its script waits for the end).
-        let looped = !matches!(bgm, 80 | 13 | 84) && !(self.d.game == 6 && bgm == 68);
+        let looped = !matches!(bgm, 80 | 13 | 84) && !(self.d.ways.kefka_tune && bgm == 68);
         let track = self.d.track(bgm);
         let rate = self.mixer().lock().unwrap().rate;
         let src = audio::own_file(&self.dirs.music, track).and_then(|p| audio::open_file(&p, rate, looped))
@@ -580,7 +580,7 @@ impl Game {
         if self.skip_to.is_none() || self.skipping || self.asking_skip || !self.f.event {
             return;
         }
-        let n = match self.d.game { 1 => 377, 2 => 346, 3 => 542, 4 => 444, 5 => 436, _ => 475 };
+        let n = self.d.ways.skip_word;
         let t = self.d.msg(&format!("MSG_SYSTEM_{n}")).to_string();
         let x = crate::field::gw() - 20 - gfx::text_w(&t);
         self.hi.text(x, 444, &t, gfx::WHITE);

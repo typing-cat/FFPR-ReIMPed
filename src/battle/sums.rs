@@ -17,10 +17,10 @@ pub fn swing_count(hits: i32) -> usize {
 
 /// One whole physical attack.
 pub fn physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit {
-    if d.game == 6 {
+    if d.ways.battle == Rules::Six {
         return six_physical(d, rng, a, t);
     }
-    if d.game == 5 {
+    if d.ways.battle == Rules::Five {
         return five_physical(d, rng, a, t);
     }
     let mut hit = 205;
@@ -164,10 +164,10 @@ pub(super) fn move_flags(d: &Data, ab: i32) -> Vec<i32> {
 
 /// Damage of an attack spell.
 pub fn magic(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit, ab: i32, power: i32) -> i32 {
-    if d.game == 6 {
+    if d.ways.battle == Rules::Six {
         return six_magic(d, rng, a, t, ab, power, true, false);
     }
-    if d.game == 5 {
+    if d.ways.battle == Rules::Five {
         return five_magic(d, rng, a, t, ab, power, true);
     }
     let mult = (if a.int < 50 { a.int / 10 } else { (a.int - 50) / 16 + 5 }).max(1);
@@ -209,7 +209,7 @@ pub fn afflicts(d: &Data, rng: &mut crate::rng::Rng, t: &Unit, ab: i32, cond: i3
     if t.safe.contains(&cond) || (t.boss && cond == KO() && d.i("ability", ab, "invalid_boss") != 0) {
         return false;
     }
-    if d.game == 6 {
+    if d.ways.battle == Rules::Six {
         return six_moves::hits(d, rng, t, ab);
     }
     let el = d.i("ability", ab, "attribute_id");

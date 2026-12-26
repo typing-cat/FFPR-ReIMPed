@@ -389,7 +389,7 @@ impl Game {
         let Kind::Ability(a) = self.d.kind(c) else { return };
         // FFV: the party learns the spell at once, all of them together;
         // one already known isn't sold again.
-        if self.d.game == 5 {
+        if self.d.ways.jobs {
             if self.s.magic.contains(&a) {
                 self.no_sound();
                 return;

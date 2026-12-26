@@ -1,4 +1,5 @@
 //! The main menu and everything opened from it, the pause menu and the map view.
+use crate::ways::Screens;
 use crate::data::Kind;
 use crate::game::{Game, W};
 use crate::gfx::{self, CYAN, GREEN, GREY, RED, WHITE, YELLOW};
@@ -65,7 +66,7 @@ impl Game {
                 let mut r = Flow::Go;
                 // FFII's Key Terms and FFIII's Jobs are rows of their own;
                 // FFV's Jobs and Abilities are rows 3 and 4.
-                if self.d.game == 5 && matches!(sel, 3 | 4) {
+                if self.d.ways.jobs && matches!(sel, 3 | 4) {
                     if sel == 3 {
                         self.jobs_menu(sel);
                     } else {
@@ -441,14 +442,14 @@ impl Game {
         }
     }
     fn order(&mut self) {
-        if self.d.game == 4 {
+        if self.d.ways.screens == Screens::Four {
             return self.order4();
         }
         let mut at = None;
         while let Some(a) = self.pick_member(ORDER, at) {
             if let Some(b) = self.pick_member(ORDER, Some(a)) {
                 // FFVI: the same member twice changes their row.
-                if a == b && self.d.game == 6 {
+                if a == b && self.d.ways.row_by_order {
                     self.s.party[a].back = !self.s.party[a].back;
                     self.se(903);
                 }
@@ -897,7 +898,7 @@ impl Game {
     fn member_line(&mut self, w: usize, y: i32) {
         let c = &self.s.party[w];
         let (name, job) = (c.name.clone(), self.job_name(c.job));
-        if self.d.game == 4 {
+        if self.d.ways.screens == Screens::Four {
             let x = RX + RW / 2 - gfx::text_w(&name) / 2 - 30;
             self.hi.text(x, y, &name, WHITE);
             self.hi.text_s(x + gfx::text_w(&name) + 8, y + 5, &job, 0xffc8ccf0, 1);
@@ -981,7 +982,7 @@ impl Game {
                 }
             }
             self.figure_of((c.cid, c.job), "Default_00", RX + RW / 2 - 32, 136);
-            if self.d.game == 4 {
+            if self.d.ways.screens == Screens::Four {
                 let st = c.stats4(&self.d);
                 self.stat_box4(&st, None);
             } else {
@@ -1034,7 +1035,7 @@ impl Game {
                 Some(s) => {
                     // Weapon, shield and arms on the left; head and body on the right.
                     // FFVI's second relic sits under the body, on the right.
-                    let six = self.d.game == 6;
+                    let six = self.d.ways.relics;
                     let mut to = s;
                     if nav & pad::DOWN != 0 {
                         to = if six { [1, 4, 5, 2, 0, 3][s] } else { [1, 4, 3, 2, 0][s] };
@@ -1081,7 +1082,7 @@ impl Game {
             self.backdrop();
             self.left_column(EQUIP, true);
             self.hi.window(RX, 8, RW, 36);
-            if self.d.game == 4 {
+            if self.d.ways.screens == Screens::Four {
                 for (k, n) in [44, 66, 68].into_iter().enumerate() {
                     let x = RX + 48 + k as i32 * 140;
                     let t = self.t(n);
@@ -1121,7 +1122,7 @@ impl Game {
             }
             let mut t = c.clone();
             t.gear[slot] = opts[sel].0;
-            if self.d.game == 4 {
+            if self.d.ways.screens == Screens::Four {
                 let (a, b) = (c.stats4(&self.d), t.stats4(&self.d));
                 self.stat_box4(&a, Some(&b));
             } else {
@@ -1153,7 +1154,7 @@ impl Game {
         }
     }
     fn status(&mut self, start: usize) {
-        if self.d.game == 4 {
+        if self.d.ways.screens == Screens::Four {
             return self.status4(start);
         }
         let mut w = start;
@@ -1237,7 +1238,7 @@ impl Game {
     }
     /// A small cyan heading in FFIV, a full-size one elsewhere.
     fn label_word(&mut self, x: i32, y: i32, t: &str) {
-        if self.d.game == 4 {
+        if self.d.ways.screens == Screens::Four {
             self.hi.text_s(x, y + 8, t, CYAN, 1);
         } else {
             self.hi.text(x, y, t, CYAN);
@@ -1249,11 +1250,11 @@ impl Game {
     /// The name of a place for gear; FFIV marks the favoured hand.
     fn slot_word(&self, w: usize, s: usize) -> String {
         // FFVI's own words: R. Hand, L. Hand, Body, Head, then Relics twice.
-        if self.d.game == 6 {
+        if self.d.ways.screens == Screens::Six {
             let n = [189, 190, 192, 191, 136, 136][s.min(5)];
             return crate::data::strip(self.d.msg(&format!("MSG_SYSTEM_{n:03}")));
         }
-        if self.d.game != 4 {
+        if self.d.ways.screens != Screens::Four {
             return self.t(SLOT_WORDS[s]);
         }
         // Right hand, left hand, body, head, arms.
@@ -1388,7 +1389,7 @@ impl Game {
             let c = self.s.party[w].clone();
             // FFV: the spells the member's job and set abilities let them
             // cast (White Magic Lv. 2 shows white spells to level 2 …).
-            let spells: Vec<i32> = if self.d.game == 5 { c.known.iter().copied().filter(|&a| crate::jobs::can_cast(&self.d, &c, a)).collect() } else { c.known.iter().copied().filter(|&a| self.d.game != 6 || self.d.i("ability", a, "ability_group_id") == 1).collect() };
+            let spells: Vec<i32> = if self.d.ways.jobs { c.known.iter().copied().filter(|&a| crate::jobs::can_cast(&self.d, &c, a)).collect() } else { c.known.iter().copied().filter(|&a| !self.d.ways.magicite || self.d.i("ability", a, "ability_group_id") == 1).collect() };
             let n = spells.len();
             sel = sel.min(n.saturating_sub(1));
             let row = sel / COLS;
@@ -1414,7 +1415,7 @@ impl Game {
             let (name, job) = (c.name.clone(), self.job_name(c.job));
             let mid = bx + (RW - 154) / 2;
             self.hi.text(mid - gfx::text_w(&name) / 2 - 30, 18, &name, WHITE);
-            if self.d.game != 2 {
+            if !self.d.ways.no_levels {
                 self.hi.text_s(mid - gfx::text_w(&name) / 2 - 22 + gfx::text_w(&name), 23, &job, 0xffc8ccf0, 1);
             }
             self.hi.tri(bx + 14, 25, 6, 3, WHITE);
@@ -1445,7 +1446,7 @@ impl Game {
             let t = spells.get(sel).map_or(String::new(), |&a| self.d.info(self.d.content_of_ability(a)).to_string());
             self.info_box(&t);
             // FFVI: the magicite this member holds, and the key to change it.
-            let six = self.d.game == 6;
+            let six = self.d.ways.magicite;
             if six {
                 let held = if c.esper > 0 { self.d.plain_name(crate::rules::esper_content(&self.d, c.esper)) } else { "-".to_string() };
                 let label = crate::data::strip(self.d.msg("MSG_SYSTEM_207"));
@@ -1527,7 +1528,7 @@ impl Game {
             let boost = |g: &Game, k: i32| cs(g, 10 + k.clamp(0, 4));
             let speed = format!("{} Speed", self.t(379));
             // FFV and FFVI set their gauges, and whether time waits.
-            let gauges = matches!(self.d.game, 5 | 6);
+            let gauges = self.d.ways.gauges;
             // Name, value, slider position, what it does.
             let mut rows: Vec<(String, String, Option<i32>, String)> = vec![
                 (cf(self, 14), o.bgm.to_string(), Some(o.bgm), cf(self, 101)),

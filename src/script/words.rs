@@ -14,7 +14,7 @@ impl Game {
         if op.name == "MsgFunfare" {
             let m = self.mixer();
             m.lock().unwrap().push();
-            let tune = if i[2] > 0 { i[2] } else if self.d.game == 1 { 84 } else { 0 };
+            let tune = if i[2] > 0 { i[2] } else { self.d.ways.sleep_tune };
             if tune > 0 {
                 self.music(tune);
             }

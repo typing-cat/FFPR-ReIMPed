@@ -1,4 +1,5 @@
 //! Pieces shared by the menus: the hand, the button bar, sliders, party pictures.
+use crate::ways::Screens;
 use crate::game::{Game, H, W};
 use crate::gfx::{self, Img, Opt, CYAN, GREY, O, WHITE, YELLOW};
 use crate::map::Sheet;
@@ -278,7 +279,7 @@ impl Game {
     pub fn note_close(&mut self, text: &str) {
         let behind = self.hi.clone();
         // FFI's says "Close", FFIII's "Back" (originals).
-        let close = self.t(if self.d.game == 3 { 2 } else { 1 });
+        let close = self.t(if self.d.ways.closes_back { 2 } else { 1 });
         let mut t = 0.0;
         loop {
             self.hi.restore(&behind);
@@ -345,23 +346,23 @@ impl Game {
     pub fn menu_words(&self) -> Vec<(String, bool)> {
         let can_save = self.d.i("map", self.s.at.map, "save_availability") != 0 || self.d.is_world(self.s.at.map);
         let w = |n: i32| crate::data::strip(self.d.msg(&format!("MSG_SYSTEM_{n:03}")));
-        if self.d.game == 2 {
+        if self.d.ways.screens == Screens::Two {
             // FFII's own list, with Key Terms after Formation (greyed while
             // there is nothing to look up, as in the original at Altair).
             return [44, 45, 46, 47, 48, 49, 50, 51, 52, 344].iter().map(|&n| (w(n), n != 49 && (n != 52 || can_save))).collect();
         }
-        if self.d.game == 3 {
+        if self.d.ways.screens == Screens::Three {
             // FFIII's: Jobs after Equip, greyed until a crystal gives jobs
             // (original, Altar Cave).
             return [248, 249, 250, 247, 251, 256, 252, 255, 253, 540].iter().map(|&n| (w(n), n != 247 && (n != 253 || can_save))).collect();
         }
-        if self.d.game == 5 {
+        if self.d.ways.screens == Screens::Five {
             // FFV's: Jobs and Abilities after Equip, greyed until the first
             // crystal (original, on the world map at the start).
             let jobs = !self.s.jobs.is_empty();
             return [131, 132, 133, 129, 130, 134, 135, 136, 137, 138, 434].iter().map(|&n| (w(n), (jobs || (n != 129 && n != 130)) && (n != 138 || can_save))).collect();
         }
-        if self.d.game == 6 {
+        if self.d.ways.screens == Screens::Six {
             // FFVI's: Abilities for Magic, Formation for Order (original,
             // Narshe; Relics are kept in Equip there).
             return [133, 134, 135, 137, 138, 140, 141, 142, 473].iter().map(|&n| (w(n), n != 142 || can_save)).collect();
@@ -403,7 +404,7 @@ impl Game {
     }
     pub fn left_column_row(&mut self, sel: usize, parked: bool) {
         let items = self.menu_words();
-        let four = self.d.game != 1;
+        let four = self.d.ways.screens != Screens::One;
         // FFIV's menu: the commands alone in their window, time and money
         // below it on the dark (owner's screenshots, 2026-12-22).
         // FFIV's rows sit closer, as in the owner's screenshots.
@@ -425,11 +426,11 @@ impl Game {
         }
         let t = self.s.secs as i64;
         let (a, b) = (self.t(51), self.t(50));
-        let y = if self.d.game == 6 { 328 } else if four { 352 } else { 326 };
+        let y = if self.d.ways.screens == Screens::Six { 328 } else if four { 352 } else { 326 };
         self.pair(20, y, 156, &a, &format!("{:02}:{:02}", t / 3600, t / 60 % 60));
         self.hi.rule(16, y + 19, 164);
         let gil = self.s.gil;
-        let y = if self.d.game == 6 {
+        let y = if self.d.ways.screens == Screens::Six {
             // FFVI counts steps between the time and the money.
             let st = crate::data::strip(self.d.msg("MSG_SYSTEM_145"));
             self.pair(20, y + 28, 156, &st, &self.s.steps.to_string());
@@ -447,11 +448,11 @@ impl Game {
     }
     /// Whether the game counts magic in MP (FFI and FFIII count charges).
     pub fn mp_game(&self) -> bool {
-        !matches!(self.d.game, 1 | 3)
+        !self.d.ways.charges
     }
     /// Places for members in the menu: FFIV's party has five.
     pub fn slots(&self) -> usize {
-        if self.d.game == 4 { 5 } else { 4 }
+        self.d.ways.places
     }
     fn row_h(&self) -> i32 {
         if self.slots() == 5 { 78 } else { 97 }
@@ -517,7 +518,7 @@ impl Game {
             self.party_panel5(hand);
             return self.location_line();
         }
-        if matches!(self.d.game, 2 | 5 | 6) {
+        if self.d.ways.panel {
             self.party_panel2(hand);
             return self.location_line();
         }
@@ -534,7 +535,7 @@ impl Game {
             }
             self.figure_of((c.cid, c.job), if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 17, y + 14);
             let job = self.job_name(c.job);
-            if self.d.game == 3 {
+            if self.d.ways.screens == Screens::Three {
                 // FFIII writes the class small, and its job level at the right.
                 self.hi.text_s(RX + 94, y + 14, &job, 0xffc8ccf0, 1);
                 // (Job levels are not counted yet: every job stays at 1.)
@@ -650,19 +651,19 @@ impl Game {
             let on = hand.is_some_and(|h| h.0 == k) || (hand.is_none() && k == 0 && k < self.s.party.len());
             let edge = if on { 0xfff0f4ff } else { 0xff4050c0 };
             // FFVI: the back row's face stands further right.
-            let rx = RX + if self.d.game == 6 && self.s.party.get(k).is_some_and(|c| c.back) { 12 } else { 0 };
+            let rx = RX + if self.d.ways.row_by_order && self.s.party.get(k).is_some_and(|c| c.back) { 12 } else { 0 };
             for (a, b, w, h) in [(0, 0, 66, 2), (0, 78, 66, 2), (0, 0, 2, 80), (64, 0, 2, 80)] {
                 self.hi.fill(rx + 12 + a, y + 2 + b, w, h, edge);
             }
-            if self.d.game == 5 {
+            if self.d.ways.screens == Screens::Five {
                 // The class band runs across empty places too.
                 self.hi.fill(RX + 96, y + 3, RW - 104, 18, 0x50000020);
             }
             let Some(c) = self.s.party.get(k).cloned() else { continue };
-            let six = self.d.game == 6;
+            let six = self.d.ways.screens == Screens::Six;
             // FFV: the member's battle figure in the frame, the class on a
             // darker band, level and "Next" (original, world map).
-            let five = self.d.game == 5;
+            let five = self.d.ways.screens == Screens::Five;
             let pic = if five {
                 None
             } else if six {

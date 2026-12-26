@@ -154,7 +154,7 @@ impl Battle {
         let ai = g.d.i("monster", self.units[i].monster, "script_id");
         let name = g.d.s("monster_ai_script", ai, "script_name").to_lowercase();
         let script = std::fs::read(g.d.root.join("ai").join(format!("{name}.json"))).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
-        if matches!(g.d.game, 5 | 6) {
+        if g.d.ways.gauges {
             if let Some(v) = &script {
                 if let Some(mut acts) = self.six_script(g, i, v, Ev::Turn, target) {
                     self.units[i].ai_acted = true;
@@ -569,7 +569,7 @@ impl Battle {
             if !fell && (!*up0 || (u.hp == *hp0 && u.cond == *c0 && !aimed)) {
                 // Untouched, but a friend may answer for the one who was hit
                 // (the Dream Stooges).
-                if g.d.game == 6 && u.can_act() {
+                if g.d.ways.battle == Rules::Six && u.can_act() {
                     let friend = self.foes().filter(|&j| j != k).find(|&j| before.get(j).is_some_and(|b| b.2 && self.units[j].hp < b.0));
                     if let (Some(j), Some(v)) = (friend, self.script_of(g, k)) {
                         let (side, place) = (2, self.units[j].place + 1);
@@ -622,9 +622,9 @@ impl Battle {
     /// "counter 35% of the time").
     fn ai_ability(&mut self, g: &mut Game, i: usize, target: usize, ab: i32) -> Option<Act> {
         Some(match ab {
-            696 if g.d.game == 6 => return None,
+            696 if g.d.ways.battle == Rules::Six => return None,
             // FFV's "do nothing" is 673 (the Skip command's ability).
-            673 if g.d.game == 5 => return None,
+            673 if g.d.ways.battle == Rules::Five => return None,
             0 | 1 => Act::Attack(target),
             95 | 3 => {
                 // Only the weak think of running from stronger people.

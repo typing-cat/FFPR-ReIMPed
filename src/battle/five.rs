@@ -1,6 +1,9 @@
 //! FFV's own commands.
 use super::*;
 
+/// FFV's row for Berserk.
+const BERSERK: i32 = 18;
+
 impl Battle {
     /// FFV: the job's commands and the abilities set in its free places
     /// (jobs.rs); magic commands are greyed when no spell they cover is
@@ -192,8 +195,8 @@ pub(super) fn gear(d: &Data, c: &Char, u: &mut Unit) {
         u.mhp = (u.mhp * (100 + hp_up) / 100).min(9999);
         u.hp = u.hp.min(u.mhp);
     }
-    if c.has_support(d, sup::BERSERK) && !u.cond.iter().any(|x| x.0 == 18) {
-        u.cond.push((18, 0));
+    if c.has_support(d, sup::BERSERK) && !u.cond.iter().any(|x| x.0 == BERSERK) {
+        u.cond.push((BERSERK, 0));
     }
     u.six = six;
 }

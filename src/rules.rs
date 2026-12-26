@@ -210,7 +210,7 @@ impl Char {
         }
         // FFVI: Strago's first Lores and Gau's first Rages, which no table
         // names (the original's own list on joining, at any level: own-2, own-4).
-        if d.game == 6 {
+        if d.ways.own_lists {
             ch.known.extend_from_slice(match cid {
                 8 => &[143, 147, 160],
                 12 => &[811, 814, 819, 821, 825, 846, 854, 857, 866],
@@ -232,7 +232,7 @@ impl Char {
         // base × (stat + 32) / 32. Bartz as a Freelancer at Lv. 1: 4+24 = 28
         // strength, 20 × 59 / 32 = 36 HP, 3 × 57 / 32 = 5 MP, as in the
         // original's menu.
-        if d.game == 5 && ch.mhp == 0 {
+        if d.ways.jobs && ch.mhp == 0 {
             let j = d.t("job");
             ch.str_ += j.i(ch.job, "strength");
             ch.vit += j.i(ch.job, "vitality");
@@ -252,7 +252,7 @@ impl Char {
         // FFVI's Terra already knows Cure and Fire, though learning.csv
         // starts at row 3 (her Lv. 6 Poisona): the original's Magic screen
         // in Narshe lists Cure, Fire.
-        if d.game == 6 && cid == 1 {
+        if d.ways.own_lists && cid == 1 {
             for content in [361, 370] {
                 if let Kind::Ability(a) = d.kind(content) {
                     ch.learn(a);
@@ -442,7 +442,7 @@ impl Char {
     }
     /// Experience needed in total for a level (0 when the table has no such level).
     fn exp_at(&self, d: &Data, lv: i32) -> i32 {
-        if d.game == 1 {
+        if d.ways.total_exp {
             return d.i("exp_table", lv, "total_exp");
         }
         let t = d.t("exp_table");
@@ -472,7 +472,7 @@ impl Char {
     /// Adds experience; returns how many levels were gained.
     pub fn gain_exp(&mut self, d: &Data, n: i32, rng: &mut Rng) -> i32 {
         // FFII has no levels: its people grow by what they do.
-        if d.game == 2 {
+        if d.ways.no_levels {
             return 0;
         }
         self.exp = (self.exp + n).min(9_999_999);
@@ -482,7 +482,7 @@ impl Char {
             if self.lv >= 99 || need == 0 || self.exp < need {
                 break;
             }
-            if d.game == 1 {
+            if d.ways.total_exp {
                 self.level_up(d, rng);
             } else {
                 self.level_up_table(d, rng);
@@ -519,7 +519,7 @@ impl Char {
         self.luck = (self.luck + t.i(row, "luck")).min(99);
         self.acc = (self.acc + t.i(row, "accuracy_rate")).min(255);
         self.meva = (self.meva + t.i(row, "magic_evasion_rate")).min(255);
-        if d.game == 6 {
+        if d.ways.magicite {
             self.esper_bonus(old_h, old_m);
         }
         self.learn_by_level(d);
@@ -555,7 +555,7 @@ impl Char {
         // (type 4: some gear teaches too, as the Paladin's Shield does Ultima)
         for r in t.ids.iter().copied().filter(|&r| match t.i(r, "type_id") {
             2 => stone > 0 && t.i(r, "value1") == stone,
-            4 => d.game == 6 && self.gear.contains(&t.i(r, "value1")),
+            4 => d.ways.relics && self.gear.contains(&t.i(r, "value1")),
             _ => false,
         }) {
             let ab = d.i("content", t.i(r, "content_id"), "type_value");
@@ -658,24 +658,24 @@ pub mod relic {
 impl Char {
     /// FFVI: how many of this relic (armour row) the member wears.
     pub fn wears(&self, d: &Data, armor: i32) -> usize {
-        if d.game != 6 {
+        if !d.ways.relics {
             return 0;
         }
         self.gear[4..].iter().filter(|&&g| d.kind(g) == Kind::Armor(armor)).count()
     }
     /// FFVI: whether this piece of armour is on, in any place.
     pub fn has_on(&self, d: &Data, armor: i32) -> bool {
-        d.game == 6 && self.gear.iter().any(|&g| d.kind(g) == Kind::Armor(armor))
+        d.ways.relics && self.gear.iter().any(|&g| d.kind(g) == Kind::Armor(armor))
     }
     /// FFVI: whether a worn relic's `wear_function_group` has function 62
     /// with this value (Genji Glove 252, Gold Hairpin 291 …).
     pub fn relic_fn(&self, d: &Data, v: i32) -> bool {
-        d.game == 6 && self.gear.iter().any(|&g| matches!(d.kind(g), Kind::Armor(a) if d.functions(d.i("armor", a, "wear_function_group_id")).iter().any(|f| f[0] == 62 && f[1] == v)))
+        d.ways.relics && self.gear.iter().any(|&g| matches!(d.kind(g), Kind::Armor(a) if d.functions(d.i("armor", a, "wear_function_group_id")).iter().any(|f| f[0] == 62 && f[1] == v)))
     }
     /// FFVI: maximum HP and MP follow the gear worn. Several pieces add up
     /// (estimated).
     pub fn fit_worn(&mut self, d: &Data) {
-        if d.game != 6 {
+        if !d.ways.relics {
             return;
         }
         let eighths = |list: &[(i32, i32)]| list.iter().filter(|m| self.relic_fn(d, m.0)).map(|m| m.1).sum::<i32>();
@@ -701,7 +701,7 @@ impl Char {
 }
 /// How many places for gear a member has: FFVI's second relic makes six.
 pub fn gear_slots(d: &Data) -> usize {
-    if d.game == 6 {
+    if d.ways.relics {
         6
     } else {
         5
@@ -716,10 +716,10 @@ fn gear_de<'de, D: serde::Deserializer<'de>>(de: D) -> Result<[i32; 6], D::Error
     Ok(g)
 }
 pub fn fits(d: &Data, slot: usize, content: i32) -> bool {
-    if d.game == 6 && slot == 5 {
+    if d.ways.relics && slot == 5 {
         return slot_of(d, content) == Some(4);
     }
-    if d.game == 4 && slot < 2 {
+    if d.ways.either_hand && slot < 2 {
         return matches!(slot_of(d, content), Some(0 | 1));
     }
     slot_of(d, content) == Some(slot)
@@ -950,7 +950,7 @@ impl State {
     /// `correctLevelAtFirstTime`, 2026-12-25).
     pub fn fresh(&self, d: &Data, cid: i32) -> Char {
         let mut c = Char::from_status(d, cid, &Char::default_name(d, cid));
-        if d.game != 6 || d.i("character_status", cid, "in_type_id") != 2 || cid >= 30 {
+        if !d.ways.waiting || d.i("character_status", cid, "in_type_id") != 2 || cid >= 30 {
             return c;
         }
         let with: Vec<i32> = self.party.iter().chain(&self.reserve).filter(|c| c.cid <= 14 && !self.away.contains(&c.cid)).map(|c| c.lv).collect();
@@ -978,7 +978,7 @@ impl State {
             None => {
                 let mut c = self.fresh(d, cid);
                 // FFV: Krile takes up Galuf's jobs, ABP and abilities.
-                if d.game == 5 && cid == 5 {
+                if d.ways.jobs && cid == 5 {
                     if let Some(g) = self.party.iter().chain(&self.reserve).find(|c| c.cid == 3) {
                         (c.abp, c.learned, c.set) = (g.abp.clone(), g.learned.clone(), g.set.clone());
                         let job = g.job;
@@ -988,7 +988,7 @@ impl State {
                 c
             }
         };
-        if d.game == 5 {
+        if d.ways.jobs {
             for &a in &self.magic {
                 if !c.known.contains(&a) {
                     c.known.push(a);
@@ -997,7 +997,7 @@ impl State {
         }
         // FFVI's party is four at most; whoever else joins waits to be
         // chosen when a party is formed.
-        if d.game == 6 && self.party.len() >= 4 {
+        if d.ways.waiting && self.party.len() >= 4 {
             self.reserve.push(c);
             return;
         }
@@ -1140,9 +1140,9 @@ impl State {
                 .map(|i| i.0)
                 .filter(|&c| fits(d, slot, c) && self.party[who].can_equip(d, c))
                 // FFIV: the favoured hand takes a weapon, the other a shield.
-                .filter(|&c| d.game != 4 || slot > 1 || matches!(d.kind(c), Kind::Weapon(_)) == (slot == self.party[who].favored_slot(d)))
+                .filter(|&c| !d.ways.either_hand || slot > 1 || matches!(d.kind(c), Kind::Weapon(_)) == (slot == self.party[who].favored_slot(d)))
                 .max_by_key(|&c| score(c));
-            if d.game == 4 {
+            if d.ways.either_hand {
                 if let Some(b) = best.filter(|&b| score(b) > score(now)) {
                     self.equip(who, slot, b);
                 }

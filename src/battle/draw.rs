@@ -248,7 +248,7 @@ impl Battle {
             g.hi.text_c(W / 2, 21, &self.banner, WHITE);
         }
         // The scene's countdown, where the field shows it.
-        if let Some((t, _)) = g.s.timer.as_ref().filter(|_| matches!(g.d.game, 5 | 6) && !g.s.timer_hidden) {
+        if let Some((t, _)) = g.s.timer.as_ref().filter(|_| g.d.ways.gauges && !g.s.timer_hidden) {
             let s = t.max(0.0) as i32;
             let txt = format!("{:02}:{:02}", s / 60, s % 60);
             g.hi.window(W - 120, 12, 108, 36);

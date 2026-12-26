@@ -213,7 +213,7 @@ impl Battle {
             Act::Jump(t) | Act::Sketch(t) if !self.units[t].up() => Act::Attack(first),
             a @ (Act::Jump(_) | Act::Sketch(_)) => a,
             // Trance isn't for the next turn too, nor for Gogo (estimated).
-            Act::Cast { ab: 6 | 7, level: CMD_CAST, .. } if g.d.game == 6 => Act::Attack(first),
+            Act::Cast { ab: 6 | 7, level: CMD_CAST, .. } if g.d.ways.battle == Rules::Six => Act::Attack(first),
             Act::Cast { ab, target, level: CMD_CAST } => {
                 let target = again(target);
                 Act::Cast { ab, target, level: CMD_CAST }
@@ -246,7 +246,7 @@ impl Battle {
             self.slide_to(g, i, -10.0);
         }
         // The first page holds the usual orders, the second defending and flight.
-        let atb = matches!(g.d.game, 5 | 6);
+        let atb = g.d.ways.gauges;
         let mut sel = if atb { self.mem[k].min(self.six_commands(g, k).len().saturating_sub(1)) } else { self.mem[k].min(2) };
         let mut page = 0usize;
         let can_cast = g.s.party[k].spells.iter().flatten().any(|&s| s != 0);
@@ -294,7 +294,7 @@ impl Battle {
                 g.hi.text(34 + dx, WIN_Y + 13 + n as i32 * 22, t, if n == sel { YELLOW } else if *ok { WHITE } else { GREY });
             }
             // FFVI names no pages, only "More Commands" by the arrows' key.
-            if g.d.game != 6 {
+            if g.d.ways.battle != Rules::Six {
                 g.hi.tri(12 + dx, WIN_Y - 14, 8, 3, WHITE);
                 g.hi.text(20 + dx, WIN_Y - 21, &format!("{}/2", page + 1), WHITE);
                 g.hi.tri(64 + dx, WIN_Y - 14, 8, 1, WHITE);
@@ -548,7 +548,7 @@ impl Battle {
     }
     /// FFII to FFVI: the spells a member knows, two to a row, with their MP cost.
     pub(super) fn pick_mp_spell(&mut self, g: &mut Game, k: usize) -> Option<Act> {
-        if g.d.game == 6 {
+        if g.d.ways.battle == Rules::Six {
             // FFVI's Magic lists only magic, not Bushido, Blitz and the rest;
             // the held esper's summon comes first, once a fight.
             let mut list: Vec<i32> = g.s.party[k].known.iter().copied().filter(|&a| g.d.i("ability", a, "ability_group_id") == 1).collect();
@@ -603,7 +603,7 @@ impl Battle {
             for (n, &s) in list.iter().enumerate().skip(top * 2).take((ROWS - 1) * 2) {
                 let (x, y) = (60 + (n % 2) as i32 * 290, 100 + (n / 2 - top) as i32 * 27);
                 let cost = if tek { 0 } else { ch.mp_cost(&g.d, g.d.i("ability", s, "use_value")) };
-                let usable = ch.mp >= cost && g.d.i("ability", s, "battle_function_group_id") > 0 && (g.d.game != 6 || s == 75 || !self.units[self.hero_at(k)].has(IMP));
+                let usable = ch.mp >= cost && g.d.i("ability", s, "battle_function_group_id") > 0 && (g.d.ways.battle != Rules::Six || s == 75 || !self.units[self.hero_at(k)].has(IMP));
                 let name = g.d.name(g.d.content_of_ability(s)).to_string();
                 g.label(x, y, &name, if usable { WHITE } else { GREY });
                 if !tek {
@@ -646,7 +646,7 @@ impl Battle {
                 }
                 g.ok_sound();
                 // Blitz asks for its buttons, and for no target.
-                if g.d.game == 6 && g.d.i("ability", s, "ability_group_id") == 4 {
+                if g.d.ways.battle == Rules::Six && g.d.i("ability", s, "ability_group_id") == 4 {
                     if let Some(ab) = self.blitz_buttons(g, s) {
                         return Some(self.at_whom(g, self.hero_at(k), ab));
                     }
@@ -659,7 +659,7 @@ impl Battle {
         }
     }
     fn pick_spell(&mut self, g: &mut Game, k: usize) -> Option<Act> {
-        if g.d.game != 1 {
+        if g.d.ways.battle != Rules::One {
             return self.pick_mp_spell(g, k);
         }
         let (mut l, mut c) = (0usize, 0usize);

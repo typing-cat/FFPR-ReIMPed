@@ -22,8 +22,8 @@ impl Battle {
             1 => n / 2,
             k => n * (1 << (k - 2)),
         };
-        let exp: i32 = if self.flags.contains(&11) { 0 } else { beaten.iter().map(|&m| g.d.i("monster", m, "exp")).sum() };
-        let gil = if self.flags.contains(&12) { 0 } else { boost(beaten.iter().map(|&m| g.d.i("monster", m, "gill")).sum(), g.settings.gil) };
+        let exp: i32 = if self.flags.contains(&NO_EXP) { 0 } else { beaten.iter().map(|&m| g.d.i("monster", m, "exp")).sum() };
+        let gil = if self.flags.contains(&NO_GIL) { 0 } else { boost(beaten.iter().map(|&m| g.d.i("monster", m, "gill")).sum(), g.settings.gil) };
         for &m in &beaten {
             *g.s.kills.entry(m).or_insert(0) += 1;
         }
@@ -48,12 +48,12 @@ impl Battle {
         // FFVI: Magic AP for the formation (`get_value`; `get_ap` is 0 in
         // every row); each hero learns from the
         // magicite they hold ("(CHA_N) learned (MAGC_N)!").
-        let ap = if g.d.game == 6 && !self.flags.contains(&11) { g.d.i("monster_party", self.formation, "get_value") } else { 0 };
+        let ap = if g.d.ways.battle == Rules::Six && !self.flags.contains(&NO_EXP) { g.d.i("monster_party", self.formation, "get_value") } else { 0 };
         if g.s.trance && !g.alone && up.iter().any(|&h| g.s.party[h].cid == 1) {
             g.s.trance_ap = (g.s.trance_ap + ap).min(128);
         }
         // FFV: ABP for the job each standing member holds.
-        let abp = if g.d.game == 5 && !self.flags.contains(&11) { g.d.i("monster_party", self.formation, "get_ap") } else { 0 };
+        let abp = if g.d.ways.battle == Rules::Five && !self.flags.contains(&NO_EXP) { g.d.i("monster_party", self.formation, "get_ap") } else { 0 };
         let learnt = self.learnt(g, &up, ap);
         let abp_lines = if abp > 0 { Self::job_lines(g, &up, abp) } else { vec![] };
         self.pause(g, 0.9);
@@ -95,7 +95,7 @@ impl Battle {
                 if g.s.give(c, n) {
                     // FFVI lists each find with its count, alike ones once.
                     let name = g.d.name(c).to_string();
-                    if g.d.game == 6 {
+                    if g.d.ways.battle == Rules::Six {
                         match found.iter_mut().find(|f: &&mut (String, i32)| f.0 == name) {
                             Some(f) => f.1 += n,
                             None => found.push((name, n)),
@@ -123,7 +123,7 @@ impl Battle {
                 }
             }
         }
-        if g.d.game == 6 && !g.alone {
+        if g.d.ways.battle == Rules::Six && !g.alone {
             for &h in up {
                 if let Some(ab) = self.dance_learnt(g, h) {
                     let name = g.d.plain_name(g.d.content_of_ability(ab));
@@ -199,7 +199,7 @@ impl Battle {
             self.units[i].pose = "Default_00";
         }
         let mut t = 0.0f32;
-        let six = g.d.game == 6;
+        let six = g.d.ways.battle == Rules::Six;
         loop {
             self.draw(g);
             if six {
@@ -279,7 +279,7 @@ impl Battle {
             let mut t = 0.0;
             loop {
                 self.draw(g);
-                if g.d.game == 6 {
+                if g.d.ways.battle == Rules::Six {
                     // FFVI's: the heading in the middle of its own window,
                     // the list below with each count after a colon
                     // ("Potion : 1"), "Close" under it (the original at

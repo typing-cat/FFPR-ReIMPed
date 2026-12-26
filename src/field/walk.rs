@@ -30,7 +30,7 @@ impl Game {
             let over = |r: i32| self.d.i("transportation_group", self.d.i("transportation", self.transport(r), "transportation_group_id"), &type_col(t)) == 1;
             let landing = |r: i32| self.d.i("landing_group", self.d.i("transportation", self.transport(r), "landing_group_id"), &type_col2(t)) == 1;
             return match self.s.ride {
-                3 if self.d.game == 1 || over(3) => Step::Go,
+                3 if self.d.ways.walks_docks || over(3) => Step::Go,
                 3 => Step::No,
                 // The chocobo goes where its group of ground allows, and
                 // never where a ship or the party alone couldn't land.

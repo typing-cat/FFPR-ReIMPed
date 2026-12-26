@@ -8,7 +8,7 @@ impl Battle {
     /// 5 hides one in the states named; in the armour only Magitek and
     /// Items are offered (the original, Narshe).
     pub(super) fn six_commands(&self, g: &Game, k: usize) -> Vec<(i32, String, bool)> {
-        if g.d.game == 5 {
+        if g.d.ways.battle == Rules::Five {
             return self.five_commands(g, k);
         }
         let c = &g.s.party[k];
@@ -72,7 +72,7 @@ impl Battle {
     }
     /// What a chosen FFVI command asks for next.
     pub(super) fn six_order(&mut self, g: &mut Game, k: usize, id: i32) -> Option<Act> {
-        if g.d.game == 5 {
+        if g.d.ways.battle == Rules::Five {
             return self.five_order(g, k, id);
         }
         let me = self.hero_at(k);

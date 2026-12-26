@@ -32,13 +32,24 @@ Phoenix Cave, which nobody needs for the ending, and can't solve its two-party
 puzzle; the solution kept in `tests/tours/ff6/phoenix-cave.txt` still goes through. What the runs
 don't show: in them nobody falls and every blow fells, so how hard the fights are is system 8's.
 
-**Tidying the code** (`GUIDE.md`): step 0, the baseline, is made (`tools/baseline.py`, 990 pieces in all six
-games). Step 1: `script.rs`, `battle.rs` and `field.rs` are split into folders by subject. Next: step 2, the long functions. Found on the way and fixed on their own:
+**Tidying the code** (`GUIDE.md`): all four steps are done (2026-12-26); the full check of the baseline is
+the last thing open. `tools/baseline.py --quick` (179 of 990 pieces) found every piece identical after each step,
+a reviewer compared the old and new code of steps 2 to 4, and the speed is the same (robot I, V, VI, self-test VI, fights V and VI).
+1. `script.rs`, `battle.rs` and `field.rs` are folders, split by subject.
+2. Over 150 lines are only three lists with one line per command: `run_code`, `sys_call`, the self-test's `party_order`.
+3. What one game alone does is in its own files (`six*.rs`, `five.rs`, `one.rs` …).
+4. Shared code asks `src/ways.rs` how the games differ, never which game it is. (The test tools still ask.)
+
+Found on the way and fixed on their own:
 - All games: a figure without the animation asked for showed a random one, another on each start. Now
   always the same (which one the original takes is not known: `estimated`).
 - V: map 492 crashed the game when entered: its water names tiles its sheet doesn't have. They show nothing now.
 - Sixteen rows of `map` have no files (III 186, 196, 202, 224, 302, 303; V 329, 570 to 575, 594; VI 602, 603);
   the baseline leaves them out.
+
+Found on the way, still open:
+- System 12, III: the story robot needs about 700 s for 60,000 frames, I needs 27 s. Not from the tidying.
+- System 7: a node of an effect with both a picture and a ribbon never draws its ribbon (`fx.rs`, `lay_flat`); whether any effect has both isn't checked.
 
 FFVI's story progress is the only system closed yet. FFI's haven't been through the
 four steps either. FFI has been played and compared the most.

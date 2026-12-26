@@ -629,7 +629,7 @@ impl Map {
                     self.water[i] = data16(l);
                 }
             }
-            "group" if name == "WaterGroup" => self.looks = Some([true, false].map(|b| Look::read(&l["properties"], b, d.game))),
+            "group" if name == "WaterGroup" => self.looks = Some([true, false].map(|b| Look::read(&l["properties"], b, d.ways.dims_water))),
             // The worlds' sea: its light map and colours are the map's own.
             "imagelayer" if name.starts_with("FarBG") && l["image"].as_str().is_some_and(|i| i.to_lowercase().contains("water_controller")) => {
                 self.sea = Sea::load(&d.root.join("map").join("far"), l["image"].as_str().unwrap_or(""), &l["properties"]);
@@ -709,8 +709,8 @@ impl Map {
     }
     /// Rows of a figure's picture that nearly solid tiles cover here; what is
     /// above them, the original draws after those tiles.
-    pub fn body_rows(&self, game: u8, h: i32) -> i32 {
-        self.body.unwrap_or(if game == 6 { h / 4 } else { body_rows(h) }).clamp(0, h)
+    pub fn body_rows(&self, low: bool, h: i32) -> i32 {
+        self.body.unwrap_or(if low { h / 4 } else { body_rows(h) }).clamp(0, h)
     }
     /// Whether a layer is wholly solid at a dot of the map as it is drawn.
     /// Tiles meant to let heads show over them have a slightly lower alpha
