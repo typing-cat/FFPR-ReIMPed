@@ -104,7 +104,7 @@ def mnemonics(files):
 
 
 def apply_numbers():
-    nums = set()
+    nums = {52}      # Steal, a command of its own: Battle::steal
     for path, name in (("src/battle/blows.rs", "fn apply("), ("src/battle/six_moves.rs", "fn six_effect("), ("src/battle/six_moves.rs", "fn six_once(")):
         src = open(os.path.join(APP, path), encoding="utf-8").read()
         a = src.index(name)

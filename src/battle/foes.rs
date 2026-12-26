@@ -1,6 +1,18 @@
 //! What the foes do: their scripts, reactions and talk.
 use super::*;
 
+/// One line of a script's table: its order, its numbers and their rates.
+type AiLine = (String, Vec<i32>, Vec<i32>);
+
+/// One of several moves, by their rates.
+fn pick_move(g: &mut Game, abs: &[i32], rates: &[i32]) -> Option<i32> {
+    let n = abs.len().min(rates.len());
+    if n == 0 || rates[..n].iter().all(|&r| r <= 0) {
+        return abs.first().copied();
+    }
+    Some(abs[g.rng.weighted(&rates[..n])])
+}
+
 impl Battle {
     // ---- FFVI's battle scripts: story_fight.rs --------------------------------
     /// A battle script's words: the field's message window, low on the
@@ -188,7 +200,7 @@ impl Battle {
         };
         let mut pc = 0usize;
         let mut table: Option<usize> = None;
-        let mut lines: Vec<(String, Vec<i32>, Vec<i32>)> = Vec::new();
+        let mut lines: Vec<AiLine> = Vec::new();
         // The words each line says as it is used (an Act's sValues).
         let mut said: Vec<Vec<String>> = Vec::new();
         for _ in 0..4096 {
@@ -197,281 +209,45 @@ impl Battle {
             let name = m["mnemonic"].as_str().unwrap_or("");
             let iv = nums(m, "iValues");
             let rv = nums(m, "rValues");
-            let op = m["operands"]["sValues"].as_array().and_then(|s| s.iter().filter_map(|x| x.as_str()).find(|x| !x.is_empty()).map(str::to_string)).unwrap_or_default();
-            let a = |k: usize| iv.get(k).copied().unwrap_or(0);
-            let side = |s: i32| -> Vec<usize> { if s == 1 { self.heroes_up() } else { self.foes_up() } };
-            let holds = match name {
-                "IsMyCondition" => Some((self.units[i].has(a(0)), a(1))),
-                "IsNotCondition" => Some((!self.has_type(&g.d, i, a(0)), a(1))),
-                "IsCheckHp" => Some((compare(self.units[i].hp, &op, a(0)), a(1))),
-                "IsVariableComparison" => Some((compare(self.units[i].ai_vars[a(0).clamp(0, 15) as usize], &op, a(1)), a(2))),
-                "IsOnlyAlive" => Some((self.foes_open() == vec![i], a(0))),
-                // Its seconds count again from each time it jumps (Ymir's
-                // head goes in and comes out every ten seconds).
-                "IsTimerJump" => {
-                    let due = self.clock - self.units[i].ai_timer >= rv.first().copied().unwrap_or(0) as f32;
-                    if due && matches!(ev, Ev::Turn) {
-                        self.units[i].ai_timer = self.clock;
-                    }
-                    Some((due, a(0)))
-                }
-                // [side, who, condition, line, 1 has it / 0 hasn't]: side 2
-                // with who 1-9 is the monster in that place of the formation
-                // (Ymir's shell asks whether its head, place 2, is hidden);
-                // otherwise read as about the monster itself (estimated).
-                "IsCondition" => {
-                    let k = self.placed(a(0), a(1)).unwrap_or(i);
-                    Some((self.units[k].has(a(2)) == (a(4) == 1), a(3)))
-                }
-                // Weak to element n now, and struck by element n (Number 024
-                // shifts its weakness when hit).
-                "IsWeakCheck" => Some((self.units[i].weak.contains(&a(0)), a(1))),
-                "IsReverseAttribute" => Some((hit.el != 0 && hit.el == a(0), a(1))),
-                // The monster itself has just acted (the original asks whether
-                // it chose a move): Ultros counts his turns by it.
-                "IsEnemyAttackJump" => Some((matches!(ev, Ev::Turn), a(0))),
-                "IsEnemyUnitIndex" => Some((self.units[i].place + 1 == a(0), a(1))),
-                // [side, level, line]: the party's average level at most n (estimated).
-                "IsLevelCheck" => Some((g.s.average_level() <= a(1), a(2))),
-                // Reflect.
-                "IsCheckEnemyConditionAllReflex" => Some((self.heroes_up().iter().all(|&k| self.has_type(&g.d, k, 413)), a(0))),
-                "IsCheckPlayerConditionAll" => Some((self.heroes_up().iter().all(|&k| self.units[k].has(a(0))), a(1))),
-                "IsCheckMp" => Some((compare(self.units[i].mp, &op, a(0)), a(1))),
-                // [side, slot, line, 2]: the monster in that place (counted
-                // from 1) has fallen (estimated reading).
-                "IsUnitAlive" => Some((self.foes().any(|k| self.units[k].place + 1 == a(1) && !self.units[k].up()) == (a(3) == 2), a(2))),
-                "IsGroupAlive" => Some((self.foes().filter(|&k| self.units[k].monster == self.units[i].monster).all(|k| self.units[k].up()), a(0))),
-                "IsUnitAliveCount" => Some((compare(side(a(0)).len() as i32, &op, a(1)), a(2))),
-                // [side, condition type, 1 has it / 0 hasn't, line]: anyone there.
-                "IsCheckUnitStatus" => Some((side(a(0)).iter().chain(self.heroes().filter(|&h| a(0) == 1 && !self.units[h].up()).collect::<Vec<_>>().iter()).any(|&k| self.has_type(&g.d, k, a(1)) == (a(2) == 1)), a(3))),
-                // An ally in that place was struck: its friend answers.
-                "IsReverseUnit" => Some((hit.who != usize::MAX && hit.who != i && self.placed(a(0), a(1)) == Some(hit.who), a(2))),
-                "IsCheckPlayerId" => Some((self.heroes().any(|h| self.units[h].hero.is_some_and(|p| g.s.party.get(p).is_some_and(|c| c.cid == a(0)))), a(1))),
-                "IsCheckMonsterPTId" => Some((self.formation == a(0), a(1))),
-                "DamagedJump" => Some((hit.damaged, a(0))),
-                // A theft that came off counts as a hit too (the merchant's and
-                // the cadet's clothes).
-                "IsRecevieAttackByHit" => Some((hit.damaged && hit.physical || hit.ab == 8 && self.units[i].robbed, a(0))),
-                "IsRecevieAbility" | "IsRecevieAbilitySystem" => Some((hit.by != usize::MAX && hit.ab == a(0), a(1))),
-                "IsRecevieItem" => Some((hit.item != 0 && hit.item == a(0), a(1))),
-                "IsCheckReceiveCommand" | "IsReceiveCommand" => Some((hit.kind != 0 && hit.kind == a(0), a(1))),
-                "IsCounterTypeId" => Some((hit.kind != 0 && (a(0) == 1 && hit.physical || a(0) == 2 && !hit.physical), a(1))),
-                // FFV: [mode, line] when the script's mode is n (Metamorph's
-                // shapes).
-                "IsModeSelecting" => Some((self.units[i].ai_mode == a(0), a(1))),
-                // FFV: [1 fight / 2 magic / 3 item, line] (estimated).
-                "IsCounterTypeIdAllSystemType" => Some((hit.kind != 0 && match a(0) { 1 => hit.physical, 3 => hit.item != 0, _ => !hit.physical && hit.item == 0 }, a(1))),
-                // FFV: [side, parameter, 0 = / 1 > / 2 <, value, line]; read
-                // as the monster's own HP (estimated: Byblos's 800).
-                "IsParameterValue" => Some((match a(2) { 0 => self.units[i].hp == a(3), 1 => self.units[i].hp > a(3), _ => self.units[i].hp < a(3) }, a(4))),
-                // FFV: [element, line] when struck by that element.
-                "IsRecevieAttribute" => Some((hit.el != 0 && hit.el == a(0), a(1))),
-                _ => None,
-            };
-            if let Some((yes, to)) = holds {
+            let words: Vec<String> = m["operands"]["sValues"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|x| !x.is_empty()).map(str::to_string).collect();
+            if let Some((yes, to)) = self.script_asks(g, i, ev, &hit, name, &words, &iv, &rv) {
                 if yes && to > 0 {
                     pc = to as usize;
                 }
                 continue;
             }
+            let to = iv.first().copied().unwrap_or(0);
             match name {
-                "JumpBattleAI" if a(0) > 0 => pc = a(0) as usize,
+                "JumpBattleAI" if to > 0 => pc = to as usize,
                 "JumpBattleAI" | "Exit" | "EndTable" => break,
                 "StartTable" => {
                     table = Some(pc - 1);
                     lines.clear();
                     said.clear();
                 }
-                "VariableAssign" => self.units[i].ai_vars[a(0).clamp(0, 15) as usize] = a(1),
-                // [side, place, condition type]: Naked (668) leaves the
-                // merchant or the cadet in his birthday suit, monster 316.
-                "IsUnitAddCondition" if a(2) == 668 => {
-                    if let Some(k) = self.placed(a(0), a(1)) {
-                        self.looks_like(g, k, 316);
-                    }
-                }
-                "IsUnitAddCondition" => {
-                    if let (Some(k), Some(c)) = (self.placed(a(0), a(1)), g.d.cond_of_type(a(2))) {
-                        self.inflict(&g.d, k, c);
-                    }
-                }
-                // What it was about to do is off: its gauge starts over.
-                "MonsterActRemove" => {
-                    if let Some(x) = self.atb.get_mut(i) {
-                        *x = 0.0;
-                    }
-                    self.units[i].ai_rot.retain(|x| x.0 as i32 != a(0));
-                }
-                "ModeSet" => self.units[i].ai_mode = a(0),
-                "ModeCount" => self.units[i].ai_mode += 1,
-                "ExecMsg" => self.units[i].ai_msg_secs = rv.first().copied().unwrap_or(2).max(1) as f32,
-                "AttackAfterMes" if self.units[i].ai_after_said => {}
-                "AttackAfterMes" => self.units[i].ai_after = m["operands"]["sValues"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|x| !x.is_empty()).map(str::to_string).collect(),
-                "DeleteExecMsg" => {
-                    self.units[i].ai_after.clear();
-                    self.units[i].ai_msg_secs = 0.0;
-                }
-                // Every n seconds the variable goes up by one (estimated).
-                "TimerAddValiable" if a(1) > 0 && table.is_none() => {
-                    let k = a(0).clamp(0, 15) as usize;
-                    self.units[i].ai_vars[k] = (self.clock / a(1) as f32) as i32;
-                }
-                "ValueCalc" => {
-                    let k = a(0).clamp(0, 15) as usize;
-                    let v = &mut self.units[i].ai_vars[k];
-                    *v = if op.contains('－') || op.contains('-') { *v - a(1) } else { *v + a(1) };
-                }
+                _ if self.script_sets(g, i, name, &words, &iv, &rv, table.is_some()) => {}
                 _ if table.is_some() => {
-                    lines.push((name.to_string(), iv.clone(), rv.clone()));
-                    let words: Vec<String> = m["operands"]["sValues"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|x| !x.is_empty() && g.d.has_msg(x)).map(str::to_string).collect();
-                    said.push(words);
+                    lines.push((name.to_string(), iv, rv));
+                    said.push(words.into_iter().filter(|x| g.d.has_msg(x)).collect());
                 }
                 _ => {}
             }
         }
         let t = table?;
-        let pick = |g: &mut Game, abs: &[i32], rates: &[i32]| -> Option<i32> {
-            let n = abs.len().min(rates.len());
-            if n == 0 || rates[..n].iter().all(|&r| r <= 0) {
-                return abs.first().copied();
-            }
-            Some(abs[g.rng.weighted(&rates[..n])])
-        };
         let mut chosen: Vec<(i32, usize)> = Vec::new();
         let mut named: Vec<(i32, usize)> = Vec::new();
         match ev {
             Ev::Turn => {
-                let first = !self.units[i].ai_acted;
-                // A timed move comes first once its seconds have gone by since
-                // the last one: [seconds, moves...] [0, rates...].
-                let timed = lines.iter().find(|l| l.0 == "TimerAttackAct" && self.clock - self.units[i].ai_timer >= l.1.first().copied().unwrap_or(0) as f32);
-                let turns: Vec<&(String, Vec<i32>, Vec<i32>)> = lines.iter().filter(|l| matches!(l.0.as_str(), "Act" | "LoopAct" | "ActForTarget" | "IsConditionAct" | "IsUsedConditionTargetAct" | "ActForConditionTarget" | "ActForConditionTargetOnTurn") || first && matches!(l.0.as_str(), "FirstAttackAct" | "FirstLoopAttackAct")).collect();
-                let opening: Vec<&&(String, Vec<i32>, Vec<i32>)> = turns.iter().filter(|l| matches!(l.0.as_str(), "FirstAttackAct" | "FirstLoopAttackAct")).collect();
-                let line = if let Some(l) = timed {
-                    self.units[i].ai_timer = self.clock;
-                    Some(l)
-                } else if let Some(l) = opening.first() {
-                    Some(**l)
-                } else {
-                    let turns: Vec<_> = turns.into_iter().filter(|l| !l.0.starts_with("First")).collect();
-                    (!turns.is_empty()).then(|| {
-                        let r = self.units[i].ai_rot.iter().position(|x| x.0 == t);
-                        let k = r.map_or(0, |r| self.units[i].ai_rot[r].1) % turns.len();
-                        match r {
-                            Some(r) => self.units[i].ai_rot[r].1 = k + 1,
-                            None => self.units[i].ai_rot.push((t, 1)),
-                        }
-                        turns[k]
-                    })
-                };
-                if let Some(l) = line {
-                    // Its words first, if the script lets them show (ExecMsg).
-                    let k = lines.iter().position(|x| std::ptr::eq(x, l)).unwrap_or(usize::MAX);
-                    if let Some(words) = said.get(k).filter(|w| !w.is_empty()) {
-                        let secs = if self.units[i].ai_msg_secs > 0.0 { self.units[i].ai_msg_secs } else { 1.5 };
-                        for w in words.clone() {
-                            self.banner = g.fill_text(g.d.msg(&w));
-                            self.wait(g, secs);
-                        }
-                        self.banner.clear();
-                    }
-                    let (name, iv, rv) = l;
-                    match name.as_str() {
-                        "LoopAct" | "FirstLoopAttackAct" => chosen.extend(iv.iter().map(|&ab| (ab, target))),
-                        "TimerAttackAct" => chosen.extend(pick(g, &iv[1.min(iv.len())..], &rv[1.min(rv.len())..]).map(|ab| (ab, target))),
-                        // [side, place, move]: at the monster in that place of
-                        // the formation, whatever the move's own reach (Ymir's
-                        // shell at its head); else at the hero.
-                        "ActForTarget" => match self.placed(iv[0], iv[1]) {
-                            Some(k) => named.push((iv.get(2).copied().unwrap_or(1), k)),
-                            None => chosen.push((iv.get(2).copied().unwrap_or(1), target)),
-                        },
-                        // [condition type, move] at those who have it.
-                        "IsUsedConditionTargetAct" => {
-                            if let Some(k) = self.heroes_up().into_iter().find(|&k| self.has_type(&g.d, k, iv[0])) {
-                                chosen.push((iv.get(1).copied().unwrap_or(1), k));
-                            }
-                        }
-                        // [condition type, moves...] one of them, at a hero who has it.
-                        "ActForConditionTargetOnTurn" => {
-                            if let Some(k) = self.heroes_up().into_iter().find(|&k| self.has_type(&g.d, k, iv[0])) {
-                                chosen.extend(pick(g, &iv[1..], &rv[1.min(rv.len())..]).map(|ab| (ab, k)));
-                            }
-                        }
-                        // FFV: [condition type, move] at a hero who has it.
-                        "ActForConditionTarget" => {
-                            if let Some(k) = self.heroes().find(|&k| self.has_type(&g.d, k, iv[0])) {
-                                chosen.push((iv.get(1).copied().unwrap_or(1), k));
-                            }
-                        }
-                        "IsConditionAct" => {
-                            // 0 the monster itself, 1 the party, 2 its own side.
-                            let mut who: Vec<usize> = match iv[0] {
-                                0 => vec![i],
-                                1 => self.heroes().collect(),
-                                _ => self.foes_up(),
-                            };
-                            who.retain(|&k| self.has_type(&g.d, k, iv[1]));
-                            if !who.is_empty() {
-                                let k = who[g.rng.range(0, who.len() as i32 - 1) as usize];
-                                chosen.push((iv.get(2).copied().unwrap_or(1), k));
-                            }
-                        }
-                        _ => chosen.extend(pick(g, iv, rv).map(|ab| (ab, target))),
-                    }
+                if let Some(k) = self.script_line(i, t, &lines) {
+                    self.script_speaks(g, i, said.get(k));
+                    self.script_moves(g, i, &lines[k], target, &mut chosen, &mut named);
                 }
             }
-            Ev::Hit(h) => {
-                let by = if h.by < self.units.len() { h.by } else { target };
-                let ok: Vec<&(String, Vec<i32>, Vec<i32>)> = lines
-                    .iter()
-                    .filter(|(n, iv, _)| match n.as_str() {
-                        "CounterAct" | "CounterActAll" | "CounterActRandom" | "CounterPlayerAct" | "AllActForCounter" => true,
-                        "DamagedCounterAct" => h.damaged,
-                        "CounterActByHit" => h.physical,
-                        "CounterActReceiveCommand" => h.kind == iv[0],
-                        "CounterActByAbility" => h.ab == iv[0],
-                        "CounterActAttribute" | "CounterActAttributeMultiAbility" => h.el != 0 && h.el == iv[0],
-                        "CounterActByForAiTypeId" => h.kind == iv[0],
-                        "CounterActAnyConditionTarget" => true,
-                        // FFV's own counters.
-                        "TargetedHitAllCounterAct" | "TargetedHitAllCounterActOne" | "AllActForCounterOne" => true,
-                        "DamagedCounterActOne" => h.damaged,
-                        "CounterActRecevieAbility" | "CounterActByAbilityOne" => h.ab == iv[0],
-                        _ => false,
-                    })
-                    .collect();
-                if !ok.is_empty() {
-                    let r = self.units[i].ai_rot.iter().position(|x| x.0 == t + 100_000);
-                    let k = r.map_or(0, |r| self.units[i].ai_rot[r].1) % ok.len();
-                    match r {
-                        Some(r) => self.units[i].ai_rot[r].1 = k + 1,
-                        None => self.units[i].ai_rot.push((t + 100_000, 1)),
-                    }
-                    let (n, iv, rv) = ok[k];
-                    // Those naming a command or an ability put it first, with
-                    // a rate of 0.
-                    let skip = match n.as_str() {
-                        "CounterActReceiveCommand" | "CounterActByAbility" | "CounterActRecevieAbility" | "CounterActByAbilityOne" | "CounterActAttribute" | "CounterActAttributeMultiAbility" | "CounterActByForAiTypeId" => 1,
-                        "CounterActAnyConditionTarget" => 2,
-                        _ => 0,
-                    };
-                    let (abs, rates) = (&iv[skip.min(iv.len())..], &rv[skip.min(rv.len())..]);
-                    // [side, condition, moves...]: at someone of that side who
-                    // has the condition, else back at the striker.
-                    let at = if n == "CounterActAnyConditionTarget" {
-                        let who: Vec<usize> = if iv[0] == 1 { self.heroes_up() } else { self.foes_up() };
-                        who.into_iter().find(|&k| self.units[k].has(iv[1])).unwrap_or(by)
-                    } else {
-                        by
-                    };
-                    chosen.extend(pick(g, abs, rates).map(|ab| (ab, at)));
-                }
-            }
+            Ev::Hit(h) => self.script_answers(g, i, t, &h, &lines, target, &mut chosen),
             Ev::Death => {
                 for (n, iv, rv) in &lines {
                     match n.as_str() {
-                        "FinalAttackAct" => chosen.extend(pick(g, iv, rv).map(|ab| (ab, target))),
+                        "FinalAttackAct" => chosen.extend(pick_move(g, iv, rv).map(|ab| (ab, target))),
                         "FinalLoopAttackAct" => chosen.extend(iv.iter().map(|&ab| (ab, target))),
                         _ => {}
                     }
@@ -481,6 +257,266 @@ impl Battle {
         let mut acts: Vec<Act> = chosen.into_iter().filter_map(|(ab, t)| self.ai_ability(g, i, t, ab)).collect();
         acts.extend(named.into_iter().map(|(ab, target)| Act::Cast { ab, target, level: -1 }));
         Some(acts)
+    }
+    /// The questions a script asks: whether it is so, and the line to go on from
+    /// then; None when the line is no question.
+    #[allow(clippy::too_many_arguments)]
+    fn script_asks(&mut self, g: &Game, i: usize, ev: Ev, hit: &Struck, name: &str, words: &[String], iv: &[i32], rv: &[i32]) -> Option<(bool, i32)> {
+        let op = words.first().map_or("", |w| w.as_str());
+        let a = |k: usize| iv.get(k).copied().unwrap_or(0);
+        let side = |s: i32| -> Vec<usize> { if s == 1 { self.heroes_up() } else { self.foes_up() } };
+        match name {
+            "IsMyCondition" => Some((self.units[i].has(a(0)), a(1))),
+            "IsNotCondition" => Some((!self.has_type(&g.d, i, a(0)), a(1))),
+            "IsCheckHp" => Some((compare(self.units[i].hp, op, a(0)), a(1))),
+            "IsVariableComparison" => Some((compare(self.units[i].ai_vars[a(0).clamp(0, 15) as usize], op, a(1)), a(2))),
+            "IsOnlyAlive" => Some((self.foes_open() == vec![i], a(0))),
+            // Its seconds count again from each time it jumps (Ymir's
+            // head goes in and comes out every ten seconds).
+            "IsTimerJump" => {
+                let due = self.clock - self.units[i].ai_timer >= rv.first().copied().unwrap_or(0) as f32;
+                if due && matches!(ev, Ev::Turn) {
+                    self.units[i].ai_timer = self.clock;
+                }
+                Some((due, a(0)))
+            }
+            // [side, who, condition, line, 1 has it / 0 hasn't]: side 2
+            // with who 1-9 is the monster in that place of the formation
+            // (Ymir's shell asks whether its head, place 2, is hidden);
+            // otherwise read as about the monster itself (estimated).
+            "IsCondition" => {
+                let k = self.placed(a(0), a(1)).unwrap_or(i);
+                Some((self.units[k].has(a(2)) == (a(4) == 1), a(3)))
+            }
+            // Weak to element n now, and struck by element n (Number 024
+            // shifts its weakness when hit).
+            "IsWeakCheck" => Some((self.units[i].weak.contains(&a(0)), a(1))),
+            "IsReverseAttribute" => Some((hit.el != 0 && hit.el == a(0), a(1))),
+            // The monster itself has just acted (the original asks whether
+            // it chose a move): Ultros counts his turns by it.
+            "IsEnemyAttackJump" => Some((matches!(ev, Ev::Turn), a(0))),
+            "IsEnemyUnitIndex" => Some((self.units[i].place + 1 == a(0), a(1))),
+            // [side, level, line]: the party's average level at most n (estimated).
+            "IsLevelCheck" => Some((g.s.average_level() <= a(1), a(2))),
+            // Reflect.
+            "IsCheckEnemyConditionAllReflex" => Some((self.heroes_up().iter().all(|&k| self.has_type(&g.d, k, 413)), a(0))),
+            "IsCheckPlayerConditionAll" => Some((self.heroes_up().iter().all(|&k| self.units[k].has(a(0))), a(1))),
+            "IsCheckMp" => Some((compare(self.units[i].mp, op, a(0)), a(1))),
+            // [side, slot, line, 2]: the monster in that place (counted
+            // from 1) has fallen (estimated reading).
+            "IsUnitAlive" => Some((self.foes().any(|k| self.units[k].place + 1 == a(1) && !self.units[k].up()) == (a(3) == 2), a(2))),
+            "IsGroupAlive" => Some((self.foes().filter(|&k| self.units[k].monster == self.units[i].monster).all(|k| self.units[k].up()), a(0))),
+            "IsUnitAliveCount" => Some((compare(side(a(0)).len() as i32, op, a(1)), a(2))),
+            // [side, condition type, 1 has it / 0 hasn't, line]: anyone there.
+            "IsCheckUnitStatus" => Some((side(a(0)).iter().chain(self.heroes().filter(|&h| a(0) == 1 && !self.units[h].up()).collect::<Vec<_>>().iter()).any(|&k| self.has_type(&g.d, k, a(1)) == (a(2) == 1)), a(3))),
+            // An ally in that place was struck: its friend answers.
+            "IsReverseUnit" => Some((hit.who != usize::MAX && hit.who != i && self.placed(a(0), a(1)) == Some(hit.who), a(2))),
+            "IsCheckPlayerId" => Some((self.heroes().any(|h| self.units[h].hero.is_some_and(|p| g.s.party.get(p).is_some_and(|c| c.cid == a(0)))), a(1))),
+            "IsCheckMonsterPTId" => Some((self.formation == a(0), a(1))),
+            "DamagedJump" => Some((hit.damaged, a(0))),
+            // A theft that came off counts as a hit too (the merchant's and
+            // the cadet's clothes).
+            "IsRecevieAttackByHit" => Some((hit.damaged && hit.physical || hit.ab == 8 && self.units[i].robbed, a(0))),
+            "IsRecevieAbility" | "IsRecevieAbilitySystem" => Some((hit.by != usize::MAX && hit.ab == a(0), a(1))),
+            "IsRecevieItem" => Some((hit.item != 0 && hit.item == a(0), a(1))),
+            "IsCheckReceiveCommand" | "IsReceiveCommand" => Some((hit.kind != 0 && hit.kind == a(0), a(1))),
+            "IsCounterTypeId" => Some((hit.kind != 0 && (a(0) == 1 && hit.physical || a(0) == 2 && !hit.physical), a(1))),
+            // FFV: [mode, line] when the script's mode is n (Metamorph's
+            // shapes).
+            "IsModeSelecting" => Some((self.units[i].ai_mode == a(0), a(1))),
+            // FFV: [1 fight / 2 magic / 3 item, line] (estimated).
+            "IsCounterTypeIdAllSystemType" => Some((hit.kind != 0 && match a(0) { 1 => hit.physical, 3 => hit.item != 0, _ => !hit.physical && hit.item == 0 }, a(1))),
+            // FFV: [side, parameter, 0 = / 1 > / 2 <, value, line]; read
+            // as the monster's own HP (estimated: Byblos's 800).
+            "IsParameterValue" => Some((match a(2) { 0 => self.units[i].hp == a(3), 1 => self.units[i].hp > a(3), _ => self.units[i].hp < a(3) }, a(4))),
+            // FFV: [element, line] when struck by that element.
+            "IsRecevieAttribute" => Some((hit.el != 0 && hit.el == a(0), a(1))),
+            _ => None,
+        }
+    }
+    /// What a script sets on the monster and those about it; false when the line
+    /// is something else.
+    #[allow(clippy::too_many_arguments)]
+    fn script_sets(&mut self, g: &mut Game, i: usize, name: &str, words: &[String], iv: &[i32], rv: &[i32], in_table: bool) -> bool {
+        let op = words.first().map_or("", |w| w.as_str());
+        let a = |k: usize| iv.get(k).copied().unwrap_or(0);
+        match name {
+            "VariableAssign" => self.units[i].ai_vars[a(0).clamp(0, 15) as usize] = a(1),
+            // [side, place, condition type]: Naked (668) leaves the
+            // merchant or the cadet in his birthday suit, monster 316.
+            "IsUnitAddCondition" if a(2) == 668 => {
+                if let Some(k) = self.placed(a(0), a(1)) {
+                    self.looks_like(g, k, 316);
+                }
+            }
+            "IsUnitAddCondition" => {
+                if let (Some(k), Some(c)) = (self.placed(a(0), a(1)), g.d.cond_of_type(a(2))) {
+                    self.inflict(&g.d, k, c);
+                }
+            }
+            // What it was about to do is off: its gauge starts over.
+            "MonsterActRemove" => {
+                if let Some(x) = self.atb.get_mut(i) {
+                    *x = 0.0;
+                }
+                self.units[i].ai_rot.retain(|x| x.0 as i32 != a(0));
+            }
+            "ModeSet" => self.units[i].ai_mode = a(0),
+            "ModeCount" => self.units[i].ai_mode += 1,
+            "ExecMsg" => self.units[i].ai_msg_secs = rv.first().copied().unwrap_or(2).max(1) as f32,
+            "AttackAfterMes" if self.units[i].ai_after_said => {}
+            "AttackAfterMes" => self.units[i].ai_after = words.to_vec(),
+            "DeleteExecMsg" => {
+                self.units[i].ai_after.clear();
+                self.units[i].ai_msg_secs = 0.0;
+            }
+            // Every n seconds the variable goes up by one (estimated).
+            "TimerAddValiable" if a(1) > 0 && !in_table => {
+                let k = a(0).clamp(0, 15) as usize;
+                self.units[i].ai_vars[k] = (self.clock / a(1) as f32) as i32;
+            }
+            "ValueCalc" => {
+                let k = a(0).clamp(0, 15) as usize;
+                let v = &mut self.units[i].ai_vars[k];
+                *v = if op.contains('－') || op.contains('-') { *v - a(1) } else { *v + a(1) };
+            }
+            _ => return false,
+        }
+        true
+    }
+    /// Which of the lines within reach a turn takes; several take turns.
+    fn script_line(&mut self, i: usize, t: usize, lines: &[AiLine]) -> Option<usize> {
+        let first = !self.units[i].ai_acted;
+        // A timed move comes first once its seconds have gone by since
+        // the last one: [seconds, moves...] [0, rates...].
+        let timed = lines.iter().find(|l| l.0 == "TimerAttackAct" && self.clock - self.units[i].ai_timer >= l.1.first().copied().unwrap_or(0) as f32);
+        let turns: Vec<&AiLine> = lines.iter().filter(|l| matches!(l.0.as_str(), "Act" | "LoopAct" | "ActForTarget" | "IsConditionAct" | "IsUsedConditionTargetAct" | "ActForConditionTarget" | "ActForConditionTargetOnTurn") || first && matches!(l.0.as_str(), "FirstAttackAct" | "FirstLoopAttackAct")).collect();
+        let opening: Vec<&&AiLine> = turns.iter().filter(|l| matches!(l.0.as_str(), "FirstAttackAct" | "FirstLoopAttackAct")).collect();
+        let line = if let Some(l) = timed {
+            self.units[i].ai_timer = self.clock;
+            Some(l)
+        } else if let Some(l) = opening.first() {
+            Some(**l)
+        } else {
+            let turns: Vec<_> = turns.into_iter().filter(|l| !l.0.starts_with("First")).collect();
+            (!turns.is_empty()).then(|| {
+                let r = self.units[i].ai_rot.iter().position(|x| x.0 == t);
+                let k = r.map_or(0, |r| self.units[i].ai_rot[r].1) % turns.len();
+                match r {
+                    Some(r) => self.units[i].ai_rot[r].1 = k + 1,
+                    None => self.units[i].ai_rot.push((t, 1)),
+                }
+                turns[k]
+            })
+        };
+        line.and_then(|l| lines.iter().position(|x| std::ptr::eq(x, l)))
+    }
+    /// Its words first, if the script lets them show (ExecMsg).
+    fn script_speaks(&mut self, g: &mut Game, i: usize, said: Option<&Vec<String>>) {
+        if let Some(words) = said.filter(|w| !w.is_empty()) {
+            let secs = if self.units[i].ai_msg_secs > 0.0 { self.units[i].ai_msg_secs } else { 1.5 };
+            for w in words.clone() {
+                self.banner = g.fill_text(g.d.msg(&w));
+                self.wait(g, secs);
+            }
+            self.banner.clear();
+        }
+    }
+    /// The moves a line of a turn asks for, and at whom: `named` whatever the
+    /// move's own reach.
+    fn script_moves(&mut self, g: &mut Game, i: usize, (name, iv, rv): &AiLine, target: usize, chosen: &mut Vec<(i32, usize)>, named: &mut Vec<(i32, usize)>) {
+        match name.as_str() {
+            "LoopAct" | "FirstLoopAttackAct" => chosen.extend(iv.iter().map(|&ab| (ab, target))),
+            "TimerAttackAct" => chosen.extend(pick_move(g, &iv[1.min(iv.len())..], &rv[1.min(rv.len())..]).map(|ab| (ab, target))),
+            // [side, place, move]: at the monster in that place of
+            // the formation, whatever the move's own reach (Ymir's
+            // shell at its head); else at the hero.
+            "ActForTarget" => match self.placed(iv[0], iv[1]) {
+                Some(k) => named.push((iv.get(2).copied().unwrap_or(1), k)),
+                None => chosen.push((iv.get(2).copied().unwrap_or(1), target)),
+            },
+            // [condition type, move] at those who have it.
+            "IsUsedConditionTargetAct" => {
+                if let Some(k) = self.heroes_up().into_iter().find(|&k| self.has_type(&g.d, k, iv[0])) {
+                    chosen.push((iv.get(1).copied().unwrap_or(1), k));
+                }
+            }
+            // [condition type, moves...] one of them, at a hero who has it.
+            "ActForConditionTargetOnTurn" => {
+                if let Some(k) = self.heroes_up().into_iter().find(|&k| self.has_type(&g.d, k, iv[0])) {
+                    chosen.extend(pick_move(g, &iv[1..], &rv[1.min(rv.len())..]).map(|ab| (ab, k)));
+                }
+            }
+            // FFV: [condition type, move] at a hero who has it.
+            "ActForConditionTarget" => {
+                if let Some(k) = self.heroes().find(|&k| self.has_type(&g.d, k, iv[0])) {
+                    chosen.push((iv.get(1).copied().unwrap_or(1), k));
+                }
+            }
+            "IsConditionAct" => {
+                // 0 the monster itself, 1 the party, 2 its own side.
+                let mut who: Vec<usize> = match iv[0] {
+                    0 => vec![i],
+                    1 => self.heroes().collect(),
+                    _ => self.foes_up(),
+                };
+                who.retain(|&k| self.has_type(&g.d, k, iv[1]));
+                if !who.is_empty() {
+                    let k = who[g.rng.range(0, who.len() as i32 - 1) as usize];
+                    chosen.push((iv.get(2).copied().unwrap_or(1), k));
+                }
+            }
+            _ => chosen.extend(pick_move(g, iv, rv).map(|ab| (ab, target))),
+        }
+    }
+    /// How a monster answers a blow.
+    #[allow(clippy::too_many_arguments)]
+    fn script_answers(&mut self, g: &mut Game, i: usize, t: usize, h: &Struck, lines: &[AiLine], target: usize, chosen: &mut Vec<(i32, usize)>) {
+        let by = if h.by < self.units.len() { h.by } else { target };
+        let ok: Vec<&AiLine> = lines
+            .iter()
+            .filter(|(n, iv, _)| match n.as_str() {
+                "CounterAct" | "CounterActAll" | "CounterActRandom" | "CounterPlayerAct" | "AllActForCounter" => true,
+                "DamagedCounterAct" => h.damaged,
+                "CounterActByHit" => h.physical,
+                "CounterActReceiveCommand" => h.kind == iv[0],
+                "CounterActByAbility" => h.ab == iv[0],
+                "CounterActAttribute" | "CounterActAttributeMultiAbility" => h.el != 0 && h.el == iv[0],
+                "CounterActByForAiTypeId" => h.kind == iv[0],
+                "CounterActAnyConditionTarget" => true,
+                // FFV's own counters.
+                "TargetedHitAllCounterAct" | "TargetedHitAllCounterActOne" | "AllActForCounterOne" => true,
+                "DamagedCounterActOne" => h.damaged,
+                "CounterActRecevieAbility" | "CounterActByAbilityOne" => h.ab == iv[0],
+                _ => false,
+            })
+            .collect();
+        if !ok.is_empty() {
+            let r = self.units[i].ai_rot.iter().position(|x| x.0 == t + 100_000);
+            let k = r.map_or(0, |r| self.units[i].ai_rot[r].1) % ok.len();
+            match r {
+                Some(r) => self.units[i].ai_rot[r].1 = k + 1,
+                None => self.units[i].ai_rot.push((t + 100_000, 1)),
+            }
+            let (n, iv, rv) = ok[k];
+            // Those naming a command or an ability put it first, with
+            // a rate of 0.
+            let skip = match n.as_str() {
+                "CounterActReceiveCommand" | "CounterActByAbility" | "CounterActRecevieAbility" | "CounterActByAbilityOne" | "CounterActAttribute" | "CounterActAttributeMultiAbility" | "CounterActByForAiTypeId" => 1,
+                "CounterActAnyConditionTarget" => 2,
+                _ => 0,
+            };
+            let (abs, rates) = (&iv[skip.min(iv.len())..], &rv[skip.min(rv.len())..]);
+            // [side, condition, moves...]: at someone of that side who
+            // has the condition, else back at the striker.
+            let at = if n == "CounterActAnyConditionTarget" {
+                let who: Vec<usize> = if iv[0] == 1 { self.heroes_up() } else { self.foes_up() };
+                who.into_iter().find(|&k| self.units[k].has(iv[1])).unwrap_or(by)
+            } else {
+                by
+            };
+            chosen.extend(pick_move(g, abs, rates).map(|ab| (ab, at)));
+        }
     }
     /// FFVI scripts' [side, place]: the monster in that place (1-9) of the
     /// formation, when side is 2.
