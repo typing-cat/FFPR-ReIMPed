@@ -33,7 +33,7 @@ puzzle; the solution kept in `tests/tours/ff6/phoenix-cave.txt` still goes throu
 don't show: in them nobody falls and every blow fells, so how hard the fights are is system 8's.
 
 **Tidying the code** (`GUIDE.md`): step 0, the baseline, is made (`tools/baseline.py`, 990 pieces in all six
-games). Step 1: `script.rs` is split; `battle.rs` and `field.rs` are next. Found on the way and fixed on their own:
+games). Step 1: `script.rs` and `battle.rs` are split; `field.rs` is next. Found on the way and fixed on their own:
 - All games: a figure without the animation asked for showed a random one, another on each start. Now
   always the same (which one the original takes is not known: `estimated`).
 - V: map 492 crashed the game when entered: its water names tiles its sheet doesn't have. They show nothing now.
@@ -116,7 +116,7 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
   menu button goes inside. Open: the ship figure's own way up
   and down is `estimated`, the map screen's mark while inside the ship (`GPSの対象を…号に`), and the capital's searchlights
   lack their beams (a kind of mesh the extractor doesn't read; system 7).
-- VI: the story's own battle scripts (`sc_b_*`) run (`src/story_fight.rs`). Played to
+- VI: the story's own battle scripts (`sc_b_*`) run (`src/battle/story.rs`). Played to
   their end in ours: 0036, 0055 (Vargas), 0065, 0067 and 0071 (Locke's clothes), 0017,
   0086, 0115, 0460_1, 0547 (Relm and Ultros), 0555_1, 0555_2. Compared with the original:
   0555_2, 0067, 0071. A script with an order we don't know is left alone as a whole.

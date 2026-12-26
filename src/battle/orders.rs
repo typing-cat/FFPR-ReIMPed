@@ -1,0 +1,802 @@
+//! The player's orders: commands, spells, things and targets.
+use super::*;
+
+impl Battle {
+    /// FFVI: what Shadow can throw (weapons and scrolls marked throwable).
+    pub(super) fn throwables(&self, g: &Game) -> Vec<(i32, i32)> {
+        let d = &g.d;
+        g.s.items.iter().filter(|i| match d.kind(i.0) {
+            Kind::Weapon(w) => d.i("weapon", w, "throw_flag") == 1,
+            Kind::Item(v) => d.i("item", v, "throw_flag") == 1,
+            _ => false,
+        }).copied().collect()
+    }
+    /// FFVI: Edgar's machines in the bag (`item.machine_flag`).
+    pub(super) fn tools(&self, g: &Game) -> Vec<(i32, i32)> {
+        let d = &g.d;
+        g.s.items.iter().filter(|i| matches!(d.kind(i.0), Kind::Item(v) if d.i("item", v, "machine_flag") == 1)).copied().collect()
+    }
+    /// A list of things from the bag (Throw, Tools); the one chosen.
+    pub(super) fn pick_from_bag(&mut self, g: &mut Game, list: &[(i32, i32)]) -> Option<i32> {
+        if list.is_empty() {
+            g.no_sound();
+            return None;
+        }
+        let mut sel = 0usize;
+        loop {
+            self.draw(g);
+            g.hi.window(20, 60, 600, 272);
+            let top = (sel / 2).saturating_sub(7);
+            for (n, it) in list.iter().enumerate().skip(top * 2).take(16) {
+                let (x, y) = (70 + (n % 2) as i32 * 285, 78 + ((n / 2) - top) as i32 * 27);
+                let name = g.d.name(it.0).to_string();
+                g.label(x, y, &name, WHITE);
+                g.hi.text_r(x + 236, y, &it.1.to_string(), WHITE);
+            }
+            g.finger(66 + (sel % 2) as i32 * 285, 78 + ((sel / 2) - top) as i32 * 27);
+            let t = g.d.info(list[sel].0).to_string();
+            about(&mut g.hi, &t);
+            g.end_frame();
+            let nav = g.nav();
+            let was = sel;
+            if nav & pad::UP != 0 && sel >= 2 {
+                sel -= 2;
+            }
+            if nav & pad::DOWN != 0 && sel + 2 < list.len() {
+                sel += 2;
+            }
+            if nav & (pad::LEFT | pad::RIGHT) != 0 && (sel ^ 1) < list.len() {
+                sel ^= 1;
+            }
+            if was != sel {
+                g.move_sound();
+            }
+            if g.hit(pad::BACK) {
+                g.back_sound();
+                return None;
+            }
+            if g.hit(pad::OK) {
+                g.ok_sound();
+                return Some(list[sel].0);
+            }
+        }
+    }
+    /// FFVI: the summon of the esper member `k` holds, if not yet called
+    /// this fight.
+    pub(super) fn summon_of(&self, g: &Game, k: usize) -> i32 {
+        let c = &g.s.party[k];
+        if c.esper == 0 || self.summoned.contains(&k) {
+            return 0;
+        }
+        crate::rules::esper_summon(&g.d, c.esper)
+    }
+    /// A plain list of names, two to a row; the one chosen.
+    pub(super) fn pick_names(&mut self, g: &mut Game, names: &[String]) -> Option<usize> {
+        if names.is_empty() {
+            g.no_sound();
+            return None;
+        }
+        let mut sel = 0usize;
+        loop {
+            self.draw(g);
+            g.hi.window(20, 60, 600, 272);
+            let top = (sel / 2).saturating_sub(8);
+            for (n, name) in names.iter().enumerate().skip(top * 2).take(18) {
+                let (x, y) = (70 + (n % 2) as i32 * 285, 78 + ((n / 2) - top) as i32 * 27);
+                g.label(x, y, name, WHITE);
+            }
+            g.finger(66 + (sel % 2) as i32 * 285, 78 + ((sel / 2) - top) as i32 * 27);
+            g.end_frame();
+            let nav = g.nav();
+            let was = sel;
+            if nav & pad::UP != 0 && sel >= 2 {
+                sel -= 2;
+            }
+            if nav & pad::DOWN != 0 && sel + 2 < names.len() {
+                sel += 2;
+            }
+            if nav & (pad::LEFT | pad::RIGHT) != 0 && (sel ^ 1) < names.len() {
+                sel ^= 1;
+            }
+            if was != sel {
+                g.move_sound();
+            }
+            if g.hit(pad::BACK) {
+                g.back_sound();
+                return None;
+            }
+            if g.hit(pad::OK) {
+                g.ok_sound();
+                return Some(sel);
+            }
+        }
+    }
+    // ---- commands -------------------------------------------------------
+    pub(super) fn commands(&mut self, g: &mut Game, _no_escape: bool) -> Option<Vec<(usize, Act)>> {
+        let n = g.s.party.len();
+        let mut acts: Vec<Option<Act>> = vec![None; n];
+        let mut k = 0usize;
+        let mut back = false;
+        while k < n {
+            let i = self.hero_at(k);
+            if !self.units[i].can_act() || self.units[i].has(CONFUSE()) {
+                acts[k] = Some(if self.units[i].has(CONFUSE()) { Act::Attack(i) } else { Act::Nothing });
+                if back {
+                    if k == 0 {
+                        back = false;
+                        k += 1;
+                    } else {
+                        k -= 1;
+                    }
+                } else {
+                    k += 1;
+                }
+                continue;
+            }
+            back = false;
+            if g.auto_battle {
+                acts[k] = Some(self.repeat(g, k));
+                self.said[k] = self.word(g, acts[k].unwrap());
+                k += 1;
+                // A frame lets the player stop it.
+                self.pause(g, 0.02);
+                continue;
+            }
+            match self.ask(g, k, k > 0) {
+                Some(a) => {
+                    acts[k] = Some(a);
+                    self.last[k] = a;
+                    self.said[k] = self.word(g, a);
+                    if a == Act::Flee {
+                        // One decides for all.
+                        for (j, act) in acts.iter_mut().enumerate() {
+                            if j != k {
+                                *act = Some(Act::Nothing);
+                            }
+                        }
+                        break;
+                    }
+                    k += 1;
+                }
+                None if g.auto_battle => {}
+                None => {
+                    if k > 0 {
+                        k -= 1;
+                        self.said[k].clear();
+                        back = true;
+                    }
+                }
+            }
+        }
+        self.active = None;
+        Some((0..n).map(|k| (self.hero_at(k), acts[k].unwrap_or(Act::Nothing))).collect())
+    }
+    /// How the party window names an order.
+    pub(super) fn word(&self, g: &Game, a: Act) -> String {
+        match a {
+            Act::Attack(_) => g.d.sys(29).to_string(),
+            Act::Defend => g.d.sys(30).to_string(),
+            Act::Flee => g.d.sys(32).to_string(),
+            Act::Cast { ab, .. } => g.d.plain_name(g.d.content_of_ability(ab)),
+            Act::Item { content, .. } => g.d.plain_name(content),
+            Act::Steal { mug, .. } => g.d.msg(if mug { "MSG_CMD_NAME_07" } else { "MSG_CMD_NAME_06" }).to_string(),
+            Act::Tool { content, .. } | Act::Throw { content, .. } => g.d.plain_name(content),
+            Act::Jump(_) => g.d.msg("MSG_CMD_NAME_23").to_string(),
+            Act::Sketch(_) => g.d.msg("MSG_CMD_NAME_14").to_string(),
+            Act::Catch(_) => crate::data::strip(g.d.msg(g.d.s("command", 30, "mes_id_name"))),
+            Act::Release(_) => crate::data::strip(g.d.msg(g.d.s("command", 31, "mes_id_name"))),
+            Act::Nothing => String::new(),
+        }
+    }
+    /// The same order as last time, or a plain attack.
+    pub(super) fn repeat(&self, g: &Game, k: usize) -> Act {
+        let foes = self.foes_up();
+        let first = foes.first().copied().unwrap_or(0);
+        let again = |target: usize| {
+            let u = &self.units[target & !ALL];
+            if u.hero.is_none() && !u.up() { first | target & ALL } else { target }
+        };
+        match self.last[k] {
+            Act::Cast { ab, target, level } if level == MP_CAST && g.s.party[k].mp >= g.s.party[k].mp_cost(&g.d, g.d.i("ability", ab, "use_value")) => {
+                let target = again(target);
+                Act::Cast { ab, target, level }
+            }
+            Act::Cast { ab, target, level } if level >= 0 && g.s.party[k].charges[level as usize] > 0 => {
+                let target = again(target);
+                Act::Cast { ab, target, level }
+            }
+            Act::Defend => Act::Defend,
+            Act::Item { content, target } if g.s.count(content) > 0 => Act::Item { content, target },
+            Act::Steal { target, mug } if self.units[target].up() => Act::Steal { target, mug },
+            Act::Tool { content, target } if g.s.count(content) > 0 => Act::Tool { content, target: again(target) },
+            Act::Throw { content, target } if g.s.count(content) > 0 => Act::Throw { content, target: again(target) },
+            Act::Jump(t) | Act::Sketch(t) if !self.units[t].up() => Act::Attack(first),
+            a @ (Act::Jump(_) | Act::Sketch(_)) => a,
+            // Trance isn't for the next turn too, nor for Gogo (estimated).
+            Act::Cast { ab: 6 | 7, level: CMD_CAST, .. } if g.d.game == 6 => Act::Attack(first),
+            Act::Cast { ab, target, level: CMD_CAST } => {
+                let target = again(target);
+                Act::Cast { ab, target, level: CMD_CAST }
+            }
+            Act::Cast { ab, target, level: TEK_CAST } => {
+                let target = again(target);
+                Act::Cast { ab, target, level: TEK_CAST }
+            }
+            _ if self.mech.is_some() => Act::Cast { ab: TEK_ALL[0], target: first, level: TEK_CAST },
+            Act::Attack(t) if self.units[t].up() && self.units[t].hero.is_none() => Act::Attack(t),
+            _ => Act::Attack(first),
+        }
+    }
+    /// A hero's orders; the screen is named "command" meanwhile (for tours).
+    pub(super) fn ask(&mut self, g: &mut Game, k: usize, can_back: bool) -> Option<Act> {
+        let keep = self.screen;
+        self.screen = "command";
+        let a = self.ask_orders(g, k, can_back);
+        self.screen = keep;
+        a
+    }
+    fn ask_orders(&mut self, g: &mut Game, k: usize, _can_back: bool) -> Option<Act> {
+        let i = self.hero_at(k);
+        self.active = Some(i);
+        // The hero steps forward to take orders and back once given them
+        // (owner, 2026-12-23), at the pace of the step before a swing.
+        let resumed = self.resume.take().filter(|r| r.0 == i);
+        // (FFVI's stands still: logs of tests/cases/ff6/open-side)
+        if !self.six_game {
+            self.slide_to(g, i, -10.0);
+        }
+        // The first page holds the usual orders, the second defending and flight.
+        let atb = matches!(g.d.game, 5 | 6);
+        let mut sel = if atb { self.mem[k].min(self.six_commands(g, k).len().saturating_sub(1)) } else { self.mem[k].min(2) };
+        let mut page = 0usize;
+        let can_cast = g.s.party[k].spells.iter().flatten().any(|&s| s != 0);
+        // The window slides in from the left, easing in and out (anim logs:
+        // 53 dots of this screen in 0.26 s at every hero's turn).
+        let mut slid = 0.0f32;
+        let mut run_held = 0.0f32;
+        if let Some(was) = resumed {
+            (sel, page, run_held) = (was.1, was.2, was.3);
+            slid = SLIDE_SECS;
+        }
+        let r = loop {
+            self.flowing = self.six_game && self.owed <= 0.0;
+            self.owed = (self.owed - g.dt).max(0.0);
+            if self.flowing {
+                self.listed += g.dt * six_time::gauge_pace(g);
+            }
+            if self.flowing && self.six_breaks_in() {
+                (self.paused, self.flowing) = (true, false);
+                self.resume = Some((i, sel, page, run_held));
+                return None;
+            }
+            self.draw(g);
+            let u = (slid / SLIDE_SECS).min(1.0);
+            let dx = -(SLIDE_DOTS * (1.0 - u * u * (3.0 - 2.0 * u))).round() as i32;
+            slid += g.dt * self.speed / 1.5;
+            let six = if atb && page == 0 { self.six_commands(g, k) } else { Vec::new() };
+            let names: Vec<(String, bool)> = if page == 1 && atb {
+                // The original's second page holds Defend alone; running
+                // away is holding both shoulder buttons.
+                vec![(g.t(30), true)]
+            } else if page == 1 {
+                vec![(g.t(30), true), (g.t(32), true)]
+            } else if atb {
+                six.iter().map(|c| (c.1.clone(), c.2)).collect()
+            } else if self.mech.is_some() {
+                // In the armour: Magitek and items only (the original's
+                // menu; Attack gives way while it is ridden).
+                vec![(g.d.msg("MSG_CMD_NAME_30").to_string(), true), (g.t(42), true)]
+            } else {
+                vec![(g.t(29), true), (g.t(43), can_cast), (g.t(42), true)]
+            };
+            g.hi.window(4 + dx, WIN_Y, 120, 108);
+            for (n, (t, ok)) in names.iter().enumerate() {
+                g.hi.text(34 + dx, WIN_Y + 13 + n as i32 * 22, t, if n == sel { YELLOW } else if *ok { WHITE } else { GREY });
+            }
+            // FFVI names no pages, only "More Commands" by the arrows' key.
+            if g.d.game != 6 {
+                g.hi.tri(12 + dx, WIN_Y - 14, 8, 3, WHITE);
+                g.hi.text(20 + dx, WIN_Y - 21, &format!("{}/2", page + 1), WHITE);
+                g.hi.tri(64 + dx, WIN_Y - 14, 8, 1, WHITE);
+            }
+            let more = g.t(100);
+            g.hi.text_on(100 + dx, WIN_Y - 21, &more, WHITE, 2, 0);
+            g.key_cap(Key::Sides, 76 + dx, WIN_Y - 25);
+            g.finger(31 + dx, WIN_Y + 13 + sel as i32 * 22);
+            g.end_frame();
+            let nav = g.nav();
+            let n = names.len();
+            if nav & pad::UP != 0 {
+                sel = (sel + n - 1) % n;
+                g.move_sound();
+            }
+            if nav & pad::DOWN != 0 {
+                sel = (sel + 1) % n;
+                g.move_sound();
+            }
+            if nav & (pad::LEFT | pad::RIGHT) != 0 {
+                (page, sel) = (1 - page, 0);
+                g.move_sound();
+                continue;
+            }
+            if g.hit(pad::AUTO) {
+                g.auto_battle = true;
+                break None;
+            }
+            if atb && g.held(pad::PGUP) && g.held(pad::PGDN) {
+                run_held += g.dt;
+                if run_held > 1.0 {
+                    break Some(Act::Flee);
+                }
+            } else {
+                run_held = 0.0;
+            }
+            if g.hit(pad::BACK) {
+                g.back_sound();
+                break None;
+            }
+            if g.hit(pad::OK) {
+                if !names[sel].1 {
+                    g.no_sound();
+                    continue;
+                }
+                g.ok_sound();
+                if page == 1 {
+                    break Some(if sel == 0 { Act::Defend } else { Act::Flee });
+                }
+                self.mem[k] = sel;
+                if atb {
+                    self.flowing = self.six_game && g.settings.atb_active;
+                    if let Some(a) = self.six_order(g, k, six[sel].0) {
+                        break Some(a);
+                    }
+                    continue;
+                }
+                let a = match sel {
+                    0 if self.mech.is_some() => self.pick_tek(g, k),
+                    0 => self.pick_blow(g).map(Act::Attack),
+                    1 if self.mech.is_some() => self.pick_item(g, k),
+                    1 => self.pick_spell(g, k),
+                    _ => self.pick_item(g, k),
+                };
+                if a.is_some() {
+                    break a;
+                }
+            }
+        };
+        self.flowing = false;
+        self.slide_to(g, i, 0.0);
+        r
+    }
+    /// Pointing at whoever a spell or a move may reach (MECHANICS,
+    /// "Aiming"): the pointer starts on the side its `system_id` names.
+    pub(super) fn pick_ability(&mut self, g: &mut Game, ab: i32, me: usize) -> Option<usize> {
+        let (r, sys) = (g.d.i("ability", ab, "battle_renge_id"), g.d.i("ability", ab, "system_id"));
+        self.pick_from(g, r, sys, Some(me))
+    }
+    /// The same for an item.
+    pub(super) fn pick_for_item(&mut self, g: &mut Game, it: i32, me: usize) -> Option<usize> {
+        let (r, sys) = (g.d.i("item", it, "battle_renge_id"), g.d.i("item", it, "system_id"));
+        self.pick_from(g, r, sys, Some(me))
+    }
+    /// A plain blow, and what counts as one: a friend can be struck too
+    /// from FFII on (the blow's own range).
+    pub(super) fn pick_blow(&mut self, g: &mut Game) -> Option<usize> {
+        self.pick_from(g, g.d.i("ability", 1, "battle_renge_id"), 3, None)
+    }
+    pub(super) fn pick_target(&mut self, g: &mut Game, range: i32, me: Option<usize>) -> Option<usize> {
+        self.pick_from(g, range, 3, me)
+    }
+    fn pick_from(&mut self, g: &mut Game, range: i32, sys: i32, me: Option<usize>) -> Option<usize> {
+        let heroes: Vec<usize> = self.heroes().filter(|&k| !self.units[k].gone).collect();
+        let foes = self.foes_open();
+        let mine = me.and_then(|m| heroes.iter().position(|&l| l == m)).unwrap_or(0);
+        if range == 5 {
+            return self.point(g, vec![me.unwrap_or(0)]).map(|_| me.unwrap_or(0));
+        }
+        if range == 9 {
+            let all: Vec<usize> = foes.iter().chain(&heroes).copied().collect();
+            return self.point(g, all).map(|_| foes.first().copied().unwrap_or(0) | ALL);
+        }
+        // What may be pointed at: [one, all] of the foes, of the heroes.
+        let may = [
+            [matches!(range, 3 | 6 | 7 | 14 | 20 | 21), matches!(range, 4 | 6 | 8 | 13 | 14 | 16 | 20 | 21)],
+            [matches!(range, 1 | 6 | 7 | 12 | 20), matches!(range, 2 | 6 | 8 | 20)],
+        ];
+        let may = [may[0].map(|b| b && !foes.is_empty()), may[1].map(|b| b && !heroes.is_empty())];
+        let some = |s: usize| may[s][0] || may[s][1];
+        let mut side = usize::from(matches!(sys, 1 | 2 | 4));
+        if !some(side) {
+            side = 1 - side;
+        }
+        if !some(side) {
+            return None;
+        }
+        let whole = |s: usize| may[s][1] && (!may[s][0] || matches!(range, 20 | 21));
+        let mut all = whole(side);
+        // The pointer starts on the first of them (cases first-battle of I and
+        // V, open-* and do-steal of VI).
+        let mut sel = [0, mine];
+        loop {
+            let list = if side == 0 { &foes } else { &heroes };
+            let t: Vec<usize> = if all { list.clone() } else { vec![list[sel[side]]] };
+            self.draw(g);
+            self.pointers(g, &t);
+            g.end_frame();
+            let nav = g.nav();
+            let was = (side, all, sel);
+            // The foes stand to the left, or to the right in an ambush.
+            let mid = |l: &[usize]| l.iter().map(|&k| self.units[k].x).sum::<i32>() / l.len().max(1) as i32;
+            let foes_left = foes.is_empty() || heroes.is_empty() || mid(&foes) <= mid(&heroes);
+            let (left, right) = (nav & pad::LEFT != 0, nav & pad::RIGHT != 0);
+            // Out: away from the other side.
+            let out = if (side == 0) == foes_left { left } else { right };
+            let across = (left || right) && !out;
+            let near = if all || nav & pad::DIRS == 0 { None } else { self.nearest(list, sel[side], nav, side == 1) };
+            if let Some(k) = near {
+                sel[side] = k;
+            } else if out && !all && may[side][1] {
+                all = true;
+            } else if across && all && may[side][0] {
+                all = false;
+            } else if across && some(1 - side) {
+                side = 1 - side;
+                all = !may[side][0];
+            }
+            if was != (side, all, sel) {
+                g.move_sound();
+            }
+            if g.hit(pad::OK) {
+                g.ok_sound();
+                let list = if side == 0 { &foes } else { &heroes };
+                return Some(if all { list[0] | ALL } else { list[sel[side]] });
+            }
+            if g.hit(pad::BACK) {
+                g.back_sound();
+                return None;
+            }
+        }
+    }
+    /// The nearest one of `list` in the pressed direction.  Heroes stand
+    /// one below the other: only up and down step among them.
+    fn nearest(&self, list: &[usize], sel: usize, nav: u32, heroes: bool) -> Option<usize> {
+        if heroes && nav & (pad::LEFT | pad::RIGHT) != 0 {
+            return None;
+        }
+        let a = (self.units[list[sel]].x, self.units[list[sel]].y);
+        let near = |(k, &i): (usize, &usize)| {
+            let (dx, dy) = (self.units[i].x - a.0, self.units[i].y - a.1);
+            let (along, across) = if nav & pad::UP != 0 {
+                (-dy, dx)
+            } else if nav & pad::DOWN != 0 {
+                (dy, dx)
+            } else if nav & pad::LEFT != 0 {
+                (-dx, dy)
+            } else {
+                (dx, dy)
+            };
+            (along > 3).then_some((along + across.abs() * 2, k))
+        };
+        list.iter().enumerate().filter(|(k, _)| *k != sel).filter_map(near).min().map(|b| b.1)
+    }
+    /// A pointer at each of these, and whom they point at by name.
+    fn pointers(&self, g: &mut Game, t: &[usize]) {
+        for &i in t {
+            let u = &self.units[i];
+            if t.len() == 1 || (g.time * 10.0) as i32 % 2 == 0 {
+                g.finger((u.x - u.w / 2) * 2 + 4, (u.y - u.h / 2) * 2 - 8);
+            }
+        }
+        let name = match t {
+            [i] => self.units[*i].name.clone(),
+            _ => g.d.sys(if t.iter().all(|&i| self.units[i].hero.is_some()) { 94 } else { 96 }).to_string(),
+        };
+        let w = gfx::text_w(&name) + 50;
+        g.hi.window((W - w) / 2, 8, w, 40);
+        g.hi.text_c(W / 2, 21, &name, WHITE);
+    }
+    /// Pointing where there is nothing to choose: OK or back.
+    fn point(&mut self, g: &mut Game, t: Vec<usize>) -> Option<()> {
+        loop {
+            self.draw(g);
+            self.pointers(g, &t);
+            g.end_frame();
+            if g.hit(pad::OK) {
+                g.ok_sound();
+                return Some(());
+            }
+            if g.hit(pad::BACK) {
+                g.back_sound();
+                return None;
+            }
+        }
+    }
+    /// Whom a move of this range reaches, when aimed at `target`.
+    pub(super) fn reach(&self, rng: &mut crate::rng::Rng, i: usize, range: i32, target: usize) -> Vec<usize> {
+        let (all, t) = (target & ALL != 0, target & !ALL);
+        let mine = self.units[i].hero.is_some();
+        let heroes = || if mine { self.heroes().filter(|&k| !self.units[k].gone).collect() } else { self.heroes_up() };
+        let foes = || if mine { self.foes_open() } else { self.foes_up() };
+        let side = |h: bool| -> Vec<usize> { if h { heroes() } else { foes() } };
+        // One of them; if that one is down by now, a foe takes the place.
+        let one = |t: usize| {
+            let u = &self.units[t];
+            if u.up() && !u.hidden || u.hero.is_some() == mine {
+                vec![t]
+            } else {
+                side(u.hero.is_some()).first().copied().into_iter().collect()
+            }
+        };
+        match range {
+            5 => vec![i],
+            2 => side(mine),
+            4 | 16 => side(!mine),
+            8 => side(self.units[t].hero.is_some()),
+            9 => {
+                let mut v = side(!mine);
+                v.extend(if mine { self.heroes_up() } else { self.foes_up() });
+                v
+            }
+            13 => {
+                let v = side(!mine);
+                if v.is_empty() { v } else { vec![v[rng.range(0, v.len() as i32 - 1) as usize]] }
+            }
+            _ if all => side(self.units[t].hero.is_some()),
+            3 | 6 | 7 | 14 | 20 | 21 => one(t),
+            _ => vec![t],
+        }
+    }
+    /// FFII to FFVI: the spells a member knows, two to a row, with their MP cost.
+    pub(super) fn pick_mp_spell(&mut self, g: &mut Game, k: usize) -> Option<Act> {
+        if g.d.game == 6 {
+            // FFVI's Magic lists only magic, not Bushido, Blitz and the rest;
+            // the held esper's summon comes first, once a fight.
+            let mut list: Vec<i32> = g.s.party[k].known.iter().copied().filter(|&a| g.d.i("ability", a, "ability_group_id") == 1).collect();
+            match self.summon_of(g, k) {
+                0 => {}
+                s => list.insert(0, s),
+            }
+            return self.pick_list(g, k, Some((list, true)));
+        }
+        self.pick_list(g, k, None)
+    }
+    /// FFVI's Magitek from the armour: free, its own list.
+    pub(super) fn pick_tek(&mut self, g: &mut Game, k: usize) -> Option<Act> {
+        let c = &g.s.party[k];
+        let all = matches!(c.job, 1 | 19);
+        let list: Vec<i32> = if all { TEK_ALL.to_vec() } else { TEK_SOME.to_vec() };
+        self.pick_list(g, k, Some((list, false)))
+    }
+    /// Spells known, paid for with MP; or a list of its own, paid for with
+    /// MP or free (`(list, costs)`: Magitek, Bushido, Blitz, Dance, Rage
+    /// are free, Lore costs MP).
+    pub(super) fn pick_list(&mut self, g: &mut Game, k: usize, own: Option<(Vec<i32>, bool)>) -> Option<Act> {
+        let keep = self.screen;
+        self.screen = "spells";
+        let a = self.pick_list_in(g, k, own);
+        self.screen = keep;
+        a
+    }
+    fn pick_list_in(&mut self, g: &mut Game, k: usize, own: Option<(Vec<i32>, bool)>) -> Option<Act> {
+        let mut sel = 0usize;
+        let mut top = 0usize;
+        const ROWS: usize = 8;
+        let tek = own.as_ref().is_some_and(|o| !o.1);
+        let magitek = own.as_ref().is_some_and(|o| o.0.iter().all(|a| TEK_ALL.contains(a)) && !o.0.is_empty());
+        loop {
+            self.draw(g);
+            let ch = g.s.party[k].clone();
+            let list = own.as_ref().map_or(&ch.known, |o| &o.0);
+            g.hi.window(20, 60, 600, 272);
+            if !tek {
+                g.hi.text(40, 70, &format!("{} {}/{}", g.d.sys(283), ch.mp, ch.mmp), CYAN);
+            }
+            if list.is_empty() {
+                g.hi.text(40, 104, g.d.sys(60), GREY);
+            }
+            if sel / 2 < top {
+                top = sel / 2;
+            }
+            if sel / 2 >= top + ROWS - 1 {
+                top = sel / 2 + 2 - ROWS;
+            }
+            for (n, &s) in list.iter().enumerate().skip(top * 2).take((ROWS - 1) * 2) {
+                let (x, y) = (60 + (n % 2) as i32 * 290, 100 + (n / 2 - top) as i32 * 27);
+                let cost = if tek { 0 } else { ch.mp_cost(&g.d, g.d.i("ability", s, "use_value")) };
+                let usable = ch.mp >= cost && g.d.i("ability", s, "battle_function_group_id") > 0 && (g.d.game != 6 || s == 75 || !self.units[self.hero_at(k)].has(IMP));
+                let name = g.d.name(g.d.content_of_ability(s)).to_string();
+                g.label(x, y, &name, if usable { WHITE } else { GREY });
+                if !tek {
+                    g.hi.text_r(x + 250, y, &cost.to_string(), if usable { WHITE } else { GREY });
+                }
+            }
+            if !list.is_empty() {
+                g.finger(56 + (sel % 2) as i32 * 290, 100 + (sel / 2 - top) as i32 * 27);
+                let t = g.d.info(g.d.content_of_ability(list[sel])).to_string();
+                // (a long one takes two lines)
+                about(&mut g.hi, &t);
+            }
+            g.end_frame();
+            let nav = g.nav();
+            let n = list.len().max(1);
+            if nav & pad::DIRS != 0 {
+                g.move_sound();
+            }
+            if nav & pad::UP != 0 {
+                sel = (sel + n - 2.min(n)) % n;
+            }
+            if nav & pad::DOWN != 0 {
+                sel = (sel + 2) % n;
+            }
+            if nav & (pad::LEFT | pad::RIGHT) != 0 {
+                sel = (sel ^ 1).min(n - 1);
+            }
+            if g.hit(pad::BACK) {
+                g.back_sound();
+                return None;
+            }
+            if g.hit(pad::OK) {
+                let Some(&s) = list.get(sel) else {
+                    g.no_sound();
+                    continue;
+                };
+                if !tek && (ch.mp < ch.mp_cost(&g.d, g.d.i("ability", s, "use_value")) || self.units[self.hero_at(k)].has(SILENCE())) || g.d.i("ability", s, "battle_function_group_id") == 0 {
+                    g.no_sound();
+                    continue;
+                }
+                g.ok_sound();
+                // Blitz asks for its buttons, and for no target.
+                if g.d.game == 6 && g.d.i("ability", s, "ability_group_id") == 4 {
+                    if let Some(ab) = self.blitz_buttons(g, s) {
+                        return Some(self.at_whom(g, self.hero_at(k), ab));
+                    }
+                    continue;
+                }
+                if let Some(t) = self.pick_ability(g, s, self.hero_at(k)) {
+                    return Some(Act::Cast { ab: s, target: t, level: if magitek { TEK_CAST } else if tek { CMD_CAST } else { MP_CAST } });
+                }
+            }
+        }
+    }
+    fn pick_spell(&mut self, g: &mut Game, k: usize) -> Option<Act> {
+        if g.d.game != 1 {
+            return self.pick_mp_spell(g, k);
+        }
+        let (mut l, mut c) = (0usize, 0usize);
+        // Start on the first spell known.
+        'find: for a in 0..8 {
+            for b in 0..3 {
+                if g.s.party[k].spells[a][b] != 0 {
+                    (l, c) = (a, b);
+                    break 'find;
+                }
+            }
+        }
+        loop {
+            self.draw(g);
+            let ch = g.s.party[k].clone();
+            g.hi.window(20, 60, 600, 272);
+            for a in 0..8 {
+                let y = 78 + a as i32 * 27;
+                g.hi.text(40, y, &format!("{}{}", g.d.sys(52), a + 1), CYAN);
+                g.hi.text(100, y, &format!("{}/{}", ch.charges[a], ch.max_charges[a]), if ch.charges[a] > 0 { WHITE } else { GREY });
+                for b in 0..3 {
+                    let s = ch.spells[a][b];
+                    if s != 0 {
+                        let n = g.d.name(g.d.content_of_ability(s)).to_string();
+                        let usable = ch.charges[a] > 0 && g.d.i("ability", s, "battle_function_group_id") > 0;
+                        g.label(176 + b as i32 * 148, y, &n, if usable { WHITE } else { GREY });
+                    }
+                }
+            }
+            g.finger(172 + c as i32 * 148, 78 + l as i32 * 27);
+            let s = ch.spells[l][c];
+            if s != 0 {
+                let t = g.d.info(g.d.content_of_ability(s)).to_string();
+                about(&mut g.hi, &t);
+            }
+            g.end_frame();
+            let nav = g.nav();
+            if nav & pad::DIRS != 0 {
+                g.move_sound();
+            }
+            if nav & pad::UP != 0 {
+                l = (l + 7) % 8;
+            }
+            if nav & pad::DOWN != 0 {
+                l = (l + 1) % 8;
+            }
+            if nav & pad::LEFT != 0 {
+                c = (c + 2) % 3;
+            }
+            if nav & pad::RIGHT != 0 {
+                c = (c + 1) % 3;
+            }
+            if g.hit(pad::BACK) {
+                g.back_sound();
+                return None;
+            }
+            if g.hit(pad::OK) {
+                if s == 0 || ch.charges[l] == 0 || g.d.i("ability", s, "battle_function_group_id") == 0 || self.units[self.hero_at(k)].has(SILENCE()) {
+                    g.no_sound();
+                    continue;
+                }
+                g.ok_sound();
+                if let Some(t) = self.pick_ability(g, s, self.hero_at(k)) {
+                    return Some(Act::Cast { ab: s, target: t, level: l as i32 });
+                }
+            }
+        }
+    }
+    /// Things from the bag, then worn or carried gear that holds a spell:
+    /// what, how many, the spell.
+    pub(super) fn things(g: &Game, k: usize) -> Vec<(i32, i32, i32)> {
+        let d = &g.d;
+        let mut list: Vec<(i32, i32, i32)> = g.s.items.iter().filter(|i| matches!(d.kind(i.0), Kind::Item(v) if d.i("item", v, "battle_function_group_id") > 0)).map(|i| (i.0, i.1, 0)).collect();
+        let spell = |c: i32| match d.kind(c) {
+            Kind::Weapon(w) => d.i("weapon", w, "trigger_ability_id"),
+            Kind::Armor(a) => d.i("armor", a, "trigger_ability_id"),
+            _ => 0,
+        };
+        list.extend(g.s.items.iter().filter(|i| spell(i.0) > 0).map(|i| (i.0, i.1, spell(i.0))));
+        list.extend(g.s.party[k].gear.iter().filter(|&&c| spell(c) > 0).map(|&c| (c, 1, spell(c))));
+        list
+    }
+    pub(super) fn pick_item(&mut self, g: &mut Game, k: usize) -> Option<Act> {
+        let me = self.hero_at(k);
+        let list = Self::things(g, k);
+        if list.is_empty() {
+            g.no_sound();
+            self.banner = g.d.sys(293).to_string();
+            self.pause(g, 0.9);
+            self.banner.clear();
+            return None;
+        }
+        let mut sel = 0usize;
+        loop {
+            self.draw(g);
+            g.hi.window(20, 60, 600, 272);
+            let top = (sel / 2).saturating_sub(7);
+            for (n, it) in list.iter().enumerate().skip(top * 2).take(16) {
+                let (x, y) = (70 + (n % 2) as i32 * 285, 78 + ((n / 2) - top) as i32 * 27);
+                let name = g.d.name(it.0).to_string();
+                g.label(x, y, &name, WHITE);
+                g.hi.text_r(x + 236, y, &it.1.to_string(), WHITE);
+            }
+            g.finger(66 + (sel % 2) as i32 * 285, 78 + ((sel / 2) - top) as i32 * 27);
+            let t = g.d.info(list[sel].0).to_string();
+            about(&mut g.hi, &t);
+            g.end_frame();
+            let nav = g.nav();
+            let was = sel;
+            if nav & pad::UP != 0 && sel >= 2 {
+                sel -= 2;
+            }
+            if nav & pad::DOWN != 0 && sel + 2 < list.len() {
+                sel += 2;
+            }
+            if nav & (pad::LEFT | pad::RIGHT) != 0 && (sel ^ 1) < list.len() {
+                sel ^= 1;
+            }
+            if was != sel {
+                g.move_sound();
+            }
+            if g.hit(pad::BACK) {
+                g.back_sound();
+                return None;
+            }
+            if g.hit(pad::OK) {
+                g.ok_sound();
+                let (c, _, ab) = list[sel];
+                let t = match g.d.kind(c) {
+                    Kind::Item(it) => self.pick_for_item(g, it, me),
+                    _ if ab > 0 => self.pick_ability(g, ab, me),
+                    _ => None,
+                };
+                if let Some(t) = t {
+                    return Some(Act::Item { content: c, target: t });
+                }
+            }
+        }
+    }
+}

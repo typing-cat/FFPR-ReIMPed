@@ -54,7 +54,7 @@ pub struct Fall {
     /// The ground has begun to flash for it.
     flash: bool,
     /// Seconds since it began to go.
-    t: Option<f32>,
+    pub(super) t: Option<f32>,
 }
 /// How a falling foe is drawn: what is left of it, how far aside and down.
 pub struct Going {
