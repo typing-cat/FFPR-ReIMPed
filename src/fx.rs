@@ -482,6 +482,8 @@ pub struct Go {
     pub a2: [f32; 2],
     pub b2: [f32; 2],
     high: f32,
+    /// Which of the target's points is meant: 5 its middle, 6 its foot.
+    pub spot: i32,
 }
 impl Go {
     /// Where one is a part of the time (0 to 1) along the way.
@@ -499,16 +501,18 @@ pub struct Deed {
     pub go: Option<Go>,
     /// The target crumbles away (`Dissolve`).
     pub dissolve: bool,
+    /// Whose it is: 3 (and every move) the one who acts, 0 the target.
+    pub who: i32,
 }
 impl Deed {
     pub fn pose(delay: f32, motion: usize) -> Deed {
-        Deed { delay, time: 0.0, pose: Some((motion, false)), go: None, dissolve: false }
+        Deed { delay, time: 0.0, pose: Some((motion, false)), go: None, dissolve: false, who: 3 }
     }
 }
 impl Effect {
     /// The poses and moves in it, in order.
     pub fn deeds(&self) -> Vec<Deed> {
-        let mut v: Vec<Deed> = self.reacts.iter().filter(|r| r.pose.is_some() || r.go.is_some() || r.kind == 36).map(|r| Deed { delay: r.delay, time: r.time, pose: r.pose, go: r.go.clone(), dissolve: r.kind == 36 }).collect();
+        let mut v: Vec<Deed> = self.reacts.iter().filter(|r| r.pose.is_some() || r.go.is_some() || r.kind == 36).map(|r| Deed { delay: r.delay, time: r.time, pose: r.pose, go: r.go.clone(), dissolve: r.kind == 36, who: if r.go.is_some() { 3 } else { r.who } }).collect();
         v.sort_by(|a, b| a.delay.total_cmp(&b.delay));
         v
     }
@@ -764,7 +768,7 @@ impl Store {
                     pose: r["pose"].is_array().then(|| (n(&r["pose"][0]).max(0) as usize, n(&r["pose"][1]) == 1)),
                     go: r["go"].is_object().then(|| {
                         let (g, two) = (&r["go"], |k: &str| [f(&r["go"][k][0]), f(&r["go"][k][1])]);
-                        Go { x: keys(&g["x"]), y: keys(&g["y"]), from: n(&g["from"]), to: n(&g["to"]), a: two("a"), b: two("b"), a2: two("a2"), b2: two("b2"), high: f(&g["high"]) }
+                        Go { x: keys(&g["x"]), y: keys(&g["y"]), from: n(&g["from"]), to: n(&g["to"]), a: two("a"), b: two("b"), a2: two("a2"), b2: two("b2"), high: f(&g["high"]), spot: n(&g["at"]) }
                     }),
                 });
             }
@@ -1270,6 +1274,14 @@ impl Show {
         let r = self.fx.reacts.iter().find(|r| r.melt.is_some() && self.means(r, unit) && self.t >= r.delay && (r.keep || self.t < r.delay + r.time))?;
         let (t, k) = r.melt.as_ref()?;
         Some((t.clone(), on_keys(k, ((self.t - r.delay) / r.time.max(0.01)).min(1.0))))
+    }
+    /// A picture the effect paints (Sketch): what shows it bit by bit, how
+    /// much of it is there, and how clear it is.
+    pub fn paints(&self) -> Option<(Arc<Tex>, f32, f32)> {
+        let r = self.fx.reacts.iter().find(|r| r.melt.is_some() && r.who == 2)?;
+        let (t, k) = r.melt.as_ref()?;
+        let clear = self.casts.iter().flat_map(|c| &c.nodes).find_map(|s| s.over.iter().find(|o| o.0 == "col.a"))?.1;
+        Some((t.clone(), on_keys(k, ((self.t - r.delay) / r.time.max(0.01)).clamp(0.0, 1.0)), clear))
     }
     /// How far someone is moved from their place, right and up.
     pub fn sway(&self, unit: usize) -> (f32, f32) {

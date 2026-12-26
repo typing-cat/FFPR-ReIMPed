@@ -1,0 +1,22 @@
+system = "battle effects"
+about = "Gau's Rage: what he knows at first, and how he moves"
+at = [21, 1]
+party = "12:30"
+checks = []
+open = ["picture"]
+steps = """
+battle 26
+until command 40
+wait 0.3
+log on
+press action
+wait 0.6
+shot list
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 9
+log off
+"""

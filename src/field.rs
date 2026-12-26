@@ -686,8 +686,8 @@ impl Game {
         self.roll_steps();
         self.load_vehicles();
         if m.world {
-            // The canoe, the airship and the ship are drawn from these.
-            for ride in 2..=4 {
+            // The canoe, the airships and the ship are drawn from these.
+            for ride in 2..=5 {
                 let asset = self.d.i("transportation", ride, "asset_id");
                 let name = self.d.s("field_character_asset", asset, "asset_name").to_string();
                 self.sheets.get(&name);
@@ -3315,6 +3315,10 @@ impl Game {
         if self.d.is_world(self.s.at.map) {
             match self.s.ride {
                 3 => {
+                    if let Some(name) = self.lands_on(self.s.at.x, self.s.at.y) {
+                        let map = self.s.at.map;
+                        return self.run_script(&name, map);
+                    }
                     self.land();
                     return Flow::Go;
                 }
@@ -3458,6 +3462,16 @@ impl Game {
     pub fn can_land(&self, x: i32, y: i32) -> bool {
         let t = self.map().terrain_at(x, y);
         self.d.i("landing_group", self.d.i("transportation", self.transport(3), "landing_group_id"), &type_col2(t)) == 1 && !self.f.ents.iter().any(|e| matches!(e.obj.kind(), 3 | 2) && e.covers(x, y))
+    }
+    /// The scene that takes the place of landing there: cells of kind 21, for
+    /// the ships they name (`TransportationEvent.OnStartLanding`): FFII's
+    /// Palamecia, FFIV's way underground, FFVI's Phoenix Cave and Kefka's Tower.
+    pub fn lands_on(&self, x: i32, y: i32) -> Option<String> {
+        let ship = self.transport(3);
+        let names = |ids: &str| ids.trim().is_empty() || ids.split(',').any(|s| s.trim().parse() == Ok(ship));
+        let e = self.f.ents.iter().find(|e| e.obj.kind() == 21 && e.alpha_to > 0.0 && e.covers(x, y) && names(e.obj.s("target_transportation_ids")))?;
+        let name = self.d.s("script", e.obj.i("script_id"), "script_name");
+        (!name.is_empty() && name != "None").then(|| name.to_string())
     }
     fn land(&mut self) {
         let here = (self.s.at.x, self.s.at.y);

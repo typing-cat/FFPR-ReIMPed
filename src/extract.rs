@@ -542,14 +542,14 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
         bad.push(format!("map signs: {e}"));
     }
     // The battle's own digits for damage and the "HIT"/"HITS" words beside a
-    // count of blows (white set, as the anim logs show: _2).
+    // count of blows and "MISS" (white set, as the anim logs show: _2).
     let digits = |x: &mut Ex| -> Result<(), String> {
-        for (bundle, keep) in [("view_damage", "Battle_Common_DamageNumber_"), ("hit_sprite", "Battle_Common_DamageNumber_HIT")] {
+        for (bundle, keep) in [("view_damage", "Battle_Common_DamageNumber_"), ("hit_sprite", "Battle_Common_DamageNumber_HIT"), ("miss_sprite", "Battle_Common_DamageNumber_Miss")] {
             let b = x.open(bundle)?;
             let mut cache = HashMap::new();
             for s in b.sprites()?.iter().filter(|s| s.name.starts_with(keep)) {
                 let n = s.name.to_lowercase();
-                if bundle == "hit_sprite" && !n.ends_with("_2") {
+                if bundle != "view_damage" && !n.ends_with("_2") {
                     continue;
                 }
                 x.png_shared(&format!("effect/{n}.png"), &b.sprite_image(s, &mut cache)?)?;

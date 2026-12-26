@@ -361,6 +361,14 @@ impl Driver for Tour {
             "hold" => self.hold = (a(1).split('+').map(Self::button).sum(), n(2) as u64),
             // Everything the party can walk to from where it stands.
             "reach" => println!("reach{}", crate::robot::Robot::reach(g)),
+            // What everybody in the party can do (ability numbers).
+            "owned" => {
+                for c in &g.s.party {
+                    let mut k = c.known.clone();
+                    k.sort_unstable();
+                    println!("owned {} lv{} {k:?}", c.cid, c.lv);
+                }
+            }
             "where" => println!("at {},{} facing {} on map {}, ride {}, armor {}, layer {}, step {}, ship {:?} kind {} on {} hidden {}", g.s.at.x, g.s.at.y, g.s.at.dir, g.s.at.map, g.s.ride, g.s.armor, g.s.at.layer, g.s.steps, g.s.airship, g.s.airship_kind, g.s.airship_map, g.s.airship_hidden),
             // What stands on the map: number, picture, cell, layer, clearness.
             "ents" => {

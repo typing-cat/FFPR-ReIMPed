@@ -171,6 +171,13 @@ fn main() {
         if let Some(p) = raw.get(2) {
             match unity::Bundle::open(Path::new(p)) {
                 Ok(b) => {
+                    // `records`: everything in it, as it is laid out.
+                    if raw.get(3).is_some_and(|w| w == "records") {
+                        for o in &b.objs {
+                            println!("{} class {} {:?}", o.id, o.class, b.record(o));
+                        }
+                        return;
+                    }
                     // With a third word: print that text file instead.
                     if let Some(want) = raw.get(3) {
                         for (path, id) in &b.container {

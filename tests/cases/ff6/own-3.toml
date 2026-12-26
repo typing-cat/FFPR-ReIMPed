@@ -1,0 +1,13 @@
+system = "battle rules"
+about = "What everybody can do on joining (Strago's Lores, Gau's Rages)"
+at = [21, 1]
+party = "9:30 10:30 11:30 12:30"
+checks = []
+steps = """
+log on
+wait 1
+original: owned
+ours: owned
+wait 1
+log off
+"""

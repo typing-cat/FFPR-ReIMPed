@@ -1320,13 +1320,6 @@ impl Game {
                     if op.s[0].is_empty() {
                         self.fade_in(0.3);
                     } else {
-                        // Where the party stands afterwards; 0,0: where it
-                        // is (FFVI's dragons that roam; estimated).
-                        if op.name == "EncountBoss" && (i[1], i[2]) != (0, 0) {
-                            for e in self.f.men.iter_mut().take(1) {
-                                (e.x, e.y) = (i[1] as f32, i[2] as f32);
-                            }
-                        }
                         // The following script shows the picture again when it wants to.
                         let has = Code::load(self, &op.s[0], self.s.at.map).is_some_and(|c| c.ops.iter().any(|o| o.name == "FadeIn"));
                         if !has {
