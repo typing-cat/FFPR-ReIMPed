@@ -7,6 +7,7 @@ impl Game {
         let _ = self.sys_call(name);
     }
     /// Special requests of the scripts, by their original (Japanese) names.
+    /// Long because it is a list: one line for each request.
     pub(super) fn sys_call(&mut self, name: &str) -> Option<End> {
         if self.d.game == 5 {
             if let Some(e) = self.five_sys_call(name) {
