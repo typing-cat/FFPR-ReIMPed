@@ -3,7 +3,7 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 1 (scene scripts):** the nine blockers listed below.
+**Now: FFVI, system 1 (scene scripts):** the blockers listed below.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
 
 ## Systems
@@ -12,7 +12,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 
 | # | System | VI | V | IV | III | II | I |
 |---|---|---|---|---|---|---|---|
-| 1 | Scene scripts | open; every scene ends, nothing unhandled; 9 blockers below | open | open | open | open | open |
+| 1 | Scene scripts | open; every scene ends, nothing unhandled; 8 blockers below | open | open | open | open | open |
 | 2 | Story progress | **closed 2026-12-26** | open | open | open | open | open |
 | 3 | Field sprites | open; armor and walking measured | open | open | open | open | open |
 | 4 | Maps | open | open | open | open | open | open |
@@ -101,12 +101,11 @@ no measured rule yet, each to be recorded once in the original:
 1. The backdrop's change in the fight of `sc_b_0555`.
 2. Kefka's poses in `sc_b_0460`.
 3. The path the Serpent Trench ride flies (ours goes straight on).
-4. The airship figure's way up and down at landing (`estimated`).
-5. The pace of the foes in split-party fights (`estimated`).
-6. `ColorFade` that multiplies (its fourth number 1) and the middle of `ScreenEffect` preset 2.
-7. `HideMob`'s black figures.
-8. Whether the rider stands before or behind the chocobo when getting off.
-9. The opera: the torches' flames, the spotlights' beams and dust, the stars.
+4. The pace of the foes in split-party fights (`estimated`).
+5. `ColorFade` that multiplies (its fourth number 1) and the middle of `ScreenEffect` preset 2.
+6. `HideMob`'s black figures.
+7. Whether the rider stands before or behind the chocobo when getting off.
+8. The opera: the torches' flames, the spotlights' beams and dust, the stars.
 
 They belong to other systems: the capital's searchlights (7), the screen that orders the last
 battle's fighters, the place-name box and the map's mark inside the ship (10), the cost of filmed layers (12).
@@ -124,8 +123,7 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
 - VI: scenes aboard the airship turn, climb and bank as the original's; world, sky and
   haze follow its camera (MECHANICS.md, The world and the airship). Flown by hand it
   steers as the original: OK ahead, sides turn, down climbs, up sinks, BACK lands, the
-  menu button goes inside. Open: the ship figure's own way up
-  and down is `estimated`, the map screen's mark while inside the ship (`GPSの対象を…号に`), and the capital's searchlights
+  menu button goes inside. Open: the map screen's mark while inside the ship (`GPSの対象を…号に`), and the capital's searchlights
   lack their beams (a kind of mesh the extractor doesn't read; system 7).
 - VI: the story's own battle scripts (`sc_b_*`) run (`src/battle/story.rs`). Played to
   their end in ours: 0036, 0055 (Vargas), 0065, 0067 and 0071 (Locke's clothes), 0017,

@@ -923,7 +923,11 @@ Wins: DDD 213, CCC 211, BBB 214, AAA 212, HHH 112, 777 216 (the foes die), 77B 2
   `sc_e_BJinboard` or `sc_e_FAinboard`; the ship hangs where it was till the party is back.
 - **Landing** (`sc_e_BJlanding`): the ship sinks 0.02 a frame, then in one second the
   view swings to 82.8° down with a lens of 60°, fading out over 0.7 s; on foot again it
-  fades in over 0.7 s with the ship coming down. Taking off runs the other way.
+  fades in over 0.7 s while the ship's figure comes down 120 dots in 1.4 s, eased out by the
+  square (`BlackJackLandingSpriteMove`, the Falcon's the same).
+- **Taking off** (`sc_e_BJtakeoff`): 0.7 s of waiting, then the figure rises 140 dots in
+  1.05 s, eased in and out by the square (`BlackJackTakeOffSpriteMove`); 0.35 s into it the
+  picture fades out over 0.7 s, and the view from the air fades in.
 - **The ruined world's haze** is `fogtex_twilight`, not its own `fogtex` (by picture).
 - **Flights to a named place** follow `src/flight_paths.rs`, made by
   `tools/flightpaths.py` from logs of the original.
