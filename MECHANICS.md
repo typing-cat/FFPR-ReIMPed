@@ -779,7 +779,10 @@ See `docs/ff6/BATTLE.md`.
 - **Openings.** `monster_party.battle_pattern1-6` allow normal, back, surrounded, side and first strike; a formation that allows one always opens with it. The weights are 240/8/8/8/16 (estimated); the Alarm Earring removes back and surrounded, and the Gale Hairpin doubles first strike.
 - **Casting time.** `ability_wait` × 0.1 s (estimated).
 - **Desperation attacks.** 1 in 16 when Attacking below 1/8 HP, once a battle.
-- **Commands.** Control 70 % on non-bosses. Bushido climbs a level every 0.5 s. Both are estimated. Blitz, Slot, Dance: "FFVI's orders".
+- **Known on joining,** at any level (the original's own list, cases `own-*`): Strago's Aqua Breath, Revenge Blast and Stone;
+  Gau's Rages Zaghrem, Angel Whisper, Wererat, Belmodar, Silver Lobo, Hornet, Cartagra, Exocite and Magitek Armor. Mog knows
+  no dance. Items is grey while the bag holds none.
+- **Commands.** Control 70 % on non-bosses. The rate is estimated. Bushido is a plain list; what is chosen then charges ("How FFVI's heroes move"). Blitz, Slot, Dance: "FFVI's orders".
 - **Scenes.** The dizzy sway, the ride times and the staff roll's pace are estimated (see mechanics.json).
 
 
@@ -992,7 +995,8 @@ Formations 472, 513, 514, 515 in one fight, by the script `sc_b_2022`.
 ## Aiming (all games), read from FFVI's code (2026-12-25)
 
 `battle_renge_id` says what can be pointed at (`BattleTargetSelectUtility`), `system_id`
-where the pointer starts: 1, 2 and 4 on our side, the rest on the foes'.
+where the pointer starts: 1, 2 and 4 on our side, the rest on the foes', on the first of them
+(recorded in I, V and VI).
 
 | Range | Reaches |
 |---|---|
@@ -1136,6 +1140,16 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
   1040 in a back attack or mirrored in a side attack, 1038/1039 in a pincer. Who rides the armour walks.
 - **Standing:** Idle_00; weak or ill Dying_00, defending Ready_00. An order given shows until it is carried out: a blow
   Ready_00, a spell SkillReady_00/01 by turns, 0.2 s each. Nobody steps forward while orders are taken.
+- **From order to deed** (`GetChantingTime`): `ability_wait` × 20 / ((agility / 2 + 20) × 2 with Haste, half with Slow), in
+  the seconds of the fights' clock; Bushido takes the number as it is (3 to 17 s). It runs on while others act. No wait:
+  items, Defend, scrolls. Ready_00 meanwhile for blows, Bushido, Blitz, Steal, Tools, Sketch, Slot, Lore, Runic, thrown
+  weapons, Gil Toss, Trance; nothing for items, dances, Rage, Control, Jump (`SetAttackAnimByType`).
+- **Abilities with moves of their own** (reactions MoveCharaProg and Sprite with `who` 0 or 3 in the effect's file): Bushido,
+  Blitz, dances: a step, arms up 1.17 s, the moves, back. Steal and Tools: no step, the moves begin after 0.23 s and lead
+  back home (`do-*`).
+- **A failed Blitz:** a step, arms up 1.17 s, 0.8 s, "Miss" on the hero himself.
+- **Sketch** (1151): a step; Relm paints 2 s, the monster's picture, mirrored, comes into view behind her by a dissolve
+  (its foot 12 right of hers, 3 up); 1.4 s later the drawn move, a blow on the spot. When it fails: "Miss" on whom is `estimated`.
 - **A spell:** 16 dots forward of the front row's place, arms up (Win_00) all through, back before the damage shows.
 - **A blow:** 24 dots at the foe from where one stands, 8 high, in 0.125 s, and back the same way; the damage shows
   1.05 s after the hit began. In between it goes by the weapon's `motion_type`:
@@ -1270,7 +1284,8 @@ Read from FFVI's program (`External.*`), whose engine all six share.
   the ship at 22,93; with it the ship stays where it waits, and from ScenarioFlag2 28 on the wheel offers the Floating Continent,
   for a party of three.
 - A route's flag instructions (types 9 and 10) count the sets from 0: category 2 is ScenarioFlag3.
-- `EncountBoss` i1, i2: the tile the party stands on afterwards; 0,0 (34 scenes in III, V and VI): where it is (estimated).
+- `EncountBoss` i1, i2: the tile the picture closes in on as the fight starts, the boss (`BossEcAnimation.SetCenterPosition`);
+  the party stays where it is. (Until 2026-12-26 ours put the party there: nobody got out of Vector past the Guardian.)
 - Floor switches (type 30, FFVI's Phoenix Cave and Kefka's Tower): `script_id` as a party steps on, `leave_script_id` as it steps off. A waiting party keeps its switch down.
 - Deathgaze (FFVI, `Current.SetDeathgazeTrigger`): each time the world map is entered it moves to a random cell -128 to 127 from the party both ways, never within two cells. It is met by flying onto one of its ten cells (how they lie: estimated from the map file).
 - `LoseVehicle`: the vehicle is gone. FFVI's airships and all chocobos only so far.
@@ -1424,3 +1439,18 @@ Measured against the originals on FFVI maps 22-609, FFV 129-629, FFIII 15-60; co
   for them. Dots of colour 251, 41, 255 in the audience are lit from behind (`_RimLightRate`).
 - Song texts: `<WAITnn>` waits nn (hexadecimal) quarter seconds, `<AUTO_P>` clears the page.
 - Three mistakes are forgiven (flags 160, 162, 163); the fourth ends it (`sc_e_0328_1`).
+
+## Landing on a scene (`TransportationEvent.OnStartLanding`, 2026-12-26)
+
+Map objects of kind 21 lie under the flying ship. Pressing the landing button over one runs its
+`script_id` instead of landing, for the ships in `target_transportation_ids` (empty: any): FFII's
+Palamecia, FFIV's way underground and back, FFVI's Phoenix Cave and Kefka's Tower. There is no
+other way into these.
+
+## FFVI: targets that are lost, tools that draw (2026-12-26)
+
+- An order whose foe has fallen goes to the first foe still open; only Control is dropped. A fallen
+  hero gives way to a random one (`TargetAttackChangeByUnableFight`; ours keeps the fallen one yet).
+- Function 46 draws the move from an `ability_random_group`: the Chainsaw's blow (206, 75 %) or the
+  mask that fells at once (205, 25 %).
+- `USE_HAMON_TARGET_HEIST_PLAYER` (1257, Blue Dragon): Rippler at a random hero with Haste, else nothing.

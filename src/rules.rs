@@ -208,6 +208,15 @@ impl Char {
             let c = g(&format!("content_id{}", s + 1));
             ch.gear[s] = if is_empty_gear(d, c) { 0 } else { c };
         }
+        // FFVI: Strago's first Lores and Gau's first Rages, which no table
+        // names (the original's own list on joining, at any level: own-2, own-4).
+        if d.game == 6 {
+            ch.known.extend_from_slice(match cid {
+                8 => &[143, 147, 160],
+                12 => &[811, 814, 819, 821, 825, 846, 854, 857, 866],
+                _ => &[],
+            });
+        }
         // Spells the job knows from the start (INT_ABILITY_n: content, job).
         let t = d.t("initialize_data");
         for &i in &t.ids {

@@ -6,7 +6,7 @@ use super::*;
 
 pub(super) const SLEEP_T: i32 = 7;
 const POISON_T: i32 = 10;
-const HASTE_T: i32 = 15;
+pub(super) const HASTE_T: i32 = 15;
 const SLOW_T: i32 = 16;
 pub(super) const STOP_T: i32 = 17;
 const REGEN_T: i32 = 25;
@@ -29,6 +29,27 @@ pub(super) struct Clock {
     pub(super) doom: Option<i32>,
 }
 impl Battle {
+    /// From an order to the deed (`BattleProgressATBFF6.GetChantingTime`):
+    /// `ability_wait` × 20 / ((agility / 2 + 20) × 2 with Haste, half with
+    /// Slow), in the clock's seconds. Bushido takes its number as it is.
+    pub(super) fn six_wait(&self, d: &Data, i: usize, a: Act) -> f32 {
+        let of = |ab: i32| d.i("ability", ab, "ability_wait") as f32;
+        let wait = match a {
+            Act::Attack(_) => of(1),
+            Act::Cast { ab, .. } if d.i("ability", ab, "type_id") == 601 => return of(ab),
+            Act::Cast { ab, .. } => of(ab),
+            Act::Steal { mug, .. } => of(if mug { 9 } else { 8 }),
+            Act::Tool { .. } => of(24),
+            Act::Sketch(_) => of(12),
+            Act::Jump(_) => of(21),
+            Act::Throw { content, .. } if matches!(d.kind(content), Kind::Weapon(_)) => of(10),
+            _ => return 0.0,
+        };
+        let u = &self.units[i];
+        let has = |k: i32| u.cond.iter().any(|c| d.i("condition", c.0, "condition_type") == k);
+        let pace = if has(HASTE_T) { 2.0 } else { 1.0 } * if has(SLOW_T) { 0.5 } else { 1.0 };
+        wait * 20.0 / ((u.agi as f32 / 2.0 + 20.0) * pace)
+    }
     /// The condition of a type that someone has.
     pub(super) fn cond_like(&self, d: &Data, i: usize, ty: i32) -> Option<i32> {
         self.units[i].cond.iter().map(|c| c.0).find(|&c| d.i("condition", c, "condition_type") == ty)

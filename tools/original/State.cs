@@ -401,13 +401,23 @@ namespace AnimLogger
         }
 
         // Everyone who ever joined, with level and most HP.
+        // The abilities somebody has (master table `ability`), learnt or being learnt.
+        static string Known(Last.Data.User.OwnedCharacterData c)
+        {
+            var said = new StringBuilder(" knows");
+            var list = c.OwnedAbilityList;
+            if (list != null)
+                foreach (var a in list)
+                    if (a != null && a.Ability != null) said.Append(" " + a.Ability.Id + (a.SkillLevel != 100 ? "(" + a.SkillLevel + ")" : ""));
+            return said.ToString();
+        }
         static string Everyone()
         {
             var um = UserDataManager.Instance();
             if (um == null) return "owned: none";
             var said = new StringBuilder("owned");
             foreach (var c in um.OwnedCharacterList)
-                if (c != null) said.Append(" " + c.characterStatusId + ":" + c.Parameter.ConfirmedLevel() + " hp" + c.Parameter.ConfirmedMaxHp() + " exp" + c.CurrentExp + ",");
+                if (c != null) said.Append(" " + c.characterStatusId + ":" + c.Parameter.ConfirmedLevel() + " hp" + c.Parameter.ConfirmedMaxHp() + " exp" + c.CurrentExp + Known(c) + ",");
             return said.ToString();
         }
         static Last.Data.User.OwnedCharacterData Owned(UserDataManager um, int cid)

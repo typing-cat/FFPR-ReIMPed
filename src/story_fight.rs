@@ -47,6 +47,10 @@ const MOTIONS: &[&str] = &[
     "CloseEyesL_00", "CloseEyesR_00", "Fall_00", "LookLeft_00", "Wink_00", "LookDownB_00", "FallR_00",
 ];
 
+/// A hero who goes to a target stands this far under the point meant (the
+/// logs of tests/cases/ff6/do-steal and do-bushido).
+const UNDER: f32 = 12.0;
+
 /// An effect that moves someone about and has them take poses.
 pub struct Play {
     who: usize,
@@ -58,6 +62,8 @@ pub struct Play {
     began: Vec<Option<(f32, f32)>>,
     done: Vec<bool>,
     target: Option<usize>,
+    /// A hero's own move in a fight, not a scene's.
+    act: bool,
     /// 1, or -1 for one who faces the other way: the moves are mirrored.
     way: f32,
 }
@@ -67,6 +73,12 @@ impl Play {
     }
 }
 
+impl Story {
+    /// Nobody moves `who` any longer.
+    pub(super) fn plays_end(&mut self, who: usize) {
+        self.plays.retain(|p| p.who != who);
+    }
+}
 /// What a battle script has going on.
 #[derive(Default)]
 pub struct Story {
@@ -260,7 +272,20 @@ impl Battle {
         let n = deeds.len();
         // The newest has the say over the same one's looks.
         self.story.plays.retain(|p| p.who != who || p.show.is_some());
-        self.story.plays.push(Play { who, show: Some(show), t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target, way: self.units[who].way() });
+        self.story.plays.push(Play { who, show: Some(show), t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target, act: false, way: self.units[who].way() });
+    }
+    /// The moves and poses of a hero's own act, while its pictures are shown
+    /// by `Battle::effect`: the hero's, and those of the heroes it is for.
+    pub(super) fn act_moves(&mut self, e: &fx::Effect, by: usize, at: &[usize]) {
+        let all = e.deeds();
+        let mut parts: Vec<(usize, Vec<Deed>)> = vec![(by, all.iter().filter(|d| d.who == 3 || at == [by]).cloned().collect())];
+        for &t in at.iter().filter(|&&t| t != by && self.units[t].hero.is_some()) {
+            parts.push((t, all.iter().filter(|d| d.who == 0).cloned().collect()));
+        }
+        for (who, deeds) in parts.into_iter().filter(|p| !p.1.is_empty()) {
+            let n = deeds.len();
+            self.story.plays.push(Play { who, show: None, t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target: at.first().copied(), act: true, way: self.units[who].way() });
+        }
     }
     /// A pose or a little act of `BattleAnimatorBase`'s, by its number.  The
     /// times are `estimated` but the laugh's (0.15 s a picture, as in
@@ -282,7 +307,7 @@ impl Battle {
         let deeds: Vec<Deed> = steps.into_iter().map(|(t, m)| Deed::pose(t, m)).collect();
         let n = deeds.len();
         self.story.plays.retain(|p| p.who != who || p.show.is_some());
-        self.story.plays.push(Play { who, show: None, t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target: None, way: 1.0 });
+        self.story.plays.push(Play { who, show: None, t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target: None, act: false, way: 1.0 });
     }
     /// Moves the scene's effects on.
     pub(super) fn play_story(&mut self, dt: f32) {
@@ -328,7 +353,15 @@ impl Battle {
                     let start = *p.began[k].get_or_insert(now);
                     let place = |kind: i32, direct: [f32; 2], add: [f32; 2]| -> (f32, f32) {
                         let q = match kind {
-                            1 => p.target.map_or(start, |t| (self.units[t].x as f32 - fx::MIDDLE.0, fx::MIDDLE.1 - self.units[t].y as f32)),
+                            1 => p.target.map_or(start, |t| {
+                                let u = &self.units[t];
+                                let up = match go.spot {
+                                    _ if !p.act => 0.0,
+                                    5 => u.h as f32 * 0.5 - UNDER,
+                                    _ => -UNDER,
+                                };
+                                (u.x as f32 - fx::MIDDLE.0, fx::MIDDLE.1 - u.y as f32 + up)
+                            }),
                             2 => (direct[0], direct[1]),
                             3 => self.story.home.get(p.who).map_or(start, |h| (h.0 as f32 - fx::MIDDLE.0, fx::MIDDLE.1 - h.1 as f32)),
                             _ => start,

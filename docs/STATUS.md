@@ -24,6 +24,13 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 11 | Sound | open | open | open | open | open | open |
 | 12 | Speed | open | open | open | open | open | open |
 
+**FFVI's end is reached (2026-12-26).** From the world of ruin with the crew aboard, the
+story robot flew to Kefka's Tower, took three parties through it, beat Kefka, saw the
+whole ending and was back at the title. Before this nobody could get in: map objects of
+kind 21 (scenes that take the place of landing) weren't handled, which also kept players
+out of the Phoenix Cave, FFII's Palamecia and FFIV's underground. System 2 closes when one
+run goes from the opening to the end; three are under way.
+
 **Tidying the code** (`GUIDE.md`): not begun. Its turn comes when FFVI can be played
 from start to end (system 2 closed; see there for what is left).
 
@@ -150,6 +157,9 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
   with nothing set, have reached the Floating Continent, where the robot took the way back aboard over
   and over; it now declines, and from a set state goes on into the World of Ruin. One run from the
   opening to the end is still to come.
+- Fixed there, 2026-12-26 (found by the robot): nobody got out of Vector again once the Guardian stood at its
+  gate. `EncountBoss`'s tile is where the picture closes in, not where the party stands afterwards (all games).
+- From the opening, nothing set, the robot now crosses the Floating Continent and most of the World of Ruin.
 - Fixed there, 2026-12-26: the three-party screen could leave the last party empty.
 - Fixed there, 2026-12-26 (found by a review): a save loaded on Cid's island let him die, or gave him his
   health back; Deathgaze went missing after boarding the Falcon on the ground. Open: a save from before

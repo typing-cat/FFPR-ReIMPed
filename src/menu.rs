@@ -1388,7 +1388,7 @@ impl Game {
             let c = self.s.party[w].clone();
             // FFV: the spells the member's job and set abilities let them
             // cast (White Magic Lv. 2 shows white spells to level 2 …).
-            let spells: Vec<i32> = if self.d.game == 5 { c.known.iter().copied().filter(|&a| crate::jobs::can_cast(&self.d, &c, a)).collect() } else { c.known.clone() };
+            let spells: Vec<i32> = if self.d.game == 5 { c.known.iter().copied().filter(|&a| crate::jobs::can_cast(&self.d, &c, a)).collect() } else { c.known.iter().copied().filter(|&a| self.d.game != 6 || self.d.i("ability", a, "ability_group_id") == 1).collect() };
             let n = spells.len();
             sel = sel.min(n.saturating_sub(1));
             let row = sel / COLS;

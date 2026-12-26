@@ -8,6 +8,9 @@ use super::*;
 /// (`BattleFunction70`'s own table).
 const CALLED: [[(i32, i32); 4]; 3] = [[(223, 1), (223, 2), (223, 3), (223, 6)], [(295, 6), (353, 9), (354, 1), (355, 2)], [(2, 8), (2, 6), (2, 2), (2, 9)]];
 
+/// The Blue Dragon's Rippler.
+const RIPPLER: i32 = 159;
+
 /// Whether magic or a status takes hold (`CalcExecuteFF6.MagicExecution`,
 /// `AddConditionExection`): a rate of 255 always does; else twice the
 /// target's magic evasion off 256, times the rate.  Who sleeps, stands
@@ -26,6 +29,9 @@ pub(super) fn hits(d: &Data, rng: &mut crate::rng::Rng, t: &Unit, ab: i32) -> bo
     let open = (256 - t.st.meva * 2).clamp(1, 255);
     rng.range(0, 255) * 100 / 256 < open * rate / 256
 }
+
+/// Where a painted monster's foot stands, from its painter's (`do-sketch`).
+pub(super) const PAINTED: (i32, i32) = (12, -3);
 
 impl Battle {
     /// The weapons in a hero's hands: their rows.
@@ -325,6 +331,51 @@ impl Battle {
         let chance = (100 - (u.lv - self.units[i].lv) * 5) * if crown { 2 } else { 1 };
         chance >= 100 || g.rng.range(0, 100) < chance
     }
+    /// Sketch (`do-sketch`): a step, the monster painted behind the hero, and
+    /// 1.4 s later one of the two moves its group gives
+    /// (`release_ability_random_group_id`), by their rates, where one stands.
+    pub(super) fn six_draw(&mut self, g: &mut Game, i: usize, target: usize) {
+        let Some(target) = self.stands_in(target) else { return };
+        self.step_out(g, i, true);
+        self.units[i].pose = "Default_00";
+        self.drawn = (Some(i), self.units[target].sprite);
+        self.effect(g, g.d.i("ability", 12, "battle_effect_asset_id"), i, &[target]);
+        self.drawn.0 = None;
+        let grp = g.d.i("monster", self.units[target].monster, "release_ability_random_group_id");
+        let t = g.d.t("ability_random_group");
+        let rows: Vec<i32> = t.ids.iter().copied().filter(|&r| t.i(r, "group_id") == grp).collect();
+        if rows.is_empty() || !self.six_sketch(g, i, target) {
+            self.step_out(g, i, false);
+            self.miss(g, target);
+            self.wait(g, POP_SECS);
+            return;
+        }
+        self.wait(g, 1.4);
+        let t = g.d.t("ability_random_group");
+        let w: Vec<i32> = rows.iter().map(|&r| t.i(r, "invocation_rate").max(1)).collect();
+        let ab = t.i(rows[g.rng.weighted(&w)], "ability_id");
+        let to = if ab == 1 { self.foes_up().first().copied().unwrap_or(target) } else { target };
+        // The drawing has the monster's own strength.
+        let own = (self.units[i].six, self.units[i].lv, self.units[i].st);
+        let m = &self.units[target];
+        (self.units[i].six, self.units[i].lv, self.units[i].st) = (Six { back: own.0.back, ..m.six }, m.lv, m.st);
+        if ab == 1 {
+            // (a monster's vigor, which its table doesn't hold)
+            self.units[i].six.vig = 56 + g.rng.range(0, 7);
+            let h = physical(&g.d, &mut g.rng, &self.units[i], &self.units[to]);
+            self.blow = (0, 1);
+            if self.mech.is_none() {
+                self.six_strike(g, i, to, &h);
+            }
+            self.six_struck(g, to, h.hits > 0);
+            self.land(g, to, h.hits, h.dmg);
+            self.wait(g, POP_SECS);
+        } else {
+            self.cast(g, i, ab, to, None);
+        }
+        (self.units[i].six, self.units[i].lv, self.units[i].st) = own;
+        self.step_out(g, i, false);
+    }
     /// Whether a sketch comes off (`UniqueUpdateParameterProvider.HitCalc`).
     pub(super) fn six_sketch(&self, g: &mut Game, i: usize, t: usize) -> bool {
         let u = &self.units[t];
@@ -536,6 +587,21 @@ impl Battle {
             _ => return None,
         })
     }
+    /// A thing whose function (46) draws the move it does: the Chainsaw's
+    /// blow, or one time in four the mask that fells at once.
+    pub(super) fn six_drawn(&self, g: &mut Game, fg: i32) -> Option<i32> {
+        if !self.six_game {
+            return None;
+        }
+        let grp = g.d.functions(fg).iter().find(|f| f[0] == 46)?[1];
+        let t = g.d.t("ability_random_group");
+        let of: Vec<(i32, i32)> = t.ids.iter().copied().filter(|&r| t.i(r, "group_id") == grp).map(|r| (t.i(r, "ability_id"), t.i(r, "invocation_rate"))).collect();
+        let mut roll = g.rng.range(0, of.iter().map(|o| o.1).sum::<i32>() - 1);
+        of.into_iter().find(|o| {
+            roll -= o.1;
+            roll < 0
+        }).map(|o| o.0)
+    }
     fn six_leave(&mut self, t: usize) {
         self.units[t].gone = true;
         self.units[t].away = self.units[t].hero.is_some();
@@ -702,7 +768,15 @@ impl Battle {
             };
             for &n in next.iter().filter(|&&n| n > 0 && n != ab) {
                 if self.units[i].up() {
-                    let t = targets.first().copied().unwrap_or(i);
+                    let mut t = targets.first().copied().unwrap_or(i);
+                    if g.d.s("ability", ab, "process_prog") == "USE_HAMON_TARGET_HEIST_PLAYER" && n == RIPPLER {
+                        // Only at someone with Haste, any of them.
+                        let quick: Vec<usize> = self.heroes_up().into_iter().filter(|&h| self.cond_like(&g.d, h, six_time::HASTE_T).is_some()).collect();
+                        if quick.is_empty() {
+                            continue;
+                        }
+                        t = quick[g.rng.range(0, quick.len() as i32 - 1) as usize];
+                    }
                     self.cast(g, i, n, t, None);
                 }
             }

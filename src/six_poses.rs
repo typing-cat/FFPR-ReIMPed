@@ -35,6 +35,9 @@ pub(super) const NEXT_BLOW: f32 = 0.15;
 const EASE: f32 = 0.28;
 /// From a foe's second flash to its blow.
 pub(super) const AIM_SECS: f32 = 0.22;
+/// How long a hero holds the arms up before a move that isn't magic (logs of
+/// tests/cases/ff6/do-blitz and do-bushido).
+pub(super) const ARMS_UP: f32 = 1.17;
 /// Being hit: the picture stays until the damage shows, the body gives way
 /// two dots at first.
 const REEL: f32 = 0.95;
@@ -174,9 +177,18 @@ impl Battle {
     pub(super) fn six_rest(&self, g: &Game, i: usize) -> &'static str {
         // An order given and not yet carried out shows.
         if let (true, Some(h)) = (self.waits.contains(&i), self.units[i].hero) {
+            let magic = if (g.time / 0.2) as i32 % 2 == 0 { "SkillReady_00" } else { "SkillReady_01" };
+            // (`AnimStateController.SetAttackAnimByType`, by the ability's type)
             match self.last.get(h) {
-                Some(Act::Attack(_)) => return "Ready_00",
-                Some(Act::Cast { .. }) => return if (g.time / 0.2) as i32 % 2 == 0 { "SkillReady_00" } else { "SkillReady_01" },
+                Some(Act::Attack(_) | Act::Steal { .. } | Act::Tool { .. } | Act::Sketch(_)) => return "Ready_00",
+                Some(Act::Throw { content, .. }) if matches!(g.d.kind(*content), Kind::Weapon(_)) => return "Ready_00",
+                Some(Act::Cast { ab, .. }) => match g.d.i("ability", *ab, "type_id") {
+                    // Bushido, Blitz, Lore, Trance, Runic, Slot, Gil Toss, Leap
+                    504 | 601 | 602 | 605 | 610 | 613..=615 => return "Ready_00",
+                    // Revert, dances, Shock, Possess, Magitek, Rage, Control
+                    603 | 604 | 606 | 612 | 616 | 618 | 619 => {}
+                    _ => return magic,
+                },
                 _ => {}
             }
         }
@@ -403,6 +415,45 @@ impl Battle {
         if self.units[i].shift != 0.0 {
             self.hop(g, i, false, |me, _, f| me.units[i].pose = if f <= 0.5 { "WalkL_00" } else { "WalkL_01" });
             self.units[i].pose = "Default_00";
+        }
+    }
+    /// Sets a hero's own moves going (`Battle::act_moves`); who takes part, and
+    /// where they stood, for `six_finish`.
+    pub(super) fn six_begin(&mut self, by: usize, at: &[usize], fx: i32, g: &Game) -> Vec<(usize, i32, i32, f32, (i32, i32))> {
+        let Some(e) = g.effect(fx) else { return vec![] };
+        if e.deeds().is_empty() {
+            return vec![];
+        }
+        let who: Vec<usize> = std::iter::once(by).chain(at.iter().copied().filter(|&t| t != by && self.units[t].hero.is_some())).collect();
+        let was = who.iter().map(|&k| {
+            let u = &mut self.units[k];
+            let old = (k, u.x, u.y, u.shift, self.story.home.get(k).copied().unwrap_or((u.x, u.y)));
+            // (the moves know of places, not of steps)
+            u.x += u.shift as i32;
+            u.shift = 0.0;
+            if let Some(h) = self.story.home.get_mut(k) {
+                *h = (u.x, u.y);
+            }
+            old
+        }).collect();
+        self.act_moves(&e, by, at);
+        was
+    }
+    /// The moves come to their end and everyone is back in place.
+    pub(super) fn six_finish(&mut self, g: &mut Game, was: Vec<(usize, i32, i32, f32, (i32, i32))>) {
+        let who: Vec<(usize, i32)> = was.iter().map(|w| (w.0, 0)).collect();
+        let mut t = 0.0;
+        while t < 10.0 && self.plays_on(&who) {
+            self.pause(g, 0.001);
+            t += g.dt;
+        }
+        for (k, x, y, shift, home) in was {
+            self.story.plays_end(k);
+            let u = &mut self.units[k];
+            (u.x, u.y, u.shift, u.pose, u.flip) = (x, y, shift, "Default_00", false);
+            if let Some(h) = self.story.home.get_mut(k) {
+                *h = home;
+            }
         }
     }
     /// A foe's blow that `t` keeps off, until "Miss" shows: a guard, and

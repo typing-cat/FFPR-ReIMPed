@@ -370,6 +370,7 @@ impl Robot {
             let aim = match e.obj.kind() {
                 2 if !g.s.spent.contains(&(map, e.id)) => Aim::Event(e.obj.i("script_id")),
                 3 => Aim::Exit(e.obj.i("map_id"), e.obj.i("point_id")),
+                21 if g.lands_on(e.tx(), e.ty()).is_some() => Aim::Event(e.obj.i("script_id")),
                 _ => continue,
             };
             if e.alpha_to <= 0.0 {
@@ -392,6 +393,12 @@ impl Robot {
         let home = (g.s.at.x, g.s.at.y, g.s.ride);
         for (_, aim, x, y) in to.into_iter().take(4) {
             *self.lately.entry((map, Aim::Fly(x, y))).or_insert(0) += 1;
+            if let Some(name) = g.lands_on(x, y) {
+                println!("[{}]     flies to {name} at {x},{y}", g.frame);
+                g.put_ship(x as f32, y as f32);
+                Test::press(g, if g.six_view() { pad::BACK } else { pad::OK });
+                return;
+            }
             let m = g.map();
             let mut near: Vec<(i32, i32, i32)> = (-7..=7).flat_map(|a: i32| (-7..=7).map(move |b: i32| (a.abs() + b.abs(), a, b))).filter_map(|(d, a, b)| m.norm(x + a, y + b).map(|(x, y)| (d, x, y))).filter(|c| g.can_land(c.1, c.2)).collect();
             near.sort_unstable();
@@ -615,8 +622,13 @@ impl Driver for Robot {
             g.s.give(MEAT, 1);
         }
         g.auto_battle = true;       // each fight's end turns it off
+        let had = self.flags.len();
         self.news(g);
         self.left -= 1;
+        if had > 200 && self.flags.is_empty() {
+            self.stand(g, "THE END, and a new game begins");
+            return false;
+        }
         if g.frame % 3000 == 0 && std::env::var_os("FF1_TRACE").is_some() {
             println!("[{}]     . {} event {} at {},{} still {} {} {} foes {:?}", g.frame, g.screen, g.f.event, g.s.at.x, g.s.at.y, self.still, g.trace_script, g.at_op, g.probe.get("foe_hp"));
         }
@@ -625,6 +637,12 @@ impl Driver for Robot {
             return false;
         }
         // A chest's message opens on the walking screen itself.
+        // (but one can lose in the Coliseum: some there can't be hit)
+        if g.at_op.contains("コロシアム") {
+            g.probe.remove("undying");
+        } else {
+            g.probe.insert("undying", 1);
+        }
         if g.screen != "walk" || g.f.event {
             // (an exit it was on its way to isn't tried yet)
             if let Some(goal) = self.goal.take().filter(|w| matches!(w.aim, Aim::Exit(..)) && g.d.game == 6 && g.s.flag(3, 47)) {
@@ -635,7 +653,7 @@ impl Driver for Robot {
             if now == self.waiting.1 {
                 self.waiting.0 += 1;
                 // (a fight with talk in it may take longer)
-                if self.waiting.0 > if g.at_op.contains("Encount") || g.at_op.contains("スタッフロール") || g.screen == "opera" { 60_000 } else { 10_800 } {
+                if self.waiting.0 > if g.at_op.contains("Encount") || g.at_op.contains("コロシアム") || g.at_op.contains("スタッフロール") || g.screen == "opera" { 60_000 } else { 10_800 } {
                     self.stand(g, "this scene doesn't go on");
                     return false;
                 }
@@ -658,7 +676,13 @@ impl Driver for Robot {
                     _ => {
                         let times = *self.asked.entry(q.clone()).and_modify(|c| *c += 1).or_insert(0);
                         // (off the Floating Continent, back aboard: no)
-                        let a = if g.d.game == 6 && q.starts_with("sc_e_0567 ") { 1 } else if times < n { times } else { self.rng.range(0, n as i32 - 1) as usize };
+                        let a = if g.d.game == 6 && q.starts_with("sc_e_0567 ") {
+                            1
+                        } else if g.d.game == 6 && q.starts_with("sc_e_0674 ") && !g.s.flag(2, 83) {
+                            // (Figaro Castle: over to Kohlingen, and stay
+                            // there until Setzer is found)
+                            usize::from(q.ends_with(" 3"))
+                        } else if times < n { times } else { self.rng.range(0, n as i32 - 1) as usize };
                         println!("[{}]     answers {} of {n} at {q}", g.frame, a + 1);
                         self.reply = Some((q, a));
                         if let Some(k) = self.last.filter(|_| times + 1 < n) {

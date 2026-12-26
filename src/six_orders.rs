@@ -476,9 +476,17 @@ impl Battle {
         self.auto_move(g, me, grp)
     }
     /// Says that a Blitz went wrong.
-    pub(super) fn blitz_spoilt(&mut self, g: &mut Game) {
+    pub(super) fn blitz_spoilt(&mut self, g: &mut Game, i: usize) {
+        // (a step, the arms up, and nothing comes of it: do-blitz)
         self.banner = g.d.msg(BLITZ_WRONG).to_string();
-        self.pause(g, 1.2);
+        self.step_out(g, i, true);
+        self.units[i].pose = "Win_00";
+        self.wait(g, six_poses::ARMS_UP);
+        self.units[i].pose = "Default_00";
+        self.wait(g, 0.8);
         self.banner.clear();
+        self.miss(g, i);
+        self.step_out(g, i, false);
+        self.wait(g, POP_SECS);
     }
 }
