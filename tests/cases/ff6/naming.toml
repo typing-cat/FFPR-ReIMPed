@@ -1,0 +1,35 @@
+system = "scene scripts"
+about  = "Edgar is named: the map and everyone but Edgar turn black, and come back (HideMob)"
+at     = [21, 1]
+party  = "1:7 2:7"
+checks = []
+open   = ["picture"]
+steps  = """
+flag S1:14 1
+goto 34 1
+original: entities ev_e_0026
+wait 2
+walk up 11
+walk left 1
+walk up 1
+original: press up 0.5
+shot room
+press action
+wait 9
+press action
+wait 5
+press action
+wait 5
+press action
+wait 5
+original: keys action
+original: wait 4
+shot before
+press action
+wait 0.35
+shot halfway
+wait 0.8
+shot black
+wait 3
+shot named
+"""

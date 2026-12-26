@@ -8,15 +8,6 @@ const FORKS: [&str; 3] = ["sc_e_0246_3", "sc_e_0246_6", "sc_e_1501_1"];
 const FORK_SECS: f32 = 3.0;
 
 impl Game {
-    /// Tints the map's tiles from the colour they have now (white if none).
-    pub(super) fn tint_map(&mut self, c: u32, secs: f32) {
-        let from = self.f.tint.as_ref().map_or([1.0; 3], |t| t.now());
-        let to = [16, 8, 0].map(|s| (c >> s & 255) as f32 / 255.0);
-        self.f.tint = Some(crate::field::six::Tint { from, to, t: 0.0, secs });
-        if secs > 0.0 {
-            self.wait(secs);
-        }
-    }
     /// A stretch of the Serpent Trench; the script waits for its end. Before a
     /// fork its last seconds ask for a direction (left if nothing is pressed),
     /// and the map's first variable tells the script which way to go on.

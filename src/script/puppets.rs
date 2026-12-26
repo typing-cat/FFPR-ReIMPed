@@ -207,6 +207,10 @@ fn pos_of(g: &mut Game, who: i32) -> (f32, f32) {
 fn start_move(g: &mut Game, who: i32, dx: f32, dy: f32, secs: f32, anim: &str) -> bool {
     let left = dx.abs().max(dy.abs());
     if left < 0.01 {
+        // Already there: the camera still lets go of the leader.
+        if who == 0 {
+            g.f.cam = Some(pos_of(g, 0));
+        }
         return false;
     }
     let mv = Mv { dx: dx / left, dy: dy / left, left, secs };

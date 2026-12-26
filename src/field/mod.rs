@@ -8,7 +8,8 @@ mod enter;
 mod meet;
 mod people;
 mod ride;
-pub mod six;
+mod six;
+pub mod wash;
 mod touch;
 mod walk;
 
@@ -107,6 +108,8 @@ pub struct Ent {
     pub alpha_to: f32,
     pub alpha_step: f32,
     pub alpha_wait: f32,
+    /// How black it is (`HideMob`), what it goes to and how much a second.
+    pub dark: (f32, f32, f32),
     pub obj: Obj,
     /// Dots right and down of its tile: some are put between two tiles, and
     /// stay so until a scene places them anew.
@@ -161,6 +164,7 @@ impl Ent {
             alpha_to: 1.0,
             alpha_step: 1000.0,
             alpha_wait: 0.0,
+            dark: (0.0, 0.0, 0.0),
             nudge: (0.0, 0.0),
             obj: Obj::default(),
             solid: false,
@@ -226,6 +230,8 @@ impl Ent {
                 self.hop = None;
             }
         }
+        let d = &mut self.dark;
+        d.0 += (d.1 - d.0).clamp(-d.2 * dt, d.2 * dt);
         if self.alpha_wait > 0.0 {
             self.alpha_wait -= dt;
         } else if self.alpha != self.alpha_to {
@@ -298,10 +304,7 @@ pub struct Field {
     /// Screen colour and strength, and where it is heading.
     pub fade: (u32, f32),
     pub fade_to: (f32, f32),
-    pub wash: (u32, f32),
-    pub wash_to: (f32, f32),
-    /// A colour the map's tiles are multiplied by, until the map is left.
-    pub tint: Option<six::Tint>,
+    pub wash: wash::Wash,
     pub flash: (u32, f32),
     pub shake: (f32, f32),
     pub open: HashSet<i32>,
@@ -500,6 +503,8 @@ impl Field {
         }
     }
     pub fn ent(&mut self, id: i32) -> Option<&mut Ent> {
+        // (-1010 is whoever leads, too: `FieldController.GetFieldEntity`)
+        let id = if id == -1010 { LEADER } else { id };
         if id < -1000 {
             return self.men.get_mut((-1001 - id) as usize);
         }
@@ -577,12 +582,9 @@ impl Game {
             let d = (to.0 - v.1).clamp(-to.1 * dt, to.1 * dt);
             v.1 += d;
         };
-        let (a, b) = (self.f.fade_to, self.f.wash_to);
-        toward(&mut self.f.fade, a);
-        toward(&mut self.f.wash, b);
-        if let Some(t) = &mut self.f.tint {
-            t.t += dt;
-        }
+        let to = self.f.fade_to;
+        toward(&mut self.f.fade, to);
+        self.f.wash.step(dt);
         self.f.storm += (self.f.storm_to - self.f.storm).clamp(-dt * 2.0, dt * 2.0);
         let h = &mut self.f.hole;
         h.0 += (h.1 - h.0).clamp(-h.2 * dt, h.2 * dt);

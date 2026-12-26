@@ -302,7 +302,7 @@ impl Driver for Tour {
         (g.p.hit, g.p.held) = (0, 0);
         if crate::trace::on() {
             let map = g.f.map.as_ref().map_or(0, |m| m.id);
-            crate::trace::frame(g.frame, g.time, g.screen, map, &g.trace_script, &g.trace_msg, g.f.fade, g.f.wash);
+            crate::trace::frame(g.frame, g.time, g.screen, map, &g.trace_script, &g.trace_msg, g.f.fade, g.f.wash.pair());
         }
         self.left -= 1;
         if self.left == 0 {

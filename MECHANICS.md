@@ -623,10 +623,15 @@ opening. Captures are kept outside the build.
 - **Colour wash (`ColorFade`)** tints the map only. People, monsters and
   fires on it keep their own colours. In FFII's burning village (map 14)
   the fires stay bright on the darkened, then red, village.
+  It goes from the colour and strength it has now to the new ones, evenly, in the *square* of
+  the script's seconds (`ColorFilterEntity.StateUpdateColorFade` adds dt / seconds and divides by the
+  seconds again; the same code in all six games; measured in FFVI, case `naming`: 0.7 takes 0.49 s).
+  With seconds over 0 the script waits for it, under 0 it goes on. In FFIV's sepia memory the
+  owner's quicker pace stands instead.
   With its fifth number 1 (only FFVI: Owzer's house, the transport ship, the opera
   before the show) each tile is multiplied by the colour instead (`_FilterBlendMultiply`;
-  measured, case `night-tint`: 127, 130, 212 of 255). It moves there from the colour before in
-  the seconds given, stays after the scene, and ends when the map is left.
+  measured, case `night-tint`: 127, 130, 212 of 255). That stays after the scene and ends when the
+  map is left.
 - **Far backgrounds (`FarBGLayer`).** In the original, a full-screen layer
   draws the picture and scrolls it inside itself. The original's field view
   is 320×180 map pixels (camera `CameraFieldMain`, orthographic size 90).
@@ -1303,8 +1308,9 @@ Read from FFVI's program (`External.*`), whose engine all six share.
 - `ChangeScript`: 1 plays another script and comes back, 0 plays it instead.
 - `Calc`: sets, adds, takes away; the right side is a number or a variable.
 - `Hide`/`Show`: seconds to fade, seconds before it begins; what follows doesn't wait.
-- `HideMob`: up to five people who stay in sight. The original turns the others
-  black; ours lets them fade.
+- `HideMob`: everyone turns black, evenly in its seconds, but up to five who are named (0 = nobody,
+  -1001 and -1010 the leader), a scene's own actors included; `RestoreMob` brings them back (`FieldEntity.SetColorFade`; case `naming`).
+- Puppet 0 is the camera. Once a scene moves it, even to where it already is, it no longer follows the leader.
 - `ShowMapTitle`: "area – place" when both are given.
 - `SetTimer`: seconds; 1 = no clock shown; 1 = stands still in fights; (fourth)
   1 = runs on during scenes.

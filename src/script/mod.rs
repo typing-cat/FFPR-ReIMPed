@@ -152,7 +152,11 @@ impl Game {
         if self.f.fade.1 > 0.0 && self.f.fade_to.0 == 1.0 {
             self.fade_in(0.3);
         }
-        self.f.wash_to = (0.0, 3.0);
+        // (a tint that multiplies stays until the map is left)
+        if !self.f.wash.times && self.f.wash.now[3] > 0.0 {
+            let n = self.f.wash.now;
+            self.f.wash.go([n[0], n[1], n[2], 0.0], n[3] / 3.0);
+        }
         self.f.show_roof = None;
     }
     /// Runs a script's lines, one command after another.

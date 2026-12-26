@@ -52,12 +52,10 @@ impl Game {
             "セピア中めまい開始" | "セピア中めまい再生中" => self.f.dizzy = true,
             "セピア中めまい終了" => self.f.dizzy = false,
             "タイルカラー変更：白色" => {
-                self.f.wash = (0xffffffff, 0.6);
-                self.f.wash_to = (0.6, 0.0);
+                self.f.wash.set([1.0, 1.0, 1.0, 0.6]);
             }
             "タイルカラー変更：原色" => {
-                self.f.wash = (0xffffffff, 0.0);
-                self.f.wash_to = (0.0, 0.0);
+                self.f.wash.set([1.0, 1.0, 1.0, 0.0]);
             }
             n if n.starts_with("ED名前") => self.ending_name(n),
             n if n.starts_with("顔グラ表示") => self.ending_face(n),

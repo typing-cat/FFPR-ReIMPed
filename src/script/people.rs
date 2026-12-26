@@ -50,13 +50,16 @@ impl Game {
             (e.alpha, e.alpha_to) = (0.0, 0.0);
         }
     }
+    /// `HideMob` turns everyone black but up to five who are named (0 names
+    /// nobody, -1001 and -1010 the leader); `RestoreMob` brings them back.
     pub(super) fn hide_others(&mut self, op: &Op) {
-        let (i, r) = (&op.i, &op.r);
-        let to = if op.name == "HideMob" { 0.0 } else { 1.0 };
-        // (up to five who stay in sight)
-        for e in self.f.ents.iter_mut().filter(|e| matches!(e.obj.kind(), 6 | 17) && (e.id == 0 || !i[..5].contains(&e.id))) {
-            e.alpha_to = to;
-            e.alpha_step = 1.0 / r[0].max(0.05);
+        let to = if op.name == "HideMob" { 1.0 } else { 0.0 };
+        let pace = 1.0 / op.r[0].max(0.001);
+        let named: Vec<i32> = op.i[..5].iter().map(|&n| if n == -1010 { LEADER } else { n }).collect();
+        // (a scene's own actors have numbers below 0)
+        let mob = self.f.ents.iter_mut().filter(|e| e.id < 0 || matches!(e.obj.kind(), 6 | 17));
+        for e in mob.chain(&mut self.f.men).filter(|e| e.id == 0 || to == 0.0 || !named.contains(&e.id)) {
+            (e.dark.1, e.dark.2) = (to, pace);
         }
     }
 }
