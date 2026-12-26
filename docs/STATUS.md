@@ -3,8 +3,8 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: tidying the code** (`GUIDE.md`), begun 2026-12-26 after FFVI's system 2 was closed.
-After it: FFVI, system 1, the nine blockers listed below.
+**Now: FFVI, system 1 (scene scripts):** the nine blockers listed below.
+The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
 
 ## Systems
 
@@ -32,8 +32,8 @@ Phoenix Cave, which nobody needs for the ending, and can't solve its two-party
 puzzle; the solution kept in `tests/tours/ff6/phoenix-cave.txt` still goes through. What the runs
 don't show: in them nobody falls and every blow fells, so how hard the fights are is system 8's.
 
-**Tidying the code** (`GUIDE.md`): all four steps are done (2026-12-26); the full check of the baseline is
-the last thing open. `tools/baseline.py --quick` (179 of 990 pieces) found every piece identical after each step,
+**Tidying the code** (`GUIDE.md`): finished 2026-12-26. At the end all 990 pieces of the baseline
+(`tools/baseline.py`) were identical in all six games, and the quick check after each step;
 a reviewer compared the old and new code of steps 2 to 4, and the speed is the same (robot I, V, VI, self-test VI, fights V and VI).
 1. `script.rs`, `battle.rs` and `field.rs` are folders, split by subject.
 2. Over 150 lines are only three lists with one line per command: `run_code`, `sys_call`, the self-test's `party_order`.
