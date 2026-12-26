@@ -55,15 +55,6 @@ impl Game {
     pub fn job_sheet(&mut self, job: i32) -> Option<Rc<Sheet>> {
         self.member_field_sheet(1, job)
     }
-    /// FFVI: the clothes Locke took in South Figaro, a merchant's or a
-    /// soldier's (ScenarioFlag1 52 and 53, until `sc_e_0077` clears them).
-    pub fn disguise(&self, cid: i32) -> Option<&'static str> {
-        match cid {
-            2 if self.d.game == 6 && self.s.flag(1, 52) => Some("ff6_p025"),
-            2 if self.d.game == 6 && self.s.flag(1, 53) => Some("ff6_p021_c01"),
-            _ => None,
-        }
-    }
     pub fn member_field_sheet(&mut self, cid: i32, job: i32) -> Option<Rc<Sheet>> {
         if let Some(s) = self.disguise(cid).and_then(|p| self.sheets.get(&format!("mo_{p}"))) {
             return Some(s);
@@ -215,16 +206,6 @@ impl Game {
             e.go(d, 1.0, own_pace(e.obj.i("move_speed_id")));
         }
         !taken
-    }
-    /// FFVI's lights in Narshe's mine, caught with OK: whether the red one is
-    /// on the tile ahead, half a tile off at most (Current.CheckShineRoute).
-    pub fn light_caught(&self) -> bool {
-        let man = self.man();
-        let (dx, dy) = (DX[man.dir as usize] as f32, DY[man.dir as usize] as f32);
-        self.f.ents.iter().find(|e| e.id == 16).is_some_and(|e| {
-            let (ax, ay) = (e.x - man.x - dx, e.y - man.y - dy);
-            if dx == 0.0 { ay == 0.0 && ax.abs() <= 0.5 } else { ax == 0.0 && ay.abs() <= 0.5 }
-        })
     }
     /// The leader's character number of the waiting party faced; 0 for none.
     pub fn party_ahead(&self) -> i32 {

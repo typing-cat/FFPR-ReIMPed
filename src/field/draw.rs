@@ -210,173 +210,6 @@ impl Game {
             self.hi.fade(self.f.fade.0, self.f.fade.1);
         }
     }
-    /// FFVI shows its worlds through a tilted camera, on foot and in the air.
-    pub fn six_view(&self) -> bool {
-        self.d.game == 6 && !self.f.march && (self.f.bird || self.f.map.as_ref().is_some_and(|m| m.world))
-    }
-    /// The world as FFVI shows it: ground and sky, then everyone on it, far
-    /// ones first, and the ship over its shadow.
-    fn paint_six(&mut self, m: &Map) {
-        let ms = (self.time * 1000.0) as u32;
-        self.reveal_passage(m);
-        let mut lo = std::mem::replace(&mut self.lo, gfx::Img::new(0, 0));
-        let lens = self.f.fly.lens();
-        let up = self.f.fly.up;
-        let man = self.f.men.first().map_or((0.0, 0.0), |e| (e.x, e.y));
-        let ahead = self.f.fly.ahead();
-        let out = if self.f.cam.is_some() { 0.0 } else { crate::flight::BEHIND * up };
-        let north = crate::flight::AFOOT * (1.0 - up);
-        let at = self.f.cam.unwrap_or(man);
-        let mut at = (at.0 * 16.0 + 8.0 + ahead.0 * out, at.1 * 16.0 + 8.0 + ahead.1 * out - north);
-        if self.f.shake.0 > 0.0 {
-            let k = (self.time * 40.0).sin() * self.f.shake.0;
-            if self.f.shake.1 > 0.0 { at.0 += k } else { at.1 += k }
-        }
-        let regions = self.f.regions(self.time);
-        let open = |x: i32, y: i32| m.norm(x, y).map_or(-1, |p| regions.ms(p));
-        lens.paint(&mut lo, m, self.f.sky.as_deref(), at, ms, self.time, self.f.rough, &open);
-        if self.f.looks[1].0 > 0.0 || self.f.sepia {
-            let plain = lo.px.clone();
-            crate::gfx::sepia(&mut lo);
-            if !self.f.sepia && self.f.looks[1].0 < 1.0 {
-                crate::gfx::mix_in(&mut lo, &plain, 1.0 - self.f.looks[1].0);
-            }
-        }
-        if self.f.wash.1 > 0.0 {
-            lo.fade(self.f.wash.0, self.f.wash.1);
-        }
-        self.searchlights(&mut lo, &lens);
-        let (w, h) = ((m.w * 16) as f32, (m.h * 16) as f32);
-        let spot = |x: f32, y: f32| {
-            let (mut dx, mut dy) = (x * 16.0 + 8.0 - at.0, y * 16.0 + 8.0 - at.1);
-            if m.wrap {
-                dx = (dx + w / 2.0).rem_euclid(w) - w / 2.0;
-                dy = (dy + h / 2.0).rem_euclid(h) - h / 2.0;
-            }
-            (dx, dy)
-        };
-        // Where figures stand in their tile, from its middle.
-        let stand = 8.0 + (crate::flight::FEET - crate::flight::AFOOT - 8.0) * (1.0 - up);
-        let aboard = self.s.ride == 3;
-        let mut v: Vec<(f32, bool, &Ent)> = Vec::new();
-        for (e, man) in self.f.ents.iter().map(|e| (e, false)).chain(self.f.men.iter().rev().map(|e| (e, true))) {
-            if e.alpha <= 0.0 || e.on_screen() || !man && parked(m, e) || man && aboard {
-                continue;
-            }
-            // From the air only the figures made for that view are seen.
-            if self.f.bird && !man && e.obj.kind() != 5 && e.obj.i("birdview_puppet") == 0 {
-                continue;
-            }
-            let (dx, dy) = spot(e.x, e.y);
-            v.push((lens.depth(dx, dy), man, e));
-        }
-        v.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let here = |w: i32| w == 0 || w == m.id;
-        let airship = self.s.airship.filter(|_| !self.s.airship_hidden && here(self.s.airship_map));
-        let chocobo = self.s.chocobo.filter(|_| here(self.s.chocobo_map));
-        for (ride, p) in [(4, self.s.ship), (3, airship), (5, chocobo)] {
-            if let (Some((x, y)), true) = (p, self.s.ride != ride) {
-                let (dx, dy) = spot(x as f32, y as f32);
-                if let Some((sx, sy, _)) = lens.project(dx, dy + stand, 0.0, lo.w) {
-                    let mut e = Ent::blank(0);
-                    e.dir = 3;
-                    let air = if ride == 3 { self.f.air } else { 0.0 };
-                    self.draw_vehicle(&mut lo, ride, &e, (sx - 8.0).round(), (sy - 16.0).round(), air);
-                }
-            }
-        }
-        for (_, man, e) in v {
-            let (dx, dy) = spot(e.x, e.y);
-            let wide = if m.world && e.obj.w > 1 { (e.obj.w - 1) as f32 * 8.0 } else { 0.0 };
-            let flies = e.obj.i("birdview_puppet") != 0;
-            let foot = if flies { 0.0 } else { stand };
-            let Some((sx, sy, k)) = lens.project(dx + wide, dy + foot, 0.0, lo.w) else { continue };
-            if sx < -80.0 || sx > lo.w as f32 + 80.0 || sy < -80.0 || sy > lo.h as f32 + 80.0 {
-                continue;
-            }
-            let o = Opt { alpha: (e.alpha * 256.0) as u32, ..O };
-            if !flies && ((k - 1.0).abs() < 0.15 || e.sheet.is_none()) {
-                let (x, y) = ((sx - 8.0).round(), (sy - 16.0).round());
-                if man && e.id == LEADER && self.s.ride != 1 {
-                    self.draw_ride(&mut lo, e, x, y);
-                } else {
-                    self.draw_ent(&mut lo, e, x, y, o);
-                }
-                continue;
-            }
-            let Some(s) = &e.sheet else { continue };
-            let key = if e.forced && s.anims.contains_key(&e.anim) { e.anim.as_str() } else { e.facing() };
-            let Some(a) = s.anims.get(key).or_else(|| s.anims.get("Default")).or_else(|| s.any()) else { continue };
-            let f = e.pick(a, e.t);
-            let (rx, ry, rw, rh) = f.rect;
-            let (fw, fh) = ((rw as f32 * k).round() as i32, (rh as f32 * k).round() as i32);
-            if flies {
-                if let Some(&sh) = s.rects.get("Shadow_01") {
-                    shadow(&mut lo, &lens, &s.img, sh, (dx, dy));
-                }
-                let Some((sx, sy, _)) = lens.project(dx, dy, self.f.fly.hangs().max(12.0), lo.w) else { continue };
-                lo.stretch(&s.img, rx, ry, rw, rh, (sx - fw as f32 / 2.0).round() as i32, (sy - fh as f32 / 2.0).round() as i32, fw, fh, Opt { flip: f.flip, ..o });
-            } else {
-                lo.stretch(&s.img, rx, ry, rw, rh, (sx - fw as f32 / 2.0 + f.ox * k).round() as i32, (sy - fh as f32 - f.oy * k).round() as i32, fw, fh, Opt { flip: f.flip, alpha: (o.alpha as f32 * f.alpha) as u32, ..o });
-            }
-        }
-        if aboard {
-            self.draw_ship(&mut lo, &lens, spot(man.0, man.1));
-        }
-        if self.f.mono {
-            crate::gfx::grey(&mut lo);
-        }
-        if self.f.looks[3].0 > 0.0 {
-            crate::gfx::ripple(&mut lo, self.time, self.f.looks[3].0);
-        }
-        if self.f.dizzy {
-            crate::gfx::sway(&mut lo, self.time);
-        }
-        if let Some((now, _, _)) = self.f.zoom {
-            crate::gfx::stretch(&mut lo, now.0, now.1, self.f.zoom_at);
-        }
-        self.lo = lo;
-    }
-    /// The capital's searchlights, over the sky only.
-    fn searchlights(&self, lo: &mut gfx::Img, lens: &crate::flight::Lens) {
-        let Some((t, Some(show))) = &self.f.capital else { return };
-        let mut scene = Scene::default();
-        show.borrow().scene(0, &mut scene);
-        // Filmed 512 dots square and shown 477 wide, sinking with the sky.
-        let k = 476.9 / 512.0;
-        let v = crate::bird::LIGHTS.0 + crate::bird::LIGHTS.1 * t.unwrap_or(0.0);
-        for p in &mut scene.v {
-            p.x = (p.x - fx::MIDDLE.0) * k + lo.w as f32 / 2.0;
-            p.y = (p.y - fx::MIDDLE.1) * k + 135.3 + v * 476.9;
-        }
-        let from = (lens.horizon().clamp(0, lo.h) * lo.w) as usize;
-        let ground = lo.px[from..].to_vec();
-        crate::fx_paint::paint(&scene, lo, Some(&mut Vec::new()));
-        lo.px[from..].copy_from_slice(&ground);
-    }
-    /// The ship from behind: it looks up, down and into its turns.
-    fn draw_ship(&self, lo: &mut gfx::Img, lens: &crate::flight::Lens, (dx, dy): (f32, f32)) {
-        let asset = self.d.i("transportation", self.transport(3), "asset_id");
-        let Some(s) = self.sheets.peek(self.d.s("field_character_asset", asset, "asset_name")) else { return };
-        let fly = &self.f.fly;
-        if let Some(&sh) = s.rects.get("Shadow_01").or_else(|| s.rects.get("Shadow_00")) {
-            shadow(lo, lens, &s.img, sh, (dx, dy));
-        }
-        let side = fly.bank.abs() > 2.0;
-        let key = match (fly.look, side) {
-            (l, true) if l < -6.0 => "LookUpL",
-            (l, false) if l < -6.0 => "LookUp",
-            (l, true) if l > 6.0 => "LookDownL",
-            (l, false) if l > 6.0 => "LookDown",
-            (_, true) => "LookLeft",
-            _ => "Default",
-        };
-        let n = (self.time * 10.0) as i32 & 1;
-        let Some(&(rx, ry, rw, rh)) = s.rects.get(&format!("{key}_{n:02}")).or_else(|| s.rects.get(&format!("Default_{n:02}"))).or_else(|| s.rects.get("Default_00")) else { return };
-        let Some((sx, sy, k)) = lens.project(dx, dy, fly.hangs(), lo.w) else { return };
-        let (w, h) = ((rw as f32 * k).round() as i32, (rh as f32 * k).round() as i32);
-        lo.stretch(&s.img, rx, ry, rw, rh, (sx - w as f32 / 2.0).round() as i32, (sy - h as f32 / 2.0).round() as i32, w, h, Opt { flip: fly.bank < 0.0 && side, ..O });
-    }
     /// The map seen from the air: ground and sky, then whoever is about,
     /// farther ones first; those that fly (birdview puppets) float above
     /// their shadows.
@@ -471,7 +304,7 @@ impl Game {
         self.lo = lo;
     }
     /// Which hidden passage the party leader stands in, for the map to show.
-    fn reveal_passage(&self, m: &Map) {
+    pub(super) fn reveal_passage(&self, m: &Map) {
         let p = self.f.men.first().map_or(0, |e| m.passage_at(e.x.round() as i32, e.y.round() as i32));
         m.reveal.store(p, std::sync::atomic::Ordering::Relaxed);
     }
@@ -758,13 +591,13 @@ impl Game {
         let n = self.d.s("field_character_asset", asset, "asset_name").strip_suffix("_c00")?;
         Some((self.sheets.peek(&format!("{n}_c01"))?, self.sheets.peek(&format!("{n}_c02"))?))
     }
-    fn draw_ride(&self, lo: &mut gfx::Img, e: &Ent, x: f32, y: f32) {
+    pub(super) fn draw_ride(&self, lo: &mut gfx::Img, e: &Ent, x: f32, y: f32) {
         if self.s.ride == 5 && self.bird_sheets(self.s.mount).is_some() {
             return self.draw_ent(lo, e, x, y, O);
         }
         self.draw_vehicle(lo, self.s.ride, e, x, y, self.f.air);
     }
-    fn draw_vehicle(&self, lo: &mut gfx::Img, ride: i32, e: &Ent, x: f32, y: f32, air: f32) {
+    pub(super) fn draw_vehicle(&self, lo: &mut gfx::Img, ride: i32, e: &Ent, x: f32, y: f32, air: f32) {
         let ride = self.transport(ride);
         let asset = self.d.i("transportation", ride, "asset_id");
         let name = self.d.s("field_character_asset", asset, "asset_name");
@@ -780,7 +613,7 @@ impl Game {
         }
         draw_frame(lo, s, a.frame(self.time, -1), x, y - air * 24.0, O);
     }
-    fn draw_ent(&self, lo: &mut gfx::Img, e: &Ent, x: f32, y: f32, o: Opt) {
+    pub(super) fn draw_ent(&self, lo: &mut gfx::Img, e: &Ent, x: f32, y: f32, o: Opt) {
         match e.fx {
             "lasting" | "spark" => {
                 let Some(show) = e.show.as_ref().filter(|_| e.alpha > 0.0) else { return };
@@ -1012,7 +845,7 @@ impl Game {
 }
 
 /// A flyer's shadow, lying on the ground.
-fn shadow(lo: &mut gfx::Img, lens: &crate::flight::Lens, s: &gfx::Img, (rx, ry, rw, rh): (i32, i32, i32, i32), (dx, dy): (f32, f32)) {
+pub(super) fn shadow(lo: &mut gfx::Img, lens: &crate::flight::Lens, s: &gfx::Img, (rx, ry, rw, rh): (i32, i32, i32, i32), (dx, dy): (f32, f32)) {
     let u = lens.depth(dx, dy);
     let (Some((x, y, k)), Some(a), Some(b)) = (lens.project(dx, dy, 0.0, lo.w), lens.place(u + 4.0, 0.0, 0.0, lo.w), lens.place(u - 4.0, 0.0, 0.0, lo.w)) else { return };
     let (w, h) = ((rw as f32 * k).round() as i32, ((b.1 - a.1) * rh as f32 / 8.0).round() as i32);

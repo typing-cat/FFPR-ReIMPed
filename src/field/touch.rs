@@ -187,16 +187,7 @@ impl Game {
                     return Flow::Go;
                 }
                 // Off the chocobo: it waits where it was left.
-                // FFVI has a scene for it: the rider jumps down, the bird cries
-                // and runs off.
-                5 if self.d.game == 6 => {
-                    let map = self.s.at.map;
-                    let flow = self.run_script("sc_e_cnlanding", map);
-                    self.s.ride = 1;
-                    let tune = self.field_music();
-                    self.music(tune);
-                    return flow;
-                }
+                5 if self.d.game == 6 => return self.off_chocobo(),
                 5 => {
                     self.s.chocobo = Some((self.s.at.x, self.s.at.y));
                     self.s.chocobo_map = self.s.at.map;
@@ -208,32 +199,7 @@ impl Game {
                 _ if self.s.airship == Some((self.s.at.x, self.s.at.y)) && !self.s.airship_hidden && (self.s.airship_map == 0 || self.s.airship_map == self.s.at.map) => {
                     self.se(941);
                     if self.six_view() {
-                        // As sc_e_BJtakeoff: the ship rises without anyone in
-                        // sight, then the view swings down from overhead.
-                        self.f.men.iter_mut().for_each(|e| (e.alpha, e.alpha_to) = (0.0, 0.0));
-                        self.f.fade.0 = 0xff000000;
-                        while self.f.air < 1.0 {
-                            self.f.air = (self.f.air + self.dt * 1.5).min(1.0);
-                            if self.f.air > 0.4 {
-                                self.f.fade_to = (1.0, 1.0 / 0.35);
-                            }
-                            self.field_frame();
-                            self.end_frame();
-                        }
-                        self.fade_out(0xff000000, 0.05);
-                        self.s.ride = 3;
-                        (self.f.fly.up, self.f.fly.up_to, self.f.fly.tip, self.f.fly.alt) = (1.0, 1.0, 1.0, 0.0);
-                        if let Some(e) = self.f.men.first_mut() {
-                            (e.alpha, e.alpha_to) = (1.0, 1.0);
-                        }
-                        let tune = self.field_music();
-                        self.music(tune);
-                        // (sc_e_FAtakeoff does this for the Falcon)
-                        if self.transport(3) == 5 && !self.s.flag(2, 216) {
-                            self.set_events("ev_e_0964");
-                            self.place_deathgaze();
-                        }
-                        self.swing(0.0);
+                        self.take_off();
                         return Flow::Go;
                     }
                     self.s.ride = 3;
