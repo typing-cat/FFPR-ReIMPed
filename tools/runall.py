@@ -8,7 +8,8 @@ what goes wrong (steps 1 and 2 of docs/GUIDE.md).
   python3 -I tools/runall.py GAME fights [ID ...]      every formation fought by itself to its end (the party can't fall)
 
 Options: --part K/N does one part of N (run parts side by side), --secs S stops
-after S seconds and says how far it got (default 55). Without a story behind
+after S seconds and says how far it got (default 55), --wait F gives a scene F
+frames to end (default 12000; the ending's need 90000). Without a story behind
 them some scenes wait for people who aren't there: a scene that stops here is
 to be looked at with its flags set (tools/scene.py), not yet a bug.
 Writes reference/runs/ffN/all-KIND[-K].txt, one line per finding.
@@ -117,7 +118,7 @@ def layout(b):
 def main():
     args = sys.argv[1:]
     opt = {}
-    for k in ("--part", "--secs"):
+    for k in ("--part", "--secs", "--wait"):
         if k in args:
             i = args.index(k)
             opt[k] = args[i + 1]
@@ -126,6 +127,7 @@ def main():
         sys.exit(__doc__)
     n, kind, only = int(args[0]), args[1], args[2:]
     secs = float(opt.get("--secs", 55))
+    frames = int(opt.get("--wait", 12000))
     binary()
     tmp = tempfile.TemporaryDirectory(prefix="runall-")
     if kind == "scripts":
@@ -133,8 +135,8 @@ def main():
         items = sorted({b for b, _ in scripts(n) if not b.startswith("sc_b_")})
         def orders(i):
             # fights that belong to a scene are fought by themselves
-            return ["strong", "undying", "auto 1", "frail", f"script {i}", "wait 2", "until walk 12000"]
-        each = 12
+            return ["strong", "undying", "auto 1", "frail", f"script {i}", "wait 2", f"until walk {frames}"]
+        each = max(12, frames // 600)
     elif kind == "maps":
         items = [r["id"] for r in table(n, "map") if r["map_name"] not in ("", "None")]
         def orders(i):
