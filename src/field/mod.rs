@@ -8,7 +8,7 @@ mod enter;
 mod meet;
 mod people;
 mod ride;
-mod six;
+pub mod six;
 mod touch;
 mod walk;
 
@@ -300,6 +300,8 @@ pub struct Field {
     pub fade_to: (f32, f32),
     pub wash: (u32, f32),
     pub wash_to: (f32, f32),
+    /// A colour the map's tiles are multiplied by, until the map is left.
+    pub tint: Option<six::Tint>,
     pub flash: (u32, f32),
     pub shake: (f32, f32),
     pub open: HashSet<i32>,
@@ -578,6 +580,9 @@ impl Game {
         let (a, b) = (self.f.fade_to, self.f.wash_to);
         toward(&mut self.f.fade, a);
         toward(&mut self.f.wash, b);
+        if let Some(t) = &mut self.f.tint {
+            t.t += dt;
+        }
         self.f.storm += (self.f.storm_to - self.f.storm).clamp(-dt * 2.0, dt * 2.0);
         let h = &mut self.f.hole;
         h.0 += (h.1 - h.0).clamp(-h.2 * dt, h.2 * dt);

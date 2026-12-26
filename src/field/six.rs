@@ -9,6 +9,21 @@ const ARROW: (i32, i32) = (8, 3);
 /// How far from the middle an arrow's row begins, in 1080 lines (its prefab).
 const ARROW_FROM: f32 = 312.0;
 
+/// The blue of night over a map (`ColorFade` with its fifth number 1): tiles
+/// times this colour, which goes from one to the other in so many seconds.
+pub struct Tint {
+    pub from: [f32; 3],
+    pub to: [f32; 3],
+    pub t: f32,
+    pub secs: f32,
+}
+impl Tint {
+    pub fn now(&self) -> [f32; 3] {
+        let k = if self.secs > 0.0 { (self.t / self.secs).min(1.0) } else { 1.0 };
+        [0, 1, 2].map(|i| self.from[i] + (self.to[i] - self.from[i]) * k)
+    }
+}
+
 impl Game {
     /// The arrows at a fork of the Serpent Trench. Along the chosen one a lit
     /// head runs outward (clip `select`: 0.0833, 0.0833 and 0.1 s).

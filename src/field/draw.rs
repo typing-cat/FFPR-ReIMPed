@@ -327,7 +327,19 @@ impl Game {
         m.draw_far(&mut lo, cx, cy, self.time, self.f.rough, self.f.far_shift, &|p| !hidden && only.map_or(p.on, |n| n == p.n));
         let regions = self.f.regions(self.time);
         let open = |x: i32, y: i32| m.norm(x, y).map_or(-1, |p| regions.ms(p));
-        let wash = self.f.wash;
+        let (wash, tint) = (self.f.wash, self.f.tint.as_ref().map(six::Tint::now));
+        let coloured = wash.1 > 0.0 || tint.is_some();
+        // Colours the whole picture, or what was drawn over the one before.
+        let colour = |lo: &mut gfx::Img, before: Option<&gfx::Img>| {
+            if let Some(c) = tint {
+                lo.multiply(before, c);
+            }
+            match before {
+                _ if wash.1 <= 0.0 => {}
+                Some(b) => lo.fade_changed(b, wash.0, wash.1),
+                None => lo.fade(wash.0, wash.1),
+            }
+        };
         let toned = if self.f.sepia { 1.0 } else { self.f.looks[1].0 };
         if toned > 0.0 {
             // The map alone, toned, then everyone on it in colour.
@@ -341,9 +353,7 @@ impl Game {
             } else {
                 crate::gfx::sepia(&mut lo);
             }
-            if wash.1 > 0.0 {
-                lo.fade(wash.0, wash.1);
-            }
+            colour(&mut lo, None);
             for layer in [0, 1, 2, 9] {
                 self.draw_ents(&mut lo, cx, cy, layer);
             }
@@ -353,10 +363,10 @@ impl Game {
         // A colour wash (ColorFade) tints the map only: in FFII's opening the
         // fires and people stay bright on the darkened, then red, village.
         let washed = |lo: &mut gfx::Img, draw: &dyn Fn(&mut gfx::Img)| {
-            if wash.1 > 0.0 {
+            if coloured {
                 let before = lo.clone();
                 draw(lo);
-                lo.fade_changed(&before, wash.0, wash.1);
+                colour(lo, Some(&before));
             } else {
                 draw(lo);
             }
@@ -364,9 +374,7 @@ impl Game {
         m.draw_slid(&mut lo, 0, cx, cy, ms, &open, &self.f.slides[0]);
         m.draw_passages(&mut lo, 2, cx, cy, ms, true);
         m.draw_passages(&mut lo, 3, cx, cy, ms, true);
-        if wash.1 > 0.0 {
-            lo.fade(wash.0, wash.1);
-        }
+        colour(&mut lo, None);
         self.draw_ents(&mut lo, cx, cy, 0);
         let mut heads = Vec::new();
         self.heads(&lo, cx, cy, 0, &mut heads);
