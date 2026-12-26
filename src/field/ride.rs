@@ -108,10 +108,7 @@ impl Game {
             let name = m.dir.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
             let skies = self.d.root.join("map").join("sky");
             if name.eq_ignore_ascii_case("map_10010_1") {
-                self.f.sky = crate::bird::Sky::capital(&skies).map(Rc::new);
-                let film = self.fx.lock().unwrap().get("ef_ff6_e_017");
-                let here = fx::Spot::default();
-                self.f.capital = Some((None, film.map(|f| Rc::new(RefCell::new(Show::new(f, (0, here), &[(0, here)], false, 1))))));
+                self.capital_sky(&skies);
             } else {
                 self.f.sky = crate::bird::Sky::load(&skies, &name, self.f.sky_dark).map(Rc::new);
             }

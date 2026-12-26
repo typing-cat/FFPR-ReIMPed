@@ -372,7 +372,7 @@ impl Battle {
         if own > 0 && !self.units[t].ends {
             // (the others' end begins by itself: `falls`)
             self.units[t].ends = true;
-            if !(g.d.game == 6 && self.units[t].monster == KEFKA) {
+            if !story::last_kefka(g.d.game, &self.units[t]) {
                 self.fall_sound(g, g.d.constant("SOUND_WHEN_DISAPPEAR_1", 15));
             }
             self.play(g, t, own, Some(t));
@@ -407,36 +407,7 @@ impl Battle {
             let (a, b) = (&self.units[i], &self.units[target]);
             eprintln!("  move {:.1} {} (place {}, {} HP) {ab} on {} vars {:?}", self.clock, a.name, a.place + 1, a.hp, b.name, &a.ai_vars[..12]);
         }
-        if g.d.game == 6 && ab == 16 {
-            // Leap: off into the foes; the battle script does the rest.
-            self.play(g, i, 1025, None);
-            self.plays_done(g);
-            self.units[i].away = true;
-            self.story.leapt = true;
-            return;
-        }
-        if g.d.game == 6 && ab == 200 {
-            let (fg, power) = (g.d.i("ability", ab, "battle_function_group_id"), g.d.i("ability", ab, "standard_value"));
-            return self.six_throw(g, i, target, fg, power);
-        }
-        if g.d.game == 6 && self.draws_another(g, i, ab, aimed) {
-            // (its own counter, which the monster's script looks at, still counts)
-            let fg = g.d.i("ability", ab, "battle_function_group_id");
-            return self.six_once(g, i, ab, fg, &[target]);
-        }
-        if g.d.game == 6 && ab == six_orders::BLITZ_FAILED {
-            return self.blitz_spoilt(g, i);
-        }
-        // FFVI's Possess: the hero and the monster (not a boss) both go.
-        if g.d.game == 6 && ab == g.d.i("command", 29, "ability_id") && self.units[i].hero.is_some() {
-            if self.units[target].boss || !self.units[target].up() {
-                self.pop(target, g.d.sys(17).to_string(), GREY);
-                return;
-            }
-            let hp = self.units[target].hp;
-            self.land(g, target, 1, hp);
-            self.units[i].gone = true;
-            self.units[i].hp = 0;
+        if g.d.game == 6 && self.six_cast(g, i, ab, aimed) {
             return;
         }
         let d = &g.d;
@@ -446,29 +417,11 @@ impl Battle {
         if targets.is_empty() {
             return;
         }
-        // Ultros' tentacles go for someone he knows, while they stand.
-        if g.d.game == 6 && g.d.s("ability", ab, "process_prog") == "ALIVE_PLAYER_TO_USE_TAKOASHI" {
-            let who = g.d.i("ability", ab, "data_c");
-            if let Some(k) = self.heroes_up().into_iter().find(|&k| self.units[k].hero.and_then(|p| g.s.party.get(p)).is_some_and(|c| c.cid == who)) {
-                targets = vec![k];
-            }
+        if let Some(k) = self.takes_aim_at(g, ab) {
+            targets = vec![k];
         }
-        // FFVI: a scene's move is its effect, a line is said in the banner.
-        let quiet = g.d.game == 6 && matches!(g.d.i("ability", ab, "type_id"), 34 | 35);
-        if quiet {
-            let line = g.d.ability_name(ab);
-            if !line.is_empty() {
-                self.banner = g.fill_text(&line);
-                self.pause(g, LINE_SECS);
-                self.banner.clear();
-            }
-            let fx_id = g.d.i("ability", ab, "battle_effect_asset_id");
-            if fx_id > 0 {
-                self.play(g, i, fx_id, targets.first().copied());
-                self.plays_done(g);
-            }
-            self.six_quiet(g, i, ab, &targets);
-            return;
+        if g.d.game == 6 && matches!(g.d.i("ability", ab, "type_id"), 34 | 35) {
+            return self.scene_move(g, i, ab, &targets);
         }
         let targets = self.six_reflect(g, i, ab, targets);
         if targets.is_empty() {

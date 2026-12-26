@@ -87,104 +87,10 @@ pub(super) fn hero_unit(d: &Data, c: &Char, i: usize) -> Unit {
         u.armed = true;
     }
     if d.game == 5 {
-        // FFV: the weapon's attack and hit rate, strength, magic, and the
-        // armour's defences (docs/ff5/BATTLE.md, formulas).
-        use crate::jobs::sup;
-        let mut six = Six { vig: c.str_, mag: c.magic, eva: c.eva, bp: 0, hit: 100, mdef: 0, back: c.back, ..Six::default() };
-        let (mut def, mut weapons, mut shield) = (0, 0, false);
-        for g in c.gear {
-            match d.kind(g) {
-                Kind::Weapon(w) => {
-                    weapons += 1;
-                    if weapons == 2 {
-                        six.bp2 = d.i("weapon", w, "attack");
-                        continue;
-                    }
-                    six.bp = d.i("weapon", w, "attack");
-                    six.hit = d.i("weapon", w, "accuracy_rate").max(1);
-                    six.reach = d.i("weapon", w, "back_flag") == 1;
-                }
-                Kind::Armor(a) => {
-                    shield |= d.i("armor", a, "parts_group_id") == 2;
-                    def += d.i("armor", a, "defense");
-                    six.mdef += d.i("armor", a, "ability_defense");
-                    six.eva += d.i("armor", a, "evasion_rate");
-                }
-                _ => {}
-            }
-        }
-        // Bare hands: a monk's fists grow with level (Barehanded), anyone
-        // else's do little (SNES rules, estimated).
-        if weapons == 0 {
-            six.bp = if c.has_support(d, sup::BAREHANDED) { c.lv * 2 + 3 } else { 1 };
-            six.hit = 100;
-        }
-        // Two-Handed: one weapon, no shield, twice the power.
-        six.grip = weapons == 1 && !shield && c.has_support(d, sup::TWO_HANDED);
-        u.st.def = def;
-        let hp_up = [(sup::HP30, 30), (sup::HP20, 20), (sup::HP10, 10)].iter().find(|(a, _)| c.has_support(d, *a)).map_or(0, |x| x.1);
-        if hp_up > 0 {
-            u.mhp = (u.mhp * (100 + hp_up) / 100).min(9999);
-            u.hp = u.hp.min(u.mhp);
-        }
-        if c.has_support(d, sup::BERSERK) && !u.cond.iter().any(|x| x.0 == 18) {
-            u.cond.push((18, 0));
-        }
-        u.six = six;
+        five::gear(d, c, &mut u);
     }
     if d.game == 6 {
-        // Battle power and hit rate from the weapon (bare hands: the
-        // member's own), defences and evasion from the armour.
-        let mut six = Six { vig: c.str_, mag: c.magic, eva: c.eva, bp: d.i("character_status", c.cid, "attack"), hit: 100, mdef: 0, ..Six::default() };
-        let mut def = 0;
-        let mut weapons = 0;
-        for g in c.gear {
-            match d.kind(g) {
-                Kind::Weapon(w) => {
-                    weapons += 1;
-                    if weapons == 2 {
-                        (six.bp2, six.arm2) = (d.i("weapon", w, "attack"), w);
-                        continue;
-                    }
-                    (six.bp, six.arm) = (d.i("weapon", w, "attack"), w);
-                    six.hit = d.i("weapon", w, "accuracy_rate").max(1);
-                    six.reach = d.i("weapon", w, "back_flag") == 1;
-                }
-                Kind::Armor(a) => {
-                    let own = d.i("armor", a, "defense");
-                    let imps = IMP_ARMOR.contains(&a);
-                    def += if imps { own.min(1) } else { own };
-                    six.mdef += d.i("armor", a, "ability_defense");
-                    six.imp_def += if imps { own } else { own.min(1) };
-                    six.eva += d.i("armor", a, "evasion_rate");
-                }
-                _ => {}
-            }
-        }
-        u.st.def = def;
-        // Relics (rules::relic; the amounts follow the SNES game, estimated).
-        use crate::rules::relic::*;
-        let earrings = c.wears(d, EARRING) as i32;
-        six.mag_up = earrings * 25 + c.wears(d, HEROS_RING) as i32 * 25;
-        six.phys_up = i32::from(c.wears(d, GIGAS_GLOVE) + c.wears(d, HEROS_RING) > 0) * 25;
-        six.genji = c.relic_fn(d, GENJI_GLOVE);
-        if c.wears(d, HYPER_WRIST) > 0 {
-            six.vig = six.vig * 3 / 2;
-        }
-        six.four = c.relic_fn(d, MASTERS_SCROLL);
-        six.grip = c.relic_fn(d, GAUNTLET) && weapons == 1 && c.gear[1] == 0;
-        six.sure = c.wears(d, SNIPER_EYE) > 0;
-        six.back = c.back;
-        u.six = six;
-        // Umaro's own mind (59).
-        for k in d.cond_group(d.i("character_status", c.cid, "initial_condition_group")) {
-            if matches!(k, OWN_WAY | DOG) {
-                u.cond.push((k, 0));
-            }
-        }
-        if u.has(TRANCE_LASTING) {
-            u.cond.push((TRANCE, 0));
-        }
+        six_sums::gear(d, c, &mut u);
     }
     // Lasting conditions worn gear puts on (`wear_condition_group_id`:
     // FFVI's Protect Ring and Angel Wings' Float, FFV's Hermes' Sandals'
@@ -244,15 +150,7 @@ impl Game {
         let own = self.s.party.len() - b.story.guests.len();
         b.keep(self);
         let guests = self.s.party.split_off(own);
-        for (cid, way) in b.story.leaves.iter().map(|&c| (c, "離脱")).chain(b.story.joins.iter().map(|&c| (c, "加入"))) {
-            let who = if cid == 4 { "シャドウ" } else { "ガウ" };
-            self.call(&format!("メンバー{way}：{who}"));
-        }
-        if !b.story.joins.is_empty() {
-            let prey = std::mem::take(&mut b.story.prey);
-            let d = &self.d;
-            self.s.learn_rages(d, &prey);
-        }
+        self.come_and_go(&mut b);
         if out == Outcome::Lost && !self.may_lose && !b.flags.contains(&1) && !b.flags.contains(&23) {
             // The end of the game still shows them.
             self.s.party.extend(guests);

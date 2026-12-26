@@ -209,3 +209,58 @@ pub(super) const IMP: i32 = 13;
 /// the Impartisan; Tortoise Shield, Saucer, Reed Cloak.
 const IMP_SPEAR: i32 = 38;
 pub(super) const IMP_ARMOR: [i32; 3] = [16, 46, 71];
+
+/// Battle power and hit rate from the weapon (bare hands: the
+/// member's own), defences and evasion from the armour.
+pub(super) fn gear(d: &Data, c: &Char, u: &mut Unit) {
+    let mut six = Six { vig: c.str_, mag: c.magic, eva: c.eva, bp: d.i("character_status", c.cid, "attack"), hit: 100, mdef: 0, ..Six::default() };
+    let mut def = 0;
+    let mut weapons = 0;
+    for g in c.gear {
+        match d.kind(g) {
+            Kind::Weapon(w) => {
+                weapons += 1;
+                if weapons == 2 {
+                    (six.bp2, six.arm2) = (d.i("weapon", w, "attack"), w);
+                    continue;
+                }
+                (six.bp, six.arm) = (d.i("weapon", w, "attack"), w);
+                six.hit = d.i("weapon", w, "accuracy_rate").max(1);
+                six.reach = d.i("weapon", w, "back_flag") == 1;
+            }
+            Kind::Armor(a) => {
+                let own = d.i("armor", a, "defense");
+                let imps = IMP_ARMOR.contains(&a);
+                def += if imps { own.min(1) } else { own };
+                six.mdef += d.i("armor", a, "ability_defense");
+                six.imp_def += if imps { own } else { own.min(1) };
+                six.eva += d.i("armor", a, "evasion_rate");
+            }
+            _ => {}
+        }
+    }
+    u.st.def = def;
+    // Relics (rules::relic; the amounts follow the SNES game, estimated).
+    use crate::rules::relic::*;
+    let earrings = c.wears(d, EARRING) as i32;
+    six.mag_up = earrings * 25 + c.wears(d, HEROS_RING) as i32 * 25;
+    six.phys_up = i32::from(c.wears(d, GIGAS_GLOVE) + c.wears(d, HEROS_RING) > 0) * 25;
+    six.genji = c.relic_fn(d, GENJI_GLOVE);
+    if c.wears(d, HYPER_WRIST) > 0 {
+        six.vig = six.vig * 3 / 2;
+    }
+    six.four = c.relic_fn(d, MASTERS_SCROLL);
+    six.grip = c.relic_fn(d, GAUNTLET) && weapons == 1 && c.gear[1] == 0;
+    six.sure = c.wears(d, SNIPER_EYE) > 0;
+    six.back = c.back;
+    u.six = six;
+    // Umaro's own mind (59).
+    for k in d.cond_group(d.i("character_status", c.cid, "initial_condition_group")) {
+        if matches!(k, OWN_WAY | DOG) {
+            u.cond.push((k, 0));
+        }
+    }
+    if u.has(TRANCE_LASTING) {
+        u.cond.push((TRANCE, 0));
+    }
+}

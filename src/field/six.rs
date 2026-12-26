@@ -375,4 +375,23 @@ impl Game {
         }
         self.swing(0.0);
     }
+    /// After a lost fight: the leader alone, before the last save is offered.
+    pub fn alone_in_the_dark(&mut self) -> Flow {
+        for c in &mut self.s.party {
+            c.cond.clear();
+            c.hp = c.hp.max(1);
+        }
+        self.f.fade = (0xff000000, 1.0);
+        self.enter_map(584, 1);
+        self.f.title = None;
+        // The scene asks to go on by itself ("コンティニュー表示").
+        self.run_script("sc_e_0258_1", 584)
+    }
+    /// The capital by night, with its searchlights.
+    pub(super) fn capital_sky(&mut self, skies: &std::path::Path) {
+        self.f.sky = crate::bird::Sky::capital(skies).map(Rc::new);
+        let film = self.fx.lock().unwrap().get("ef_ff6_e_017");
+        let here = fx::Spot::default();
+        self.f.capital = Some((None, film.map(|f| Rc::new(RefCell::new(Show::new(f, (0, here), &[(0, here)], false, 1))))));
+    }
 }

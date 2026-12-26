@@ -12,15 +12,7 @@ impl Game {
     /// From the lost fight to a game to go on with, or to the title.
     pub fn after_defeat(&mut self) -> Flow {
         if self.d.game == 6 {
-            for c in &mut self.s.party {
-                c.cond.clear();
-                c.hp = c.hp.max(1);
-            }
-            self.f.fade = (0xff000000, 1.0);
-            self.enter_map(584, 1);
-            self.f.title = None;
-            // The scene asks to go on by itself ("コンティニュー表示").
-            return self.run_script("sc_e_0258_1", 584);
+            return self.alone_in_the_dark();
         }
         match self.offer_last_save() {
             Some(s) => {

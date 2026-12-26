@@ -588,7 +588,7 @@ impl Battle {
         if self.foes_up().is_empty() && self.story_goes_on() {
             return None;
         }
-        if self.foes_up().is_empty() && self.units.iter().any(|u| u.ends && u.monster == KEFKA) && g.d.game == 6 {
+        if self.foes_up().is_empty() && self.units.iter().any(|u| u.ends && story::last_kefka(g.d.game, u)) {
             // Nobody cheers: from the dimmed sky straight to black.
             return Some(Outcome::Won);
         }
@@ -755,44 +755,6 @@ impl Battle {
         self.step_out(g, i, false);
         None
     }
-    /// FFV's Catch: a monster below 1/8 of its HP (not a boss) is taken along,
-    /// one at a time (SNES rule, estimated).
-    fn catch(&mut self, g: &mut Game, target: usize) -> Option<Outcome> {
-        let u = &self.units[target];
-        if u.up() && !u.boss && u.hp * 8 < u.mhp.max(1) {
-            g.s.caught = u.monster;
-            self.units[target].gone = true;
-            self.units[target].hp = 0;
-            self.banner = g.d.msg("MSG_SYSTEM_050").to_string();
-        } else {
-            let k = if u.boss { "MSG_SYSTEM_079" } else { "MSG_SYSTEM_051" };
-            self.banner = g.d.msg(k).to_string();
-        }
-        self.pause(g, 0.9);
-        self.banner.clear();
-        None
-    }
-    /// FFV's Release: the monster caught uses one of its
-    /// `release_ability_random_group_id` moves on the foes and goes.
-    fn release(&mut self, g: &mut Game, i: usize, target: usize) -> Option<Outcome> {
-        let m = std::mem::take(&mut g.s.caught);
-        let grp = g.d.i("monster", m, "release_ability_random_group_id");
-        let t = g.d.t("ability_random_group");
-        let rows: Vec<(i32, i32)> = t.ids.iter().copied().filter(|&r| t.i(r, "group_id") == grp).map(|r| (t.i(r, "ability_id"), t.i(r, "invocation_rate").max(1))).collect();
-        self.banner = crate::data::strip(g.d.msg(g.d.s("monster", m, "mes_id_name")));
-        self.pause(g, 0.6);
-        self.banner.clear();
-        if rows.is_empty() {
-            let h = physical(&g.d, &mut g.rng, &self.units[i], &self.units[target]);
-            self.six_struck(g, target, h.hits > 0);
-            self.land(g, target, h.hits, h.dmg);
-        } else {
-            let w: Vec<i32> = rows.iter().map(|r| r.1).collect();
-            let ab = rows[g.rng.weighted(&w)].0;
-            self.cast(g, i, ab, target, None);
-        }
-        None
-    }
     /// Runs away: a foe by itself, a hero with everyone.
     fn flee(&mut self, g: &mut Game, i: usize, no_escape: bool) -> Option<Outcome> {
         if self.units[i].hero.is_none() {
@@ -894,26 +856,6 @@ impl Battle {
         self.banner.clear();
         self.step_out(g, i, false);
         None
-    }
-    /// FFVI's desperation attacks: a hero below 1/8 of their HP who
-    /// attacks may, 1 time in 16 and once a battle, use their own (Riot
-    /// Blade … the 228-239 in the character's ability group; SNES rule,
-    /// estimated).
-    fn desperation(&mut self, g: &mut Game, i: usize, act: Act) -> Act {
-        match (act, self.units[i].hero) {
-            (Act::Attack(t), Some(h)) if g.d.game == 6 && !self.desperate && self.mech.is_none() && self.units[i].hp * 8 < self.units[i].mhp && self.units[t].hero.is_none() && g.rng.range(0, 15) == 0 => {
-                let grp = g.d.i("character_status", g.s.party[h].cid, "ability_random_group_id");
-                let t2 = g.d.t("ability_random_group");
-                match t2.ids.iter().map(|&r| t2.i(r, "ability_id")).find(|&a| t2.ids.iter().any(|&r| t2.i(r, "group_id") == grp && t2.i(r, "ability_id") == a) && (228..=239).contains(&a)) {
-                    Some(ab) => {
-                        self.desperate = true;
-                        Act::Cast { ab, target: t, level: -1 }
-                    }
-                    None => act,
-                }
-            }
-            _ => act,
-        }
     }
     /// Moves a figure sideways to `to` over six frames.
     pub(super) fn slide_to(&mut self, g: &mut Game, i: usize, to: f32) {

@@ -179,6 +179,14 @@ pub fn load(g: &Game, name: &str) -> Vec<Line> {
     out
 }
 
+/// Kefka at the very last.
+const KEFKA: i32 = 299;
+
+/// Kefka at the last hangs in the air, and his end is one of its own.
+pub(super) fn last_kefka(game: u8, u: &Unit) -> bool {
+    game == 6 && u.monster == KEFKA
+}
+
 impl Battle {
     /// The fight's own battle script.  Without one, FFVI's first magic of
     /// Terra's can still come up (ScenarioFlag1 25, script `none`).
@@ -1373,6 +1381,22 @@ impl Battle {
             (u.x, u.y, u.pose) = (252, 120, "Idle_00");
             u.absorb.push(1);
             self.story.home[k] = (252, 120);
+        }
+    }
+}
+
+impl Game {
+    /// Shadow and Gau come or go with the end of a fight; what Gau met he
+    /// has learnt.
+    pub(super) fn come_and_go(&mut self, b: &mut Battle) {
+        for (cid, way) in b.story.leaves.iter().map(|&c| (c, "離脱")).chain(b.story.joins.iter().map(|&c| (c, "加入"))) {
+            let who = if cid == 4 { "シャドウ" } else { "ガウ" };
+            self.call(&format!("メンバー{way}：{who}"));
+        }
+        if !b.story.joins.is_empty() {
+            let prey = std::mem::take(&mut b.story.prey);
+            let d = &self.d;
+            self.s.learn_rages(d, &prey);
         }
     }
 }

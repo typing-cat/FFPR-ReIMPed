@@ -66,4 +66,33 @@ impl Game {
         }
         Some(None)
     }
+    /// A person who sells, rather than a counter.
+    pub(super) fn five_shop_call(&mut self, name: &str) -> bool {
+        match name {
+            // FFV's shops opened by a person rather than a counter, tied to
+            // their goods in the original's code: Tule's (the same goods as
+            // its counters, groups 1 and 16), Karnak's cut-price stalls (4
+            // and 19: Karnak's goods for less, one at a time) and the Great
+            // Trench's (14 and 28, which no counter sells).  Matched by
+            // what they sell (estimated).
+            "トゥールの村：武器屋" => self.shop(1, "", ""),
+            "トゥールの村：防具屋" => self.shop(16, "", ""),
+            "カルナック：武器屋" => self.shop(4, "", ""),
+            "カルナック：防具屋" => self.shop(19, "", ""),
+            "大海溝：武器屋" => self.shop(14, "", ""),
+            "大海溝：防具屋" => self.shop(28, "", ""),
+            _ => return false,
+        }
+        true
+    }
+    /// The opening (Tycoon, Galuf and Lenna, the meteor) has no skip mark of its
+    /// own; it may be skipped to Bartz on the world map (sc_e_0001_9), as its
+    /// scenes set nothing the story needs.
+    pub(super) fn opening_skip(&mut self, n: &str) {
+        if n == "sc_e_0001" {
+            self.skip_to = Some((1, 1000, "sc_e_0001_9".to_string()));
+        } else if n == "sc_e_0001_9" {
+            self.skip_to = None;
+        }
+    }
 }

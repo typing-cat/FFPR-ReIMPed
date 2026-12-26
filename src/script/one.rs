@@ -53,4 +53,21 @@ impl Game {
         let t = self.d.msg(key).to_string();
         self.caption(&t);
     }
+    /// FFI's ship, canoe and airship as they are handed over, and its two hidden shops.
+    pub(super) fn one_call(&mut self, name: &str) -> bool {
+        match name {
+            "船の入手" => self.s.ship = Some((203, 146)),
+            "カヌーの入手" => {
+                self.s.canoe = true;
+                self.s.give(58, 0);
+            }
+            "飛行船の入手" => {
+                self.s.airship = Some((212, 234));
+            }
+            "妖精の瓶ショップ" => self.shop(37, "", ""),
+            "キャラバンショップ" => self.shop(38, "", ""),
+            _ => return false,
+        }
+        true
+    }
 }
