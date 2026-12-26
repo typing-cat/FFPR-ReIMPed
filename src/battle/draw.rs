@@ -157,52 +157,21 @@ pub fn windows_only(g: &mut Game) {
     }
 }
 
+/// How the effects playing change the look of a fighter.
+struct Looks {
+    dye: Option<fx::Dye>,
+    melt: Option<(std::sync::Arc<fx_paint::Tex>, f32)>,
+    sway: (f32, f32),
+}
+
 impl Battle {
     // ---- picture --------------------------------------------------------
     pub fn draw(&mut self, g: &mut Game) {
         g.screen = self.screen;
         self.six_fill(g);
         g.probe.insert("foe_hp", self.foes().map(|i| self.units[i].hp.max(0)).sum());
-        let lo = &mut g.lo;
-        // Everyone stands in the middle 320 columns; on a wider screen only
-        // the backdrop reaches the sides.
-        lo.ox = 0;
-        lo.clear(0xff000000);
-        if let Some(b) = &self.backdrop {
-            // The painted part sits inside a black rim; show its middle, down
-            // to the very bottom where the windows leave gaps.
-            let w = lo.w.min(b.w - 40);
-            let h = 232.min(b.h - 24);
-            let x = (lo.w - w) / 2;
-            // A tall one (the last fight's tower) begins at its foot and is
-            // climbed by the battle script: its own rows, no rim. The
-            // original's screen starts 8 rows below ours.
-            if b.h > 300 {
-                let top = *self.story.view.get_or_insert((b.h - 216) as f32) as i32 - 8;
-                let jolt = if self.story.trembles { ((g.time * 30.0) as i32 * 7919 % 5) - 2 } else { 0 };
-                let rows = lo.h.min(b.h - top);
-                lo.part(b, (b.w - w) / 2, top, w, rows, x + jolt, 0, O);
-                for k in rows..lo.h {
-                    lo.part(b, (b.w - w) / 2, 2 * b.h - 1 - top - k, w, 1, x + jolt, k, O);
-                }
-            } else {
-            lo.part(b, (b.w - w) / 2, 12, w, h, x, 0, O);
-            // The last rows are mirrored to reach the edge of a 4:3 screen.
-            for k in 0..lo.h - h {
-                lo.part(b, (b.w - w) / 2, 12 + h - 1 - k, w, 1, x, h + k, O);
-            }
-            }
-        }
-        let (size, clear) = self.back;
-        if size > 1.0 || clear < 1.0 {
-            let all = lo.clone();
-            let (w, h) = ((all.w as f32 / size) as i32, (all.h as f32 / size) as i32);
-            lo.clear(0xff000000);
-            if clear > 0.0 {
-                lo.stretch(&all, (all.w - w) / 2, (all.h - h) / 2, w, h, 0, 0, all.w, all.h, Opt { alpha: (clear.min(1.0) * 256.0) as u32, ..O });
-            }
-        }
-        lo.ox = (lo.w - 320).max(0) / 2;
+        self.draw_backdrop(g);
+        g.lo.ox = (g.lo.w - 320).max(0) / 2;
         self.play_effects(g);
         let rest: Vec<&'static str> = (0..self.units.len()).map(|i| self.six_rest(g, i)).collect();
         let cheer = self.six_cheer(g);
@@ -220,164 +189,7 @@ impl Battle {
         let mut order: Vec<usize> = (0..self.units.len()).collect();
         order.sort_by_key(|&i| self.units[i].y);
         for i in order {
-            let dye = self.show.as_ref().map(|s| s.dye(i)).into_iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()).map(|s| s.dye(i))).chain(self.marks.iter().filter(|m| m.0 == i).map(|m| m.2.dye(i))).find(|d| *d != fx::PLAIN);
-            let above = self.story.above as i32;
-            let shows = || self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()));
-            let melt = shows().find_map(|s| s.melt(i));
-            let sway = shows().map(|s| s.sway(i)).find(|w| *w != (0.0, 0.0)).unwrap_or_default();
-            let clear = self.story.party.map_or(1.0, |p| p.0);
-            let u = &mut self.units[i];
-            if u.away || u.hero.is_some() && clear <= 0.0 {
-                continue;
-            }
-            if self.six_game && (self.mech.is_none() || u.hero.is_none()) {
-                // (its fighters don't flicker when they are hit)
-                u.blink = 0.0;
-            }
-            if u.blink > 0.0 {
-                u.blink -= g.dt * self.speed;
-            }
-            let flicker = u.up() && u.blink > 0.0 && (u.blink * 24.0) as i32 % 2 == 0;
-            if u.hero.is_none() {
-                let to = if u.up() && !u.hidden { 1.0 } else { 0.0 };
-                if !u.ends && (u.up() || u.hidden || u.gone) {
-                    u.fade += (to - u.fade).clamp(-g.dt * 2.5 * self.speed, g.dt * 2.5);
-                }
-                if u.fade <= 0.0 || flicker {
-                    continue;
-                }
-                let p = &self.pics[u.sprite];
-                let going = u.fall.going(p.h);
-                let x = u.x - p.w / 2 + u.shift as i32 + going.as_ref().map_or(0, |k| k.aside as i32);
-                let down = going.as_ref().map_or(0, |k| k.down as i32);
-                // Nothing under one that hangs in the air (Kefka at the last).
-                if u.rises.is_none() && !u.ends && !(g.d.game == 6 && u.monster == KEFKA) {
-                    let (sh, foot) = &self.shadows[u.sprite];
-                    let thin = going.as_ref().map(|k| {
-                        let mut im = sh.clone();
-                        fall::crumble(&mut im, &self.dots, k.left);
-                        im
-                    });
-                    lo.part(thin.as_ref().unwrap_or(sh), 0, 0, sh.w, sh.h, x + SHADOW_SHIFT, u.y - p.h + foot, Opt { flip: u.turn, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O });
-                }
-                if u.glow > 0.0 {
-                    u.glow -= g.dt * self.speed / 1.5;
-                }
-                // Lit for the first half of every flash.
-                let dye = if u.glow > 0.0 && (u.glow / FLASH_SECS).fract() > 0.5 {
-                    Some(fx::ACTING)
-                } else if let Some(d) = going.as_ref().and_then(|k| k.dye) {
-                    Some(d)
-                } else if u.fade < 1.0 && !u.ends {
-                    Some(fall::DYE)
-                } else {
-                    dye
-                };
-                if let Some(t) = u.rises {
-                    // Out of the dark, the taller the slower.
-                    let k = (0.15 + 0.85 * t * 128.0 / p.h.max(1) as f32).min(1.0);
-                    let dark = p.dyed(0, 0, p.w, p.h, &fx::Dye { mul: [k, k, k, 1.0], ..fx::PLAIN });
-                    lo.part(&dark, 0, 0, p.w, p.h, x, u.y - p.h, Opt { flip: u.turn, alpha: (t.min(1.0) * 256.0) as u32, ..O });
-                    continue;
-                }
-                let mut dyed = dye.or(melt.as_ref().map(|_| fx::PLAIN)).map(|d| p.dyed(0, 0, p.w, p.h, &d));
-                if let (Some(im), Some((by, left))) = (dyed.as_mut(), &melt) {
-                    fx_paint::melt(im, by, *left);
-                } else if let Some(im) = dyed.as_mut() {
-                    fall::crumble(im, &self.dots, going.as_ref().map_or(u.fade, |k| k.left));
-                }
-                let hollow = u.ghost.then(|| six_states::outline(dyed.as_ref().unwrap_or(p)));
-                lo.part(hollow.as_ref().or(dyed.as_ref()).unwrap_or(p), 0, 0, p.w, p.h, x + sway.0.round() as i32, u.y - p.h + down - above - sway.1.round() as i32, Opt { flip: u.turn, ..O });
-                crate::trace::body("foe", i, &u.name, (x, u.y - p.h + down, p.w, p.h), going.map_or(u.fade, |k| k.left), false);
-            } else if let Some(s) = form(&self.forms, u).or(self.sheets.get(u.hero.unwrap()).and_then(|s| s.as_ref())) {
-                let pose = if self.story.staged {
-                    u.pose
-                } else if u.has(KO()) || u.hp == 0 {
-                    "Down_00"
-                } else if u.blink > 0.0 {
-                    "Damage_00"
-                } else if u.pose == "Win_00" && cheer.is_some() {
-                    cheer.unwrap_or(u.pose)
-                } else if u.pose != "Default_00" {
-                    u.pose
-                } else if u.has(STONE()) || u.has(SLEEP()) || u.has(PARALYSIS()) || u.has(POISON()) || u.hp * 4 <= u.mhp {
-                    "Dying_00"
-                } else if u.defending {
-                    "Ready_00"
-                } else if self.story.runs {
-                    // Running from the Phantom Train all the while.
-                    ["WalkL_00", "WalkL_01", "WalkL_00", "WalkL_02"][(g.frame / 8 % 4) as usize]
-                } else if self.six_game && self.mech.is_none() {
-                    rest[i]
-                } else {
-                    "Default_00"
-                };
-                // In the armour the machine is drawn first and the rider over
-                // it, only its top 24 rows, their foot 24 dots above the
-                // machine's (anim logs of the original at Narshe: the rider's
-                // picture is shifted a quarter down in its frame and cut off;
-                // Idle_00 standing, its walking pictures while the machine
-                // walks; the machine WalkL_01 standing).
-                let walking = pose.starts_with("WalkL_");
-                let pose = match &self.mech {
-                    Some(_) if u.has(KO()) || u.hp == 0 => if s.rects.contains_key("RideL_01") { "RideL_01" } else { "Dying_00" },
-                    Some(_) if walking => pose,
-                    Some(_) if s.rects.contains_key("Idle_00") && matches!(pose, "Default_00" | "Dying_00" | "Ready_00") => "Idle_00",
-                    _ => pose,
-                };
-                if let Some(&(sx, sy, w, h)) = s.rects.get(pose).or_else(|| s.rects.get("Default_00")) {
-                    let x = u.x - w / 2 + u.shift as i32;
-                    let o = Opt { flip: self.story.turned && matches!(pose, "Default_00" | "Idle_00") || u.flip != u.turn, alpha: (clear * if u.ghost { 90.0 } else { 256.0 }) as u32, ..O };
-                    // (behind the one who paints it)
-                    if let Some((by, left, clear)) = self.show.as_ref().and_then(|s| s.paints()).filter(|_| self.drawn.0 == Some(i)) {
-                        let mut im = self.pics[self.drawn.1].clone();
-                        fx_paint::melt(&mut im, &by, left);
-                        lo.part(&im, 0, 0, im.w, im.h, u.x + u.shift as i32 + six_moves::PAINTED.0 - im.w / 2, u.y + six_moves::PAINTED.1 - im.h, Opt { flip: true, alpha: (clear.clamp(0.0, 1.0) * 256.0) as u32, ..O });
-                    }
-                    if let Some(m) = &self.mech {
-                        let k = if walking && m.rects.contains_key(pose) { pose } else { "WalkL_01" };
-                        if let Some(&(mx, my, mw, mh)) = m.rects.get(k) {
-                            let x = u.x - mw / 2 + u.shift as i32;
-                            match dye {
-                                Some(d) => lo.part(&m.img.dyed(mx, my, mw, mh, &d), 0, 0, mw, mh, x, u.y - mh, o),
-                                None => lo.part(&m.img, mx, my, mw, mh, x, u.y - mh, o),
-                            }
-                            crate::trace::body("armor", i, k, (x, u.y - mh, mw, mh), 1.0, false);
-                        }
-                        let rows = (h - 8).max(0);
-                        let top = u.y - 24 - rows;
-                        match dye {
-                            Some(d) => lo.part(&s.img.dyed(sx, sy, w, rows, &d), 0, 0, w, rows, x, top, o),
-                            None => lo.part(&s.img, sx, sy, w, rows, x, top, o),
-                        }
-                        crate::trace::body("rider", i, pose, (x, top, w, rows), 1.0, false);
-                    } else {
-                        if clear >= 1.0 {
-                            lo.fill(x + 8, u.y - 3, 16, 3, 0x50000000);
-                        }
-                        match dye {
-                            Some(d) => lo.part(&s.img.dyed(sx, sy, w, h, &d), 0, 0, w, h, x, u.y - h, o),
-                            None => lo.part(&s.img, sx, sy, w, h, x, u.y - h, o),
-                        }
-                        crate::trace::body("hero", i, pose, (x, u.y - h, w, h), 1.0, false);
-                    }
-                    if let Some((who, ws, n)) = &self.weapon {
-                        if *who == i {
-                            let k = format!("Default_{n:02}");
-                            if let Some(&(wx, wy, ww, wh)) = ws.rects.get(&k).or_else(|| ws.rects.get("Default_00")) {
-                                // Every frame is held by its lowest dots, the grip,
-                                // which stays in the hand while the blade swings over.
-                                let solid = |px: i32, py: i32| ws.img.px[((wy + py) * ws.img.w + wx + px) as usize] >> 24 > 127;
-                                let foot = (0..wh).rev().find(|&py| (0..ww).any(|px| solid(px, py))).unwrap_or(wh - 1);
-                                let grip = (0..ww).find(|&px| solid(px, foot)).unwrap_or(0);
-                                let (hand, y) = (u.x + u.shift as i32 - 8 * u.way() as i32, u.y - 11 - foot);
-                                let x = if u.turn { hand - (ww - 1 - grip) } else { hand - grip };
-                                lo.part(&ws.img, wx, wy, ww, wh, x, y, Opt { flip: u.turn, ..O });
-                            }
-                        }
-                    }
-                }
-            }
+            self.draw_unit(g, i, rest[i], cheer);
         }
         for a in &self.arms {
             a.draw(&mut g.lo);
@@ -422,6 +234,261 @@ impl Battle {
             self.flash -= g.dt * 5.0;
             g.hi.fade(0xffffffff, self.flash.clamp(0.0, 0.7));
         }
+        self.draw_numbers(g);
+        // Doom's count over the head.
+        for u in self.units.iter().filter(|u| u.up() && !u.hidden) {
+            if let Some(n) = u.clock.doom {
+                g.hi.text_c(u.x * 2, (u.y - u.h.max(24)) * 2 - 16, &n.to_string(), WHITE);
+            }
+        }
+        self.draw_hits(g);
+        if !self.banner.is_empty() {
+            let w = gfx::text_w(&self.banner) + 60;
+            g.hi.window((W - w) / 2, 8, w, 40);
+            g.hi.text_c(W / 2, 21, &self.banner, WHITE);
+        }
+        // The scene's countdown, where the field shows it.
+        if let Some((t, _)) = g.s.timer.as_ref().filter(|_| matches!(g.d.game, 5 | 6) && !g.s.timer_hidden) {
+            let s = t.max(0.0) as i32;
+            let txt = format!("{:02}:{:02}", s / 60, s % 60);
+            g.hi.window(W - 120, 12, 108, 36);
+            g.hi.text_c(W - 66, 22, &txt, WHITE);
+        }
+        self.panel(g);
+        if self.story.shade.1 > 0.0 {
+            g.hi.fade(0xff000000, self.story.shade.1);
+        }
+    }
+    /// What lies behind everyone, and the whole of it closer or paler while a
+    /// fight opens.
+    fn draw_backdrop(&mut self, g: &mut Game) {
+        let lo = &mut g.lo;
+        // Everyone stands in the middle 320 columns; on a wider screen only
+        // the backdrop reaches the sides.
+        lo.ox = 0;
+        lo.clear(0xff000000);
+        if let Some(b) = &self.backdrop {
+            // The painted part sits inside a black rim; show its middle, down
+            // to the very bottom where the windows leave gaps.
+            let w = lo.w.min(b.w - 40);
+            let h = 232.min(b.h - 24);
+            let x = (lo.w - w) / 2;
+            // A tall one (the last fight's tower) begins at its foot and is
+            // climbed by the battle script: its own rows, no rim. The
+            // original's screen starts 8 rows below ours.
+            if b.h > 300 {
+                let top = *self.story.view.get_or_insert((b.h - 216) as f32) as i32 - 8;
+                let jolt = if self.story.trembles { ((g.time * 30.0) as i32 * 7919 % 5) - 2 } else { 0 };
+                let rows = lo.h.min(b.h - top);
+                lo.part(b, (b.w - w) / 2, top, w, rows, x + jolt, 0, O);
+                for k in rows..lo.h {
+                    lo.part(b, (b.w - w) / 2, 2 * b.h - 1 - top - k, w, 1, x + jolt, k, O);
+                }
+            } else {
+                lo.part(b, (b.w - w) / 2, 12, w, h, x, 0, O);
+                // The last rows are mirrored to reach the edge of a 4:3 screen.
+                for k in 0..lo.h - h {
+                    lo.part(b, (b.w - w) / 2, 12 + h - 1 - k, w, 1, x, h + k, O);
+                }
+            }
+        }
+        let (size, clear) = self.back;
+        if size > 1.0 || clear < 1.0 {
+            let all = lo.clone();
+            let (w, h) = ((all.w as f32 / size) as i32, (all.h as f32 / size) as i32);
+            lo.clear(0xff000000);
+            if clear > 0.0 {
+                lo.stretch(&all, (all.w - w) / 2, (all.h - h) / 2, w, h, 0, 0, all.w, all.h, Opt { alpha: (clear.min(1.0) * 256.0) as u32, ..O });
+            }
+        }
+    }
+    /// One fighter, as the effects playing colour, move and dissolve them.
+    fn draw_unit(&mut self, g: &mut Game, i: usize, rest: &'static str, cheer: Option<&'static str>) {
+        let dye = self.show.as_ref().map(|s| s.dye(i)).into_iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()).map(|s| s.dye(i))).chain(self.marks.iter().filter(|m| m.0 == i).map(|m| m.2.dye(i))).find(|d| *d != fx::PLAIN);
+        let shows = || self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()));
+        let melt = shows().find_map(|s| s.melt(i));
+        let sway = shows().map(|s| s.sway(i)).find(|w| *w != (0.0, 0.0)).unwrap_or_default();
+        let clear = self.story.party.map_or(1.0, |p| p.0);
+        let looks = Looks { dye, melt, sway };
+        let u = &mut self.units[i];
+        if u.away || u.hero.is_some() && clear <= 0.0 {
+            return;
+        }
+        if self.six_game && (self.mech.is_none() || u.hero.is_none()) {
+            // (its fighters don't flicker when they are hit)
+            u.blink = 0.0;
+        }
+        if u.blink > 0.0 {
+            u.blink -= g.dt * self.speed;
+        }
+        let flicker = u.up() && u.blink > 0.0 && (u.blink * 24.0) as i32 % 2 == 0;
+        if u.hero.is_none() {
+            self.draw_foe(g, i, looks, flicker);
+        } else {
+            self.draw_hero(g, i, looks, clear, rest, cheer);
+        }
+    }
+    fn draw_foe(&mut self, g: &mut Game, i: usize, looks: Looks, flicker: bool) {
+        let Looks { dye, melt, sway } = looks;
+        let above = self.story.above as i32;
+        let lo = &mut g.lo;
+        let u = &mut self.units[i];
+        let to = if u.up() && !u.hidden { 1.0 } else { 0.0 };
+        if !u.ends && (u.up() || u.hidden || u.gone) {
+            u.fade += (to - u.fade).clamp(-g.dt * 2.5 * self.speed, g.dt * 2.5);
+        }
+        if u.fade <= 0.0 || flicker {
+            return;
+        }
+        let p = &self.pics[u.sprite];
+        let going = u.fall.going(p.h);
+        let x = u.x - p.w / 2 + u.shift as i32 + going.as_ref().map_or(0, |k| k.aside as i32);
+        let down = going.as_ref().map_or(0, |k| k.down as i32);
+        // Nothing under one that hangs in the air (Kefka at the last).
+        if u.rises.is_none() && !u.ends && !(g.d.game == 6 && u.monster == KEFKA) {
+            let (sh, foot) = &self.shadows[u.sprite];
+            let thin = going.as_ref().map(|k| {
+                let mut im = sh.clone();
+                fall::crumble(&mut im, &self.dots, k.left);
+                im
+            });
+            lo.part(thin.as_ref().unwrap_or(sh), 0, 0, sh.w, sh.h, x + SHADOW_SHIFT, u.y - p.h + foot, Opt { flip: u.turn, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O });
+        }
+        if u.glow > 0.0 {
+            u.glow -= g.dt * self.speed / 1.5;
+        }
+        // Lit for the first half of every flash.
+        let dye = if u.glow > 0.0 && (u.glow / FLASH_SECS).fract() > 0.5 {
+            Some(fx::ACTING)
+        } else if let Some(d) = going.as_ref().and_then(|k| k.dye) {
+            Some(d)
+        } else if u.fade < 1.0 && !u.ends {
+            Some(fall::DYE)
+        } else {
+            dye
+        };
+        if let Some(t) = u.rises {
+            // Out of the dark, the taller the slower.
+            let k = (0.15 + 0.85 * t * 128.0 / p.h.max(1) as f32).min(1.0);
+            let dark = p.dyed(0, 0, p.w, p.h, &fx::Dye { mul: [k, k, k, 1.0], ..fx::PLAIN });
+            lo.part(&dark, 0, 0, p.w, p.h, x, u.y - p.h, Opt { flip: u.turn, alpha: (t.min(1.0) * 256.0) as u32, ..O });
+            return;
+        }
+        let mut dyed = dye.or(melt.as_ref().map(|_| fx::PLAIN)).map(|d| p.dyed(0, 0, p.w, p.h, &d));
+        if let (Some(im), Some((by, left))) = (dyed.as_mut(), &melt) {
+            fx_paint::melt(im, by, *left);
+        } else if let Some(im) = dyed.as_mut() {
+            fall::crumble(im, &self.dots, going.as_ref().map_or(u.fade, |k| k.left));
+        }
+        let hollow = u.ghost.then(|| six_states::outline(dyed.as_ref().unwrap_or(p)));
+        lo.part(hollow.as_ref().or(dyed.as_ref()).unwrap_or(p), 0, 0, p.w, p.h, x + sway.0.round() as i32, u.y - p.h + down - above - sway.1.round() as i32, Opt { flip: u.turn, ..O });
+        crate::trace::body("foe", i, &u.name, (x, u.y - p.h + down, p.w, p.h), going.map_or(u.fade, |k| k.left), false);
+    }
+    /// The picture that shows how a hero is, and whether it is a walk.
+    fn hero_pose(&self, g: &Game, u: &Unit, s: &Sheet, rest: &'static str, cheer: Option<&'static str>) -> (&'static str, bool) {
+        let pose = if self.story.staged {
+            u.pose
+        } else if u.has(KO()) || u.hp == 0 {
+            "Down_00"
+        } else if u.blink > 0.0 {
+            "Damage_00"
+        } else if u.pose == "Win_00" && cheer.is_some() {
+            cheer.unwrap_or(u.pose)
+        } else if u.pose != "Default_00" {
+            u.pose
+        } else if u.has(STONE()) || u.has(SLEEP()) || u.has(PARALYSIS()) || u.has(POISON()) || u.hp * 4 <= u.mhp {
+            "Dying_00"
+        } else if u.defending {
+            "Ready_00"
+        } else if self.story.runs {
+            // Running from the Phantom Train all the while.
+            ["WalkL_00", "WalkL_01", "WalkL_00", "WalkL_02"][(g.frame / 8 % 4) as usize]
+        } else if self.six_game && self.mech.is_none() {
+            rest
+        } else {
+            "Default_00"
+        };
+        // In the armour the machine is drawn first and the rider over
+        // it, only its top 24 rows, their foot 24 dots above the
+        // machine's (anim logs of the original at Narshe: the rider's
+        // picture is shifted a quarter down in its frame and cut off;
+        // Idle_00 standing, its walking pictures while the machine
+        // walks; the machine WalkL_01 standing).
+        let walking = pose.starts_with("WalkL_");
+        let pose = match &self.mech {
+            Some(_) if u.has(KO()) || u.hp == 0 => if s.rects.contains_key("RideL_01") { "RideL_01" } else { "Dying_00" },
+            Some(_) if walking => pose,
+            Some(_) if s.rects.contains_key("Idle_00") && matches!(pose, "Default_00" | "Dying_00" | "Ready_00") => "Idle_00",
+            _ => pose,
+        };
+        (pose, walking)
+    }
+    fn draw_hero(&mut self, g: &mut Game, i: usize, looks: Looks, clear: f32, rest: &'static str, cheer: Option<&'static str>) {
+        let dye = looks.dye;
+        let u = &self.units[i];
+        let Some(s) = form(&self.forms, u).or(self.sheets.get(u.hero.unwrap()).and_then(|s| s.as_ref())) else { return };
+        let (pose, walking) = self.hero_pose(g, u, s, rest, cheer);
+        let lo = &mut g.lo;
+        if let Some(&(sx, sy, w, h)) = s.rects.get(pose).or_else(|| s.rects.get("Default_00")) {
+            let x = u.x - w / 2 + u.shift as i32;
+            let o = Opt { flip: self.story.turned && matches!(pose, "Default_00" | "Idle_00") || u.flip != u.turn, alpha: (clear * if u.ghost { 90.0 } else { 256.0 }) as u32, ..O };
+            // (behind the one who paints it)
+            if let Some((by, left, clear)) = self.show.as_ref().and_then(|s| s.paints()).filter(|_| self.drawn.0 == Some(i)) {
+                let mut im = self.pics[self.drawn.1].clone();
+                fx_paint::melt(&mut im, &by, left);
+                lo.part(&im, 0, 0, im.w, im.h, u.x + u.shift as i32 + six_moves::PAINTED.0 - im.w / 2, u.y + six_moves::PAINTED.1 - im.h, Opt { flip: true, alpha: (clear.clamp(0.0, 1.0) * 256.0) as u32, ..O });
+            }
+            if let Some(m) = &self.mech {
+                let k = if walking && m.rects.contains_key(pose) { pose } else { "WalkL_01" };
+                if let Some(&(mx, my, mw, mh)) = m.rects.get(k) {
+                    let x = u.x - mw / 2 + u.shift as i32;
+                    match dye {
+                        Some(d) => lo.part(&m.img.dyed(mx, my, mw, mh, &d), 0, 0, mw, mh, x, u.y - mh, o),
+                        None => lo.part(&m.img, mx, my, mw, mh, x, u.y - mh, o),
+                    }
+                    crate::trace::body("armor", i, k, (x, u.y - mh, mw, mh), 1.0, false);
+                }
+                let rows = (h - 8).max(0);
+                let top = u.y - 24 - rows;
+                match dye {
+                    Some(d) => lo.part(&s.img.dyed(sx, sy, w, rows, &d), 0, 0, w, rows, x, top, o),
+                    None => lo.part(&s.img, sx, sy, w, rows, x, top, o),
+                }
+                crate::trace::body("rider", i, pose, (x, top, w, rows), 1.0, false);
+            } else {
+                if clear >= 1.0 {
+                    lo.fill(x + 8, u.y - 3, 16, 3, 0x50000000);
+                }
+                match dye {
+                    Some(d) => lo.part(&s.img.dyed(sx, sy, w, h, &d), 0, 0, w, h, x, u.y - h, o),
+                    None => lo.part(&s.img, sx, sy, w, h, x, u.y - h, o),
+                }
+                crate::trace::body("hero", i, pose, (x, u.y - h, w, h), 1.0, false);
+            }
+            self.draw_blade(lo, i);
+        }
+    }
+    /// The weapon in the hand of the one who strikes.
+    fn draw_blade(&self, lo: &mut Img, i: usize) {
+        let u = &self.units[i];
+        if let Some((who, ws, n)) = &self.weapon {
+            if *who == i {
+                let k = format!("Default_{n:02}");
+                if let Some(&(wx, wy, ww, wh)) = ws.rects.get(&k).or_else(|| ws.rects.get("Default_00")) {
+                    // Every frame is held by its lowest dots, the grip,
+                    // which stays in the hand while the blade swings over.
+                    let solid = |px: i32, py: i32| ws.img.px[((wy + py) * ws.img.w + wx + px) as usize] >> 24 > 127;
+                    let foot = (0..wh).rev().find(|&py| (0..ww).any(|px| solid(px, py))).unwrap_or(wh - 1);
+                    let grip = (0..ww).find(|&px| solid(px, foot)).unwrap_or(0);
+                    let (hand, y) = (u.x + u.shift as i32 - 8 * u.way() as i32, u.y - 11 - foot);
+                    let x = if u.turn { hand - (ww - 1 - grip) } else { hand - grip };
+                    lo.part(&ws.img, wx, wy, ww, wh, x, y, Opt { flip: u.turn, ..O });
+                }
+            }
+        }
+    }
+    /// The numbers that hop up, and the words in their place.
+    fn draw_numbers(&mut self, g: &mut Game) {
         let digits = &self.digits;
         for p in &mut self.pops {
             // Real seconds at the usual battle speed.
@@ -441,12 +508,10 @@ impl Battle {
             }
         }
         self.pops.retain(|p| p.t < POP_SECS);
-        // Doom's count over the head.
-        for u in self.units.iter().filter(|u| u.up() && !u.hidden) {
-            if let Some(n) = u.clock.doom {
-                g.hi.text_c(u.x * 2, (u.y - u.h.max(24)) * 2 - 16, &n.to_string(), WHITE);
-            }
-        }
+    }
+    /// How often the blow under way struck.
+    fn draw_hits(&self, g: &mut Game) {
+        let digits = &self.digits;
         if let Some((i, n)) = self.struck {
             let u = &self.units[i];
             let n = n.to_string();
@@ -466,22 +531,6 @@ impl Battle {
                 g.hi.text_on(x, y, &n, WHITE, 2, 0x01000000);
                 g.hi.text_on(x + w + 6, y, &t, WHITE, 2, 0x01000000);
             }
-        }
-        if !self.banner.is_empty() {
-            let w = gfx::text_w(&self.banner) + 60;
-            g.hi.window((W - w) / 2, 8, w, 40);
-            g.hi.text_c(W / 2, 21, &self.banner, WHITE);
-        }
-        // The scene's countdown, where the field shows it.
-        if let Some((t, _)) = g.s.timer.as_ref().filter(|_| matches!(g.d.game, 5 | 6) && !g.s.timer_hidden) {
-            let s = t.max(0.0) as i32;
-            let txt = format!("{:02}:{:02}", s / 60, s % 60);
-            g.hi.window(W - 120, 12, 108, 36);
-            g.hi.text_c(W - 66, 22, &txt, WHITE);
-        }
-        self.panel(g);
-        if self.story.shade.1 > 0.0 {
-            g.hi.fade(0xff000000, self.story.shade.1);
         }
     }
     fn paint_layer(show: Option<&fx::Show>, scene: &mut fx::Scene, sheet: &mut Vec<u32>, layer: usize, lo: &mut Img) {
