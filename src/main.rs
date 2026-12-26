@@ -168,34 +168,7 @@ fn main() {
     // For looking inside one bundle file: `ff1 --list <bundle>`.
     let raw: Vec<String> = std::env::args().collect();
     if raw.get(1).map(String::as_str) == Some("--list") {
-        if let Some(p) = raw.get(2) {
-            match unity::Bundle::open(Path::new(p)) {
-                Ok(b) => {
-                    // `records`: everything in it, as it is laid out.
-                    if raw.get(3).is_some_and(|w| w == "records") {
-                        for o in &b.objs {
-                            println!("{} class {} {:?}", o.id, o.class, b.record(o));
-                        }
-                        return;
-                    }
-                    // With a third word: print that text file instead.
-                    if let Some(want) = raw.get(3) {
-                        for (path, id) in &b.container {
-                            if let Some(o) = b.get(*id).filter(|o| o.class == 49 && path.contains(want.as_str())) {
-                                if let Ok((_, t)) = b.text(o) {
-                                    println!("{}", String::from_utf8_lossy(t));
-                                }
-                            }
-                        }
-                        return;
-                    }
-                    for (path, id) in &b.container {
-                        println!("{} {}", b.get(*id).map_or(0, |o| o.class), path);
-                    }
-                }
-                Err(e) => eprintln!("{e}"),
-            }
-        }
+        list_bundle(&raw);
         return;
     }
     let a = args();
@@ -214,26 +187,7 @@ fn main() {
         }
     }
     if a.extract_only {
-        let list: Vec<_> = match &a.game {
-            Some(g) => found.iter().filter(|f| &f.1 == g).cloned().collect(),
-            None => found.clone(),
-        };
-        if list.is_empty() {
-            eprintln!("No Pixel Remaster game was found. Use --game <folder of the installed game>.");
-            std::process::exit(1);
-        }
-        for (_, g) in list {
-            if let Err(e) = extract(&g, &gamedata, a.effects, None) {
-                eprintln!("{e}");
-                std::process::exit(1);
-            }
-        }
-        if let Some((_, g)) = found.first() {
-            if let Err(e) = extract::se_extras(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-        println!("done: {}", gamedata.display());
+        copy_only(&a, &found, &gamedata);
         return;
     }
     if let Some(p) = std::env::var_os("FF1_CHOOSER_SHOT") {
@@ -273,71 +227,7 @@ fn main() {
     }
     // Tests play the first game unless told otherwise, and copy only that one.
     let pick = a.play.or(quiet.then_some(1));
-    for (n, g) in &found {
-        if pick.is_some_and(|k| k != *n) {
-            continue;
-        }
-        let own = games::own_dir(&gamedata, *n);
-        if !extract::is_ready(&own) || !extract::effects_ready(&own) {
-            let fresh = !extract::is_ready(&own);
-            if let Err(e) = extract(g, &gamedata, !fresh, Some(&mut p)) {
-                eprintln!("{e}");
-            }
-        }
-    }
-    // The menus' faces, for copies made before they were taken.
-    for (n, g) in &found {
-        let own = games::own_dir(&gamedata, *n);
-        if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !extract::faces_ready(&own) {
-            if let Err(e) = extract::run_faces(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-    }
-    // The ending's staff roll, for copies made before it was taken.
-    for (n, g) in &found {
-        let own = games::own_dir(&gamedata, *n);
-        if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !extract::roll_ready(&own) {
-            if let Err(e) = extract::run_roll(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-    }
-    // Where monsters stand in battle, for copies made before it was taken.
-    for (n, g) in &found {
-        let own = games::own_dir(&gamedata, *n);
-        if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !extract::extras_ready(&own) {
-            if let Err(e) = extract::run_extras(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-    }
-    // FFVI's opera, likewise.
-    for (n, g) in found.iter().filter(|f| f.0 == 6) {
-        let own = games::own_dir(&gamedata, *n);
-        if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !extract::opera_ready(&own) {
-            if let Err(e) = extract::run_opera(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-    }
-    // The lettered music versions, for copies made before they were taken.
-    for (n, g) in &found {
-        let own = games::own_dir(&gamedata, *n);
-        if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !extract::music_ready(&own) {
-            if let Err(e) = extract::run_music(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-    }
-    // Where sounds loop and how loud they are: read once from any install.
-    if !extract::se_extras_ready(&gamedata) && games::ready(&gamedata).len() > 0 {
-        if let Some((_, g)) = found.first() {
-            if let Err(e) = extract::se_extras(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-    }
+    copy_missing(&found, pick, &gamedata, &mut p);
     if games::ready(&gamedata).is_empty() {
         eprintln!("No Pixel Remaster game was found. Install one on Steam, or start with --game <folder of the installed game>.");
         std::process::exit(1);
@@ -417,6 +307,107 @@ fn main() {
                     std::process::exit(1);
                 }
                 return;
+            }
+        }
+    }
+}
+
+/// `--list <bundle>`: what is inside one bundle file.
+fn list_bundle(raw: &[String]) {
+    if let Some(p) = raw.get(2) {
+        match unity::Bundle::open(Path::new(p)) {
+            Ok(b) => {
+                // `records`: everything in it, as it is laid out.
+                if raw.get(3).is_some_and(|w| w == "records") {
+                    for o in &b.objs {
+                        println!("{} class {} {:?}", o.id, o.class, b.record(o));
+                    }
+                    return;
+                }
+                // With a third word: print that text file instead.
+                if let Some(want) = raw.get(3) {
+                    for (path, id) in &b.container {
+                        if let Some(o) = b.get(*id).filter(|o| o.class == 49 && path.contains(want.as_str())) {
+                            if let Ok((_, t)) = b.text(o) {
+                                println!("{}", String::from_utf8_lossy(t));
+                            }
+                        }
+                    }
+                    return;
+                }
+                for (path, id) in &b.container {
+                    println!("{} {}", b.get(*id).map_or(0, |o| o.class), path);
+                }
+            }
+            Err(e) => eprintln!("{e}"),
+        }
+    }
+}
+
+/// `--extract`: copies the games and stops.
+fn copy_only(a: &Args, found: &[(u8, PathBuf)], gamedata: &Path) {
+    let list: Vec<_> = match &a.game {
+        Some(g) => found.iter().filter(|f| &f.1 == g).cloned().collect(),
+        None => found.to_vec(),
+    };
+    if list.is_empty() {
+        eprintln!("No Pixel Remaster game was found. Use --game <folder of the installed game>.");
+        std::process::exit(1);
+    }
+    for (_, g) in list {
+        if let Err(e) = extract(&g, gamedata, a.effects, None) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+    }
+    if let Some((_, g)) = found.first() {
+        if let Err(e) = extract::se_extras(g, gamedata) {
+            eprintln!("{e}");
+        }
+    }
+    println!("done: {}", gamedata.display());
+}
+
+/// Copies what isn't there yet from the installed games.
+fn copy_missing(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, p: &mut platform::Platform) {
+    for (n, g) in found {
+        if pick.is_some_and(|k| k != *n) {
+            continue;
+        }
+        let own = games::own_dir(gamedata, *n);
+        if !extract::is_ready(&own) || !extract::effects_ready(&own) {
+            let fresh = !extract::is_ready(&own);
+            if let Err(e) = extract(g, gamedata, !fresh, Some(&mut *p)) {
+                eprintln!("{e}");
+            }
+        }
+    }
+    // For copies made before these were taken: the menus' faces, the ending's
+    // staff roll, where monsters stand in battle, FFVI's opera, the lettered
+    // music versions.
+    type Later = (fn(&Path) -> bool, fn(&Path, &Path) -> Result<(), String>);
+    let later: [Later; 5] = [
+        (extract::faces_ready, extract::run_faces),
+        (extract::roll_ready, extract::run_roll),
+        (extract::extras_ready, extract::run_extras),
+        (extract::opera_ready, extract::run_opera),
+        (extract::music_ready, extract::run_music),
+    ];
+    for (k, (there, take)) in later.into_iter().enumerate() {
+        for (n, g) in found.iter().filter(|f| k != 3 || f.0 == 6) {
+            let own = games::own_dir(gamedata, *n);
+            if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !there(&own) {
+                if let Err(e) = take(g, gamedata) {
+                    eprintln!("{e}");
+                }
+            }
+        }
+    }
+    // Where sounds loop and how loud they are: read once from any install.
+    if !extract::se_extras_ready(gamedata) && games::ready(gamedata).len() > 0 {
+        if let Some((_, g)) = found.first() {
+            if let Err(e) = extract::se_extras(g, gamedata) {
+                eprintln!("{e}");
             }
         }
     }

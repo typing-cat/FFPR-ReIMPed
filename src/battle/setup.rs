@@ -329,98 +329,8 @@ impl Battle {
         }
     }
     pub fn new(g: &mut Game, party: i32, bg: i32) -> Battle {
-        let d = &g.d;
-        let mut units: Vec<Unit> = Vec::new();
-        let mut pics: Vec<Img> = Vec::new();
-        let mut seen: HashMap<i32, usize> = HashMap::new();
-        let mut columns: Vec<Vec<usize>> = vec![Vec::new(); 3];
-        for slot in 1..=9 {
-            let id = d.i("monster_party", party, &format!("monster{slot}"));
-            if id == 0 {
-                continue;
-            }
-            let mut u = monster_unit(d, id);
-            // Some foes are people: their picture is a character's.
-            let man = d.misc_rows("animation_enemy_params").find(|r| r["monster_id"].as_i64() == Some(id as i64)).map(|r| (r["character_status_id"].as_i64().unwrap_or(0) as i32, r["character_status_job_id"].as_i64().unwrap_or(0) as i32));
-            if let Some(im) = man.filter(|_| !seen.contains_key(&id)).and_then(|(c, job)| d.char_asset(c, job)).and_then(|a| g.sheets.get(d.s("character_asset", a, "asset_name"))).and_then(|s| facing_foe(&s)) {
-                pics.push(im);
-                seen.insert(id, pics.len() - 1);
-            }
-            let pic = *seen.entry(id).or_insert_with(|| {
-                pics.push(monster_picture(d, id).unwrap_or_else(|| Img::new(32, 32)));
-                pics.len() - 1
-            });
-            u.sprite = pic;
-            u.place = slot - 1;
-            (u.w, u.h) = (pics[pic].w, pics[pic].h);
-            columns[(slot as usize - 1) / 3].push(units.len());
-            units.push(u);
-        }
-        // The last three places stand at the left, the first three nearest the
-        // party; each row a little further left.  Measured on the wolves of the
-        // reference pictures; the columns further in follow the same spacing.
-        let mut left = 0;
-        let filled = columns.iter().filter(|c| !c.is_empty()).count();
-        for c in columns.iter().rev().filter(|c| !c.is_empty()) {
-            let wide = c.iter().map(|&i| units[i].w).max().unwrap_or(32);
-            let mid = if left > 0 { left + wide / 2 } else if filled == 1 { 73.max(wide / 2 + 24) } else { 56.max(wide / 2 + 22) };
-            let tall = c.iter().map(|&i| units[i].h).max().unwrap_or(32);
-            for (k, &i) in c.iter().enumerate() {
-                let row = if c.len() == 1 { 1 } else { units[i].place % 3 };
-                units[i].x = mid - row * 8;
-                units[i].y = [68, 107, 146][row as usize].max(units[i].h + 14);
-                if tall > 52 && c.len() > 1 {
-                    // Bigger beasts share the height evenly.
-                    units[i].y = 172 - (c.len() - 1 - k) as i32 * (150 - tall).clamp(20, 90) / (c.len() - 1) as i32;
-                }
-            }
-            left = mid + wide / 2 + 14;
-        }
-        // Squeeze very wide groups onto the small screen.
-        let right = units.iter().map(|u| u.x + u.w / 2).max().unwrap_or(0);
-        if right > 218 && d.game != 6 {
-            let from = units.iter().map(|u| u.x - u.w / 2).min().unwrap_or(0);
-            let f = 214.0 / (right - from) as f32;
-            for u in &mut units {
-                u.x = 4 + u.w / 2 + ((u.x - u.w / 2 - from) as f32 * f) as i32;
-            }
-        }
-        if d.game == 6 {
-            // FFVI places each monster from its party's own numbers: one of
-            // nine places, plus that monster's offset (x right, y up). The
-            // places form three columns 35 dots apart going left from 40
-            // dots left of the middle, rows 35 dots apart, each row 8 dots
-            // further left than the one above (fitted exactly to the
-            // original's anim logs of Narshe's guards and Silver Lobos:
-            // places 2, 4, 5 and 9). The spot is the picture's foot, in the
-            // original's battle measure (0,0 the middle, our 160,116).
-            for u in units.iter_mut() {
-                (u.x, u.y) = foe_spot(d, party, u.place as i32 + 1);
-            }
-        }
-        let mut sheets = Vec::new();
-        for (i, c) in g.s.party.iter().enumerate() {
-            let mut u = hero_unit(d, c, i);
-            if d.game == 6 {
-                // The original's places (anim logs at Narshe: feet at 82,16,
-                // 92,-3, 102,-22 and on, 10 right and 19 down each); the back
-                // row a step further from the foes.
-                u.x = 242 + i as i32 * 10 + if c.back { 11 } else { 0 };
-                u.y = 100 + i as i32 * 19;
-            } else {
-                u.x = 246 + i as i32 * 8;
-                u.y = 86 + i as i32 * 24;
-            }
-            (u.w, u.h) = (24, 30);
-            units.push(u);
-        }
-        for c in &g.s.party {
-            let mut n = g.d.char_asset(c.cid, c.job).map_or(String::new(), |i| g.d.s("character_asset", i, "asset_name").to_string());
-            if let Some(p) = g.disguise(c.cid) {
-                n = format!("bc_{p}");
-            }
-            sheets.push(g.sheets.get(&n));
-        }
+        let (mut units, pics) = Self::foe_units(g, party);
+        let sheets = Self::hero_units(g, &mut units);
         let bg = if bg > 0 { bg } else { g.d.i("monster_party", party, "battle_background_asset_id").max(1) };
         let name = g.d.s("battle_background_asset", bg, "asset_name").to_string();
         let backdrop = Img::load(&g.d.root.join("monster").join(format!("{name}.png")));
@@ -513,6 +423,107 @@ impl Battle {
             back: (1.0, 1.0),
             atb: Vec::new(),
         }
+    }
+    /// The foes of a formation where they stand, and their pictures.
+    fn foe_units(g: &mut Game, party: i32) -> (Vec<Unit>, Vec<Img>) {
+        let d = &g.d;
+        let mut units: Vec<Unit> = Vec::new();
+        let mut pics: Vec<Img> = Vec::new();
+        let mut seen: HashMap<i32, usize> = HashMap::new();
+        let mut columns: Vec<Vec<usize>> = vec![Vec::new(); 3];
+        for slot in 1..=9 {
+            let id = d.i("monster_party", party, &format!("monster{slot}"));
+            if id == 0 {
+                continue;
+            }
+            let mut u = monster_unit(d, id);
+            // Some foes are people: their picture is a character's.
+            let man = d.misc_rows("animation_enemy_params").find(|r| r["monster_id"].as_i64() == Some(id as i64)).map(|r| (r["character_status_id"].as_i64().unwrap_or(0) as i32, r["character_status_job_id"].as_i64().unwrap_or(0) as i32));
+            if let Some(im) = man.filter(|_| !seen.contains_key(&id)).and_then(|(c, job)| d.char_asset(c, job)).and_then(|a| g.sheets.get(d.s("character_asset", a, "asset_name"))).and_then(|s| facing_foe(&s)) {
+                pics.push(im);
+                seen.insert(id, pics.len() - 1);
+            }
+            let pic = *seen.entry(id).or_insert_with(|| {
+                pics.push(monster_picture(d, id).unwrap_or_else(|| Img::new(32, 32)));
+                pics.len() - 1
+            });
+            u.sprite = pic;
+            u.place = slot - 1;
+            (u.w, u.h) = (pics[pic].w, pics[pic].h);
+            columns[(slot as usize - 1) / 3].push(units.len());
+            units.push(u);
+        }
+        // The last three places stand at the left, the first three nearest the
+        // party; each row a little further left.  Measured on the wolves of the
+        // reference pictures; the columns further in follow the same spacing.
+        let mut left = 0;
+        let filled = columns.iter().filter(|c| !c.is_empty()).count();
+        for c in columns.iter().rev().filter(|c| !c.is_empty()) {
+            let wide = c.iter().map(|&i| units[i].w).max().unwrap_or(32);
+            let mid = if left > 0 { left + wide / 2 } else if filled == 1 { 73.max(wide / 2 + 24) } else { 56.max(wide / 2 + 22) };
+            let tall = c.iter().map(|&i| units[i].h).max().unwrap_or(32);
+            for (k, &i) in c.iter().enumerate() {
+                let row = if c.len() == 1 { 1 } else { units[i].place % 3 };
+                units[i].x = mid - row * 8;
+                units[i].y = [68, 107, 146][row as usize].max(units[i].h + 14);
+                if tall > 52 && c.len() > 1 {
+                    // Bigger beasts share the height evenly.
+                    units[i].y = 172 - (c.len() - 1 - k) as i32 * (150 - tall).clamp(20, 90) / (c.len() - 1) as i32;
+                }
+            }
+            left = mid + wide / 2 + 14;
+        }
+        // Squeeze very wide groups onto the small screen.
+        let right = units.iter().map(|u| u.x + u.w / 2).max().unwrap_or(0);
+        if right > 218 && d.game != 6 {
+            let from = units.iter().map(|u| u.x - u.w / 2).min().unwrap_or(0);
+            let f = 214.0 / (right - from) as f32;
+            for u in &mut units {
+                u.x = 4 + u.w / 2 + ((u.x - u.w / 2 - from) as f32 * f) as i32;
+            }
+        }
+        if d.game == 6 {
+            // FFVI places each monster from its party's own numbers: one of
+            // nine places, plus that monster's offset (x right, y up). The
+            // places form three columns 35 dots apart going left from 40
+            // dots left of the middle, rows 35 dots apart, each row 8 dots
+            // further left than the one above (fitted exactly to the
+            // original's anim logs of Narshe's guards and Silver Lobos:
+            // places 2, 4, 5 and 9). The spot is the picture's foot, in the
+            // original's battle measure (0,0 the middle, our 160,116).
+            for u in units.iter_mut() {
+                (u.x, u.y) = foe_spot(d, party, u.place as i32 + 1);
+            }
+        }
+        (units, pics)
+    }
+    /// The party joins them; gives their sheets.
+    fn hero_units(g: &mut Game, units: &mut Vec<Unit>) -> Vec<Option<Rc<Sheet>>> {
+        let d = &g.d;
+        let mut sheets = Vec::new();
+        for (i, c) in g.s.party.iter().enumerate() {
+            let mut u = hero_unit(d, c, i);
+            if d.game == 6 {
+                // The original's places (anim logs at Narshe: feet at 82,16,
+                // 92,-3, 102,-22 and on, 10 right and 19 down each); the back
+                // row a step further from the foes.
+                u.x = 242 + i as i32 * 10 + if c.back { 11 } else { 0 };
+                u.y = 100 + i as i32 * 19;
+            } else {
+                u.x = 246 + i as i32 * 8;
+                u.y = 86 + i as i32 * 24;
+            }
+            (u.w, u.h) = (24, 30);
+            units.push(u);
+        }
+        for c in &g.s.party {
+            let mut n = g.d.char_asset(c.cid, c.job).map_or(String::new(), |i| g.d.s("character_asset", i, "asset_name").to_string());
+            if let Some(p) = g.disguise(c.cid) {
+                n = format!("bc_{p}");
+            }
+            sheets.push(g.sheets.get(&n));
+        }
+        sheets
     }
     // ---- the opening --------------------------------------------------------
     /// The field gives way to the battle, then the foes come in from the left

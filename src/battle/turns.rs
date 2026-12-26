@@ -38,6 +38,17 @@ impl Battle {
     }
     // ---- the fight ----------------------------------------------------------
     pub(super) fn run(&mut self, g: &mut Game, no_escape: bool, scripted: bool) -> Outcome {
+        let (first, ambushed) = self.open_with(g, scripted);
+        if matches!(g.d.game, 5 | 6) {
+            let out = self.run_atb(g, no_escape, first, ambushed);
+            self.waits.clear();
+            return out;
+        }
+        self.run_rounds(g, no_escape, first, ambushed)
+    }
+    /// Who has the better of the start: a first strike, an ambush, or for V
+    /// and VI one of the formation's openings; it is said aloud.
+    fn open_with(&mut self, g: &mut Game, scripted: bool) -> (bool, bool) {
         // Higher average level makes good openings more likely.
         let foes = self.foes_up();
         let their = foes.iter().map(|&i| self.units[i].lv).sum::<i32>() / foes.len().max(1) as i32;
@@ -134,11 +145,10 @@ impl Battle {
             self.pause(g, 1.1);
             self.banner.clear();
         }
-        if matches!(g.d.game, 5 | 6) {
-            let out = self.run_atb(g, no_escape, first, ambushed);
-            self.waits.clear();
-            return out;
-        }
+        (first, ambushed)
+    }
+    /// The turn-based fight: orders for everyone, then the round.
+    fn run_rounds(&mut self, g: &mut Game, no_escape: bool, mut first: bool, mut ambushed: bool) -> Outcome {
         loop {
             self.round += 1;
             for u in &mut self.units {

@@ -232,76 +232,9 @@ impl Battle {
         }
         let had = self.units[t].hp;
         let edge = if self.plain && self.landed { self.six_edge(g, i, t) } else { None };
-        let mut fx_id = g.d.constant("FIGHT_DEFAULT_EFFECT_ASSET", 124);
-        if let Some(k) = self.units[i].hero {
-            let gear = g.s.party[k].gear[0];
-            let w = match g.d.kind(gear) {
-                Kind::Weapon(w) => w,
-                _ => 1,
-            };
-            fx_id = g.d.i("weapon", w, "battle_effect_asset_id");
-            let sheet = g.d.s("battle_equipment_asset", g.d.i("weapon", w, "battle_equipment_asset_id"), "asset_name").to_string();
-            let sheet = if gear == 0 { None } else { g.sheets.get(&sheet) };
-            // One swing for every few blows (MECHANICS.md, "Battle animation"):
-            // a raised pose (0.1 s, a frame or two for later swings) and a
-            // strike of 0.13 s, the weapon sweeping through its frames, with a
-            // hit spark at every strike (anim logs of the original).
-            // The count of blows shows over the target from the first swing.
-            if h.hits > 0 && !self.six_game {
-                self.struck = Some((t, h.hits));
-            }
-            if hops {
-                self.six_strike(g, i, t, &h);
-            }
-            let swings = if hops { 0 } else { swing_count(self.units[i].st.hits) };
-            for n in 0..swings {
-                let left = gear == 0 && n % 2 == 1;
-                let poses = if left { ["LeftAttack_00", "LeftAttack_01"] } else { ["RightAttack_00", "RightAttack_01"] };
-                self.units[i].pose = poses[0];
-                self.weapon = sheet.clone().map(|s| (i, s, 0));
-                self.wait(g, if n == 0 { POSE_SECS } else { RERAISE_SECS });
-                self.units[i].pose = poses[1];
-                if h.hits > 0 {
-                    if n == 0 && h.crit {
-                        self.critical(g, fx_id, i);
-                    }
-                    self.spark(g, fx_id, i, t);
-                }
-                for f in 1..=3 {
-                    self.weapon = sheet.clone().map(|s| (i, s, f));
-                    self.wait(g, STRIKE_SECS / 3.0);
-                }
-            }
-            self.weapon = None;
-            self.units[i].pose = "Default_00";
-            while !self.echoes.is_empty() {
-                self.pause(g, 0.001);
-            }
-        } else {
-            fx_id = g.d.i("monster", self.units[i].monster, "battle_effect_asset_id");
-            // A foe stays where it is and flashes twice before it strikes; the
-            // count of blows is up from the first flash.
-            if h.hits > 0 && !self.six_game {
-                self.struck = Some((t, h.hits));
-            }
-            self.units[i].glow = FLASHES as f32 * FLASH_SECS;
-            self.wait(g, FLASHES as f32 * FLASH_SECS);
-            if self.six_game {
-                self.wait(g, six_poses::AIM_SECS);
-                if h.hits == 0 {
-                    self.six_guard(g, t);
-                }
-            }
-            if h.hits > 0 {
-                if h.crit {
-                    self.critical(g, fx_id, i);
-                }
-                if self.six_game {
-                    self.six_reel(g, fx_id, i, t);
-                } else {
-                    self.effect(g, fx_id, i, &[t]);
-                }
-            }
+        match self.units[i].hero {
+            Some(k) => self.hero_swings(g, i, t, k, &h, hops),
+            None => self.foe_strikes(g, i, t, &h),
         }
         // (more blows to come: they don't wait for the number to go)
         let more = self.blow.0 + 1 < self.blow.1;
@@ -310,43 +243,7 @@ impl Battle {
             self.miss(g, t);
             self.wait(g, if more { six_poses::NEXT_BLOW } else { 0.35 });
         } else {
-            if !self.six_game {
-                self.wait(g, DAMAGE_DELAY);
-            }
-            self.struck = None;
-            if let Some(fell) = edge {
-                h.dmg = if fell { self.units[t].hp } else { self.units[t].hp - self.units[t].mhp };
-                h.added = false;
-            }
-            self.hurt(t, h.dmg);
-            self.units[t].blink = 0.35;
-            if self.units[t].defending {
-                g.se(34);
-            }
-            match edge {
-                Some(true) => {}
-                Some(false) => self.pop(t, (-h.dmg).to_string(), GREEN),
-                None if h.dmg < 0 => self.pop(t, (-h.dmg).to_string(), GREEN),
-                None => self.pop(t, h.dmg.to_string(), WHITE),
-            }
-            // The Blood Sword gives what it takes.
-            let u = &self.units[i].six;
-            if self.plain && [u.arm, u.arm2][u.hand.min(1)] == BLOOD_SWORD && h.dmg > 0 {
-                let n = h.dmg.min(had);
-                self.units[i].hp = (self.units[i].hp + n).min(self.units[i].mhp);
-                self.pop(i, n.to_string(), GREEN);
-            }
-            if h.added && self.units[t].up() {
-                let c = self.units[i].adds;
-                self.inflict(&g.d, t, c);
-                self.pause(g, 0.3);
-                self.name_condition(g, t, c);
-            }
-            if !self.units[t].up() && self.units[t].hero.is_none() {
-                self.own_death(g, t);
-            }
-            self.wait(g, if more { six_poses::NEXT_BLOW } else { POP_SECS });
-            self.banner.clear();
+            self.blow_lands(g, i, t, h, edge, had, more);
         }
         self.weapon = None;
         self.units[i].pose = "Default_00";
@@ -356,6 +253,118 @@ impl Battle {
         if self.blow.0 + 1 >= self.blow.1 {
             self.wait(g, BETWEEN_SECS);
         }
+    }
+    /// A hero's weapon swings, once for every few blows.
+    fn hero_swings(&mut self, g: &mut Game, i: usize, t: usize, k: usize, h: &Hit, hops: bool) {
+        let gear = g.s.party[k].gear[0];
+        let w = match g.d.kind(gear) {
+            Kind::Weapon(w) => w,
+            _ => 1,
+        };
+        let fx_id = g.d.i("weapon", w, "battle_effect_asset_id");
+        let sheet = g.d.s("battle_equipment_asset", g.d.i("weapon", w, "battle_equipment_asset_id"), "asset_name").to_string();
+        let sheet = if gear == 0 { None } else { g.sheets.get(&sheet) };
+        // One swing for every few blows (MECHANICS.md, "Battle animation"):
+        // a raised pose (0.1 s, a frame or two for later swings) and a
+        // strike of 0.13 s, the weapon sweeping through its frames, with a
+        // hit spark at every strike (anim logs of the original).
+        // The count of blows shows over the target from the first swing.
+        if h.hits > 0 && !self.six_game {
+            self.struck = Some((t, h.hits));
+        }
+        if hops {
+            self.six_strike(g, i, t, h);
+        }
+        let swings = if hops { 0 } else { swing_count(self.units[i].st.hits) };
+        for n in 0..swings {
+            let left = gear == 0 && n % 2 == 1;
+            let poses = if left { ["LeftAttack_00", "LeftAttack_01"] } else { ["RightAttack_00", "RightAttack_01"] };
+            self.units[i].pose = poses[0];
+            self.weapon = sheet.clone().map(|s| (i, s, 0));
+            self.wait(g, if n == 0 { POSE_SECS } else { RERAISE_SECS });
+            self.units[i].pose = poses[1];
+            if h.hits > 0 {
+                if n == 0 && h.crit {
+                    self.critical(g, fx_id, i);
+                }
+                self.spark(g, fx_id, i, t);
+            }
+            for f in 1..=3 {
+                self.weapon = sheet.clone().map(|s| (i, s, f));
+                self.wait(g, STRIKE_SECS / 3.0);
+            }
+        }
+        self.weapon = None;
+        self.units[i].pose = "Default_00";
+        while !self.echoes.is_empty() {
+            self.pause(g, 0.001);
+        }
+    }
+    fn foe_strikes(&mut self, g: &mut Game, i: usize, t: usize, h: &Hit) {
+        let fx_id = g.d.i("monster", self.units[i].monster, "battle_effect_asset_id");
+        // A foe stays where it is and flashes twice before it strikes; the
+        // count of blows is up from the first flash.
+        if h.hits > 0 && !self.six_game {
+            self.struck = Some((t, h.hits));
+        }
+        self.units[i].glow = FLASHES as f32 * FLASH_SECS;
+        self.wait(g, FLASHES as f32 * FLASH_SECS);
+        if self.six_game {
+            self.wait(g, six_poses::AIM_SECS);
+            if h.hits == 0 {
+                self.six_guard(g, t);
+            }
+        }
+        if h.hits > 0 {
+            if h.crit {
+                self.critical(g, fx_id, i);
+            }
+            if self.six_game {
+                self.six_reel(g, fx_id, i, t);
+            } else {
+                self.effect(g, fx_id, i, &[t]);
+            }
+        }
+    }
+    /// The harm of a blow that hit, with its number and whatever it adds.
+    fn blow_lands(&mut self, g: &mut Game, i: usize, t: usize, mut h: Hit, edge: Option<bool>, had: i32, more: bool) {
+        if !self.six_game {
+            self.wait(g, DAMAGE_DELAY);
+        }
+        self.struck = None;
+        if let Some(fell) = edge {
+            h.dmg = if fell { self.units[t].hp } else { self.units[t].hp - self.units[t].mhp };
+            h.added = false;
+        }
+        self.hurt(t, h.dmg);
+        self.units[t].blink = 0.35;
+        if self.units[t].defending {
+            g.se(34);
+        }
+        match edge {
+            Some(true) => {}
+            Some(false) => self.pop(t, (-h.dmg).to_string(), GREEN),
+            None if h.dmg < 0 => self.pop(t, (-h.dmg).to_string(), GREEN),
+            None => self.pop(t, h.dmg.to_string(), WHITE),
+        }
+        // The Blood Sword gives what it takes.
+        let u = &self.units[i].six;
+        if self.plain && [u.arm, u.arm2][u.hand.min(1)] == BLOOD_SWORD && h.dmg > 0 {
+            let n = h.dmg.min(had);
+            self.units[i].hp = (self.units[i].hp + n).min(self.units[i].mhp);
+            self.pop(i, n.to_string(), GREEN);
+        }
+        if h.added && self.units[t].up() {
+            let c = self.units[i].adds;
+            self.inflict(&g.d, t, c);
+            self.pause(g, 0.3);
+            self.name_condition(g, t, c);
+        }
+        if !self.units[t].up() && self.units[t].hero.is_none() {
+            self.own_death(g, t);
+        }
+        self.wait(g, if more { six_poses::NEXT_BLOW } else { POP_SECS });
+        self.banner.clear();
     }
     /// Starts the end a foe has of its own, if it has one.
     pub(super) fn own_death(&mut self, g: &mut Game, t: usize) {

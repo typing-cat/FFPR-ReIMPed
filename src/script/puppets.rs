@@ -258,59 +258,8 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
         "Nop" | "Blank" => {}
         "Jump" => p.pc = i[0] as usize,
         "Wait" => p.wait = r[0],
-        "Hide" | "Show" => {
-            let to = if op.name == "Show" { 1.0 } else { 0.0 };
-            // A trigger tile hidden by its own scene is spent (one-time).
-            if g.f.ents.iter().any(|e| e.id == who && e.obj.kind() == 2) && who > 0 {
-                let k = (g.s.at.map, who);
-                g.s.spent.retain(|s| *s != k);
-                if to == 0.0 {
-                    g.s.spent.push(k);
-                }
-            }
-            if let Some(e) = g.f.ent(who) {
-                // Seconds to fade, seconds before it begins; the steps that
-                // follow don't wait for either.
-                e.alpha_to = to;
-                e.alpha_step = if r[0] > 0.0 { 1.0 / r[0] } else { 1000.0 };
-                e.alpha_wait = r[1].max(0.0);
-                if r[0] <= 0.0 && r[1] <= 0.0 {
-                    e.alpha = to;
-                }
-            }
-        }
-        "SetPos" => {
-            let (mut x, mut y) = (i[0] as f32, i[1] as f32);
-            if i[3] == 1 {
-                let o = pos_of(g, i[4]);
-                x += o.0;
-                y += o.1;
-            }
-            if who == 0 {
-                g.f.cam = Some((x, y));
-                g.f.cam_mv = None;
-            } else {
-                if let Some(e) = g.f.ent(who) {
-                    (e.x, e.y, e.mv, e.nudge, e.hop) = (x, y, None, (0.0, 0.0), None);
-                    if (1..=3).contains(&i[2]) {
-                        e.layer = i[2] as u8 - 1;
-                    }
-                    (e.offstage, e.fresh) = (who < -1000, who < -1000);
-                }
-                if !op.s[0].is_empty() {
-                    own_anim(g, who, &op.s[0], code);
-                    if let Some(e) = g.f.ent(who) {
-                        face_or_play(e, &op.s[0], 0, 0.0);
-                        // The leader and the story actors step onto the
-                        // scene when placed in a pose (FFIV's throne room
-                        // never shows them otherwise).
-                        if who < 0 && (who == LEADER || who > -100 || who < -1000 && g.s.armor > 0) {
-                            (e.alpha, e.alpha_to) = (1.0, 1.0);
-                        }
-                    }
-                }
-            }
-        }
+        "Hide" | "Show" => fade(g, p, op),
+        "SetPos" => place(g, p, op, code),
         // Flying puppets of the view from the air move the same way.
         "Move" | "MoveBirdView" => {
             let d = (i[0] & 3) as usize;
@@ -320,26 +269,7 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
             let pace = if g.f.bird { BIRD_PACE } else { 1.0 };
             p.moving = start_move(g, who, (DX[d] * i[1]) as f32, (DY[d] * i[1]) as f32, speed(i[2]) * pace, &op.s[0]);
         }
-        "MoveTo" => {
-            let (x, y) = pos_of(g, who);
-            let target = match i[1] {
-                1 => {
-                    let o = pos_of(g, i[2]);
-                    (if i[0] == 0 { o.0 } else { o.1 }) + i[3] as f32
-                }
-                2 => {
-                    let c = pos_of(g, 0);
-                    if i[0] == 0 {
-                        c.0 + (i[2] * 11) as f32
-                    } else {
-                        c.1 + (i[2] * 9) as f32
-                    }
-                }
-                _ => i[2] as f32,
-            };
-            let (dx, dy) = if i[0] == 0 { (target - x, 0.0) } else { (0.0, target - y) };
-            p.moving = start_move(g, who, dx, dy, speed(i[4]), &op.s[0]);
-        }
+        "MoveTo" => move_to(g, p, op),
         "Route" => {
             // Straight there: these are only used on open ground.
             let (x, y) = pos_of(g, who);
@@ -350,36 +280,7 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
                 p.moving = start_move(g, who, 0.0, i[1] as f32 - y, speed(i[3]), "");
             }
         }
-        // A smooth move straight to a spot in a set time, used by the later
-        // games' scenes: x, y, then seconds; the name is the picture to show.
-        "Lerp" => {
-            let (x, y) = pos_of(g, who);
-            let (dx, dy) = (i[0] as f32 - x, i[1] as f32 - y);
-            let left = dx.abs().max(dy.abs());
-            // How high it hops half way, and the layer: going up at once,
-            // going down on arrival.
-            if let Some(e) = g.f.ent(who).filter(|_| who != 0) {
-                let to = if (1..=3).contains(&i[2]) { i[2] as u8 - 1 } else { e.layer };
-                if r[0] > 0.0 {
-                    e.layer = e.layer.max(to);
-                    e.hop = Some(crate::field::Hop { t: 0.0, secs: r[0].max(0.01), high: r[1], layer: to });
-                } else {
-                    // (at once: the scene may end here, as after Zozo's jumps)
-                    (e.layer, e.hop) = (to, None);
-                }
-            }
-            if !op.s[0].is_empty() {
-                own_anim(g, who, &op.s[0], code);
-            }
-            if left > 0.01 {
-                p.moving = start_move(g, who, dx, dy, r[0].max(0.01) / left, &op.s[0]);
-            } else {
-                if let Some(e) = g.f.ent(who).filter(|_| !op.s[0].is_empty()) {
-                    e.set_anim(&op.s[0], -1, 0.0);
-                }
-                p.wait = r[0];
-            }
-        }
+        "Lerp" => glide(g, p, op, code),
         // Flags in the map's set routes.
         "PutFlag" => {
             let f = (route_set(i[0]), i[1]);
@@ -409,64 +310,189 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
                 e.forced = false;
             }
         }
-        "PlayAnim" | "CueAnim" => {
-            let play = op.name == "PlayAnim";
+        "PlayAnim" | "CueAnim" => play_anim(g, p, op, code),
+        _ => g_common(g, p, op),
+    }
+}
+
+/// Seconds to fade, and before it begins.
+fn fade(g: &mut Game, p: &mut Pup, op: &Op) {
+    let who = p.who;
+    let r = &op.r;
+    let to = if op.name == "Show" { 1.0 } else { 0.0 };
+    // A trigger tile hidden by its own scene is spent (one-time).
+    if g.f.ents.iter().any(|e| e.id == who && e.obj.kind() == 2) && who > 0 {
+        let k = (g.s.at.map, who);
+        g.s.spent.retain(|s| *s != k);
+        if to == 0.0 {
+            g.s.spent.push(k);
+        }
+    }
+    if let Some(e) = g.f.ent(who) {
+        // Seconds to fade, seconds before it begins; the steps that
+        // follow don't wait for either.
+        e.alpha_to = to;
+        e.alpha_step = if r[0] > 0.0 { 1.0 / r[0] } else { 1000.0 };
+        e.alpha_wait = r[1].max(0.0);
+        if r[0] <= 0.0 && r[1] <= 0.0 {
+            e.alpha = to;
+        }
+    }
+}
+
+/// Puts someone, or the camera, on a spot.
+fn place(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
+    let who = p.who;
+    let i = &op.i;
+    let (mut x, mut y) = (i[0] as f32, i[1] as f32);
+    if i[3] == 1 {
+        let o = pos_of(g, i[4]);
+        x += o.0;
+        y += o.1;
+    }
+    if who == 0 {
+        g.f.cam = Some((x, y));
+        g.f.cam_mv = None;
+    } else {
+        if let Some(e) = g.f.ent(who) {
+            (e.x, e.y, e.mv, e.nudge, e.hop) = (x, y, None, (0.0, 0.0), None);
+            if (1..=3).contains(&i[2]) {
+                e.layer = i[2] as u8 - 1;
+            }
+            (e.offstage, e.fresh) = (who < -1000, who < -1000);
+        }
+        if !op.s[0].is_empty() {
             own_anim(g, who, &op.s[0], code);
-            let Some(e) = g.f.ent(who) else { return };
-            let kind = e.obj.kind();
-            if kind == 1 || kind == 7 {
-                // Doors, bridges and chests swing to their other picture.
-                let id = if kind == 1 { e.obj.region() } else { e.obj.i("link_object_id") };
-                g.f.cued.remove(&id);
-                if kind == 1 && !play && r[0] > 0.0 && r[0] < 1.0 {
-                    let part = if g.f.backward.contains(&id) { 1.0 - r[0] } else { r[0] };
-                    g.f.cued.insert(id, part);
-                    return;
+            if let Some(e) = g.f.ent(who) {
+                face_or_play(e, &op.s[0], 0, 0.0);
+                // The leader and the story actors step onto the
+                // scene when placed in a pose (FFIV's throne room
+                // never shows them otherwise).
+                if who < 0 && (who == LEADER || who > -100 || who < -1000 && g.s.armor > 0) {
+                    (e.alpha, e.alpha_to) = (1.0, 1.0);
                 }
-                if !play && r[0] <= 0.0 {
-                    // Cued to its first picture: shut again (a reversed
-                    // region's first picture is its toggled one).
-                    if g.f.backward.contains(&id) {
-                        g.f.open.insert(id);
-                    } else {
-                        g.f.open.remove(&id);
-                    }
-                    g.f.opened_at.remove(&id);
-                    return;
-                }
-                if g.f.open.insert(id) && play {
-                    g.f.opened_at.insert(id, g.time);
-                }
-                p.wait = if play { 0.2 } else { 0.0 };
-                return;
-            }
-            let name = if op.s[0].is_empty() && !e.fx.is_empty() { "fx" } else { op.s[0].as_str() };
-            let repeat = if play { i[1] } else { 0 };
-            face_or_play(e, name, if play { repeat.max(-1) } else { 0 }, if play { r[0] } else { 0.0 });
-            if !play && e.forced && e.anim == name.trim() {
-                // Cued: held on the numbered picture (FFV's drake sleeps on
-                // Body 7 and wakes on Body 0; 'Default' 1 is the standing one).
-                e.cue = Some(r[0].max(0.0) as usize);
-            }
-            if e.film.is_some() {
-                e.show = None;
-                e.forced = true;
-                e.alpha = 1.0;
-                e.alpha_to = 1.0;
-                e.repeat = repeat.max(1);
-                // As long as the effect itself plays (FFIV's slashes in the
-                // memory of Mysidia take 0.6 s in the original's logs).
-                let secs = e.film.clone().map_or(1.2, crate::fx::Show::running_secs);
-                // Looping ones (-1) don't hold the scene up (FFV's meteor).
-                p.wait = if play && repeat >= 0 { secs * repeat.max(1) as f32 } else { 0.0 };
-                return;
-            }
-            if play && repeat >= 0 {
-                e.repeat = repeat.max(1);
-                p.wait = e.anim_secs() * repeat.max(1) as f32;
             }
         }
-        _ => g_common(g, p, op),
+    }
+}
+
+/// Moves along one axis to a spot, a puppet or the edge of the view.
+fn move_to(g: &mut Game, p: &mut Pup, op: &Op) {
+    let who = p.who;
+    let i = &op.i;
+    let (x, y) = pos_of(g, who);
+    let target = match i[1] {
+        1 => {
+            let o = pos_of(g, i[2]);
+            (if i[0] == 0 { o.0 } else { o.1 }) + i[3] as f32
+        }
+        2 => {
+            let c = pos_of(g, 0);
+            if i[0] == 0 {
+                c.0 + (i[2] * 11) as f32
+            } else {
+                c.1 + (i[2] * 9) as f32
+            }
+        }
+        _ => i[2] as f32,
+    };
+    let (dx, dy) = if i[0] == 0 { (target - x, 0.0) } else { (0.0, target - y) };
+    p.moving = start_move(g, who, dx, dy, speed(i[4]), &op.s[0]);
+}
+
+/// A smooth move straight to a spot in a set time, used by the later
+/// games' scenes: x, y, then seconds; the name is the picture to show.
+fn glide(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
+    let who = p.who;
+    let i = &op.i;
+    let r = &op.r;
+    let (x, y) = pos_of(g, who);
+    let (dx, dy) = (i[0] as f32 - x, i[1] as f32 - y);
+    let left = dx.abs().max(dy.abs());
+    // How high it hops half way, and the layer: going up at once,
+    // going down on arrival.
+    if let Some(e) = g.f.ent(who).filter(|_| who != 0) {
+        let to = if (1..=3).contains(&i[2]) { i[2] as u8 - 1 } else { e.layer };
+        if r[0] > 0.0 {
+            e.layer = e.layer.max(to);
+            e.hop = Some(crate::field::Hop { t: 0.0, secs: r[0].max(0.01), high: r[1], layer: to });
+        } else {
+            // (at once: the scene may end here, as after Zozo's jumps)
+            (e.layer, e.hop) = (to, None);
+        }
+    }
+    if !op.s[0].is_empty() {
+        own_anim(g, who, &op.s[0], code);
+    }
+    if left > 0.01 {
+        p.moving = start_move(g, who, dx, dy, r[0].max(0.01) / left, &op.s[0]);
+    } else {
+        if let Some(e) = g.f.ent(who).filter(|_| !op.s[0].is_empty()) {
+            e.set_anim(&op.s[0], -1, 0.0);
+        }
+        p.wait = r[0];
+    }
+}
+
+/// Shows a picture, an effect, or a door in another state.
+fn play_anim(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
+    let who = p.who;
+    let i = &op.i;
+    let r = &op.r;
+    let play = op.name == "PlayAnim";
+    own_anim(g, who, &op.s[0], code);
+    let Some(e) = g.f.ent(who) else { return };
+    let kind = e.obj.kind();
+    if kind == 1 || kind == 7 {
+        // Doors, bridges and chests swing to their other picture.
+        let id = if kind == 1 { e.obj.region() } else { e.obj.i("link_object_id") };
+        g.f.cued.remove(&id);
+        if kind == 1 && !play && r[0] > 0.0 && r[0] < 1.0 {
+            let part = if g.f.backward.contains(&id) { 1.0 - r[0] } else { r[0] };
+            g.f.cued.insert(id, part);
+            return;
+        }
+        if !play && r[0] <= 0.0 {
+            // Cued to its first picture: shut again (a reversed
+            // region's first picture is its toggled one).
+            if g.f.backward.contains(&id) {
+                g.f.open.insert(id);
+            } else {
+                g.f.open.remove(&id);
+            }
+            g.f.opened_at.remove(&id);
+            return;
+        }
+        if g.f.open.insert(id) && play {
+            g.f.opened_at.insert(id, g.time);
+        }
+        p.wait = if play { 0.2 } else { 0.0 };
+        return;
+    }
+    let name = if op.s[0].is_empty() && !e.fx.is_empty() { "fx" } else { op.s[0].as_str() };
+    let repeat = if play { i[1] } else { 0 };
+    face_or_play(e, name, if play { repeat.max(-1) } else { 0 }, if play { r[0] } else { 0.0 });
+    if !play && e.forced && e.anim == name.trim() {
+        // Cued: held on the numbered picture (FFV's drake sleeps on
+        // Body 7 and wakes on Body 0; 'Default' 1 is the standing one).
+        e.cue = Some(r[0].max(0.0) as usize);
+    }
+    if e.film.is_some() {
+        e.show = None;
+        e.forced = true;
+        e.alpha = 1.0;
+        e.alpha_to = 1.0;
+        e.repeat = repeat.max(1);
+        // As long as the effect itself plays (FFIV's slashes in the
+        // memory of Mysidia take 0.6 s in the original's logs).
+        let secs = e.film.clone().map_or(1.2, crate::fx::Show::running_secs);
+        // Looping ones (-1) don't hold the scene up (FFV's meteor).
+        p.wait = if play && repeat >= 0 { secs * repeat.max(1) as f32 } else { 0.0 };
+        return;
+    }
+    if play && repeat >= 0 {
+        e.repeat = repeat.max(1);
+        p.wait = e.anim_secs() * repeat.max(1) as f32;
     }
 }
 
