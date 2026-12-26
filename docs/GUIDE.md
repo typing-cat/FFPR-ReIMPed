@@ -166,6 +166,15 @@ All tools and the words a case can use: `../tools/README.md`.
 4. New rules go into `MECHANICS.md`, numbers into `mechanics.json`.
 5. Before stopping, update `STATUS.md`: counts, what is open, what comes next.
 
+**Staying on course:**
+
+- Before each push, write in the commit message which system the change belongs to
+  and how it helps close it. If it belongs to another system, it should have been a
+  line in `STATUS.md`, unless it stops the game from being played.
+- Don't start a second topic while the first is unpushed.
+- The reviewer also answers: does this change belong to the current system?
+- Keep the "Now:" line in `STATUS.md` and the checkboxes in PR #68 up to date.
+
 **Don't:** fix by eye what can be measured · fix one scene when the data shows
 forty like it · call something done without the run that shows it · write
 another list of requests: findings go into `STATUS.md`.

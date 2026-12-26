@@ -23,6 +23,8 @@ pub enum Outcome {
 const RIDER_UP: f32 = 24.0;
 
 /// FFVI's battle scripts.
+#[path = "fall.rs"]
+mod fall;
 #[path = "six_moves.rs"]
 mod six_moves;
 #[path = "six_orders.rs"]
@@ -89,10 +91,8 @@ pub struct Unit {
     pub adds: i32,
     pub adds_el: i32,
     pub boss: bool,
-    /// Leaves the fight the way great foes do (`disappear_type_id` other than
-    /// 1), with their long crumbling sound; not every boss does (the Red
-    /// Wings' foes in FFIV's opening are bosses that fade like any other).
-    pub big_death: bool,
+    /// How it leaves the fight when beaten.
+    pub fall: fall::Fall,
     /// An end of its own is playing: an effect takes it apart (Kefka).
     pub ends: bool,
     pub gone: bool,
@@ -181,6 +181,13 @@ pub struct Six {
     /// Thrown (`raw`): defence and rows don't count.
     pub plain: bool,
     pub raw: bool,
+    /// A move with a power of its own (`own_power`): the back row doesn't
+    /// weaken it, no defence holds it off; its element, and the weapon
+    /// whose odds of a critical hit it has.
+    pub front: bool,
+    pub pierce: bool,
+    pub element: i32,
+    pub odds_of: i32,
     pub mp: i32,
     pub jump: i32,
 }
@@ -447,7 +454,7 @@ fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit 
             continue;
         }
         let mut dmg = if hero { bp + (lv * lv * (bp + (a.six.vig * 2).min(255)) / 256 * 3 / 2) % 65536 } else { lv * lv * (bp * 4 + rng.range(56, 63)) / 256 };
-        if a.six.back && !reach && !a.six.raw && a.six.jump == 0 {
+        if a.six.back && !reach && !a.six.raw && !a.six.front && a.six.jump == 0 {
             dmg /= 2;
         }
         if a.six.four && a.six.plain {
@@ -489,7 +496,7 @@ fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit 
             continue;
         }
         dmg = dmg * rng.range(224, 255) / 256;
-        if !a.six.raw && !ultima && !valiant {
+        if !a.six.raw && !a.six.pierce && !ultima && !valiant {
             if t.has(23) || t.has(93) {
                 // Protect
                 dmg = dmg * 170 / 256;
@@ -505,7 +512,7 @@ fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit 
                 dmg /= 2;
             }
         }
-        let el = if arm > 0 { d.i("weapon", arm, "attribute_id") } else { 0 };
+        let el = if arm > 0 { d.i("weapon", arm, "attribute_id") } else { a.six.element };
         let sp = if arm > 0 && t.hero.is_none() { d.i("weapon", arm, "effective_species") } else { 0 };
         let mut sign = 1;
         if el > 0 && t.absorb.contains(&el) {
@@ -532,7 +539,7 @@ fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit 
         if deep {
             out.mp += cost;
         }
-        let odds = if hero { if arm > 0 { d.i("weapon", arm, "critical_rate") } else { 3 } } else { d.i("monster", a.monster, "critical_rate") };
+        let odds = if hero { if arm.max(a.six.odds_of) > 0 { d.i("weapon", arm.max(a.six.odds_of), "critical_rate") } else { 3 } } else { d.i("monster", a.monster, "critical_rate") };
         if deep || !a.six.four && rng.range(0, 99) < odds {
             dmg *= 2;
             out.crit = true;
@@ -889,6 +896,8 @@ pub struct Battle {
     /// Each monster picture's shadow on the ground, and the row of the picture
     /// it starts under.
     shadows: Vec<(Img, i32)>,
+    /// Which dots of a falling foe go first.
+    dots: fall::Dots,
     sheets: Vec<Option<Rc<Sheet>>>,
     /// FFVI: the party fights from its Magitek armour (the field's armour,
     /// `Save::armor`): the machine's own battle picture, the rider over it,
@@ -1074,7 +1083,7 @@ fn monster_unit(d: &Data, id: i32) -> Unit {
             c => d.cond_group(c).into_iter().map(|k| (k, 0)).collect(),
         },
         boss: g("boss") != 0,
-        big_death: g("disappear_type_id") > 1,
+        fall: fall::Fall::of(d, id),
         ends: false,
         fade: 1.0,
         armed: true,
@@ -1552,6 +1561,7 @@ impl Battle {
             waits: vec![],
             won: None,
             shadows,
+            dots: fall::dots(&g.d),
             pics,
             sheets,
             // The machine's battle picture: the original names none in its
@@ -1693,9 +1703,12 @@ impl Battle {
         for d in self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).map(|s| s.backdrop()).chain(self.story.dim) {
             fx_paint::dye(&mut lo.px, &d);
         }
-        // Two of an effect's layers lie behind everyone.
-        for layer in [4, 2] {
-            Self::paint_layer(self.show.as_ref(), &mut self.scene, &mut self.sheet, layer, lo);
+        // Filmed on planes of their own, two behind everyone and two before
+        // (FxQuad3, 1, 0, 2 by depth); 4 is among the fighters.
+        for layer in [3, 1, 4] {
+            for e in self.show.iter().chain(&self.echoes).chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())) {
+                Self::paint_layer(Some(e), &mut self.scene, &mut self.sheet, layer, lo);
+            }
         }
         let mut order: Vec<usize> = (0..self.units.len()).collect();
         order.sort_by_key(|&i| self.units[i].y);
@@ -1720,18 +1733,25 @@ impl Battle {
             let flicker = u.up() && u.blink > 0.0 && (u.blink * 24.0) as i32 % 2 == 0;
             if u.hero.is_none() {
                 let to = if u.up() && !u.hidden { 1.0 } else { 0.0 };
-                if !u.ends {
+                if !u.ends && (u.up() || u.hidden || u.gone) {
                     u.fade += (to - u.fade).clamp(-g.dt * 2.5 * self.speed, g.dt * 2.5);
                 }
                 if u.fade <= 0.0 || flicker {
                     continue;
                 }
                 let p = &self.pics[u.sprite];
-                let x = u.x - p.w / 2 + u.shift as i32;
+                let going = u.fall.going(p.h);
+                let x = u.x - p.w / 2 + u.shift as i32 + going.as_ref().map_or(0, |k| k.aside as i32);
+                let down = going.as_ref().map_or(0, |k| k.down as i32);
                 // Nothing under one that hangs in the air (Kefka at the last).
                 if u.rises.is_none() && !u.ends && !(g.d.game == 6 && u.monster == KEFKA) {
                     let (sh, foot) = &self.shadows[u.sprite];
-                    lo.part(sh, 0, 0, sh.w, sh.h, x + SHADOW_SHIFT, u.y - p.h + foot, Opt { flip: u.turn, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O });
+                    let thin = going.as_ref().map(|k| {
+                        let mut im = sh.clone();
+                        fall::crumble(&mut im, &self.dots, k.left);
+                        im
+                    });
+                    lo.part(thin.as_ref().unwrap_or(sh), 0, 0, sh.w, sh.h, x + SHADOW_SHIFT, u.y - p.h + foot, Opt { flip: u.turn, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O });
                 }
                 if u.glow > 0.0 {
                     u.glow -= g.dt * self.speed / 1.5;
@@ -1739,8 +1759,10 @@ impl Battle {
                 // Lit for the first half of every flash.
                 let dye = if u.glow > 0.0 && (u.glow / FLASH_SECS).fract() > 0.5 {
                     Some(fx::ACTING)
+                } else if let Some(d) = going.as_ref().and_then(|k| k.dye) {
+                    Some(d)
                 } else if u.fade < 1.0 && !u.ends {
-                    Some(fx::FALLING)
+                    Some(fall::DYE)
                 } else {
                     dye
                 };
@@ -1754,12 +1776,12 @@ impl Battle {
                 let mut dyed = dye.or(melt.as_ref().map(|_| fx::PLAIN)).map(|d| p.dyed(0, 0, p.w, p.h, &d));
                 if let (Some(im), Some((by, left))) = (dyed.as_mut(), &melt) {
                     fx_paint::melt(im, by, *left);
-                } else if let Some(im) = dyed.as_mut().filter(|_| u.fade < 1.0) {
-                    fx_paint::crumble(im, u.fade * 1.15);
+                } else if let Some(im) = dyed.as_mut() {
+                    fall::crumble(im, &self.dots, going.as_ref().map_or(u.fade, |k| k.left));
                 }
                 let hollow = u.ghost.then(|| six_states::outline(dyed.as_ref().unwrap_or(p)));
-                lo.part(hollow.as_ref().or(dyed.as_ref()).unwrap_or(p), 0, 0, p.w, p.h, x + sway.0.round() as i32, u.y - p.h - above - sway.1.round() as i32, Opt { flip: u.turn, ..O });
-                crate::trace::body("foe", i, &u.name, (x, u.y - p.h, p.w, p.h), u.fade, false);
+                lo.part(hollow.as_ref().or(dyed.as_ref()).unwrap_or(p), 0, 0, p.w, p.h, x + sway.0.round() as i32, u.y - p.h + down - above - sway.1.round() as i32, Opt { flip: u.turn, ..O });
+                crate::trace::body("foe", i, &u.name, (x, u.y - p.h + down, p.w, p.h), going.map_or(u.fade, |k| k.left), false);
             } else if let Some(s) = form(&self.forms, u).or(self.sheets.get(u.hero.unwrap()).and_then(|s| s.as_ref())) {
                 let pose = if self.story.staged {
                     u.pose
@@ -1857,7 +1879,7 @@ impl Battle {
             Self::paint_layer(Some(&m.2), &mut self.scene, &mut self.sheet, 0, &mut g.lo);
         }
         // Layer 5: those layer-4 parts that cover their targets (fx::Cast::front).
-        for layer in [5, 0, 1, 3] {
+        for layer in [5, 0, 2] {
             Self::paint_layer(self.show.as_ref(), &mut self.scene, &mut self.sheet, layer, &mut g.lo);
             for e in self.echoes.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())) {
                 Self::paint_layer(Some(e), &mut self.scene, &mut self.sheet, layer, &mut g.lo);
@@ -1965,6 +1987,7 @@ impl Battle {
     fn play_effects(&mut self, g: &mut Game) {
         // At the usual battle speed they run at the original's own pace.
         let dt = g.dt * if g.auto_battle { 2.0 } else { self.speed / 1.5 };
+        self.falls(g, dt);
         // `frail` in a tour: any blow fells a monster, to get on with a scene.
         if g.probe.contains_key("frail") {
             for i in self.foes_up() {
@@ -2010,11 +2033,15 @@ impl Battle {
             self.show = g.effect(id).map(|e| fx::Show::new(e, (by, self.caster_spot(&g.d, by)), &spots, how == 2 || how == 4, 77));
         }
         g.probe.insert("fx_on", self.show.is_some() as i32);
+        if let Some(mut s) = self.show.take() {
+            self.show_stands(g, &mut s);
+            self.show = Some(s);
+        }
         if self.show.as_mut().is_some_and(|s| !s.step(dt)) {
             self.show = None;
         }
         self.echoes.retain_mut(|s| s.step(dt));
-        self.play_story(g.dt);
+        self.play_story(g, g.dt);
         if let Some(v) = g.probe.remove("mark") {
             self.units[(v / 1000) as usize].cond = vec![(v % 1000, 9)];
         }
@@ -2042,6 +2069,11 @@ impl Battle {
         }
     }
     /// Where someone stands, in the effects' own measure.
+    /// Tells a playing effect where its figures stand by now.
+    fn show_stands(&self, g: &Game, s: &mut fx::Show) {
+        let cid = self.units.get(s.from).and_then(|u| u.hero).map_or(0, |h| g.s.party[h].cid);
+        s.stand(cid, self.caster_spot(&g.d, s.from), s.targets.iter().map(|&t| self.spot(&g.d, t)).collect());
+    }
     fn spot(&self, d: &Data, i: usize) -> fx::Spot {
         let u = &self.units[i];
         let (mut face, mut mouth) = ([0.0; 2], [0.0; 2]);
@@ -2156,6 +2188,7 @@ impl Battle {
         self.pops.iter_mut().rev().take(1).for_each(|p| p.miss = true);
     }
     fn pop(&mut self, i: usize, text: String, color: u32) {
+        self.units[i].fall.number = 0.0;
         let u = &self.units[i];
         // (FFVI's "Miss" is as white as its numbers)
         let color = if self.six_game && color == GREY { WHITE } else { color };
@@ -3226,6 +3259,7 @@ impl Battle {
             return Some(Outcome::Won);
         }
         if self.foes_up().is_empty() {
+            self.falls_done(g);
             self.pause(g, 0.5);
             self.won(g);
             return Some(Outcome::Won);
@@ -3370,6 +3404,7 @@ impl Battle {
         if !self.foes_up().is_empty() {
             return None;
         }
+        self.falls_done(g);
         self.pause(g, 0.5);
         self.won(g);
         Some(Outcome::Won)
@@ -4037,7 +4072,7 @@ impl Battle {
                 let mut a = self.units[i].clone();
                 if g.d.game == 6 {
                     let spear = g.d.i("weapon", a.six.arm.max(1), "category_type") == 6;
-                    (a.six.jump, a.six.four, a.six.sure) = (if spear { 4 } else { 3 }, false, true);
+                    (a.six.jump, a.six.four, a.six.sure, a.six.bp2) = (if spear { 4 } else { 3 }, false, true, 0);
                 } else {
                     a.six.bp = a.six.bp * 3 / 2;
                 }
@@ -4230,7 +4265,7 @@ impl Battle {
             self.units[t].blink = 0.35;
             if dmg < 0 { self.pop(t, (-dmg).to_string(), GREEN) } else { self.pop(t, dmg.to_string(), WHITE) }
             if !self.units[t].up() && self.units[t].hero.is_none() {
-                self.death_sound(g, t);
+                self.own_death(g, t);
             }
         }
         self.wait(g, POP_SECS);
@@ -4487,7 +4522,7 @@ impl Battle {
                 self.name_condition(g, t, c);
             }
             if !self.units[t].up() && self.units[t].hero.is_none() {
-                self.death_sound(g, t);
+                self.own_death(g, t);
             }
             self.wait(g, if more { six_poses::NEXT_BLOW } else { POP_SECS });
             self.banner.clear();
@@ -4501,27 +4536,16 @@ impl Battle {
             self.wait(g, BETWEEN_SECS);
         }
     }
-    /// The sound of a foe leaving the fight, once for all who fall together.
-    fn death_sound(&mut self, g: &mut Game, t: usize) {
-        if g.d.game == 6 {
-            // The original names these four in its code (PlayDisappearEffect).
-            let own = match self.units[t].monster {
-                128 => 1238,
-                161 => 1163,
-                256 => 1043,
-                299 => 1041,
-                _ => 0,
-            };
-            if own > 0 && !self.units[t].ends {
-                self.units[t].ends = true;
-                self.play(g, t, own, Some(t));
-                return;
+    /// Starts the end a foe has of its own, if it has one.
+    fn own_death(&mut self, g: &mut Game, t: usize) {
+        let own = self.own_end(&g.d, t);
+        if own > 0 && !self.units[t].ends {
+            // (the others' end begins by itself: `falls`)
+            self.units[t].ends = true;
+            if !(g.d.game == 6 && self.units[t].monster == KEFKA) {
+                self.fall_sound(g, g.d.constant("SOUND_WHEN_DISAPPEAR_1", 15));
             }
-        }
-        let id = if self.units[t].big_death { 16 } else { 15 };
-        if self.death_at != (g.time, id) {
-            self.death_at = (g.time, id);
-            g.se(id);
+            self.play(g, t, own, Some(t));
         }
     }
     /// Waits `secs` seconds as the original takes them at the usual battle
@@ -4799,7 +4823,7 @@ impl Battle {
                         self.units[t].blink = 0.35;
                         self.pop(t, n.to_string(), WHITE);
                         if !self.units[t].up() && self.units[t].hero.is_none() {
-                            self.death_sound(g, t);
+                            self.own_death(g, t);
                         }
                         done = true;
                         continue;
@@ -4853,7 +4877,7 @@ impl Battle {
                     self.units[t].blink = 0.35;
                     self.pop(t, n.to_string(), WHITE);
                     if !self.units[t].up() && self.units[t].hero.is_none() {
-                        self.death_sound(g, t);
+                        self.own_death(g, t);
                     }
                     done = true;
                 }
@@ -4890,7 +4914,7 @@ impl Battle {
                     } else {
                         self.inflict(&g.d, t, KO());
                         if self.units[t].hero.is_none() {
-                            self.death_sound(g, t);
+                            self.own_death(g, t);
                         }
                     }
                     return;
@@ -4905,9 +4929,6 @@ impl Battle {
                             self.inflict(&g.d, t, c);
                             if !good {
                                 self.name_condition(g, t, c);
-                            }
-                            if c == KO() && self.units[t].hero.is_none() {
-                                g.se(15);
                             }
                         }
                     } else {
@@ -4941,10 +4962,9 @@ impl Battle {
                     if self.units[t].has(STONE()) || !self.units[t].up() {
                         continue;
                     }
-                    // Umaro's charge and throw strike with the move's own power.
                     let mut by = self.units[i].clone();
-                    if g.d.game == 6 && matches!(ab, 200 | 201) {
-                        (by.six.bp, by.six.arm, by.six.bp2, by.six.sure, by.six.raw) = (g.d.i("ability", ab, "standard_value"), 0, 0, true, true);
+                    if g.d.game == 6 {
+                        six_moves::own_power(&g.d, &mut by, ab, power);
                     }
                     let mut h = physical(&g.d, &mut g.rng, &by, &self.units[t]);
                     if g.d.game == 6 && h.hits > 0 && self.dog_blocks(g, i, t) {
@@ -4960,7 +4980,7 @@ impl Battle {
                         self.units[t].blink = 0.35;
                         if n < 0 { self.pop(t, (-n).to_string(), GREEN) } else { self.pop(t, n.to_string(), WHITE) }
                         if !self.units[t].up() && self.units[t].hero.is_none() {
-                            self.death_sound(g, t);
+                            self.own_death(g, t);
                         }
                     }
                     done = true;
@@ -4996,7 +5016,7 @@ impl Battle {
                         self.units[t].blink = 0.35;
                         self.pop(t, n.to_string(), WHITE);
                         if !self.units[t].up() && self.units[t].hero.is_none() {
-                            self.death_sound(g, t);
+                            self.own_death(g, t);
                         }
                         done = true;
                     }

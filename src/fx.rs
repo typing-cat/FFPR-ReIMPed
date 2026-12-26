@@ -403,8 +403,6 @@ struct Place {
     delay: f32,
     once: bool,
     big: bool,
-    /// Laid by one of FFVI's effects (its name begins EF_FF6_).
-    six: bool,
 }
 struct Track {
     node: usize,
@@ -423,6 +421,17 @@ struct Flat {
     order: i32,
     col: [f32; 4],
     size: Option<[f32; 2]>,
+    /// A sprite cut from a larger picture instead, turned over or not.
+    cell: Option<usize>,
+    flip: [bool; 2],
+}
+/// Such a sprite: its picture, place in it, size and pivot.
+struct Cell {
+    name: String,
+    tex: Arc<Tex>,
+    at: [f32; 4],
+    size: [f32; 2],
+    pivot: [f32; 2],
 }
 struct Node {
     up: i32,
@@ -465,8 +474,33 @@ struct React {
     keep: bool,
     /// Dissolve: the picture of what goes first, and how much is left.
     melt: Option<(Arc<Tex>, Keys)>,
+    /// Makes a part, or holds one to a figure.
+    make: Option<Make>,
     /// Away from its place along curves, so far at most.
     sway: Option<(Keys, Keys, [f32; 2])>,
+}
+/// A part made at a figure's spot (`EffectReactionCreatePrefab`), or one that
+/// stays with the figure as it moves (`EffectReactionFollow`).
+struct Make {
+    node: usize,
+    /// Held: whether it is made for it or there already.
+    hold: Option<bool>,
+    seat: Seat,
+    /// Other seats for some characters (Gogo).
+    own: Vec<(i32, Seat)>,
+}
+/// Where on the figure, how far from there, how turned and how large.
+#[derive(Clone, Copy)]
+struct Seat {
+    at: i32,
+    pos: V3,
+    rot: V3,
+    scale: V3,
+}
+impl Make {
+    fn seat(&self, cid: i32) -> Seat {
+        self.own.iter().find(|o| o.0 == cid).map_or(self.seat, |o| o.1)
+    }
 }
 /// A way from one place to another along curves.  Places: 0 where it is,
 /// 1 the target, 2 `a` and `b` themselves (from the middle, up), 3 its own
@@ -530,6 +564,7 @@ pub struct Effect {
     nodes: Vec<Node>,
     looks: Vec<Look>,
     reacts: Vec<React>,
+    cells: Vec<Cell>,
     /// How far a map effect's own camera sees from its spot, in dots
     /// (its orthographic size; 0 when the copy of the files predates it).
     pub reach: f32,
@@ -733,6 +768,17 @@ impl Store {
                 melts.insert(n.to_string(), t);
             }
         }
+        let cells: Vec<Cell> = {
+            let mut raw = HashMap::new();
+            list(&v["cells"])
+                .iter()
+                .map(|c| {
+                    let name = c[0].as_str().unwrap_or("").to_string();
+                    let tex = self.tex(&mut raw, &name, None).unwrap_or_else(|| Arc::new(Tex::of(&crate::gfx::Img::new(1, 1))));
+                    Cell { name, tex, at: v4(&c[1]), size: [f(&c[2][0]), f(&c[2][1])], pivot: [f(&c[3][0]), f(&c[3][1])] }
+                })
+                .collect()
+        };
         let (shapes, solids, own) = (&self.shapes, &mut self.solids, &v["shapes"]);
         let mut shape_of = |k: &str| {
             solids
@@ -764,6 +810,11 @@ impl Store {
                     fly: c.is_object().then(|| Fly { x: keys(&c["x"]), y: keys(&c["y"]), from: n(&c["from"]), to: n(&c["to"]), node: n(&c["node"]) as usize }),
                     keep: n(&r["keep"]) == 1,
                     melt: r["melt"][0].as_str().and_then(|n| melts.get(n)).map(|t| (t.clone(), keys(&r["melt"][1]))),
+                    make: r["make"]["node"].as_u64().map(|node| {
+                        let seat = |s: &Value| Seat { at: n(&s["at"]), pos: v3(&s["pos"]), rot: v3(&s["rot"]), scale: v3(&s["scale"]) };
+                        let m = &r["make"];
+                        Make { node: node as usize, hold: m["hold"].as_i64().map(|h| h == 0), seat: seat(m), own: list(&m["own"]).iter().map(|o| (n(&o["cid"]), seat(o))).collect() }
+                    }),
                     sway: r["sway"].is_object().then(|| (keys(&r["sway"]["x"]), keys(&r["sway"]["y"]), [f(&r["sway"]["far"][0]), f(&r["sway"]["far"][1])])),
                     pose: r["pose"].is_array().then(|| (n(&r["pose"][0]).max(0) as usize, n(&r["pose"][1]) == 1)),
                     go: r["go"].is_object().then(|| {
@@ -805,7 +856,7 @@ impl Store {
                     width: curve(&r["width"]),
                     cols: colour(&r["cols"]),
                 }),
-                place: x.get("place").map(|p| Place { kind: n(&p["use"]), layer: n(&p["layer"]).clamp(0, 4) as usize, at: n(&p["at"]), delay: f(&p["delay"]), once: n(&p["once"]) == 1, big: n(&p["big"]) == 1, six: x["name"].as_str().is_some_and(|k| k.starts_with("EF_FF6_")) }),
+                place: x.get("place").map(|p| Place { kind: n(&p["use"]), layer: n(&p["layer"]).clamp(0, 4) as usize, at: n(&p["at"]), delay: f(&p["delay"]), once: n(&p["once"]) == 1, big: n(&p["big"]) == 1 }),
                 clip: x.get("clip").map(|c| Clip {
                     end: f(&c["end"]),
                     again: n(&c["loop"]) == 1,
@@ -823,6 +874,8 @@ impl Store {
                     order: n(&s["order"]),
                     col: v4(&s["col"]),
                     size: s["pic"].is_array().then(|| [f(&s["pic"][1]), f(&s["pic"][2])]),
+                    cell: s["cell"].as_u64().map(|c| c as usize),
+                    flip: [n(&s["flip"][0]) == 1, n(&s["flip"][1]) == 1],
                 }),
                 end: 0,
             });
@@ -854,7 +907,7 @@ impl Store {
             }
             z
         });
-        Some(Effect { nodes, looks, reacts, reach, cam_z })
+        Some(Effect { nodes, looks, reacts, cells, reach, cam_z })
     }
     fn tex(&self, raw: &mut HashMap<String, Option<Arc<Tex>>>, name: &str, bake: Option<&dyn Fn([u8; 4]) -> [u8; 4]>) -> Option<Arc<Tex>> {
         let (smooth, wrap) = self.modes.get(name).copied().unwrap_or((true, [0, 0]));
@@ -928,14 +981,15 @@ struct State {
 struct Cast {
     root: usize,
     layer: usize,
-    /// A layer-4 part of FFVI's laid on each target that is drawn in front
-    /// of the fighters rather than behind them (Ymir's Slime: its mud
-    /// figure, EF_FF6_EskillEnergydrain _H01_4, covers the one it hits).
+    /// A part of layer 4 (among the fighters) that covers them (`covers`).
     /// Asked for as layer 5.
     front: bool,
     wait: f32,
     t: f32,
     reverse: bool,
+    /// Held to a figure: by which reactions, and to whom of the targets
+    /// (none: who acts).
+    held: Vec<(usize, Option<usize>)>,
     /// Moving from one place to another: which reaction, from, to.
     fly: Option<(usize, V3, V3)>,
     nodes: Vec<State>,
@@ -952,6 +1006,8 @@ pub struct Show {
     next: u32,
     pub targets: Vec<usize>,
     pub from: usize,
+    /// Where they stand now, and who the one acting is (character number).
+    spots: (Spot, Vec<Spot>, i32),
     length: f32,
     /// The field that gives way when a fight begins, larger than the screen
     /// where the picture first draws back.
@@ -1020,13 +1076,14 @@ pub struct Dye {
 pub const PLAIN: Dye = Dye { run: ([0.0; 3], [0.0; 3], 0.0, 0.0), invert: 0.0, mul: [1.0; 4], add: [0.0; 3], rim: [0.0; 4], hollow: false };
 /// A foe about to act flashes like a photo negative without colour.
 pub const ACTING: Dye = Dye { run: ([1.0; 3], [0.0; 3], 0.0, 1.0), ..PLAIN };
-/// A foe that falls turns red while it crumbles.
-pub const FALLING: Dye = Dye { mul: [1.0, 0.0, 0.0, 1.0], add: [0.03, 0.0, 0.11], ..PLAIN };
 
 impl Show {
+    pub fn plays(&self, fx: &Arc<Effect>) -> bool {
+        Arc::ptr_eq(&self.fx, fx)
+    }
     /// `reverse`: the foes' side is the one acting.
     pub fn new(fx: Arc<Effect>, from: (usize, Spot), targets: &[(usize, Spot)], reverse: bool, seed: u32) -> Show {
-        let mut s = Show { fx: fx.clone(), casts: vec![], front_next: false, t: 0.0, dice: Dice(seed | 1), next: 1, targets: targets.iter().map(|t| t.0).collect(), from: from.0, length: 0.0, seen: None, wide: 320.0 };
+        let mut s = Show { fx: fx.clone(), casts: vec![], front_next: false, t: 0.0, dice: Dice(seed | 1), next: 1, targets: targets.iter().map(|t| t.0).collect(), from: from.0, spots: (from.1, targets.iter().map(|t| t.1).collect(), 0), length: 0.0, seen: None, wide: 320.0 };
         let mut roots: Vec<usize> = (0..fx.nodes.len()).filter(|&i| fx.nodes[i].up == 0).collect();
         if roots.is_empty() {
             roots.push(0);
@@ -1049,12 +1106,39 @@ impl Show {
                 if big && q.w * q.h >= 4096.0 {
                     scale = mul(scale, 1.5);
                 }
-                s.front_next = kind == 4 && x.place.as_ref().is_some_and(|p| p.six);
+                s.front_next = covers(&fx.nodes[r..x.end], kind == 1);
                 s.place(r, layer, delay, reverse, pos, scale, None);
                 s.front_next = false;
             }
         }
         for (i, r) in fx.reacts.iter().enumerate() {
+            if let Some(m) = &r.make {
+                let whom: Vec<Option<usize>> = if r.who == 3 { vec![None] } else { (0..targets.len().min(9)).map(Some).collect() };
+                if m.hold == Some(false) {
+                    // one of the effect's own parts
+                    if let Some(c) = s.casts.iter_mut().find(|c| c.root == m.node) {
+                        c.held.push((i, whom[0]));
+                    }
+                    continue;
+                }
+                let x = &fx.nodes[m.node];
+                for w in whom {
+                    let q = w.map_or(from.1, |k| targets[k].1);
+                    let at = if m.hold.is_some() { m.seat.at } else { x.place.as_ref().map_or(5, |p| p.at) };
+                    let mut pos = q.at(at, reverse);
+                    pos = add(pos, [if reverse { -m.seat.pos[0] } else { m.seat.pos[0] }, m.seat.pos[1], 0.0]);
+                    pos[2] = x.pos[2] + m.seat.pos[2];
+                    // Parts nearer than the figure they are on cover it.
+                    s.front_next = covers(&fx.nodes[m.node..x.end], false);
+                    s.place(m.node, x.place.as_ref().map_or(0, |p| p.layer), r.delay, reverse, pos, each(x.scale, m.seat.scale), None);
+                    s.front_next = false;
+                    let c = s.casts.last_mut().unwrap();
+                    c.nodes[0].rot = euler(mul(m.seat.rot, std::f32::consts::PI / 180.0));
+                    if m.hold.is_some() {
+                        c.held.push((i, w));
+                    }
+                }
+            }
             if let Some(w) = &r.fly {
                 for t in targets {
                     let (a, b) = (from.1.at(w.from, reverse), t.1.at(w.to, reverse));
@@ -1070,7 +1154,7 @@ impl Show {
         let seen = Some((Arc::new(Tex::of(field)), [field.w as f32, field.h as f32]));
         // The picture keeps the screen's shape: 240 rows to a screen's height.
         let wide = (240.0 * field.w as f32 / field.h.max(1) as f32).max(320.0);
-        let mut s = Show { fx, casts: vec![], front_next: false, t: 0.0, dice: Dice(seed | 1), next: 1, targets: vec![], from: 0, length: 0.0, seen, wide };
+        let mut s = Show { fx, casts: vec![], front_next: false, t: 0.0, dice: Dice(seed | 1), next: 1, targets: vec![], from: 0, spots: (Spot::default(), vec![], 0), length: 0.0, seen, wide };
         s.place(0, 0, 0.0, false, [0.0; 3], [1.0; 3], None);
         s
     }
@@ -1129,7 +1213,11 @@ impl Show {
         nodes[0].scale = scale;
         let fly = fly.map(|(i, a, b)| (i, side(a), side(b)));
         let front = layer == 4 && self.front_next;
-        self.casts.push(Cast { root, layer, front, wait, t: 0.0, reverse, fly, nodes, started: false });
+        self.casts.push(Cast { root, layer, front, wait, t: 0.0, reverse, held: vec![], fly, nodes, started: false });
+    }
+    /// Where everyone in it stands now, for what stays with them.
+    pub fn stand(&mut self, cid: i32, from: Spot, targets: Vec<Spot>) {
+        self.spots = (from, targets, cid);
     }
 
     /// Moves everything on; `false` once nothing is left to see.
@@ -1184,6 +1272,21 @@ impl Show {
                         s.play(k, t);
                     }
                 }
+            }
+            // (to the effect's end, past the reaction's own: do-flash, do-chainsaw)
+            for &(k, whom) in &c.held {
+                let r = &fx.reacts[k];
+                let Some(m) = &r.make else { continue };
+                if self.t < r.delay {
+                    continue;
+                }
+                let e = m.seat(self.spots.2);
+                let Some(q) = whom.map_or(Some(&self.spots.0), |k| self.spots.1.get(k)) else { continue };
+                let p = q.at(e.at, c.reverse);
+                // (the finished picture is turned over for the foes' side)
+                c.nodes[0].pos = [if c.reverse { -p[0] } else { p[0] } + e.pos[0], p[1] + e.pos[1], fx.nodes[c.root].pos[2] + e.pos[2]];
+                c.nodes[0].rot = euler(mul(e.rot, std::f32::consts::PI / 180.0));
+                c.nodes[0].scale = each(fx.nodes[c.root].scale, e.scale);
             }
             for i in 0..c.nodes.len() {
                 let up = fx.nodes[c.root + i].up;
@@ -1876,7 +1979,9 @@ impl Show {
         out.v.clear();
         out.tris.clear();
         out.batches.clear();
-        let tall = if out.sheet { 512.0 } else if layer == 0 { 216.0 } else { 256.0 };
+        // How wide the cameras see: a dot's largest size is a share of that
+        // (FFVI's Flash, 1, covers the whole 16:9 screen).
+        let broad = if layer < 4 { 512.0 } else { 384.0 };
         for c in self.casts.iter().filter(|c| c.on_layer(layer) && c.started) {
             let (first_v, first_b) = (out.v.len(), out.batches.len());
             for (i, s) in c.nodes.iter().enumerate() {
@@ -1909,7 +2014,7 @@ impl Show {
                     }
                     if mat.is_some() && d.mode != 5 {
                         for o in &dots {
-                            draw_dot(out, s, d, p, sheet, o, turned, tall);
+                            draw_dot(out, s, d, p, sheet, o, turned, broad);
                         }
                     }
                     // This screen is taller than the original's: what fills
@@ -1974,6 +2079,24 @@ impl Show {
                     let told = |k: &str| s.over.iter().find(|o| o.0 == k).map(|o| o.1);
                     let c = ["col.r", "col.g", "col.b", "col.a"];
                     let c: [f32; 4] = std::array::from_fn(|i| told(c[i]).unwrap_or(q.col[i]).max(0.0));
+                    if q.size.is_none() && self.seen.is_none() {
+                        let n = told("sprite").map_or(q.cell, |n| (n >= 0.0).then_some(n.round() as usize));
+                        let Some(e) = n.and_then(|n| self.fx.cells.get(n)) else { continue };
+                        for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                            let side = |k: usize, i: i32| if q.flip[k] { e.pivot[k] - i as f32 } else { i as f32 - e.pivot[k] };
+                            let w = add(s.wp, turn(s.wq, each(s.ws, [e.size[0] * side(0, i), e.size[1] * side(1, j), 0.0])));
+                            out.v.push(V { x: MIDDLE.0 + w[0], y: MIDDLE.1 - w[1], u: e.at[i as usize * 2], v: e.at[j as usize * 2 + 1], c });
+                        }
+                        if c[3] > 0.0 {
+                            out.tris.extend([[b, b + 2, b + 1], [b + 1, b + 2, b + 3]]);
+                        }
+                        batch(out, Some(q.mat), q.order, s.wp[2], from, true);
+                        // (its material's own picture is coloured already)
+                        if let Some(l) = out.batches.last_mut().filter(|l| l.tris.start == from && !l.look.has(&e.name)) {
+                            l.look.shows(e.tex.clone());
+                        }
+                        continue;
+                    }
                     // The field fills the screen; how near it is seen is said
                     // by the share of it that shows.
                     let size = q.size.unwrap_or([self.wide, 240.0]);
@@ -2020,6 +2143,30 @@ impl Show {
     }
 }
 
+/// Whether a part among the fighters (layer 4) hides them: one laid on a
+/// figure unless it lies deeper (as deep: Ymir's Slime, measured), one for the
+/// whole screen only when it is well before them.
+fn covers(part: &[Node], all: bool) -> bool {
+    let near = part[0].pos[2] + nearest(part);
+    if all { near < -5.0 } else { near < 5.0 }
+}
+/// How near the nearest thing drawn in a part lies, from the part's own place.
+fn nearest(part: &[Node]) -> f32 {
+    let up = part[0].up;
+    let base = part.iter().map(|x| x.up).filter(|&u| u != up).min().unwrap_or(0);
+    let mut z = vec![0.0f32; part.len()];
+    let mut near = f32::MAX;
+    for i in 0..part.len() {
+        if i > 0 {
+            z[i] = z[(part[i].up - base).clamp(0, i as i32 - 1) as usize] + part[i].pos[2];
+        }
+        if part[i].flat.is_some() || part[i].draw.is_some() || part[i].solid.is_some() {
+            near = near.min(z[i]);
+        }
+    }
+    if near == f32::MAX { 0.0 } else { near }
+}
+
 /// Whether these reach from side to side of the screen.
 fn wide(v: &[V]) -> bool {
     let (a, b) = v.iter().fold((f32::MAX, f32::MIN), |r, p| (r.0.min(p.x), r.1.max(p.x)));
@@ -2051,7 +2198,7 @@ fn quad(out: &mut Scene, p: [[f32; 2]; 4], uv: [f32; 4], c: [f32; 4]) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, sheet: Option<&Tiles>, o: &Dot, flip: bool, tall: f32) {
+fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, sheet: Option<&Tiles>, o: &Dot, flip: bool, broad: f32) {
     let t = (o.age / o.life).min(1.0);
     let col = tone(p, o);
     if col[3] <= 0.002 {
@@ -2124,8 +2271,8 @@ fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, sheet: Option<&Til
             quad(out, [[hx - nx, hy - ny], [tx - nx, ty - ny], [hx + nx, hy + ny], [tx + nx, ty + ny]], uv, col);
         }
         _ => {
-            // no larger than a share of the picture's height
-            let top = d.max * tall;
+            // no larger than a share of the picture's width
+            let top = d.max * broad;
             let big = z[0].max(z[1]);
             if big > top && big > 0.0 {
                 let k = top / big;

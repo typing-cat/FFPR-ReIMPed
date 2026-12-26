@@ -10,6 +10,38 @@ const CALLED: [[(i32, i32); 4]; 3] = [[(223, 1), (223, 2), (223, 3), (223, 6)], 
 
 /// The Blue Dragon's Rippler.
 const RIPPLER: i32 = 159;
+/// The Chainsaw's two moves.
+const CHAINSAW: i32 = 206;
+const CHAINSAW_KO: i32 = 205;
+
+/// The attack a move strikes with (`CalcExecuteFF6.PhysicalExecution`):
+/// a hero's is the move's own power in place of the weapon's, a foe's comes on
+/// top of the monster's.  `ab` is the ability, or a thing's row below 0.
+pub(super) fn own_power(d: &Data, by: &mut Unit, ab: i32, power: i32) {
+    let six = &mut by.six;
+    (six.plain, six.four, six.bp2) = (false, false, 0);
+    let flags = move_flags(d, ab);
+    // (the Chainsaw's moves are the thing's still: MECHANICS.md)
+    let item = if matches!(ab, CHAINSAW | CHAINSAW_KO) { 33 } else { -ab };
+    let machine = item > 0 && d.i("item", item, "machine_flag") != 0;
+    six.sure |= flags.contains(&1) || machine;
+    six.pierce = flags.contains(&5) || matches!(item, 33 | 35);
+    six.element = move_i(d, ab, "attribute_id");
+    if by.hero.is_none() {
+        six.bp += power;
+        return;
+    }
+    if power == 0 {
+        return;
+    }
+    six.front = six.arm > 0 && d.i("weapon", six.arm, "back_flag") == 1 || machine || move_i(d, ab, "type_id") == 602 || matches!(ab, 124 | 127 | 130 | 1383..=1388);
+    if six.arm == 0 {
+        // (bare hands have odds of 3)
+        six.bp = power;
+        return;
+    }
+    (six.bp, six.odds_of, six.arm) = (power, six.arm, 0);
+}
 
 /// Whether magic or a status takes hold (`CalcExecuteFF6.MagicExecution`,
 /// `AddConditionExection`): a rate of 255 always does; else twice the
@@ -314,7 +346,7 @@ impl Battle {
                 self.prizes.push(thing);
                 let hp = self.units[t].hp;
                 self.hurt(t, hp);
-                self.death_sound(g, t);
+                self.own_death(g, t);
             }
             _ => self.six_miss(g, t),
         }
@@ -411,7 +443,7 @@ impl Battle {
         self.units[t].blink = 0.35;
         self.pop(t, n.to_string(), WHITE);
         if !self.units[t].up() && self.units[t].hero.is_none() {
-            self.death_sound(g, t);
+            self.own_death(g, t);
         }
     }
     pub(super) fn six_harm_mp(&mut self, g: &mut Game, t: usize, n: i32) {
@@ -478,7 +510,11 @@ impl Battle {
                     self.six_miss(g, t);
                     return Some(true);
                 }
-                let n = if f[0] == 69 { magic(&g.d, &mut g.rng, &self.units[i], &self.units[t], ab, power) } else { physical(&g.d, &mut g.rng, &self.units[i], &self.units[t]).dmg };
+                let n = if f[0] == 69 { magic(&g.d, &mut g.rng, &self.units[i], &self.units[t], ab, power) } else {
+                    let mut by = self.units[i].clone();
+                    own_power(&g.d, &mut by, ab, power);
+                    physical(&g.d, &mut g.rng, &by, &self.units[t]).dmg
+                };
                 let undead = self.units[t].undead();
                 let (from, to) = if undead { (i, t) } else { (t, i) };
                 if f[1] == 2 {

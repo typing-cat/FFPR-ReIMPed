@@ -60,6 +60,14 @@ def tests():
     return {t for t in out if len(t) >= 2}
 
 
+# Names the search below can't find, looked up by hand.
+SETTLED = {
+    6: {"魔大陸遠景１のみ表示", "魔大陸遠景２のみ表示",  # any 遠景…のみ表示: script.rs, `far`
+        "BattleInteractive", "ExecBattleAI", "BattleSleepEnemy",  # a script stops the fight by itself in ours: story_fight.rs
+        "PauseEscapeManipulate", "ResumeEscapeManipulate",  # likewise: nobody flees meanwhile
+        "sc_b_0036のイベント起動",  # only in a split copy of sc_b_0036, which ours plays whole
+        "LoadSE", "SyncAI"},  # sounds load when played; scripts end their turn by themselves
+}
 TESTS = None
 
 
@@ -129,8 +137,8 @@ def functions(game):
     return used
 
 
-def section(out, title, used, where, handled, note="", lits=()):
-    gaps = [(k, used[k]) for k in used if k and not handled_by(k, handled, lits)]
+def section(out, title, used, where, handled, note="", lits=(), settled=()):
+    gaps = [(k, used[k]) for k in used if k and k not in settled and not handled_by(k, handled, lits)]
     gaps.sort(key=lambda kv: (-len(where[kv[0]]), kv[0]))
     known = len(used) - len(gaps)
     out.append(f"### {title}\n")
@@ -161,18 +169,19 @@ def main():
         base = os.path.join(APP, "gamedata", f"ff{n}")
         if not os.path.isdir(base):
             continue
+        done = SETTLED.get(n, ())
         out.append(f"## FF{['', 'I', 'II', 'III', 'IV', 'V', 'VI'][n]}\n")
         scenes = glob.glob(os.path.join(base, "map", "**", "sc_*.json"), recursive=True) + glob.glob(os.path.join(base, "map", "**", "ev_*.json"), recursive=True)
         u, w, c, cw = mnemonics(scenes)
-        g1 = section(out, f"Scene scripts ({len(scenes)} files)", u, w, scene_ok)
-        g1s = section(out, "Scene scripts' SysCalls", c, cw, scene_ok, lits=lits)
+        g1 = section(out, f"Scene scripts ({len(scenes)} files)", u, w, scene_ok, settled=done)
+        g1s = section(out, "Scene scripts' SysCalls", c, cw, scene_ok, lits=lits, settled=done)
         bs = glob.glob(os.path.join(base, "ai", "sc_b_*.json"))
         u, w, c, cw = mnemonics(bs)
-        g2 = section(out, f"Battle scripts ({len(bs)} files)", u, w, battle_ok) if bs else 0
-        g2s = section(out, "Battle scripts' SysCalls", c, cw, battle_ok, lits=lits) if bs else 0
+        g2 = section(out, f"Battle scripts ({len(bs)} files)", u, w, battle_ok, settled=done) if bs else 0
+        g2s = section(out, "Battle scripts' SysCalls", c, cw, battle_ok, lits=lits, settled=done) if bs else 0
         ai = glob.glob(os.path.join(base, "ai", "sc_ai_*.json"))
         u, w, c, cw = mnemonics(ai)
-        g3 = section(out, f"Monster AI ({len(ai)} files)", u, w, battle_ok) if ai else 0
+        g3 = section(out, f"Monster AI ({len(ai)} files)", u, w, battle_ok, settled=done) if ai else 0
         fu = functions(n)
         fw = {k: {"ability/item"} for k in fu}
         g4 = section(out, "Battle functions (function_group ids used by abilities and items)", fu, fw, fn_ok)
