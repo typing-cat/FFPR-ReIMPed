@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
 /// Bumped whenever what is written here changes.
-pub const FORMAT: &str = "11";
+pub const FORMAT: &str = "12";
 
 const OBJECT: i32 = 1;
 const CAMERA: i32 = 20;
@@ -322,6 +322,7 @@ fn clip(v: &Val, paths: &HashMap<u32, usize>, floats: &[&str]) -> Value {
             (1, a) if a == crc("m_IsActive") => "on".to_string(),
             (198, a) if a == crc("simulationSpeed") => "speed".to_string(),
             (212, a) if custom == 0 => ["r", "g", "b", "a"].iter().find(|c| crc(&format!("m_Color.{c}")) == a).map_or(String::new(), |c| format!("col.{c}")),
+            (212, _) if custom == 23 => "sprite".to_string(),
             (114, a) => [("backgroundScale", "back.size"), ("backgroundAlpha", "back.cover")].iter().find(|n| crc(n.0) == a).map_or(String::new(), |n| n.1.to_string()),
             (_, a) if custom == 22 => floats.iter().find(|f| crc(f) & 0x0fff_ffff == a & 0x0fff_ffff).map_or(String::new(), |f| f.to_string()),
             _ => String::new(),
@@ -344,6 +345,9 @@ const FLOATS: &[&str] = &[
 pub struct Pictures {
     pub names: HashMap<i64, String>,
     pub used: BTreeMap<String, i64>,
+    /// Sprites cut from them: the picture, its place there in parts of it
+    /// (from the bottom left), size and pivot.
+    pub cuts: HashMap<i64, (i64, [f32; 4], [f32; 2], [f32; 2])>,
 }
 
 struct One<'a> {
@@ -355,12 +359,28 @@ struct One<'a> {
     pics: &'a mut Pictures,
     meshes: Meshes,
     flying: Vec<(usize, i64)>,
+    /// Parts a reaction makes (or holds): whose, and which.
+    made: Vec<(usize, usize, i64)>,
+    cells: Vec<Value>,
+    cell_no: HashMap<i64, usize>,
     /// The part that shows the picture of the field, when a fight opens.
     /// The parts that show the field: the picture itself and its black sheet.
     shot: Vec<i64>,
 }
 
 impl One<'_> {
+    /// A sprite from the common pictures, as its number in the effect's list.
+    fn cell(&mut self, id: i64) -> Option<usize> {
+        if let Some(n) = self.cell_no.get(&id) {
+            return Some(*n);
+        }
+        let (tex, at, size, pivot) = self.pics.cuts.get(&id).copied()?;
+        let name = self.pics.names.get(&tex)?.clone();
+        self.pics.used.insert(name.clone(), tex);
+        self.cells.push(json!([name, at.map(num), size.map(num), pivot.map(num)]));
+        self.cell_no.insert(id, self.cells.len() - 1);
+        Some(self.cells.len() - 1)
+    }
     fn rec(&self, id: i64) -> Option<&(i32, Val)> {
         self.recs.get(&id)
     }
@@ -459,6 +479,11 @@ impl One<'_> {
                             self.pics.used.insert(n.clone(), t);
                             d["pic"] = json!([n, num(r.at("width").f() / k), num(r.at("height").f() / k)]);
                         }
+                    } else if !self.shot.contains(&id) {
+                        if let Some(c) = self.cell(v.at("m_Sprite").link().0) {
+                            d["cell"] = json!(c);
+                        }
+                        d["flip"] = json!([v.at("m_FlipX").i(), v.at("m_FlipY").i()]);
                     }
                     self.nodes[me]["flat"] = d;
                 }
@@ -531,8 +556,31 @@ impl One<'_> {
                                 "a": two("startDirectPosition"), "b": two("endDirectPosition"), "a2": two("startInjectionPosition"), "b2": two("endInjectionPosition"),
                                 "high": num(path.at("parabolaValue").f()), "at": path.at("endPositionType").i(), "keep": e.at("isNotReset").i()});
                         }
-                        let l = self.nodes[me].as_object_mut().unwrap().entry("react").or_insert(json!([]));
-                        l.as_array_mut().unwrap().push(r);
+                        // A new part at someone's spot (CreatePrefab), or one that
+                        // stays with someone (Follow: 0 a new part, 1 one that
+                        // is there, 2 a run of sprites, which no effect uses).
+                        let spot = |p: &Val| json!({"pos": xyz(p.at("pos")), "rot": xyz(p.at("rotate")), "scale": xyz(p.at("scale")), "at": p.at("positionType").i()});
+                        let mut makes = 0;
+                        if kind == 21 {
+                            let p = e.at("createPrefabProperty");
+                            r["make"] = spot(p);
+                            makes = p.at("createObj").link().0;
+                        } else if kind == 23 {
+                            let p = e.at("followProperty");
+                            r["make"] = spot(p);
+                            r["make"]["hold"] = json!(p.at("followType").i());
+                            r["make"]["own"] = p.at("individualFollowProperty").list().iter().map(|q| {
+                                let mut s = spot(q);
+                                s["cid"] = json!(q.at("characterId").i());
+                                s
+                            }).collect();
+                            makes = p.at(if p.at("followType").i() == 0 { "followCreatePrefab" } else { "followPrefab" }).link().0;
+                        }
+                        let l = self.nodes[me].as_object_mut().unwrap().entry("react").or_insert(json!([])).as_array_mut().unwrap();
+                        l.push(r);
+                        if makes != 0 {
+                            self.made.push((me, l.len() - 1, makes));
+                        }
                     }
                 }
                 _ => {}
@@ -547,7 +595,16 @@ impl One<'_> {
             // track names count from the animated part itself
             let skip = if path.is_empty() { 0 } else { path.len() + 1 };
             let under = paths[first..].iter().map(|(n, p)| (crc(p.get(skip..).unwrap_or("")), *n)).collect();
-            self.nodes[me]["clip"] = clip(&c, &under, FLOATS);
+            let mut k = clip(&c, &under, FLOATS);
+            // Sprites that take turns: which, by their numbers in the list.
+            let turns: Vec<i64> = c.at("m_ClipBindingConstant").at("pptrCurveMapping").list().iter().map(|l| l.link().0).collect();
+            for t in k["tracks"].as_array_mut().into_iter().flatten().filter(|t| t["what"] == "sprite") {
+                for p in t["c"][0].as_array_mut().into_iter().flatten() {
+                    let n = p[4].as_f64().unwrap_or(0.0).round() as usize;
+                    p[4] = turns.get(n).and_then(|&id| self.cell(id)).map_or(json!(-1), |n| json!(n));
+                }
+            }
+            self.nodes[me]["clip"] = k;
         }
     }
 }
@@ -562,13 +619,31 @@ pub fn effect(b: &Bundle, pics: &mut Pictures, shapes: &mut BTreeMap<String, i64
     }
     let root = recs.iter().find(|(_, r)| r.0 == OBJECT && matches!(r.1.at("m_Name").s(), "EffectPrefab" | "EncountPrefab")).map(|r| *r.0).ok_or("no effect inside")?;
     let shot = recs.values().filter(|r| r.0 == SCRIPTED).flat_map(|r| ["screenshotRenderer", "blackfilterRenderer"].map(|n| r.1.at(n).link().0)).filter(|l| *l != 0).collect();
-    let mut x = One { shot, recs, nodes: vec![], index: HashMap::new(), mats: vec![], mat_no: HashMap::new(), pics, meshes: Meshes::default(), flying: vec![] };
+    let mut x = One { shot, recs, nodes: vec![], index: HashMap::new(), mats: vec![], mat_no: HashMap::new(), pics, meshes: Meshes::default(), flying: vec![], made: vec![], cells: vec![], cell_no: HashMap::new() };
     x.walk(root, -1, "", &mut vec![]);
     for (n, id) in std::mem::take(&mut x.flying) {
         let at = x.nodes.len();
         x.walk(id, -1, "", &mut vec![]);
         for r in x.nodes[n]["react"].as_array_mut().into_iter().flatten().filter(|r| r["fly"].is_object()) {
             r["fly"]["node"] = json!(at);
+        }
+    }
+    // (what a made part's own reactions make isn't followed: none does)
+    let mut there: HashMap<i64, usize> = HashMap::new();
+    for (n, k, id) in std::mem::take(&mut x.made) {
+        let hold = x.nodes[n]["react"][k]["make"]["hold"].as_i64();
+        let at = if hold == Some(1) {
+            // a part of the effect itself, or nothing
+            x.index.get(&id).copied()
+        } else {
+            Some(*there.entry(id).or_insert_with(|| {
+                let at = x.nodes.len();
+                x.walk(id, -1, "", &mut vec![]);
+                at
+            }))
+        };
+        if let Some(at) = at.filter(|at| *at < x.nodes.len()) {
+            x.nodes[n]["react"][k]["make"]["node"] = json!(at);
         }
     }
     // Links between parts become places in the list.
@@ -590,6 +665,9 @@ pub fn effect(b: &Bundle, pics: &mut Pictures, shapes: &mut BTreeMap<String, i64
     let (own, common): (BTreeMap<String, i64>, BTreeMap<String, i64>) = std::mem::take(&mut x.meshes.want).into_iter().partition(|(_, id)| b.get(*id).is_some_and(|o| o.class == MESH));
     shapes.extend(common);
     let mut all = json!({"nodes": x.nodes, "mats": x.mats});
+    if !x.cells.is_empty() {
+        all["cells"] = json!(x.cells);
+    }
     if !own.is_empty() {
         all["shapes"] = own.iter().map(|(n, id)| Ok((n.clone(), shape(b, *id)?))).collect::<Result<Map<String, Value>, String>>()?.into();
     }
@@ -601,7 +679,27 @@ pub fn pictures(b: &Bundle) -> Result<Pictures, String> {
     for o in b.objs.iter().filter(|o| o.class == TEXTURE) {
         names.insert(o.id, b.texture_name(o)?.to_lowercase());
     }
-    Ok(Pictures { names, used: BTreeMap::new() })
+    let mut sizes: HashMap<i64, [f32; 2]> = HashMap::new();
+    let mut cuts = HashMap::new();
+    for o in b.objs.iter().filter(|o| o.class == SPRITE) {
+        let p = b.record(o)?;
+        let (rd, whole, k) = (p.at("m_RD"), p.at("m_Rect"), p.at("m_PixelsToUnits").f().max(1e-3));
+        let (tex, q) = (rd.at("texture").link().0, rd.at("textureRect"));
+        let size = match sizes.get(&tex) {
+            Some(s) => *s,
+            None => {
+                let Some(t) = b.get(tex).filter(|t| t.class == TEXTURE) else { continue };
+                let t = b.record(t)?;
+                let s = [t.at("m_Width").f().max(1.0), t.at("m_Height").f().max(1.0)];
+                sizes.insert(tex, s);
+                s
+            }
+        };
+        let (l, t) = (q.at("x").f(), q.at("y").f());
+        let at = [l / size[0], t / size[1], (l + q.at("width").f()) / size[0], (t + q.at("height").f()) / size[1]];
+        cuts.insert(o.id, (tex, at, [whole.at("width").f() / k, whole.at("height").f() / k], [p.at("m_Pivot").at("x").f(), p.at("m_Pivot").at("y").f()]));
+    }
+    Ok(Pictures { names, used: BTreeMap::new(), cuts })
 }
 /// How a picture is read beyond its edge and between its dots.
 pub fn picture_mode(b: &Bundle, o: &Obj) -> Result<String, String> {

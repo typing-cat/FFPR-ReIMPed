@@ -211,9 +211,18 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
 - VI: every line the monsters' scripts use is read (2026-12-25); FFV's list: `SWEEP.md`.
 
 **7 Battle effects**
+- All games, 2026-12-26: the planes effects are filmed on lie in the original's order; two that belong
+  behind the fighters were in front. Parts an effect makes or holds on a figure as it moves are drawn
+  (307 in VI: Edgar's tools, trails of Bushido and Blitz). A beaten foe goes as in the original: after
+  its number, dot by dot, a great one in ten seconds (MECHANICS.md, *How a beaten foe goes*). Compared: Chainsaw, Flash,
+  a soldier's and a boss's end in VI. Open: V's last boss, foes that slide off (V, one in VI), the
+  cost of the long crumbling on the H700; reaction kinds not drawn yet (3, 4, 5, 8, 9, 10, 18, 22, 26, 37, 41 to 43 in part).
 - VI: the magicite's black vortex lies behind the esper in the original, over it in ours.
 
 **8 Battle rules**
+- VI, 2026-12-26: Tools, Blitz and Bushido strike with their own power, no longer the weapon's
+  (Chainsaw 1929; the original 1774, within its spread; ours was 415). Open: an imp's always critical blow (778), a
+  random hero in place of a fallen target.
 - VI, 2026-12-25: magic follows the original's code step by step (MECHANICS.md, FFVI's moves).
   New: Shell, sure hits, moves that ignore defence or aren't halved, half against one's own,
   Rasp's MP, Takedown, Stone. So do blows (each hand, Protect, Berserk, elements, species, dice,

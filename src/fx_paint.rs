@@ -132,6 +132,7 @@ enum Fade {
 #[derive(Clone)]
 pub struct Look {
     tex: Option<Arc<Tex>>,
+    name: String,
     mask: Option<Arc<Tex>>,
     noise: Option<Arc<Tex>>,
     pub queue: i32,
@@ -208,6 +209,7 @@ impl Look {
         let queue = m["queue"].as_i64().unwrap_or(-1) as i32;
         Look {
             tex: pic("tex", Some(&bake)),
+            name: m["tex"][0].as_str().unwrap_or("").to_string(),
             mask: if has("MASK") { pic("mask", None) } else { None },
             noise: if has("NOISE") { pic("noise", None) } else { None },
             queue: if queue < 0 { 3000 } else { queue },
@@ -248,6 +250,10 @@ impl Look {
         matches!(self.blend, Blend::Any(_, 0))
     }
     /// Shows this picture instead of its own.
+    /// Whether this is its own picture.
+    pub fn has(&self, name: &str) -> bool {
+        self.name == name
+    }
     pub fn shows(&mut self, t: Arc<Tex>) {
         self.tex = Some(t);
     }
@@ -677,16 +683,6 @@ pub fn melt(im: &mut Img, by: &Tex, left: f32) {
     for (i, p) in im.px.iter_mut().enumerate() {
         let (x, y) = (i as i32 % w, i as i32 / w);
         if by.grey((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32) > left {
-            *p = 0;
-        }
-    }
-}
-/// Takes away more and more dots, scattered all over.
-pub fn crumble(im: &mut Img, left: f32) {
-    let keep = (left.clamp(0.0, 1.0) * 256.0) as u32;
-    for (i, p) in im.px.iter_mut().enumerate() {
-        let h = (i as u32 ^ 0x5bd1).wrapping_mul(0x9e37_79b1);
-        if (h ^ h >> 15).wrapping_mul(0x85eb_ca6b) >> 24 >= keep {
             *p = 0;
         }
     }

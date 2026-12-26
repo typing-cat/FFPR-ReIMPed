@@ -480,10 +480,8 @@ Defend, Flee).
   between samples 57218 and 251140 at 0.283 of full volume, so it hums
   quietly under the whole talk on the Red Wings' deck until `StopSE`. The
   extractor writes them to `gamedata/shared/se/extras.csv`.
-- A foe leaving a fight plays 15 (`dead02`), or 16 (`boss_dead`, a long
-  crumble) when its `disappear_type_id` is not 1; the `boss` mark alone does
-  not choose it (the Red Wings' foes in FFIV's opening are marked bosses but
-  fade like any other). Foes falling together play it once.
+- A foe leaving a fight plays `SOUND_WHEN_DISAPPEAR_1` (15) or, a great one, `_2` (16), when it
+  begins to go; foes falling together play it once. See *How a beaten foe goes*.
 - Riding the ship and airship use the sounds in `transportation.csv` (38,
   941); poison steps 912, harmful floors 5, the start of a fight 13
   (`encount_effect.csv`).
@@ -798,7 +796,8 @@ Both games now write the same frame log: the original's logger (tools/original) 
 - **One-time tiles.** An event object hidden by its script (Hide) stays spent for that map. It is not fired again until the map lays its layer out afresh. This applies to every game.
 - **Riders.** RideVehicleNPC on a scene's actors puts them in armor too, including Biggs and Wedge and the soldiers before the Whelk.
 - **Ymir.** Condition 67 is "hidden": the head is out of reach and takes no turns. The shell's script asks whether the head (place 2) is hidden (IsCondition [2, 2, 67, …]). Every ten seconds it hides the head (776: function 9, condition 67) or brings it out (738: function 11). The shell counters with Mega Volt only once its HP is below 50000. Either part's last move, 735 (SM_ERASER), takes the other with it. IsTimerJump counts again from each jump.
-- **Effect layers (FFVI).** Layer-4 parts laid on each target are drawn in front of the fighters. Slime's mud figure covers the one it hits: its centre is 30 dots above the machine's foot (measured in the original's Whelk fight, 2026-12-24).
+- **Effect layers (all six games).** `selectedCameraType` 0 to 3 are filmed by cameras of their own (512 × 256 dots) onto planes: 0 (z −100) and 2 (−150) before everyone, 1 (+100) and 3 (+150) behind. 4 is the battle's own camera (384 × 216): such parts stand among the fighters by depth. One as deep as the figure it is laid on covers it (Slime's mud at Ymir, centre 30 dots above the machine's foot, measured). `maxsize` counts in the camera's width (the Flash, 1, covers a 16:9 screen).
+- **Parts made while an effect plays.** Reaction 21 (`EffectReactionCreatePrefab`) puts a prefab at the target's (`who` 0) or user's (3) spot plus an offset, turned and scaled; it ends by itself. 23 (`EffectReactionFollow`) keeps one on a figure as it moves, in `LateUpdate`: `followType` 0 a new one, 1 a part already there; to the effect's end, not the reaction's (the lamp of the Flash stays 2.7 s, its reaction 1 s). `individualFollowProperty` has other offsets for some characters (13, Gogo). Both begin at the reaction's delay; the prefab's `delayViewTime` isn't added (do-chainsaw: the saw shows at 0.24 s, both delays 0.2). Edgar's tools, Bushido's and Blitz's trails are such parts, 138 held and 169 made in FFVI.
 - **Where a machine is hit.** Effects meet a hero in armor at the rider, 24 above the armor's foot; effects the hero starts still leave from the gun port, foot + 14.
 - **Ymir's places** in the original: shell (−75,−10), head (−40,−6), exactly what the place grid gives. The head is gone from the screen while hidden.
 - **Battle scripts.** A party's `script_name` (sc_b_0011 for the Whelk) runs beside the fight, up to each SyncBattleAI: Branch and Calc on its own variables, Wait, PlaySE, Msg (a window at the bottom, with the speaker) and Hide/ShowBattleUI. A script with any other command is left alone for now (`docs/SWEEP.md` lists them).
@@ -1454,3 +1453,30 @@ other way into these.
 - Function 46 draws the move from an `ability_random_group`: the Chainsaw's blow (206, 75 %) or the
   mask that fells at once (205, 25 %).
 - `USE_HAMON_TARGET_HEIST_PLAYER` (1257, Blue Dragon): Rippler at a random hero with Haste, else nothing.
+
+## FFVI: whose attack a move strikes with (`CalcExecuteFF6.PhysicalExecution`, 2026-12-26)
+
+- A hero's move: its own `standard_value` in place of the weapon's attack (tools 125 to 252, Blitz 110
+  and 180, Bushido 70 to 120). Only plain blows (types 4, 16, 608 and a few) and throws use a weapon's.
+  Measured: the Chainsaw, 252, level 30: 1774.
+- A foe's: the monster's attack plus the move's value; "multiply" afterwards.
+- Content flag 1 always hits. Flag 5 passes Protect, defence, row and Defend, as do Drill and Chainsaw
+  (items 35 and 33, by number).
+- Not halved from the back row: reaching weapons, tools, Blitz, throws, Bushido 124, 127, 130.
+- Element: the move's own. Critical hits: at the weapon's odds. One hand per move, never both.
+
+## How a beaten foe goes (all six games; `BattleEnemyAnimatorBase.DownStart`, `NormalDownUpdate`; `fall.rs`)
+
+Recorded frame by frame 2026-12-26: a plain kill in I, III, IV, V and VI and a boss (VI, party 439).
+
+- It stands unchanged until its number has gone: the fall begins 0.95 s after the number appears.
+- `monster.disappear_type_id`: 1 crumbles in 1 s. 2 crumbles in 10 s (FFVI's monsters 296 and 297: 35 s), sinks by half its height
+  meanwhile and shakes 1 dot to either side, 0.1 s each. 5 is 2 after the ground has flashed twice
+  (`ef_ff0_bossend`, 2 s; I, V and VI). 3 plays an effect of its own: `LAST_BOSS_DOWN_EFFECT_ID` in I to V;
+  in VI by monster (128: 1238, 161: 1163, 256: 1043, 299: 1041), with the ordinary sound but for 299. 4 slides 300 dots left at 0.7 of
+  the way a second, sound 17 (read in the code, not recorded).
+- Colour: the green is taken out, red and blue stay as they were.
+- Which dots go first: `monster_dithering_tex_128_custom`, or `_256_` for figures over 128 dots
+  (`EntityMeshRenderer.SetDisovleTex`): one dot of it to one of the figure, middle on middle. A dot
+  is gone once its brightness is at least what is left (1 to 0, evenly). The shadow goes the same way.
+- The fight's end waits for the last foe to be gone (`WaitBattleEndEnemyDisappear`).

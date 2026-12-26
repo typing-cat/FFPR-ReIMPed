@@ -310,7 +310,7 @@ impl Battle {
         self.story.plays.push(Play { who, show: None, t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target: None, act: false, way: 1.0 });
     }
     /// Moves the scene's effects on.
-    pub(super) fn play_story(&mut self, dt: f32) {
+    pub(super) fn play_story(&mut self, g: &Game, dt: f32) {
         if let Some((now, to)) = &mut self.story.party {
             // A second and a half either way (estimated from the pictures).
             *now += (*to - *now).clamp(-dt / 1.5, dt / 1.5);
@@ -320,6 +320,9 @@ impl Battle {
         }
         let mut plays = std::mem::take(&mut self.story.plays);
         for p in &mut plays {
+            if let Some(s) = &mut p.show {
+                self.show_stands(g, s);
+            }
             if p.show.as_mut().is_some_and(|s| !s.step(dt)) {
                 // What the last end did to the sky stays (Kefka's).
                 if p.target.is_some_and(|t| self.units[t].ends) {

@@ -558,6 +558,11 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
         }
         Ok(())
     };
+    let shared = x.shared.to_path_buf();
+    let dots = x.textures_in(&shared, "chara_battle", &|p, _| base(p).starts_with("monster_dithering_tex_").then(|| format!("effect/{}", base(p))));
+    if let Err(e) = dots {
+        bad.push(format!("dots of a fall: {e}"));
+    }
     if let Err(e) = digits(x) {
         bad.push(format!("damage digits: {e}"));
     }
