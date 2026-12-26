@@ -449,29 +449,7 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
         }
     }
     let mut modes = String::new();
-    // How the field gives way to a fight; these carry pictures of their own.
-    for n in ["encount_screenscale", "encount_dungeon", "encount_bossec"] {
-        let mut one = |x: &mut Ex| -> Result<(), String> {
-            let b = x.open(n)?;
-            let own = fxs::pictures(&b)?.names;
-            pics.names.extend(own.iter().map(|(id, k)| (*id, format!("{n}_{k}"))));
-            let t = fxs::effect(&b, &mut pics, &mut shapes)?;
-            x.save(&format!("effect/{n}.json"), t.as_bytes())?;
-            x.credit(n, "opening of a fight");
-            for (id, k) in own {
-                let k = format!("{n}_{k}");
-                if let Some(o) = b.get(id).filter(|_| pics.used.contains_key(&k)) {
-                    x.png_shared(&format!("effect/{k}.png"), &b.texture(o)?)?;
-                    modes += &format!("{k},{}\n", fxs::picture_mode(&b, o)?);
-                    x.credit(n, &k);
-                }
-            }
-            Ok(())
-        };
-        if let Err(e) = one(x) {
-            bad.push(format!("opening {n}: {e}"));
-        }
-    }
+    openings(x, &mut pics, &mut shapes, &mut modes, &mut bad);
     let count = pics.used.len() as f32;
     for (i, (n, id)) in pics.used.iter().enumerate() {
         progress(0.5 + 0.48 * i as f32 / count, what);
@@ -503,6 +481,40 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
     }
     x.credit("effects_meshes", &format!("{} shapes used by the effects", all.len()));
     x.save("effect/shapes.json", Value::Object(all).to_string().as_bytes())?;
+    small_pictures(x, &mut bad);
+    x.save("effect/skipped.txt", bad.join("\n").as_bytes())?;
+    x.warn.extend(bad);
+    x.save("effect/format.txt", fxs::FORMAT.as_bytes())
+}
+
+/// How the field gives way to a fight; these carry pictures of their own.
+fn openings(x: &mut Ex, pics: &mut fxs::Pictures, shapes: &mut BTreeMap<String, i64>, modes: &mut String, bad: &mut Vec<String>) {
+    for n in ["encount_screenscale", "encount_dungeon", "encount_bossec"] {
+        let mut one = |x: &mut Ex| -> Result<(), String> {
+            let b = x.open(n)?;
+            let own = fxs::pictures(&b)?.names;
+            pics.names.extend(own.iter().map(|(id, k)| (*id, format!("{n}_{k}"))));
+            let t = fxs::effect(&b, pics, shapes)?;
+            x.save(&format!("effect/{n}.json"), t.as_bytes())?;
+            x.credit(n, "opening of a fight");
+            for (id, k) in own {
+                let k = format!("{n}_{k}");
+                if let Some(o) = b.get(id).filter(|_| pics.used.contains_key(&k)) {
+                    x.png_shared(&format!("effect/{k}.png"), &b.texture(o)?)?;
+                    *modes += &format!("{k},{}\n", fxs::picture_mode(&b, o)?);
+                    x.credit(n, &k);
+                }
+            }
+            Ok(())
+        };
+        if let Err(e) = one(x) {
+            bad.push(format!("opening {n}: {e}"));
+        }
+    }
+}
+
+/// The water's pictures, signs, digits and names that no effect lists.
+fn small_pictures(x: &mut Ex, bad: &mut Vec<String>) {
     for n in ["water_fluctuation_noise", "water_normal_small", "water_normal_large", "water_condensing_pattern"] {
         let to = |p: &str, _: &str| base(p).to_lowercase().starts_with(n).then(|| format!("effect/{n}.png"));
         let shared = x.shared.clone();
@@ -572,9 +584,6 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
             bad.push(format!("opening staff: {e}"));
         }
     }
-    x.save("effect/skipped.txt", bad.join("\n").as_bytes())?;
-    x.warn.extend(bad);
-    x.save("effect/format.txt", fxs::FORMAT.as_bytes())
 }
 
 /// Opens the extractor on one installed game. `gamedata` holds `ffN/` and `shared/`.
@@ -600,7 +609,6 @@ pub fn run(game: &Path, gamedata: &Path, progress: &mut dyn FnMut(f32, &str)) ->
     let _ = std::fs::remove_dir_all(&out);
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     let mut x = begin(n, &dir, gamedata, &out)?;
-    let out = out.as_path();
 
     progress(0.0, "Reading tables and text");
     x.texts("master", &|p| p.ends_with(".csv").then(|| format!("master/{}", base(p).to_lowercase())))?;
@@ -616,9 +624,25 @@ pub fn run(game: &Path, gamedata: &Path, progress: &mut dyn FnMut(f32, &str)) ->
     for b in ai {
         x.texts(&b, &|p| p.ends_with(".json").then(|| format!("ai/{}", base(p).to_lowercase())))?;
     }
-    let tab = |n: &str| std::fs::read_to_string(out.join("master").join(format!("{n}.csv"))).map(|s| csv(&s)).unwrap_or_default();
+    maps(&mut x, progress)?;
+    sprites(&mut x, progress)?;
+    menu_pictures(&mut x, n, progress)?;
+    sounds(&mut x, progress)?;
+    music(&mut x, n, &mut *progress)?;
 
-    // maps
+    effects(&mut x, &mut |f, w| progress(0.97 + 0.03 * f, w))?;
+    faces(&mut x)?;
+    let c = x.credit_list();
+    x.save("credits.txt", c.as_bytes())?;
+    let w = x.warn.join("\n");
+    x.save("skipped.txt", w.as_bytes())?;
+    x.save("format.txt", FORMAT.as_bytes())?;
+    progress(1.0, "Done");
+    Ok(())
+}
+
+/// Maps with their scenes, what lies far behind them, and the sky.
+fn maps(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String> {
     let mut maps: Vec<String> = x.names.keys().filter(|k| k.strip_prefix("map_").is_some_and(|r| r.len() == 5 && r.bytes().all(|c| c.is_ascii_digit()))).cloned().collect();
     maps.sort();
     let total = maps.len() as f32;
@@ -645,7 +669,11 @@ pub fn run(game: &Path, gamedata: &Path, progress: &mut dyn FnMut(f32, &str)) ->
             x.warn.push(e);
         }
     }
+    Ok(())
+}
 
+/// Characters, weapons, monsters and backdrops.
+fn sprites(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String> {
     // Characters, weapons, monsters and backdrops carry the game they come
     // from in their names, and games lend them to each other, so they are shared.
     let shared = x.shared.clone();
@@ -682,7 +710,10 @@ pub fn run(game: &Path, gamedata: &Path, progress: &mut dyn FnMut(f32, &str)) ->
             x.credit(b, "pictures (shared)");
         }
     }
+    Ok(())
+}
 
+fn menu_pictures(x: &mut Ex, n: u8, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String> {
     progress(0.74, "Copying menu pictures");
     let own_ui = format!("UI_FF{n}");
     x.textures("common", &|p, _| {
@@ -694,11 +725,15 @@ pub fn run(game: &Path, gamedata: &Path, progress: &mut dyn FnMut(f32, &str)) ->
     x.textures("battle", &|p, _| Some(format!("ui/{}", base(p).to_lowercase())))?;
     x.textures("key_menu", &|p, _| base(p).starts_with("cursor").then(|| format!("ui/{}", base(p).to_lowercase())))?;
     x.strip("ui_icons", "ui/icons")?;
+    Ok(())
+}
 
+fn sounds(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String> {
+    let table = std::fs::read_to_string(x.out.join("master").join("se_asset.csv")).map(|s| csv(&s)).unwrap_or_default();
     // Sound effects: every game carries all six banks, so each sound is
     // stored once under its own name; `se_asset.csv` says which id is which.
     let mut by: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for r in tab("se_asset") {
+    for r in table {
         by.entry(r["se_name"].clone()).or_default().push(r["asset_name"].to_lowercase());
     }
     let total = by.values().map(|v| v.len()).sum::<usize>().max(1) as f32;
@@ -743,17 +778,6 @@ pub fn run(game: &Path, gamedata: &Path, progress: &mut dyn FnMut(f32, &str)) ->
             }
         }
     }
-
-    music(&mut x, n, &mut *progress)?;
-
-    effects(&mut x, &mut |f, w| progress(0.97 + 0.03 * f, w))?;
-    faces(&mut x)?;
-    let c = x.credit_list();
-    x.save("credits.txt", c.as_bytes())?;
-    let w = x.warn.join("\n");
-    x.save("skipped.txt", w.as_bytes())?;
-    x.save("format.txt", FORMAT.as_bytes())?;
-    progress(1.0, "Done");
     Ok(())
 }
 
