@@ -611,7 +611,7 @@ impl Game {
                 lo.fill(x as i32 + 2, y as i32 + 10, 12, 4, 0x60000000);
             }
         }
-        draw_frame(lo, s, a.frame(self.time, -1), x, y - air * 24.0, O);
+        draw_frame(lo, s, a.frame(self.time, -1), x, y - air * RISE, O);
     }
     pub(super) fn draw_ent(&self, lo: &mut gfx::Img, e: &Ent, x: f32, y: f32, o: Opt) {
         match e.fx {

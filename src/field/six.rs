@@ -352,13 +352,19 @@ impl Game {
     pub(super) fn take_off(&mut self) {
         self.f.men.iter_mut().for_each(|e| (e.alpha, e.alpha_to) = (0.0, 0.0));
         self.f.fade.0 = 0xff000000;
-        while self.f.air < 1.0 {
-            self.f.air = (self.f.air + self.dt * 1.5).min(1.0);
-            if self.f.air > 0.4 {
-                self.f.fade_to = (1.0, 1.0 / 0.35);
+        self.wait(0.7);
+        let mut t = 0.0;
+        while t < 1.05 {
+            // (`BlackJackTakeOffSpriteMove`, eased in and out by the square)
+            let k: f32 = t / 1.05;
+            let k = if k < 0.5 { 2.0 * k * k } else { 1.0 - 2.0 * (1.0 - k) * (1.0 - k) };
+            self.f.air = 140.0 / RISE * k;
+            if t >= 0.35 {
+                self.f.fade_to = (1.0, 1.0 / 0.7);
             }
             self.field_frame();
             self.end_frame();
+            t += self.dt;
         }
         self.fade_out(0xff000000, 0.05);
         self.s.ride = 3;

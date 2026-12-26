@@ -40,6 +40,8 @@ pub const WALK: f32 = 16.0 / 60.0;
 /// How far a map effect reaches from its spot when its files don't say: its
 /// own camera's orthographic size, mostly 64 (FFVI's Narshe smoke 128).
 const FX_REACH: f32 = 64.0;
+/// How high a ship hangs over its shadow at `air` 1, in dots.
+const RISE: f32 = 24.0;
 pub const FAST: f32 = WALK / 2.0;
 pub const SHIP: f32 = WALK / 2.0;
 pub const AIRSHIP: f32 = WALK / 4.0;

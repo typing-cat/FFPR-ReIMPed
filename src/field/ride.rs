@@ -203,13 +203,16 @@ impl Game {
             self.leave_ship();
             self.f.fly = crate::flight::Flight::default();
             self.f.men.iter_mut().for_each(|e| (e.alpha, e.alpha_to) = (0.0, 0.0));
-            self.f.air = 1.0;
             self.f.fade_to = (0.0, 1.0 / 0.7);
-            while self.f.air > 0.0 || self.f.fade.1 > 0.0 {
-                self.f.air = (self.f.air - self.dt * 1.5).max(0.0);
+            let mut t = 0.0;
+            while t < 1.0 {
+                // (`BlackJackLandingSpriteMove`, eased out by the square)
+                self.f.air = 120.0 / RISE * (1.0 - t) * (1.0 - t);
                 self.field_frame();
+                t += self.dt / 1.4;
                 self.end_frame();
             }
+            self.f.air = 0.0;
             if let Some(e) = self.f.men.first_mut() {
                 (e.alpha, e.alpha_to, e.dir) = (1.0, 1.0, 2);
             }
