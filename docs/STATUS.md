@@ -3,7 +3,8 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 1 (scene scripts).**
+**Now: tidying the code** (`GUIDE.md`), begun 2026-12-26 after FFVI's system 2 was closed.
+After it: FFVI, system 1, the nine blockers listed below.
 
 ## Systems
 
@@ -11,8 +12,8 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 
 | # | System | VI | V | IV | III | II | I |
 |---|---|---|---|---|---|---|---|
-| 1 | Scene scripts | open | open | open | open | open | open |
-| 2 | Story progress | open | open | open | open | open | open |
+| 1 | Scene scripts | open; every scene ends, nothing unhandled; 9 blockers below | open | open | open | open | open |
+| 2 | Story progress | **closed 2026-12-26** | open | open | open | open | open |
 | 3 | Field sprites | open; armor and walking measured | open | open | open | open | open |
 | 4 | Maps | open | open | open | open | open | open |
 | 5 | Battle layout | open; places, entrances and strikes measured | open | open | open | open | open |
@@ -24,18 +25,17 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 11 | Sound | open | open | open | open | open | open |
 | 12 | Speed | open | open | open | open | open | open |
 
-**FFVI's end is reached (2026-12-26).** From the world of ruin with the crew aboard, the
-story robot flew to Kefka's Tower, took three parties through it, beat Kefka, saw the
-whole ending and was back at the title. Before this nobody could get in: map objects of
-kind 21 (scenes that take the place of landing) weren't handled, which also kept players
-out of the Phoenix Cave, FFII's Palamecia and FFIV's underground. System 2 closes when one
-run goes from the opening to the end; three are under way.
+**FFVI plays from start to end (2026-12-26).** Three runs of the story robot began at the
+opening with nothing set (`FF1_STORY=9000000`, `FF1_SEED` 1 to 3). Two reached THE END and the title
+again, after 2.25 and 2.46 million frames, without a stop or a crash. The third had wandered into the
+Phoenix Cave, which nobody needs for the ending, and can't solve its two-party
+puzzle; the solution kept in `tests/tours/ff6/phoenix-cave.txt` still goes through. What the runs
+don't show: in them nobody falls and every blow fells, so how hard the fights are is system 8's.
 
-**Tidying the code** (`GUIDE.md`): not begun. Its turn comes when FFVI can be played
-from start to end (system 2 closed; see there for what is left).
+**Tidying the code** (`GUIDE.md`): step 0, the baseline, is being made.
 
-No system is called closed yet, FFI's included: none has been through the
-four steps. FFI has been played and compared the most.
+FFVI's story progress is the only system closed yet. FFI's haven't been through the
+four steps either. FFI has been played and compared the most.
 
 ## First full run of our build (2026-12-25, `tools/runall.py`)
 
@@ -49,11 +49,11 @@ All there are / with something to look at:
 
 What the numbers do and don't say:
 
-- (*) VI again later on 2026-12-25, with longer limits and the fights inside scenes
-  fought: every scene reaches its end but `sc_e_1031_2`, which waits for the 196th
-  second of the ending's music, and what leads to `sc_map_30501_2`, a file that
-  doesn't exist in the original either. The landing calls ours has code of its own for
-  still print "not handled" when their scene is started by hand.
+- (*) VI again on 2026-12-26, with longer limits (`--wait 90000`) and the fights inside scenes
+  fought: 2623 of 2637 reach their end with nothing to report. The other 14 are explained:
+  four lead to `sc_map_30501_2`, a file the original doesn't have either; ten are the engine's own
+  steps for landing, taking off, boarding and switching parties (`sc_e_bjlanding`, `sc_e_fatakeoff`,
+  `sc_sht_corps_after` …), which no script starts and `field.rs` does itself.
 - **Scripts** were started from a new game with no story behind them. Many stop
   because the people or flags they need aren't there. The commands "not handled"
   are real gaps. Lists: `../../reference/runs/ffN/all-*.txt`.
@@ -78,6 +78,22 @@ What the numbers do and don't say:
 By system. A finding goes here, not into the fix of something else.
 
 **1 Scene scripts**
+
+**What still blocks system 1 for VI.** The list runs clean; these kinds of things shown have
+no measured rule yet, each to be recorded once in the original:
+1. The backdrop's change in the fight of `sc_b_0555`.
+2. Kefka's poses in `sc_b_0460`.
+3. The path the Serpent Trench ride flies (ours goes straight on).
+4. The airship figure's way up and down at landing (`estimated`).
+5. The pace of the foes in split-party fights (`estimated`).
+6. `ColorFade` that multiplies (its fourth number 1) and the middle of `ScreenEffect` preset 2.
+7. `HideMob`'s black figures.
+8. Whether the rider stands before or behind the chocobo when getting off.
+9. The opera: the torches' flames, the spotlights' beams and dust, the stars.
+
+They belong to other systems: the capital's searchlights (7), the screen that orders the last
+battle's fighters, the place-name box and the map's mark inside the ship (10), the cost of filmed layers (12).
+
 
 Layers over and under the map are drawn since 2026-12-25. Still open there:
 - the cost of filmed layers on the H700 isn't measured.
@@ -116,8 +132,6 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
 - V: leaving vehicles. IV: `OnTheVehicle`, the
   Enterprise. III: chocobos, choosing an item, "is a Thief here", guests. II: every
   keyword question (`NbrAsk`, `NbrSelect`: 63 scenes) and paying at inns.
-- VI: many of the scenes that don't end stop because nothing led up to them.
-  Set their flags first (`tools/scene.py`), then count again.
 - VI: the opera is performed (`six_opera.rs`; its stage is imported by `extract_opera.rs`): the four
   acts with their camera, cast, songs, texts and questions, a mistake and its end. Set beside the original
   (`tests/cases/ff6/opera*.toml`). The light is the original's
@@ -126,9 +140,10 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
   fixed code in the original. See `ff6/AUDIT.md`.
 
 **2 Story progress**
+- VI: closed 2026-12-26 (see the top). Kept: the robot's run from the opening, and the tours in `tests/tours/ff6`.
 - VI, 2026-12-25: from Vector on (`upto 183`) through the Magitek factory, the escape, Zozo, Narshe,
   the Cave to the Sealed Gate, the gate, the banquet, Thamasa and on to the Floating Continent's flags
-  (217 to 229, 255). Next: what comes after 229.
+  (217 to 229, 255).
 - Fixed there: the Cave to the Sealed Gate couldn't be crossed. Its floor never moved, and tiles held
   part of the way through their change (`CueAnim` 0.5; 27 maps of IV, V and VI) showed their last picture.
 - `FF1_STORY` plays the story by itself (tools/README.md). VI, 2026-12-25: from the opening to
@@ -155,8 +170,7 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
   and the Magitek factory to the meeting at Narshe; and from there (set state, Terra fetched aboard
   the airship) through the Sealed Gate and the banquet (2026-12-26). Two runs from the opening itself,
   with nothing set, have reached the Floating Continent, where the robot took the way back aboard over
-  and over; it now declines, and from a set state goes on into the World of Ruin. One run from the
-  opening to the end is still to come.
+  and over; it now declines, and from a set state goes on into the World of Ruin.
 - Fixed there, 2026-12-26 (found by the robot): nobody got out of Vector again once the Guardian stood at its
   gate. `EncountBoss`'s tile is where the picture closes in, not where the party stands afterwards (all games).
 - From the opening, nothing set, the robot now crosses the Floating Continent and most of the World of Ruin.
