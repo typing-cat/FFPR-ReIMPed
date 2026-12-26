@@ -103,11 +103,22 @@ save game is involved, and it works in all six games:
     colosseum PATH               writes FFVI's bets: thing, formation, prize, secret or not
     bird PATH                    the view from the air: camera, bent ground, flyers
     birdlog PATH                 the same for every frame of a flight, until `birdlog` alone
+    script NAME RIDE             FFVI: a scene with that ride in place of its own, ending after it (needs `birdlog`)
+    until ridden                 FFVI: the scene has gone on from its ride
     flag ScenarioFlag1 41 1      the story so far
     item 2 5; gil 500; strong    the bag; 9999 HP
     goto 21 1                    enter again, now that the flags say who is there
     until free 20
     battle 26                    or: script sc_e_0011
+
+One of FFVI's rides (Serpent Trench, mine cart) for `tools/flightpaths.py`, one start of the game each,
+as a second scene doesn't run in the same session; `birdlog`'s columns `ridex ridey` are its place:
+
+    newgame 573 1                or 578 1 for the cart
+    until free 20
+    birdlog PATH
+    script sc_e_0246_2 sc_e_1501_2      or sc_e_0404_1 sc_e_0404_5
+    until ridden 40
 
 `newgame` answers the naming screens by itself. For a comparison with ours,
 write a case instead (`../README.md`): it does all this in both games.

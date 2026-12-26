@@ -384,6 +384,10 @@ pub struct Field {
     pub flights: crate::flight::Flight,
     /// A flight along a path of the original's, and seconds into it.
     pub path: Option<(&'static crate::flight::Path, f32)>,
+    /// At a fork of the Serpent Trench: whether right is chosen, seconds asked.
+    pub fork: Option<(bool, f32)>,
+    /// Its arrows: the row left alone, the chosen row, and the lit head.
+    pub arrows: Vec<gfx::Img>,
     /// The flight towards the imperial capital: seconds since it began to
     /// rise (none before), and its searchlights.
     pub capital: Option<(Option<f32>, Option<Rc<RefCell<Show>>>)>,

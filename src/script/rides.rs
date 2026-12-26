@@ -119,10 +119,7 @@ impl Game {
             }
         }
     }
-    /// The mine cart and the Serpent Trench ride along paths kept in
-    /// the game's code, in the view from the air; ours flies on ahead
-    /// for the time the rides take (estimated), and the airship's
-    /// flights to a destination likewise.
+    /// The airship's flights to a destination, along the original's paths.
     pub(super) fn fly_to(&mut self, n: &str) {
         let to = n.trim_start_matches("飛空艇目的地移動：");
         if let Some(p) = crate::flight_paths::path(to) {
@@ -133,13 +130,10 @@ impl Game {
             }
         }
     }
-    pub(super) fn fly_on_rails(&mut self, n: &str) {
-        let secs = if n.starts_with("トロッコ") { 8.0 } else { 16.0 };
-        let tiles = secs * FLIGHT_TILES;
-        self.f.cam_mv = Some(Mv { dx: 0.0, dy: -1.0, left: tiles, secs: secs / tiles });
-        if !n.starts_with("トロッコ") {
-            self.wait(secs);
-        }
+    /// A stretch of the mine cart's way, which rides on until the script asks
+    /// for its end.
+    pub(super) fn ride_cart(&mut self, n: &str) {
+        self.f.path = crate::flight_paths::path(n).map(|p| (p, 0.0));
     }
     /// Calls that seat the party on something or let it off; true if this was one.
     pub(super) fn ride_call(&mut self, name: &str) -> bool {

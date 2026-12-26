@@ -65,9 +65,10 @@ impl Game {
             "スタッフロール終了待ち" => self.wait_for_roll(),
             n if n.starts_with("スタッフロール") || n == "ED上下マスクのみ終了" => {}
             n if n.starts_with("飛空艇目的地移動：") => self.fly_to(n),
-            n if n.starts_with("トロッコ移動：") || n.starts_with("蛇の道移動：") => self.fly_on_rails(n),
+            n if n.starts_with("トロッコ移動：") => self.ride_cart(n.trim_start_matches("トロッコ移動：")),
+            n if n.starts_with("蛇の道移動：") => self.ride_trench(n.trim_start_matches("蛇の道移動：")),
             "トロッコ移動終了待" => {
-                let left = self.f.cam_mv.as_ref().map_or(0.0, |m| m.left * m.secs);
+                let left = self.f.path.as_ref().map_or(0.0, |p| p.0.secs() - p.1);
                 self.wait(left);
             }
             "シドタイマー：HPチェック" | "シドタイマー：一時停止" => self.cid_noted(name),

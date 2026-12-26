@@ -385,14 +385,15 @@ fn copy_missing(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, p: &
     }
     // For copies made before these were taken: the menus' faces, the ending's
     // staff roll, where monsters stand in battle, FFVI's opera, the lettered
-    // music versions.
+    // music versions, the arrows at the Serpent Trench's forks.
     type Later = (fn(&Path) -> bool, fn(&Path, &Path) -> Result<(), String>);
-    let later: [Later; 5] = [
+    let later: [Later; 6] = [
         (extract::faces_ready, extract::run_faces),
         (extract::roll_ready, extract::run_roll),
         (extract::extras_ready, extract::run_extras),
         (extract::opera_ready, extract::run_opera),
         (extract::music_ready, extract::run_music),
+        (extract::arrows_ready, extract::run_arrows),
     ];
     for (k, (there, take)) in later.into_iter().enumerate() {
         for (n, g) in found.iter().filter(|f| k != 3 || f.0 == 6) {

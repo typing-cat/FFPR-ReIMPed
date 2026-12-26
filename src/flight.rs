@@ -170,9 +170,17 @@ impl Flight {
 }
 
 /// A flight as the original flies it: seconds, place in tiles, heading,
-/// height and the camera's rise, at the times where they bend.
-pub struct Path(pub &'static [(f32, f32, f32, f32, f32, f32)]);
+/// height and the camera's rise, at the times where they bend. A ride (Serpent
+/// Trench, mine cart) also has how far its camera tilts from the usual.
+pub struct Path(pub &'static [(f32, f32, f32, f32, f32, f32)], pub &'static [(f32, f32)]);
 impl Path {
+    /// A ride's tilt so many seconds in; none for the airship, which leans
+    /// into its turns and climbs instead.
+    pub fn look(&self, t: f32) -> Option<f32> {
+        let i = self.1.iter().position(|k| k.0 > t).unwrap_or(self.1.len());
+        let (a, b) = (self.1.get(i.max(1) - 1)?, self.1.get(i).or(self.1.last())?);
+        Some(a.1 + (b.1 - a.1) * ((t - a.0) / (b.0 - a.0).max(0.001)).clamp(0.0, 1.0))
+    }
     pub fn secs(&self) -> f32 {
         self.0.last().map_or(0.0, |k| k.0)
     }
@@ -304,6 +312,15 @@ impl Lens {
         let (qx, qy) = (px * c + py * s, -px * s + py * c);
         Some((w as f32 / 2.0 + qx, (ROWS / 2) as f32 - qy, k))
     }
+    fn fog(&self, sky: &Sky, u: f32) -> u32 {
+        let (near, ahead) = sky.thick.unwrap_or(self.haze);
+        sky.haze(near + ahead * u)
+    }
+    /// The haze over what stands so far ahead: its colour and how much of it.
+    pub fn haze(&self, sky: &Sky, u: f32) -> (u32, u32) {
+        let fog = self.fog(sky, u);
+        (fog | 0xff000000, (fog >> 24) + (fog >> 31))
+    }
     /// How far ahead a place on the map lies, to draw far ones first.
     pub fn depth(&self, dx: f32, dy: f32) -> f32 {
         self.turned(dx, dy).0
@@ -316,8 +333,9 @@ impl Lens {
         let sea = m.sea_patch(SEA, time, rough);
         let sea = sea.as_ref();
         let (mw, mh) = ((m.w * 16).max(16), (m.h * 16).max(16));
+        let nothing = m.backdrop.load(std::sync::atomic::Ordering::Relaxed);
         let horizon = self.horizon();
-        let haze: Vec<u32> = (0..self.rows.len() as i32).map(|r| sky.zip(self.rows[r as usize]).map_or(0, |(s, (u, _))| s.haze(self.haze.0 + self.haze.1 * u))).collect();
+        let haze: Vec<u32> = (0..self.rows.len() as i32).map(|r| sky.zip(self.rows[r as usize]).map_or(0, |(s, (u, _))| self.fog(s, u))).collect();
         let (rs, rc) = self.roll;
         let (hs, hc) = self.head;
         let level = rs.abs() < 1e-4;
@@ -344,7 +362,7 @@ impl Lens {
                 if (tx, ty) != (last.0, last.1) {
                     last = (tx, ty, m.stack(tx, ty, ms, open));
                 }
-                let c = m.dot(&last.2, wx, wy, false).unwrap_or_else(|| sea.map_or(0xff102060, |s| s.px[(wy.rem_euclid(SEA) * SEA + wx.rem_euclid(SEA)) as usize]));
+                let c = m.dot(&last.2, wx, wy, false).unwrap_or_else(|| sea.map_or(nothing, |s| s.px[(wy.rem_euclid(SEA) * SEA + wx.rem_euclid(SEA)) as usize]));
                 let fog = haze[i];
                 let fa = fog >> 24;
                 *p = if fa > 0 { crate::bird::blend(c, fog, fa + (fa >> 7)) } else { c };

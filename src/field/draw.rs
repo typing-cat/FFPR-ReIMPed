@@ -203,6 +203,9 @@ impl Game {
                 self.hi.text_c(320, 54, &t, gfx::WHITE);
             }
         }
+        if let Some((right, secs)) = self.f.fork {
+            self.fork_arrows(right, secs);
+        }
         if self.f.flash.1 > 0.0 {
             self.hi.fade(self.f.flash.0, self.f.flash.1);
         }

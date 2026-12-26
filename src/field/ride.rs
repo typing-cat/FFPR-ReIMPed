@@ -60,11 +60,14 @@ impl Game {
         }
         if let Some((path, t)) = &mut self.f.path {
             *t += dt;
-            let (at, done) = (path.at(*t), *t >= path.secs());
+            let (at, look, done) = (path.at(*t), path.look(*t), *t >= path.secs());
             let f = &mut self.f.fly;
             let (turn, climb) = (at.2 - f.heading, at.3 - f.alt);
             (f.heading, f.alt, f.rise) = (at.2, at.3, at.4);
-            f.lean(true, if turn.abs() > 4.0 * dt { turn } else { 0.0 }, if climb.abs() > 0.05 * dt { climb } else { 0.0 }, dt);
+            match look {
+                Some(look) => (f.look, f.bank) = (look, 0.0),
+                None => f.lean(true, if turn.abs() > 4.0 * dt { turn } else { 0.0 }, if climb.abs() > 0.05 * dt { climb } else { 0.0 }, dt),
+            }
             if done {
                 self.f.path = None;
             }
@@ -109,8 +112,10 @@ impl Game {
             let skies = self.d.root.join("map").join("sky");
             if name.eq_ignore_ascii_case("map_10010_1") {
                 self.capital_sky(&skies);
+            } else if name.to_lowercase().starts_with("map_40006") {
+                self.f.sky = crate::bird::Sky::mine(&skies).map(Rc::new);
             } else {
-                self.f.sky = crate::bird::Sky::load(&skies, &name, self.f.sky_dark).map(Rc::new);
+                self.f.sky = crate::bird::Sky::load(&skies, &name, self.f.sky_dark).or_else(|| crate::bird::Sky::night(&skies)).map(Rc::new);
             }
         }
     }

@@ -4,7 +4,33 @@ use super::draw::shadow;
 use super::*;
 use crate::script::Flow;
 
+/// The arrows' pictures have 8 dots for one of theirs; ours gives each 3.
+const ARROW: (i32, i32) = (8, 3);
+/// How far from the middle an arrow's row begins, in 1080 lines (its prefab).
+const ARROW_FROM: f32 = 312.0;
+
 impl Game {
+    /// The arrows at a fork of the Serpent Trench. Along the chosen one a lit
+    /// head runs outward (clip `select`: 0.0833, 0.0833 and 0.1 s).
+    pub(super) fn fork_arrows(&mut self, right: bool, secs: f32) {
+        let [idle, row, lit] = &self.f.arrows[..] else { return };
+        let zone = self.hi.zone_w();
+        let (from, own) = ((ARROW_FROM * 480.0 / 1080.0) as i32, |v: i32| v / ARROW.0 * ARROW.1);
+        for side in [false, true] {
+            let mut put = |p: &gfx::Img, off: i32| {
+                let (w, h) = (own(p.w), own(p.h));
+                let x = if side { zone / 2 + from + own(row.w) - off - w } else { zone / 2 - from - own(row.w) + off };
+                self.hi.stretch(p, 0, 0, p.w, p.h, x, 240 - h / 2, w, h, gfx::Opt { flip: side, ..gfx::O });
+            };
+            if side != right {
+                put(idle, 0);
+                continue;
+            }
+            put(row, 0);
+            let t = secs % 0.2667;
+            put(lit, own(if t < 0.0833 { 176 } else if t < 0.1667 { 88 } else { 0 }));
+        }
+    }
     /// FFVI: the clothes Locke took in South Figaro, a merchant's or a
     /// soldier's (ScenarioFlag1 52 and 53, until `sc_e_0077` clears them).
     pub fn disguise(&self, cid: i32) -> Option<&'static str> {
@@ -193,7 +219,7 @@ impl Game {
                 continue;
             }
             // From the air only the figures made for that view are seen.
-            if self.f.bird && !man && e.obj.kind() != 5 && e.obj.i("birdview_puppet") == 0 {
+            if self.f.bird && !man && e.obj.kind() != 5 && e.obj.i("birdview_puppet") == 0 && e.obj.i("building") == 0 {
                 continue;
             }
             let (dx, dy) = spot(e.x, e.y);
@@ -223,8 +249,13 @@ impl Game {
             if sx < -80.0 || sx > lo.w as f32 + 80.0 || sy < -80.0 || sy > lo.h as f32 + 80.0 {
                 continue;
             }
-            let o = Opt { alpha: (e.alpha * 256.0) as u32, ..O };
-            if !flies && ((k - 1.0).abs() < 0.15 || e.sheet.is_none()) {
+            let mut o = Opt { alpha: (e.alpha * 256.0) as u32, ..O };
+            // What stands in the mine fades into its haze.
+            let building = e.obj.i("building") != 0;
+            if let (true, Some(sky)) = (building, &self.f.sky) {
+                o.tint = lens.haze(sky, lens.depth(dx, dy));
+            }
+            if !flies && !building && ((k - 1.0).abs() < 0.15 || e.sheet.is_none()) {
                 let (x, y) = ((sx - 8.0).round(), (sy - 16.0).round());
                 if man && e.id == LEADER && self.s.ride != 1 {
                     self.draw_ride(&mut lo, e, x, y);

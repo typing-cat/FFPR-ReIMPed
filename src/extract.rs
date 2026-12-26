@@ -725,7 +725,25 @@ fn menu_pictures(x: &mut Ex, n: u8, progress: &mut dyn FnMut(f32, &str)) -> Resu
     x.textures("battle", &|p, _| Some(format!("ui/{}", base(p).to_lowercase())))?;
     x.textures("key_menu", &|p, _| base(p).starts_with("cursor").then(|| format!("ui/{}", base(p).to_lowercase())))?;
     x.strip("ui_icons", "ui/icons")?;
+    if n == 6 {
+        arrows(x)?;
+    }
     Ok(())
+}
+/// Whether FFVI's arrows for the forks of the Serpent Trench have been copied.
+pub fn arrows_ready(out: &Path) -> bool {
+    !out.ends_with("ff6") || out.join("ui/ui_ff6_arrow_unselected.png").exists()
+}
+pub fn run_arrows(game: &Path, gamedata: &Path) -> Result<(), String> {
+    let dir = bundle_dir(game).ok_or_else(|| format!("{} doesn't look like an installed Pixel Remaster game", game.display()))?;
+    let n = crate::games::which(game).ok_or_else(|| format!("{}: can't tell which game this is", game.display()))?;
+    let out = crate::games::own_dir(gamedata, n);
+    let mut x = begin(n, &dir, gamedata, &out)?;
+    arrows(&mut x)?;
+    keep_credits(&mut x)
+}
+fn arrows(x: &mut Ex) -> Result<(), String> {
+    x.textures("key_choice_direction", &|p, _| Some(format!("ui/{}", base(p).to_lowercase()))).map(|_| ())
 }
 
 fn sounds(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String> {
