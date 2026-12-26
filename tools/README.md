@@ -7,7 +7,8 @@ ImageMagick (`magick`) and `ilspycmd` for reading the original's class names.
 | Tool | What it does |
 |---|---|
 | `sweep.py [GAME …]` | Lists the commands, SysCalls, monster-script lines and ability functions the data uses and our code doesn't name. Writes `docs/SWEEP.md` |
-| `runall.py GAME scripts\|maps\|battles\|fights` | Plays every one of them in ours, without a window, and lists what goes wrong. `--part K/N`, `--secs S` |
+| `runall.py GAME scripts\|maps\|battles\|fights` | Plays every one of them in ours, without a window, and lists what goes wrong. `--part K/N`, `--secs S`, `--wait F` |
+| `baseline.py record\|check [--quick] [GAME ...] [KIND ...]` | For tidying: plays scripts, maps, fights, self-tests and the story robot in all six games and shows that traces, sounds and every picture are the same as before |
 | `scene.py GAME NAME` | What a scene reads, sets, fights and leads to: what a test before it needs |
 | `sidebyside.py run\|ours\|record\|list` | Plays a case in the original and in ours and compares them |
 | `compare.py ORIGINAL OURS` | The checks themselves, on two frame logs |

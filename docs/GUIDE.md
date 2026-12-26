@@ -102,7 +102,8 @@ special cases and single scenes' effects in very long functions.
 - One small step per commit, pushed when checked.
 - Before starting, record a baseline for all six games: self-tests, scene
   replays, fights, and fixed-seed runs with screenshots (kept in `../reference/`,
-  never in git). Compare after every step. Steps 1 to 3 must match it exactly; in
+  never in git). The tool is
+  `tools/baseline.py`. Compare after every step. Steps 1 to 3 must match it exactly; in
   step 4 every difference must be explained. A bug's own commit renews the
   baseline where it changes it.
 - Speed must not get worse.
