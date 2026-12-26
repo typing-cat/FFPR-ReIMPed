@@ -12,7 +12,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 
 | # | System | VI | V | IV | III | II | I |
 |---|---|---|---|---|---|---|---|
-| 1 | Scene scripts | open; every scene ends, nothing unhandled; 5 blockers below | open | open | open | open | open |
+| 1 | Scene scripts | open; every scene ends, nothing unhandled; 4 blockers below | open | open | open | open | open |
 | 2 | Story progress | **closed 2026-12-26** | open | open | open | open | open |
 | 3 | Field sprites | open; armor and walking measured | open | open | open | open | open |
 | 4 | Maps | open | open | open | open | open | open |
@@ -99,10 +99,9 @@ By system. A finding goes here, not into the fix of something else.
 **What still blocks system 1 for VI.** The list runs clean; these kinds of things shown have
 no measured rule yet, each to be recorded once in the original:
 1. The pace of the foes in split-party fights (`estimated`).
-2. `ColorFade` that multiplies (its fourth number 1) and the middle of `ScreenEffect` preset 2.
-3. `HideMob`'s black figures.
-4. Whether the rider stands before or behind the chocobo when getting off.
-5. The opera: the torches' flames, the spotlights' beams and dust, the stars.
+2. `HideMob`'s black figures.
+3. Whether the rider stands before or behind the chocobo when getting off.
+4. The opera: the torches' flames, the spotlights' beams and dust, the stars.
 
 They belong to other systems: the capital's searchlights (7), the screen that orders the last
 battle's fighters, the place-name box and the map's mark inside the ship (10), the cost of filmed layers (12).

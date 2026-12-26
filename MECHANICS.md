@@ -623,6 +623,10 @@ opening. Captures are kept outside the build.
 - **Colour wash (`ColorFade`)** tints the map only. People, monsters and
   fires on it keep their own colours. In FFII's burning village (map 14)
   the fires stay bright on the darkened, then red, village.
+  With its fifth number 1 (only FFVI: Owzer's house, the transport ship, the opera
+  before the show) each tile is multiplied by the colour instead (`_FilterBlendMultiply`;
+  measured, case `night-tint`: 127, 130, 212 of 255). It moves there from the colour before in
+  the seconds given, stays after the scene, and ends when the map is left.
 - **Far backgrounds (`FarBGLayer`).** In the original, a full-screen layer
   draws the picture and scrolls it inside itself. The original's field view
   is 320×180 map pixels (camera `CameraFieldMain`, orthographic size 90).

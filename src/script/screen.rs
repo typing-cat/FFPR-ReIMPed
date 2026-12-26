@@ -41,6 +41,14 @@ impl Game {
     pub(super) fn color_fade(&mut self, op: &Op) {
         let (i, r) = (&op.i, &op.r);
         let (c, a) = rgba(i);
+        if i[4] == 1 {
+            return self.tint_map(c, r[0]);
+        }
+        // From a tint to a plain colour: it starts as that colour, solid.
+        if let Some(t) = self.f.tint.take() {
+            let n = t.now().map(|v| (v * 255.0).round() as u32);
+            self.f.wash = (0xff000000 | n[0] << 16 | n[1] << 8 | n[2], 1.0);
+        }
         if a > 0.0 {
             self.f.wash.0 = c;
         }

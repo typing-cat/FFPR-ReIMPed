@@ -134,6 +134,16 @@ impl Img {
             }
         }
     }
+    /// Multiplies the picture by a colour: all of it, or only where it differs
+    /// from `before`.
+    pub fn multiply(&mut self, before: Option<&Img>, c: [f32; 3]) {
+        let k = c.map(|v| (v.clamp(0.0, 1.0) * 256.0).round() as u32);
+        let by = |p: u32| 0xff000000 | ((p >> 16 & 255) * k[0] >> 8) << 16 | ((p >> 8 & 255) * k[1] >> 8) << 8 | (p & 255) * k[2] >> 8;
+        match before {
+            None => self.px.iter_mut().for_each(|p| *p = by(*p)),
+            Some(b) => self.px.iter_mut().zip(&b.px).filter(|(p, b)| p != b).for_each(|(p, _)| *p = by(*p)),
+        }
+    }
     pub fn blit(&mut self, s: &Img, x: i32, y: i32) {
         self.part(s, 0, 0, s.w, s.h, x, y, O);
     }
