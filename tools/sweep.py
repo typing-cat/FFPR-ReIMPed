@@ -6,10 +6,10 @@ rebuild names it anywhere in its code, so gaps show up before a scene does.
 
 What it sweeps, from app/gamedata/ffN:
   scene scripts   map/**/sc_*.json and ev_*.json mnemonics     (src/script/)
-  battle scripts  ai/sc_b_*.json mnemonics and their SysCalls  (src/story_fight.rs)
-  monster AI      ai/sc_ai_*.json mnemonics                    (src/battle.rs)
+  battle scripts  ai/sc_b_*.json mnemonics and their SysCalls  (src/battle/story.rs)
+  monster AI      ai/sc_ai_*.json mnemonics                    (src/battle/)
   functions       master/function_group.csv function ids used by abilities and
-                  items, against the numbers apply() matches   (src/battle.rs)
+                  items, against the numbers apply() matches   (src/battle/)
 
 "Handled" means the name appears as a quoted match arm in the code (or, for
 functions, as a number arm in apply()). That is a first check, not proof that
@@ -63,7 +63,7 @@ def tests():
 # Names the search below can't find, looked up by hand.
 SETTLED = {
     6: {"魔大陸遠景１のみ表示", "魔大陸遠景２のみ表示",  # any 遠景…のみ表示: script/calls.rs, `far`
-        "BattleInteractive", "ExecBattleAI", "BattleSleepEnemy",  # a script stops the fight by itself in ours: story_fight.rs
+        "BattleInteractive", "ExecBattleAI", "BattleSleepEnemy",  # a script stops the fight by itself in ours: battle/story.rs
         "PauseEscapeManipulate", "ResumeEscapeManipulate",  # likewise: nobody flees meanwhile
         "sc_b_0036のイベント起動",  # only in a split copy of sc_b_0036, which ours plays whole
         "LoadSE", "SyncAI"},  # sounds load when played; scripts end their turn by themselves
@@ -105,7 +105,7 @@ def mnemonics(files):
 
 def apply_numbers():
     nums = set()
-    for path, name in (("src/battle.rs", "fn apply("), ("src/six_moves.rs", "fn six_effect("), ("src/six_moves.rs", "fn six_once(")):
+    for path, name in (("src/battle/blows.rs", "fn apply("), ("src/battle/six_moves.rs", "fn six_effect("), ("src/battle/six_moves.rs", "fn six_once(")):
         src = open(os.path.join(APP, path), encoding="utf-8").read()
         a = src.index(name)
         body = src[a:src.index("\n    }\n", a + 10)]
@@ -160,7 +160,7 @@ def main():
     games = [int(a) for a in sys.argv[1:]] or [1, 2, 3, 4, 5, 6]
     scene_ok = set().union(*(arms(os.path.relpath(f, APP)) for f in glob.glob(os.path.join(APP, "src", "**", "*.rs"), recursive=True)))
     lits = literals()
-    battle_ok = arms("src/battle.rs") | arms("src/story_fight.rs") | arms("src/six_moves.rs")
+    battle_ok = set().union(*(arms(os.path.relpath(f, APP)) for f in glob.glob(os.path.join(APP, "src", "battle", "*.rs"))))
     fn_ok = apply_numbers()
     out = ["# Data sweep: what the original's files use that the rebuild doesn't name", "",
            "Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has it as a match arm; that is a first check, not proof that it behaves as in the original.", ""]

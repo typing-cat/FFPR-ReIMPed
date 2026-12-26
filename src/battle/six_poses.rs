@@ -81,8 +81,8 @@ fn trail(w: i32) -> i32 {
 /// A weapon drawn somewhere: its picture, turned, and where its corner is.
 pub(super) struct Arm {
     img: Img,
-    x: i32,
-    y: i32,
+    pub(super) x: i32,
+    pub(super) y: i32,
     flip: bool,
 }
 impl Arm {

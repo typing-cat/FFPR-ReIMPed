@@ -867,7 +867,7 @@ The third and fourth numbers name a cell; only kind 2 uses it.
 
 ## FFVI's orders
 
-Read from the original's code, 2026-12-26 (`src/six_orders.rs`).
+Read from the original's code, 2026-12-26 (`src/battle/six_orders.rs`).
 
 **Blitz** (`BattleInfomationController`). Pick the technique, then press its buttons, which stay on show, then OK. No time limit. A wrong button starts over; OK too early is move 255, "Incorrect blitz command input!". A diagonal takes either of its two directions. No target is asked for. Auto-battle repeats the technique without buttons.
 
@@ -1309,7 +1309,7 @@ and a condition *group* in the others: Haste, Shell, Protect, Float, Reflect …
 ## The bosses' own scripts (FFVI), read from the original (2026-12-25)
 
 `sc_b_2000` to `2029` call functions made for one fight. A monster's script talks to them by
-its variables 8 and 9. In ours `boss_call` in `story_fight.rs`.
+its variables 8 and 9. In ours `boss_call` in `battle/story.rs`.
 
 | Formation | Rule |
 |---|---|

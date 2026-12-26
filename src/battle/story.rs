@@ -56,7 +56,7 @@ pub struct Play {
     who: usize,
     /// Its picture parts, and the colours it gives.
     pub show: Option<fx::Show>,
-    t: f32,
+    pub(super) t: f32,
     deeds: Vec<Deed>,
     /// Where each move began, and that it has ended.
     began: Vec<Option<(f32, f32)>>,

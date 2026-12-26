@@ -1,0 +1,715 @@
+//! What a fight looks like: figures, shadows, numbers, effects and windows.
+use super::*;
+
+pub(super) struct Pop {
+    /// The word for a blow that went wide.
+    pub(super) miss: bool,
+    pub(super) text: String,
+    pub(super) color: u32,
+    pub(super) x: i32,
+    pub(super) y: i32,
+    pub(super) t: f32,
+}
+
+/// The battle's own digits (0..9, then green copies for healing) and the
+/// words "HIT" and "HITS", from the original's damage display.
+#[derive(Default)]
+pub(super) struct Digits {
+    white: Vec<Img>,
+    green: Vec<Img>,
+    hit: Option<Img>,
+    hits: Option<Img>,
+    /// The word "MISS", which hops like a number.
+    pub(super) miss: Option<Img>,
+}
+
+impl Digits {
+    pub(super) fn load(root: &std::path::Path) -> Digits {
+        let get = |n: &str| Img::load(&root.join("effect").join(format!("battle_common_damagenumber_{n}.png")));
+        let white: Vec<Img> = (0..10).filter_map(|k| get(&k.to_string())).collect();
+        if white.len() != 10 {
+            return Digits::default();
+        }
+        // Healing shows the same digits in green (colour estimated).
+        let green = white
+            .iter()
+            .map(|im| {
+                let mut g = im.clone();
+                for c in &mut g.px {
+                    if *c >> 24 != 0 && (*c & 0xff) > 0x80 {
+                        *c = (*c & 0xff000000) | 0x58f070;
+                    }
+                }
+                g
+            })
+            .collect();
+        Digits { white, green, hit: get("hit_2"), hits: get("hits_2"), miss: get("miss_2") }
+    }
+    fn ready(&self) -> bool {
+        self.white.len() == 10
+    }
+    /// Width on the 640x480 screen of a picture `w` dots wide: the original
+    /// draws these at 5/6 of the size of everything else.
+    fn size(w: i32) -> i32 {
+        (w * 5 + 1) / 3
+    }
+    fn width(&self, n: &str) -> i32 {
+        n.bytes().map(|b| Self::size(self.white[(b - b'0') as usize].w)).sum()
+    }
+    /// Draws a number with its left edge at `x` and top at `y`; `lift` gives
+    /// each digit's rise (in screen dots) from its place in the number.
+    fn draw(&self, hi: &mut Img, n: &str, x: i32, y: i32, green: bool, lift: &dyn Fn(usize) -> i32) {
+        let set = if green { &self.green } else { &self.white };
+        let mut at = x;
+        for (k, b) in n.bytes().enumerate() {
+            let im = &set[(b - b'0') as usize];
+            let (w, h) = (Self::size(im.w), Self::size(im.h));
+            hi.stretch(im, 0, 0, im.w, im.h, at, y - lift(k), w, h, O);
+            at += w;
+        }
+    }
+}
+
+/// The monsters' shadow on the ground (reference pictures of the original):
+/// the figure upside down, squashed to an eighth of its height, dark and see-
+/// through, lying across the line of its feet (two thirds above it, behind
+/// the figure) and 3 dots to the right (**estimated** sizes).
+const SHADOW_SQUASH: i32 = 8;
+const SHADOW_SHIFT: i32 = 3;
+const SHADOW_COLOUR: u32 = 0x60000000;
+
+pub(super) fn ground_shadow(p: &Img) -> (Img, i32) {
+    let solid = |x: i32, y: i32| p.px[(y * p.w + x) as usize] >> 24 > 127;
+    let foot = (0..p.h).rev().find(|&y| (0..p.w).any(|x| solid(x, y))).unwrap_or(p.h - 1);
+    let h = ((foot + 1) / SHADOW_SQUASH).max(1);
+    let mut s = Img::new(p.w, h);
+    for y in 0..h {
+        let from = foot - y * SHADOW_SQUASH;
+        for x in 0..p.w {
+            if (0..SHADOW_SQUASH).any(|k| from - k >= 0 && solid(x, from - k)) {
+                s.px[(y * p.w + x) as usize] = SHADOW_COLOUR;
+            }
+        }
+    }
+    (s, foot - h * 2 / 3)
+}
+
+/// How high (in the original's dots) a damage digit stands above its place,
+/// `t` seconds after it starts: a hop of 13 dots, then one of 3, still by
+/// 0.3 s (anim logs of the original, FF5_DamageFont).
+fn hop(t: f32) -> f32 {
+    let arc = |c: f32, w: f32, h: f32| {
+        let u = (t - c) / w;
+        if u.abs() < 1.0 { h * (1.0 - u * u) } else { 0.0 }
+    };
+    arc(0.075, 0.09, 13.3).max(arc(0.213, 0.06, 3.2))
+}
+
+pub fn monster_picture(d: &crate::data::Data, id: i32) -> Option<Img> {
+    let a = d.i("monster", id, "monster_asset_id");
+    Img::load(&d.root.join("monster").join(format!("{}_{}.png", d.s("monster_asset", a, "group_name"), d.s("monster_asset", a, "asset_name"))))
+}
+
+/// One member's HP, MP and time gauge in the party's window (FFV, FFVI).
+fn atb_row(g: &mut Game, k: usize, yy: i32, (hp, mhp, c): (i32, i32, u32), full: f32) {
+    // FFVI (the original, Figaro's desert): name, HP / max, MP,
+    // then the time gauge, silver while filling and gold when full.
+    // Four figures (9999) move the slash and the HP left.
+    let max = mhp.to_string();
+    let slash = (PARTY_X + 154).min(PARTY_X + 204 - gfx::text_w(&max) - gfx::text_w("/") - 1);
+    g.hi.text_r(slash - 4, yy, &hp.to_string(), c);
+    g.hi.text(slash, yy, "/", WHITE);
+    g.hi.text_r(PARTY_X + 204, yy, &max, WHITE);
+    // Only those with Magic among their commands show MP (the
+    // original: Terra's, not Locke's).
+    let casts = |ch: &crate::rules::Char| (1..=6).any(|n| matches!(g.d.i("character_status", ch.cid, &format!("command_id{n}")), 7 | 31));
+    if let Some(ch) = g.s.party.get(k).filter(|ch| ch.mmp > 0 && casts(ch)) {
+        g.hi.text_r(PARTY_X + 250, yy, &ch.mp.to_string(), WHITE);
+    }
+    let (gx, gy, gw, gh) = (PARTY_X + 262, yy + 1, 72, 14);
+    if let Some(f) = g.art("ui_common_atbgauge01", gw, gh) {
+        g.hi.blit(&f, gx, gy);
+    }
+    let (fw, fh) = (gw - 8, gh - 8);
+    let pic = if full >= 1.0 { "ui_common_atbgauge03" } else { "ui_common_atbgauge02" };
+    if let Some(p) = g.art(pic, fw, fh) {
+        let w = (fw as f32 * full.clamp(0.0, 1.0)).round() as i32;
+        if w > 0 {
+            g.hi.part(&p, 0, 0, w, fh, gx + 4, gy + 4, O);
+        }
+    }
+}
+
+/// The battle windows over a scene of the field: FFVI's frozen esper, which
+/// strikes the three soldiers there (`BattleDummyUIManager`: monster 277 and
+/// the party as it stands; the empty gauges are estimated).
+pub fn windows_only(g: &mut Game) {
+    g.hi.window(FOES_X, WIN_Y, 162, 108);
+    g.hi.window(PARTY_X, WIN_Y, 346, 108);
+    let n = crate::data::strip(g.d.msg(g.d.s("monster", 277, "mes_id_name")));
+    let n = g.fit(&n, 120);
+    g.hi.text(FOES_X + 14, WIN_Y + 13, &n, WHITE);
+    for k in 0..g.s.party.len().min(4) {
+        let yy = WIN_Y + 13 + k as i32 * 22;
+        let (name, hp, mhp) = (g.s.party[k].name.clone(), g.s.party[k].hp, g.s.party[k].mhp);
+        g.hi.text(PARTY_X + 14, yy, &name, WHITE);
+        atb_row(g, k, yy, (hp, mhp, WHITE), 0.0);
+    }
+}
+
+impl Battle {
+    // ---- picture --------------------------------------------------------
+    pub fn draw(&mut self, g: &mut Game) {
+        g.screen = self.screen;
+        self.six_fill(g);
+        g.probe.insert("foe_hp", self.foes().map(|i| self.units[i].hp.max(0)).sum());
+        let lo = &mut g.lo;
+        // Everyone stands in the middle 320 columns; on a wider screen only
+        // the backdrop reaches the sides.
+        lo.ox = 0;
+        lo.clear(0xff000000);
+        if let Some(b) = &self.backdrop {
+            // The painted part sits inside a black rim; show its middle, down
+            // to the very bottom where the windows leave gaps.
+            let w = lo.w.min(b.w - 40);
+            let h = 232.min(b.h - 24);
+            let x = (lo.w - w) / 2;
+            // A tall one (the last fight's tower) begins at its foot and is
+            // climbed by the battle script: its own rows, no rim. The
+            // original's screen starts 8 rows below ours.
+            if b.h > 300 {
+                let top = *self.story.view.get_or_insert((b.h - 216) as f32) as i32 - 8;
+                let jolt = if self.story.trembles { ((g.time * 30.0) as i32 * 7919 % 5) - 2 } else { 0 };
+                let rows = lo.h.min(b.h - top);
+                lo.part(b, (b.w - w) / 2, top, w, rows, x + jolt, 0, O);
+                for k in rows..lo.h {
+                    lo.part(b, (b.w - w) / 2, 2 * b.h - 1 - top - k, w, 1, x + jolt, k, O);
+                }
+            } else {
+            lo.part(b, (b.w - w) / 2, 12, w, h, x, 0, O);
+            // The last rows are mirrored to reach the edge of a 4:3 screen.
+            for k in 0..lo.h - h {
+                lo.part(b, (b.w - w) / 2, 12 + h - 1 - k, w, 1, x, h + k, O);
+            }
+            }
+        }
+        let (size, clear) = self.back;
+        if size > 1.0 || clear < 1.0 {
+            let all = lo.clone();
+            let (w, h) = ((all.w as f32 / size) as i32, (all.h as f32 / size) as i32);
+            lo.clear(0xff000000);
+            if clear > 0.0 {
+                lo.stretch(&all, (all.w - w) / 2, (all.h - h) / 2, w, h, 0, 0, all.w, all.h, Opt { alpha: (clear.min(1.0) * 256.0) as u32, ..O });
+            }
+        }
+        lo.ox = (lo.w - 320).max(0) / 2;
+        self.play_effects(g);
+        let rest: Vec<&'static str> = (0..self.units.len()).map(|i| self.six_rest(g, i)).collect();
+        let cheer = self.six_cheer(g);
+        let lo = &mut g.lo;
+        for d in self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).map(|s| s.backdrop()).chain(self.story.dim) {
+            fx_paint::dye(&mut lo.px, &d);
+        }
+        // Filmed on planes of their own, two behind everyone and two before
+        // (FxQuad3, 1, 0, 2 by depth); 4 is among the fighters.
+        for layer in [3, 1, 4] {
+            for e in self.show.iter().chain(&self.echoes).chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())) {
+                Self::paint_layer(Some(e), &mut self.scene, &mut self.sheet, layer, lo);
+            }
+        }
+        let mut order: Vec<usize> = (0..self.units.len()).collect();
+        order.sort_by_key(|&i| self.units[i].y);
+        for i in order {
+            let dye = self.show.as_ref().map(|s| s.dye(i)).into_iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()).map(|s| s.dye(i))).chain(self.marks.iter().filter(|m| m.0 == i).map(|m| m.2.dye(i))).find(|d| *d != fx::PLAIN);
+            let above = self.story.above as i32;
+            let shows = || self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()));
+            let melt = shows().find_map(|s| s.melt(i));
+            let sway = shows().map(|s| s.sway(i)).find(|w| *w != (0.0, 0.0)).unwrap_or_default();
+            let clear = self.story.party.map_or(1.0, |p| p.0);
+            let u = &mut self.units[i];
+            if u.away || u.hero.is_some() && clear <= 0.0 {
+                continue;
+            }
+            if self.six_game && (self.mech.is_none() || u.hero.is_none()) {
+                // (its fighters don't flicker when they are hit)
+                u.blink = 0.0;
+            }
+            if u.blink > 0.0 {
+                u.blink -= g.dt * self.speed;
+            }
+            let flicker = u.up() && u.blink > 0.0 && (u.blink * 24.0) as i32 % 2 == 0;
+            if u.hero.is_none() {
+                let to = if u.up() && !u.hidden { 1.0 } else { 0.0 };
+                if !u.ends && (u.up() || u.hidden || u.gone) {
+                    u.fade += (to - u.fade).clamp(-g.dt * 2.5 * self.speed, g.dt * 2.5);
+                }
+                if u.fade <= 0.0 || flicker {
+                    continue;
+                }
+                let p = &self.pics[u.sprite];
+                let going = u.fall.going(p.h);
+                let x = u.x - p.w / 2 + u.shift as i32 + going.as_ref().map_or(0, |k| k.aside as i32);
+                let down = going.as_ref().map_or(0, |k| k.down as i32);
+                // Nothing under one that hangs in the air (Kefka at the last).
+                if u.rises.is_none() && !u.ends && !(g.d.game == 6 && u.monster == KEFKA) {
+                    let (sh, foot) = &self.shadows[u.sprite];
+                    let thin = going.as_ref().map(|k| {
+                        let mut im = sh.clone();
+                        fall::crumble(&mut im, &self.dots, k.left);
+                        im
+                    });
+                    lo.part(thin.as_ref().unwrap_or(sh), 0, 0, sh.w, sh.h, x + SHADOW_SHIFT, u.y - p.h + foot, Opt { flip: u.turn, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O });
+                }
+                if u.glow > 0.0 {
+                    u.glow -= g.dt * self.speed / 1.5;
+                }
+                // Lit for the first half of every flash.
+                let dye = if u.glow > 0.0 && (u.glow / FLASH_SECS).fract() > 0.5 {
+                    Some(fx::ACTING)
+                } else if let Some(d) = going.as_ref().and_then(|k| k.dye) {
+                    Some(d)
+                } else if u.fade < 1.0 && !u.ends {
+                    Some(fall::DYE)
+                } else {
+                    dye
+                };
+                if let Some(t) = u.rises {
+                    // Out of the dark, the taller the slower.
+                    let k = (0.15 + 0.85 * t * 128.0 / p.h.max(1) as f32).min(1.0);
+                    let dark = p.dyed(0, 0, p.w, p.h, &fx::Dye { mul: [k, k, k, 1.0], ..fx::PLAIN });
+                    lo.part(&dark, 0, 0, p.w, p.h, x, u.y - p.h, Opt { flip: u.turn, alpha: (t.min(1.0) * 256.0) as u32, ..O });
+                    continue;
+                }
+                let mut dyed = dye.or(melt.as_ref().map(|_| fx::PLAIN)).map(|d| p.dyed(0, 0, p.w, p.h, &d));
+                if let (Some(im), Some((by, left))) = (dyed.as_mut(), &melt) {
+                    fx_paint::melt(im, by, *left);
+                } else if let Some(im) = dyed.as_mut() {
+                    fall::crumble(im, &self.dots, going.as_ref().map_or(u.fade, |k| k.left));
+                }
+                let hollow = u.ghost.then(|| six_states::outline(dyed.as_ref().unwrap_or(p)));
+                lo.part(hollow.as_ref().or(dyed.as_ref()).unwrap_or(p), 0, 0, p.w, p.h, x + sway.0.round() as i32, u.y - p.h + down - above - sway.1.round() as i32, Opt { flip: u.turn, ..O });
+                crate::trace::body("foe", i, &u.name, (x, u.y - p.h + down, p.w, p.h), going.map_or(u.fade, |k| k.left), false);
+            } else if let Some(s) = form(&self.forms, u).or(self.sheets.get(u.hero.unwrap()).and_then(|s| s.as_ref())) {
+                let pose = if self.story.staged {
+                    u.pose
+                } else if u.has(KO()) || u.hp == 0 {
+                    "Down_00"
+                } else if u.blink > 0.0 {
+                    "Damage_00"
+                } else if u.pose == "Win_00" && cheer.is_some() {
+                    cheer.unwrap_or(u.pose)
+                } else if u.pose != "Default_00" {
+                    u.pose
+                } else if u.has(STONE()) || u.has(SLEEP()) || u.has(PARALYSIS()) || u.has(POISON()) || u.hp * 4 <= u.mhp {
+                    "Dying_00"
+                } else if u.defending {
+                    "Ready_00"
+                } else if self.story.runs {
+                    // Running from the Phantom Train all the while.
+                    ["WalkL_00", "WalkL_01", "WalkL_00", "WalkL_02"][(g.frame / 8 % 4) as usize]
+                } else if self.six_game && self.mech.is_none() {
+                    rest[i]
+                } else {
+                    "Default_00"
+                };
+                // In the armour the machine is drawn first and the rider over
+                // it, only its top 24 rows, their foot 24 dots above the
+                // machine's (anim logs of the original at Narshe: the rider's
+                // picture is shifted a quarter down in its frame and cut off;
+                // Idle_00 standing, its walking pictures while the machine
+                // walks; the machine WalkL_01 standing).
+                let walking = pose.starts_with("WalkL_");
+                let pose = match &self.mech {
+                    Some(_) if u.has(KO()) || u.hp == 0 => if s.rects.contains_key("RideL_01") { "RideL_01" } else { "Dying_00" },
+                    Some(_) if walking => pose,
+                    Some(_) if s.rects.contains_key("Idle_00") && matches!(pose, "Default_00" | "Dying_00" | "Ready_00") => "Idle_00",
+                    _ => pose,
+                };
+                if let Some(&(sx, sy, w, h)) = s.rects.get(pose).or_else(|| s.rects.get("Default_00")) {
+                    let x = u.x - w / 2 + u.shift as i32;
+                    let o = Opt { flip: self.story.turned && matches!(pose, "Default_00" | "Idle_00") || u.flip != u.turn, alpha: (clear * if u.ghost { 90.0 } else { 256.0 }) as u32, ..O };
+                    // (behind the one who paints it)
+                    if let Some((by, left, clear)) = self.show.as_ref().and_then(|s| s.paints()).filter(|_| self.drawn.0 == Some(i)) {
+                        let mut im = self.pics[self.drawn.1].clone();
+                        fx_paint::melt(&mut im, &by, left);
+                        lo.part(&im, 0, 0, im.w, im.h, u.x + u.shift as i32 + six_moves::PAINTED.0 - im.w / 2, u.y + six_moves::PAINTED.1 - im.h, Opt { flip: true, alpha: (clear.clamp(0.0, 1.0) * 256.0) as u32, ..O });
+                    }
+                    if let Some(m) = &self.mech {
+                        let k = if walking && m.rects.contains_key(pose) { pose } else { "WalkL_01" };
+                        if let Some(&(mx, my, mw, mh)) = m.rects.get(k) {
+                            let x = u.x - mw / 2 + u.shift as i32;
+                            match dye {
+                                Some(d) => lo.part(&m.img.dyed(mx, my, mw, mh, &d), 0, 0, mw, mh, x, u.y - mh, o),
+                                None => lo.part(&m.img, mx, my, mw, mh, x, u.y - mh, o),
+                            }
+                            crate::trace::body("armor", i, k, (x, u.y - mh, mw, mh), 1.0, false);
+                        }
+                        let rows = (h - 8).max(0);
+                        let top = u.y - 24 - rows;
+                        match dye {
+                            Some(d) => lo.part(&s.img.dyed(sx, sy, w, rows, &d), 0, 0, w, rows, x, top, o),
+                            None => lo.part(&s.img, sx, sy, w, rows, x, top, o),
+                        }
+                        crate::trace::body("rider", i, pose, (x, top, w, rows), 1.0, false);
+                    } else {
+                        if clear >= 1.0 {
+                            lo.fill(x + 8, u.y - 3, 16, 3, 0x50000000);
+                        }
+                        match dye {
+                            Some(d) => lo.part(&s.img.dyed(sx, sy, w, h, &d), 0, 0, w, h, x, u.y - h, o),
+                            None => lo.part(&s.img, sx, sy, w, h, x, u.y - h, o),
+                        }
+                        crate::trace::body("hero", i, pose, (x, u.y - h, w, h), 1.0, false);
+                    }
+                    if let Some((who, ws, n)) = &self.weapon {
+                        if *who == i {
+                            let k = format!("Default_{n:02}");
+                            if let Some(&(wx, wy, ww, wh)) = ws.rects.get(&k).or_else(|| ws.rects.get("Default_00")) {
+                                // Every frame is held by its lowest dots, the grip,
+                                // which stays in the hand while the blade swings over.
+                                let solid = |px: i32, py: i32| ws.img.px[((wy + py) * ws.img.w + wx + px) as usize] >> 24 > 127;
+                                let foot = (0..wh).rev().find(|&py| (0..ww).any(|px| solid(px, py))).unwrap_or(wh - 1);
+                                let grip = (0..ww).find(|&px| solid(px, foot)).unwrap_or(0);
+                                let (hand, y) = (u.x + u.shift as i32 - 8 * u.way() as i32, u.y - 11 - foot);
+                                let x = if u.turn { hand - (ww - 1 - grip) } else { hand - grip };
+                                lo.part(&ws.img, wx, wy, ww, wh, x, y, Opt { flip: u.turn, ..O });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for a in &self.arms {
+            a.draw(&mut g.lo);
+        }
+        for m in &self.marks {
+            Self::paint_layer(Some(&m.2), &mut self.scene, &mut self.sheet, 0, &mut g.lo);
+        }
+        // Layer 5: those layer-4 parts that cover their targets (fx::Cast::front).
+        for layer in [5, 0, 2] {
+            Self::paint_layer(self.show.as_ref(), &mut self.scene, &mut self.sheet, layer, &mut g.lo);
+            for e in self.echoes.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())) {
+                Self::paint_layer(Some(e), &mut self.scene, &mut self.sheet, layer, &mut g.lo);
+            }
+        }
+        if let Some((x, y)) = self.show.as_ref().map(|s| s.shake()).filter(|s| *s != (0, 0)) {
+            let was = g.lo.clone();
+            g.lo.blit(&was, x, y);
+        }
+        let mut bare = false;
+        if let Some((s, figure)) = &self.veil {
+            s.scene(0, &mut self.scene);
+            fx_paint::paint(&self.scene, &mut g.lo, None);
+            if *figure && s.figure() {
+                let mut lo = std::mem::take(&mut g.lo);
+                g.draw_leader(&mut lo);
+                g.lo = lo;
+            }
+            bare = s.cover() > 0.5;
+        }
+        g.lo.double_to(&mut g.hi);
+        g.lo.ox = 0;
+        if bare {
+            return;
+        }
+        if let Some(a) = self.active {
+            let u = &self.units[a];
+            let (x, y) = ((u.x + u.shift as i32) * 2, (u.y - u.h) * 2 - 14 + ((g.time * 6.0).sin() * 2.0) as i32);
+            g.hi.tri(x, y + 1, 11, 2, 0xff303840);
+            g.hi.tri(x, y, 9, 2, WHITE);
+        }
+        if self.flash > 0.0 {
+            self.flash -= g.dt * 5.0;
+            g.hi.fade(0xffffffff, self.flash.clamp(0.0, 0.7));
+        }
+        let digits = &self.digits;
+        for p in &mut self.pops {
+            // Real seconds at the usual battle speed.
+            p.t += g.dt * self.speed / 1.5;
+            let number = digits.ready() && !p.text.is_empty() && p.text.bytes().all(|b| b.is_ascii_digit());
+            if number {
+                // Each digit starts its hop a moment after the one to its left.
+                let w = digits.width(&p.text);
+                let t = p.t;
+                digits.draw(&mut g.hi, &p.text, p.x * 2 - w / 2, p.y * 2 - 8, p.color == GREEN, &|k| (hop(t - DIGIT_LAG * k as f32) * 2.0).round() as i32);
+            } else if let (true, Some(im)) = (p.miss, &digits.miss) {
+                let (w, h) = (Digits::size(im.w), Digits::size(im.h));
+                g.hi.stretch(im, 0, 0, im.w, im.h, p.x * 2 - w / 2, p.y * 2 - 8 - (hop(p.t) * 2.0).round() as i32, w, h, O);
+            } else {
+                let up = ((p.t * 7.5).min(1.0) * std::f32::consts::PI).sin() * 16.0;
+                g.hi.text_c(p.x * 2, p.y * 2 - 7 - up as i32, &p.text, p.color);
+            }
+        }
+        self.pops.retain(|p| p.t < POP_SECS);
+        // Doom's count over the head.
+        for u in self.units.iter().filter(|u| u.up() && !u.hidden) {
+            if let Some(n) = u.clock.doom {
+                g.hi.text_c(u.x * 2, (u.y - u.h.max(24)) * 2 - 16, &n.to_string(), WHITE);
+            }
+        }
+        if let Some((i, n)) = self.struck {
+            let u = &self.units[i];
+            let n = n.to_string();
+            // Above where the damage will show, a little toward the middle.
+            let toward = if u.hero.is_some() { -16 } else { 16 };
+            let (x, y) = (u.x * 2 + toward, (u.y - u.h / 2) * 2 - 8 - 28);
+            let word = if n == "1" { digits.hit.as_ref() } else { digits.hits.as_ref() };
+            if let (true, Some(word)) = (digits.ready(), word) {
+                let (ww, wh) = (Digits::size(word.w), Digits::size(word.h));
+                let nw = digits.width(&n);
+                let left = x - (nw + 2 + ww) / 2;
+                digits.draw(&mut g.hi, &n, left, y, false, &|_| 0);
+                g.hi.stretch(word, 0, 0, word.w, word.h, left + nw + 2, y + Digits::size(10) - wh - 2, ww, wh, O);
+            } else {
+                let t = g.d.sys(if n == "1" { 41 } else { 288 }).to_string();
+                let w = gfx::text_w(&n);
+                g.hi.text_on(x, y, &n, WHITE, 2, 0x01000000);
+                g.hi.text_on(x + w + 6, y, &t, WHITE, 2, 0x01000000);
+            }
+        }
+        if !self.banner.is_empty() {
+            let w = gfx::text_w(&self.banner) + 60;
+            g.hi.window((W - w) / 2, 8, w, 40);
+            g.hi.text_c(W / 2, 21, &self.banner, WHITE);
+        }
+        // The scene's countdown, where the field shows it.
+        if let Some((t, _)) = g.s.timer.as_ref().filter(|_| matches!(g.d.game, 5 | 6) && !g.s.timer_hidden) {
+            let s = t.max(0.0) as i32;
+            let txt = format!("{:02}:{:02}", s / 60, s % 60);
+            g.hi.window(W - 120, 12, 108, 36);
+            g.hi.text_c(W - 66, 22, &txt, WHITE);
+        }
+        self.panel(g);
+        if self.story.shade.1 > 0.0 {
+            g.hi.fade(0xff000000, self.story.shade.1);
+        }
+    }
+    fn paint_layer(show: Option<&fx::Show>, scene: &mut fx::Scene, sheet: &mut Vec<u32>, layer: usize, lo: &mut Img) {
+        let Some(s) = show.filter(|s| s.has(layer)) else { return };
+        s.scene(layer, scene);
+        fx_paint::paint(scene, lo, (layer > 0).then_some(sheet));
+    }
+    /// Moves the effects on and keeps the signs of lasting conditions in step
+    /// with who has them.
+    fn play_effects(&mut self, g: &mut Game) {
+        // At the usual battle speed they run at the original's own pace.
+        let dt = g.dt * if g.auto_battle { 2.0 } else { self.speed / 1.5 };
+        self.falls(g, dt);
+        // `frail` in a tour: any blow fells a monster, to get on with a scene.
+        if g.probe.contains_key("frail") {
+            for i in self.foes_up() {
+                self.units[i].hp = self.units[i].hp.min(1);
+            }
+        }
+        // `fell N`: the foe at place N falls (0: all of them).
+        if let Some(n) = g.probe.remove("fell") {
+            for i in self.foes().filter(|&i| n == 0 || self.units[i].place == n - 1).collect::<Vec<_>>() {
+                if self.units[i].up() {
+                    self.units[i].hp = 0;
+                    self.units[i].cond = vec![(KO(), 0)];
+                }
+            }
+        }
+        // `undying`: the party's HP come back at once, to see a fight to its end.
+        // (`undying 2`: the foes' as well, for what comes with time.)
+        if let Some(n) = g.probe.get("undying").copied() {
+            for u in self.units.iter_mut().filter(|u| u.hero.is_some() || n == 2 && u.hp > 0) {
+                u.fell |= u.has(KO());
+                u.cond.retain(|c| c.0 != KO() && c.0 != STONE());
+                u.hp = u.mhp;
+            }
+        }
+        // `foehp N`: the foes are down to N, to reach a boss's next stage.
+        if let Some(n) = g.probe.remove("set_foe_hp") {
+            for i in self.foes_up() {
+                self.units[i].hp = self.units[i].hp.min(n);
+            }
+        }
+        // The tour can ask for any effect, to look at it.
+        if let Some(v) = g.probe.remove("show_fx") {
+            let (id, how) = (v / 10, v % 10);
+            let (heroes, foes) = (self.heroes_up(), self.foes_up());
+            let (by, at) = match how {
+                0 => (heroes[0], vec![foes[0]]),
+                1 => (heroes[0], foes),
+                2 => (foes[0], vec![heroes[0]]),
+                3 => (heroes[0], vec![heroes[1]]),
+                _ => (foes[0], heroes),
+            };
+            let spots: Vec<(usize, fx::Spot)> = at.iter().map(|&i| (i, self.spot(&g.d, i))).collect();
+            self.show = g.effect(id).map(|e| fx::Show::new(e, (by, self.caster_spot(&g.d, by)), &spots, how == 2 || how == 4, 77));
+        }
+        g.probe.insert("fx_on", self.show.is_some() as i32);
+        if let Some(mut s) = self.show.take() {
+            self.show_stands(g, &mut s);
+            self.show = Some(s);
+        }
+        if self.show.as_mut().is_some_and(|s| !s.step(dt)) {
+            self.show = None;
+        }
+        self.echoes.retain_mut(|s| s.step(dt));
+        self.play_story(g, g.dt);
+        if let Some(v) = g.probe.remove("mark") {
+            self.units[(v / 1000) as usize].cond = vec![(v % 1000, 9)];
+        }
+        let mut want: Vec<(usize, i32)> = vec![];
+        for (i, u) in self.units.iter().enumerate().filter(|(_, u)| u.up() || (u.hero.is_some() && u.has(STONE()))) {
+            // One sign at a time, the one that came last.
+            if let Some(id) = u.cond.iter().rev().map(|c| g.d.i("condition", c.0, "battle_effect_asset_id")).find(|id| *id > 0) {
+                want.push((i, id));
+            }
+        }
+        self.marks.retain(|m| want.contains(&(m.0, m.1)));
+        for (i, id) in want {
+            let spot = self.spot(&g.d, i);
+            match self.marks.iter_mut().find(|m| m.0 == i) {
+                Some(m) => {
+                    m.2.move_to(spot);
+                    m.2.step(dt);
+                }
+                None => {
+                    if let Some(e) = g.effect(id) {
+                        self.marks.push((i, id, fx::Show::new(e, (i, spot), &[(i, spot)], false, g.frame as u32 * 7 + i as u32)));
+                    }
+                }
+            }
+        }
+    }
+    /// Where someone stands, in the effects' own measure.
+    /// Tells a playing effect where its figures stand by now.
+    pub(super) fn show_stands(&self, g: &Game, s: &mut fx::Show) {
+        let cid = self.units.get(s.from).and_then(|u| u.hero).map_or(0, |h| g.s.party[h].cid);
+        s.stand(cid, self.caster_spot(&g.d, s.from), s.targets.iter().map(|&t| self.spot(&g.d, t)).collect());
+    }
+    pub(super) fn spot(&self, d: &Data, i: usize) -> fx::Spot {
+        let u = &self.units[i];
+        let (mut face, mut mouth) = ([0.0; 2], [0.0; 2]);
+        if u.hero.is_none() {
+            let a = d.i("monster", u.monster, "monster_asset_id");
+            let f = |k: &str| d.i("monster_asset", a, k) as f32;
+            (face, mouth) = ([f("face_x_position") * u.way(), f("face_y_position")], [f("mouth_x_position") * u.way(), f("mouth_y_position")]);
+        }
+        // In Magitek armor the figure stands where its rider sits, 24 above
+        // the machine's foot (the original's Slime at Ymir: its root, 6 up
+        // from the spot, is 30 above the target machine's foot).
+        let up = if u.hero.is_some() && self.mech.is_some() { RIDER_UP } else { 0.0 };
+        fx::Spot { x: u.x as f32 + u.shift - fx::MIDDLE.0, y: fx::MIDDLE.1 - u.y as f32 + up, w: u.w as f32, h: u.h as f32, face, mouth }
+    }
+    /// The spot an effect starts from when this one does it.  In Magitek
+    /// armor that is the machine's gun port, 14 dots above its foot: the
+    /// beams start there (anim logs of the original at Narshe:
+    /// EF_FF6_FireBeam_A00 at the machine's foot + (-11, +14)).  As a
+    /// target the machine is met at its foot (Ymir's Slime in the original:
+    /// its quad stands on the target machine's foot).
+    pub(super) fn caster_spot(&self, d: &Data, i: usize) -> fx::Spot {
+        let mut s = self.spot(d, i);
+        if self.units[i].hero.is_some() && self.mech.is_some() {
+            s.y += 14.0 - RIDER_UP;
+        }
+        s
+    }
+    /// Names and health along the bottom.
+    fn panel(&self, g: &mut Game) {
+        if self.spoils || self.hide_ui {
+            return;
+        }
+        g.hi.window(FOES_X, WIN_Y, 162, 108);
+        g.hi.window(PARTY_X, WIN_Y, 346, 108);
+        let row = |k: i32| WIN_Y + 13 + k * 22;
+        // (by kind: the four Tentacles have a line each, tests/cases/ff6/open-pincer)
+        let mut names: Vec<(i32, String, i32)> = Vec::new();
+        for i in self.foes_up() {
+            match names.iter_mut().find(|n| n.0 == self.units[i].monster) {
+                Some(n) => n.2 += 1,
+                None => names.push((self.units[i].monster, self.units[i].name.clone(), 1)),
+            }
+        }
+        for (k, (_, n, c)) in names.iter().take(4).enumerate() {
+            let n = g.fit(n, 120);
+            g.hi.text(FOES_X + 14, row(k as i32), &n, WHITE);
+            if *c > 1 {
+                g.hi.text_r(FOES_X + 150, row(k as i32), &c.to_string(), WHITE);
+            }
+        }
+        for i in self.heroes() {
+            let u = &self.units[i];
+            let k = u.hero.unwrap();
+            let yy = row(k as i32);
+            let c = if u.hp == 0 || u.has(STONE()) {
+                RED
+            } else if u.hp * 4 <= u.mhp {
+                YELLOW
+            } else {
+                WHITE
+            };
+            g.hi.text(PARTY_X + 14, yy, &u.name, if self.active == Some(i) { YELLOW } else if u.hp == 0 { RED } else { WHITE });
+            if !self.atb.is_empty() {
+                atb_row(g, k, yy, (u.hp, u.mhp, c), self.atb.get(i).copied().unwrap_or(0.0));
+                continue;
+            }
+            g.hi.text_r(PARTY_X + 176, yy, &u.hp.to_string(), c);
+            g.hi.text(PARTY_X + 180, yy, "/", WHITE);
+            g.hi.text_r(PARTY_X + 234, yy, &u.mhp.to_string(), WHITE);
+            let mark = u.cond.iter().find_map(|&(c, _)| Some(match cond_kind(c)? {
+                Cond::Ko => 39,
+                Cond::Stone => 33,
+                Cond::Poison => 34,
+                Cond::Dark => 35,
+                Cond::Paralysis => 36,
+                Cond::Sleep => 37,
+                Cond::Silence => 38,
+                Cond::Confuse => 336,
+            }));
+            let (t, c) = match mark {
+                Some(m) => (g.d.sys(m).to_string(), YELLOW),
+                None => (self.said[k].clone(), WHITE),
+            };
+            let t = g.fit(&t, 92);
+            g.hi.text(PARTY_X + 246, yy, &t, c);
+        }
+        // Fights the story plays by itself offer no auto-battle switch.
+        if self.flags.contains(&AUTO) {
+            return;
+        }
+        let t = g.d.msg("MSG_CFG_INF_113").to_string();
+        let x = W - 16 - gfx::text_w(&t);
+        g.hi.text(x, WIN_Y - 22, &t, if g.auto_battle { GREEN } else { WHITE });
+        g.key_cap(Key::X, x - 27, WIN_Y - 25);
+    }
+}
+
+impl Game {
+    pub fn effect(&self, id: i32) -> Option<std::sync::Arc<fx::Effect>> {
+        if id <= 0 {
+            return None;
+        }
+        let n = self.d.s("battle_effect_asset", id, "asset_name").to_lowercase();
+        self.fx.lock().unwrap().get(&n)
+    }
+    /// Reads the effects this fight is sure to need while it opens.
+    pub(super) fn expect_effects(&self, units: &[Unit]) {
+        let d = &self.d;
+        let mut ids: Vec<i32> = vec![];
+        for u in units {
+            match u.hero {
+                Some(k) => ids.push(match d.kind(self.s.party[k].gear[0]) {
+                    Kind::Weapon(w) => d.i("weapon", w, "battle_effect_asset_id"),
+                    _ => d.i("weapon", 1, "battle_effect_asset_id"),
+                }),
+                None => ids.push(d.i("monster", u.monster, "battle_effect_asset_id")),
+            }
+        }
+        ids.extend([1, 2]);
+        ids.sort();
+        ids.dedup();
+        let names: Vec<String> = ids.into_iter().filter(|i| *i > 0).map(|i| d.s("battle_effect_asset", i, "asset_name").to_lowercase()).collect();
+        let store = self.fx.clone();
+        std::thread::spawn(move || {
+            for n in names {
+                if let Ok(mut s) = store.lock() {
+                    s.get(&n);
+                }
+            }
+        });
+    }
+}
