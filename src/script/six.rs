@@ -168,4 +168,23 @@ impl Game {
             (c.hp, c.mp) = (c.mhp, c.mmp);
         }
     }
+    /// FFVI's own places: the empire's tents, floors and doors that move, Deathgaze.
+    pub(super) fn six_call(&mut self, name: &str) -> bool {
+        match name {
+            "デスゲイズ配置" => self.place_deathgaze(),
+            "長老の木影非表示" => self.show_near(1, false),
+            n if n.starts_with("帝国軍陣地マスク") => self.tent_roofs(n),
+            // Something of the map's that goes on by itself every few seconds:
+            // the floors that come and go in the Cave to the Sealed Gate, the
+            // doors of Owzer's mansion (`Current.SetGimmickTimer...`).
+            "ギミック開始：sc_e_0443" => self.f.start_gimmick("sc_e_0443_t", 3.0),
+            "ギミック開始：sc_e_0444" => self.f.start_gimmick("sc_e_0444_t", 3.0),
+            "ギミック開始：アウザーの館" => self.f.start_gimmick("sc_e_1063_t", 1.0),
+            "ギミック解除：sc_e_0443" => self.f.gimmicks.retain(|g| g.0 != "sc_e_0443_t"),
+            "ギミック解除：sc_e_0444" => self.f.gimmicks.retain(|g| g.0 != "sc_e_0444_t"),
+            "ギミック解除：アウザーの館" => self.f.gimmicks.retain(|g| g.0 != "sc_e_1063_t"),
+            _ => return false,
+        }
+        true
+    }
 }

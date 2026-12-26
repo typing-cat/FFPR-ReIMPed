@@ -14,7 +14,7 @@ impl Game {
                 return e;
             }
         }
-        if self.revive_call(name) || self.name_call(name) || self.join_call(name) || self.shop_call(name) || self.form_call(name) || self.switch_call(name) || self.ride_call(name) {
+        if self.revive_call(name) || self.name_call(name) || self.join_call(name) || self.shop_call(name) || self.form_call(name) || self.switch_call(name) || self.ride_call(name) || self.one_call(name) || self.five_shop_call(name) || self.six_call(name) {
             return None;
         }
         match name {
@@ -148,9 +148,6 @@ impl Game {
                 self.show_near(2, true);
                 self.show_near(3, false);
             }
-            "デスゲイズ配置" => self.place_deathgaze(),
-            "長老の木影非表示" => self.show_near(1, false),
-            n if n.starts_with("帝国軍陣地マスク") => self.tent_roofs(n),
             // FFV: a crystal hands out a job.
             n if n.starts_with("ジョブ開放：") => self.open_job(&n["ジョブ開放：".len()..]),
             // FFV's memories in sepia (100 uses); the "not under the black
@@ -164,15 +161,6 @@ impl Game {
             "霧を非表示に" | "フェードアウト：霧" => self.show_near(1, false),
             n if n.starts_with("瓦礫の塔頂上近景変更") => self.show_near(1, !n.contains("消去")),
             n if n.starts_with("近景１") || n == "瓦礫の塔近景１スクロール" => {}
-            // Something of the map's that goes on by itself every few seconds:
-            // the floors that come and go in the Cave to the Sealed Gate, the
-            // doors of Owzer's mansion (`Current.SetGimmickTimer...`).
-            "ギミック開始：sc_e_0443" => self.f.start_gimmick("sc_e_0443_t", 3.0),
-            "ギミック開始：sc_e_0444" => self.f.start_gimmick("sc_e_0444_t", 3.0),
-            "ギミック開始：アウザーの館" => self.f.start_gimmick("sc_e_1063_t", 1.0),
-            "ギミック解除：sc_e_0443" => self.f.gimmicks.retain(|g| g.0 != "sc_e_0443_t"),
-            "ギミック解除：sc_e_0444" => self.f.gimmicks.retain(|g| g.0 != "sc_e_0444_t"),
-            "ギミック解除：アウザーの館" => self.f.gimmicks.retain(|g| g.0 != "sc_e_1063_t"),
             n if n.starts_with("光の道") || n.starts_with("ギミック") || n == "状態異常エフェクト" => {}
             "屋根(開く)" => {
                 self.f.show_roof = Some(false);
@@ -181,29 +169,7 @@ impl Game {
             "教会：人数確認" => self.church_counts(),
             "教会：対象選択" => return self.church_asks(),
             "教会：蘇生" => self.church_revives(),
-            "船の入手" => self.s.ship = Some((203, 146)),
-            "カヌーの入手" => {
-                self.s.canoe = true;
-                self.s.give(58, 0);
-            }
-            "飛行船の入手" => {
-                self.s.airship = Some((212, 234));
-            }
             "クラスチェンジ" => self.class_change(),
-            // FFV's shops opened by a person rather than a counter, tied to
-            // their goods in the original's code: Tule's (the same goods as
-            // its counters, groups 1 and 16), Karnak's cut-price stalls (4
-            // and 19: Karnak's goods for less, one at a time) and the Great
-            // Trench's (14 and 28, which no counter sells).  Matched by
-            // what they sell (estimated).
-            "トゥールの村：武器屋" => self.shop(1, "", ""),
-            "トゥールの村：防具屋" => self.shop(16, "", ""),
-            "カルナック：武器屋" => self.shop(4, "", ""),
-            "カルナック：防具屋" => self.shop(19, "", ""),
-            "大海溝：武器屋" => self.shop(14, "", ""),
-            "大海溝：防具屋" => self.shop(28, "", ""),
-            "妖精の瓶ショップ" => self.shop(37, "", ""),
-            "キャラバンショップ" => self.shop(38, "", ""),
             "キー入力待ち" => self.wait_for_key(),
             "展望台を覗く" => self.look_out(),
             "エンディングメッセージ" => self.story_page(&["MSG_EPL_01", "MSG_EPL_02", "MSG_EPL_03", "MSG_EPL_04", "MSG_EPL_05", "MSG_EPL_06", "MSG_EPL_07", "MSG_EPL_08", "MSG_EPL_09", "MSG_EPL_10"]),

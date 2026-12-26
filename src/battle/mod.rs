@@ -324,8 +324,6 @@ const LINE_SECS: f32 = 2.0;
 /// How long each line of Libra stays (`ScanBattleFunction.IsFunctionEnd`).
 const SCAN_SECS: f32 = 1.5;
 
-/// Kefka at the very last.
-const KEFKA: i32 = 299;
 
 /// Added to a target: its whole side is meant.
 const ALL: usize = 1 << 32;

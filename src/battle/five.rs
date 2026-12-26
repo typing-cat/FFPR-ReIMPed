@@ -111,4 +111,89 @@ impl Battle {
             self.banner.clear();
         }
     }
+    /// FFV's Catch: a monster below 1/8 of its HP (not a boss) is taken along,
+    /// one at a time (SNES rule, estimated).
+    pub(super) fn catch(&mut self, g: &mut Game, target: usize) -> Option<Outcome> {
+        let u = &self.units[target];
+        if u.up() && !u.boss && u.hp * 8 < u.mhp.max(1) {
+            g.s.caught = u.monster;
+            self.units[target].gone = true;
+            self.units[target].hp = 0;
+            self.banner = g.d.msg("MSG_SYSTEM_050").to_string();
+        } else {
+            let k = if u.boss { "MSG_SYSTEM_079" } else { "MSG_SYSTEM_051" };
+            self.banner = g.d.msg(k).to_string();
+        }
+        self.pause(g, 0.9);
+        self.banner.clear();
+        None
+    }
+    /// FFV's Release: the monster caught uses one of its
+    /// `release_ability_random_group_id` moves on the foes and goes.
+    pub(super) fn release(&mut self, g: &mut Game, i: usize, target: usize) -> Option<Outcome> {
+        let m = std::mem::take(&mut g.s.caught);
+        let grp = g.d.i("monster", m, "release_ability_random_group_id");
+        let t = g.d.t("ability_random_group");
+        let rows: Vec<(i32, i32)> = t.ids.iter().copied().filter(|&r| t.i(r, "group_id") == grp).map(|r| (t.i(r, "ability_id"), t.i(r, "invocation_rate").max(1))).collect();
+        self.banner = crate::data::strip(g.d.msg(g.d.s("monster", m, "mes_id_name")));
+        self.pause(g, 0.6);
+        self.banner.clear();
+        if rows.is_empty() {
+            let h = physical(&g.d, &mut g.rng, &self.units[i], &self.units[target]);
+            self.six_struck(g, target, h.hits > 0);
+            self.land(g, target, h.hits, h.dmg);
+        } else {
+            let w: Vec<i32> = rows.iter().map(|r| r.1).collect();
+            let ab = rows[g.rng.weighted(&w)].0;
+            self.cast(g, i, ab, target, None);
+        }
+        None
+    }
+}
+
+/// FFV: the weapon's attack and hit rate, strength, magic, and the
+/// armour's defences (docs/ff5/BATTLE.md, formulas).
+pub(super) fn gear(d: &Data, c: &Char, u: &mut Unit) {
+    use crate::jobs::sup;
+    let mut six = Six { vig: c.str_, mag: c.magic, eva: c.eva, bp: 0, hit: 100, mdef: 0, back: c.back, ..Six::default() };
+    let (mut def, mut weapons, mut shield) = (0, 0, false);
+    for g in c.gear {
+        match d.kind(g) {
+            Kind::Weapon(w) => {
+                weapons += 1;
+                if weapons == 2 {
+                    six.bp2 = d.i("weapon", w, "attack");
+                    continue;
+                }
+                six.bp = d.i("weapon", w, "attack");
+                six.hit = d.i("weapon", w, "accuracy_rate").max(1);
+                six.reach = d.i("weapon", w, "back_flag") == 1;
+            }
+            Kind::Armor(a) => {
+                shield |= d.i("armor", a, "parts_group_id") == 2;
+                def += d.i("armor", a, "defense");
+                six.mdef += d.i("armor", a, "ability_defense");
+                six.eva += d.i("armor", a, "evasion_rate");
+            }
+            _ => {}
+        }
+    }
+    // Bare hands: a monk's fists grow with level (Barehanded), anyone
+    // else's do little (SNES rules, estimated).
+    if weapons == 0 {
+        six.bp = if c.has_support(d, sup::BAREHANDED) { c.lv * 2 + 3 } else { 1 };
+        six.hit = 100;
+    }
+    // Two-Handed: one weapon, no shield, twice the power.
+    six.grip = weapons == 1 && !shield && c.has_support(d, sup::TWO_HANDED);
+    u.st.def = def;
+    let hp_up = [(sup::HP30, 30), (sup::HP20, 20), (sup::HP10, 10)].iter().find(|(a, _)| c.has_support(d, *a)).map_or(0, |x| x.1);
+    if hp_up > 0 {
+        u.mhp = (u.mhp * (100 + hp_up) / 100).min(9999);
+        u.hp = u.hp.min(u.mhp);
+    }
+    if c.has_support(d, sup::BERSERK) && !u.cond.iter().any(|x| x.0 == 18) {
+        u.cond.push((18, 0));
+    }
+    u.six = six;
 }

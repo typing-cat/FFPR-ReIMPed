@@ -921,6 +921,90 @@ impl Battle {
         };
         n > 0 && self.units[t].lv.max(1) % n == 0
     }
+    /// FFVI's desperation attacks: a hero below 1/8 of their HP who
+    /// attacks may, 1 time in 16 and once a battle, use their own (Riot
+    /// Blade … the 228-239 in the character's ability group; SNES rule,
+    /// estimated).
+    pub(super) fn desperation(&mut self, g: &mut Game, i: usize, act: Act) -> Act {
+        match (act, self.units[i].hero) {
+            (Act::Attack(t), Some(h)) if g.d.game == 6 && !self.desperate && self.mech.is_none() && self.units[i].hp * 8 < self.units[i].mhp && self.units[t].hero.is_none() && g.rng.range(0, 15) == 0 => {
+                let grp = g.d.i("character_status", g.s.party[h].cid, "ability_random_group_id");
+                let t2 = g.d.t("ability_random_group");
+                match t2.ids.iter().map(|&r| t2.i(r, "ability_id")).find(|&a| t2.ids.iter().any(|&r| t2.i(r, "group_id") == grp && t2.i(r, "ability_id") == a) && (228..=239).contains(&a)) {
+                    Some(ab) => {
+                        self.desperate = true;
+                        Act::Cast { ab, target: t, level: -1 }
+                    }
+                    None => act,
+                }
+            }
+            _ => act,
+        }
+    }
+    /// Moves that go their own way from the start: Leap, Throw, those that draw
+    /// another, a Blitz gone wrong, Possess. True when that was all.
+    pub(super) fn six_cast(&mut self, g: &mut Game, i: usize, ab: i32, aimed: usize) -> bool {
+        let target = aimed & !ALL;
+        if ab == 16 {
+            // Leap: off into the foes; the battle script does the rest.
+            self.play(g, i, 1025, None);
+            self.plays_done(g);
+            self.units[i].away = true;
+            self.story.leapt = true;
+            return true;
+        }
+        if ab == 200 {
+            let (fg, power) = (g.d.i("ability", ab, "battle_function_group_id"), g.d.i("ability", ab, "standard_value"));
+            self.six_throw(g, i, target, fg, power);
+            return true;
+        }
+        if self.draws_another(g, i, ab, aimed) {
+            // (its own counter, which the monster's script looks at, still counts)
+            let fg = g.d.i("ability", ab, "battle_function_group_id");
+            self.six_once(g, i, ab, fg, &[target]);
+            return true;
+        }
+        if ab == six_orders::BLITZ_FAILED {
+            self.blitz_spoilt(g, i);
+            return true;
+        }
+        // Possess: the hero and the monster (not a boss) both go.
+        if ab == g.d.i("command", 29, "ability_id") && self.units[i].hero.is_some() {
+            if self.units[target].boss || !self.units[target].up() {
+                self.pop(target, g.d.sys(17).to_string(), GREY);
+                return true;
+            }
+            let hp = self.units[target].hp;
+            self.land(g, target, 1, hp);
+            self.units[i].gone = true;
+            self.units[i].hp = 0;
+            return true;
+        }
+        false
+    }
+    /// Ultros' tentacles go for someone he knows, while they stand.
+    pub(super) fn takes_aim_at(&self, g: &Game, ab: i32) -> Option<usize> {
+        if g.d.game != 6 || g.d.s("ability", ab, "process_prog") != "ALIVE_PLAYER_TO_USE_TAKOASHI" {
+            return None;
+        }
+        let who = g.d.i("ability", ab, "data_c");
+        self.heroes_up().into_iter().find(|&k| self.units[k].hero.and_then(|p| g.s.party.get(p)).is_some_and(|c| c.cid == who))
+    }
+    /// A scene's move is its effect, a line is said in the banner.
+    pub(super) fn scene_move(&mut self, g: &mut Game, i: usize, ab: i32, targets: &[usize]) {
+        let line = g.d.ability_name(ab);
+        if !line.is_empty() {
+            self.banner = g.fill_text(&line);
+            self.pause(g, LINE_SECS);
+            self.banner.clear();
+        }
+        let fx_id = g.d.i("ability", ab, "battle_effect_asset_id");
+        if fx_id > 0 {
+            self.play(g, i, fx_id, targets.first().copied());
+            self.plays_done(g);
+        }
+        self.six_quiet(g, i, ab, targets);
+    }
 }
 /// Seconds of Trance for a point: half, and one after flag 1:41.
 fn trance_rate(g: &Game) -> f32 {

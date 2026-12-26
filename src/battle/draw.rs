@@ -345,7 +345,7 @@ impl Battle {
         let x = u.x - p.w / 2 + u.shift as i32 + going.as_ref().map_or(0, |k| k.aside as i32);
         let down = going.as_ref().map_or(0, |k| k.down as i32);
         // Nothing under one that hangs in the air (Kefka at the last).
-        if u.rises.is_none() && !u.ends && !(g.d.game == 6 && u.monster == KEFKA) {
+        if u.rises.is_none() && !u.ends && !story::last_kefka(g.d.game, u) {
             let (sh, foot) = &self.shadows[u.sprite];
             let thin = going.as_ref().map(|k| {
                 let mut im = sh.clone();
