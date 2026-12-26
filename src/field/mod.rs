@@ -1,6 +1,6 @@
 //! Walking about: what a field is made of, and its loop. The rest by
 //! subject: `enter`, `people`, `cast`, `walk`, `ride`, `touch`, `meet`,
-//! `draw`, `ending`.
+//! `draw`, `ending`, and FFVI's own in `six`.
 mod cast;
 mod draw;
 mod ending;
@@ -8,6 +8,7 @@ mod enter;
 mod meet;
 mod people;
 mod ride;
+mod six;
 mod touch;
 mod walk;
 
@@ -699,8 +700,7 @@ impl Game {
                 Some(Flow::Go) => continue,
                 Some(f) => return f,
             }
-            // Surrounded by the lights of Narshe's mine nobody walks.
-            if self.d.game == 6 && self.s.flag(3, 47) {
+            if self.among_lights() {
                 self.f.men[0].t = 0.0;
                 continue;
             }
@@ -819,11 +819,8 @@ impl Game {
             self.move_sound();
             return Some(self.pause_menu());
         }
-        // FFVI in flight: the menu button goes inside the ship (the
-        // pause menu has the main menu too).
         if self.hit(pad::MENU) && self.s.ride == 3 && self.s.flown == 0 && self.six_view() {
-            let name = if self.s.airship_kind == 5 { "sc_e_FAinboard" } else { "sc_e_BJinboard" };
-            return Some(self.run_script(name, self.s.at.map));
+            return Some(self.go_aboard());
         }
         if self.hit(pad::MENU) {
             self.move_sound();
@@ -833,23 +830,8 @@ impl Game {
             self.world_view();
             return Some(Flow::Go);
         }
-        // FFVI with two or three parties: the party key plays the next
-        // one, as the original's sc_sht_corps and sc_sht_corps_after do.
-        if self.d.game == 6 && self.s.flag(3, 45) && self.s.next_slot().is_some() && self.hit(pad::AUTO) {
-            // Their own steps: fade out, switch, the map's music, fade in.
-            if let Some(n) = self.s.next_slot() {
-                let map = self.s.at.map;
-                self.fade_out(0xff000000, 0.35);
-                self.switch_slot(n, false);
-                self.music(self.field_music());
-                if self.s.at.map != map {
-                    if let f @ (Flow::Title | Flow::Reload) = self.map_script() {
-                        return Some(f);
-                    }
-                }
-                self.fade_in(0.35);
-            }
-            return Some(Flow::Go);
+        if self.many_parties() && self.s.next_slot().is_some() && self.hit(pad::AUTO) {
+            return Some(self.next_party());
         }
         if self.hit(pad::PGUP) || self.hit(pad::PGDN) {
             // Another member takes the lead.
