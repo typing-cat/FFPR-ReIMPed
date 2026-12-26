@@ -13,6 +13,7 @@ Kept in reference/baseline (never in git), with the program that made it: to
 see a difference, play the piece named with both. FF1_BIN names the program.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -22,13 +23,19 @@ from compression import zstd
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib import APP, binary, scripts, table  # noqa: E402
+from lib import APP, binary, data, scripts, table  # noqa: E402
 
 KEPT = os.path.normpath(os.path.join(APP, "..", "reference", "baseline"))
 KINDS = ("robot", "scripts", "maps", "fights", "selftest")
 WORKERS = int(os.environ.get("WORKERS") or max(2, (os.cpu_count() or 4) - 4))
 ENV = {"FF1_TRACE": "1", "FF1_TRACE_SE": "1", "FF1_DIGEST": "1"}
 HERO = ["strong", "undying", "auto 1", "frail"]
+
+
+def folder(n, name):
+    """Where a map's files are; a few rows of the tables have none."""
+    name = name.lower()
+    return data(n, "map", "_".join(name.split("_")[:2]), name)
 
 
 def pieces(games, kinds):
@@ -44,7 +51,7 @@ def pieces(games, kinds):
             names = sorted({b for b, _ in scripts(n) if not b.startswith("sc_b_")})
             lists.append(("scripts", names, 10, lambda i: [*HERO, f"script {i}", "wait 2", "until walk 5000"]))
         if "maps" in kinds:
-            ids = [r["id"] for r in table(n, "map") if r["map_name"] not in ("", "None")]
+            ids = [r["id"] for r in table(n, "map") if os.path.exists(os.path.join(folder(n, r["map_name"]), "tilemap.json"))]
             lists.append(("maps", ids, 20, lambda i: [f"goto {i} 1", "wait 2", "until walk 1200", "wait 60", "where"]))
         if "fights" in kinds:
             ids = [r["id"] for r in table(n, "monster_party")][::8]
@@ -73,6 +80,8 @@ def play(exe, piece):
             out = r.stdout + f"\nexit {r.returncode}\n".encode()
         except subprocess.TimeoutExpired as e:
             out = (e.stdout or b"") + b"\nTOO SLOW\n"
+        # a crash names its thread and line, which moving code changes
+        out = re.sub(rb"thread '(\w+)' \(\d+\) panicked at [^\n]*", rb"thread '\1' panicked", out)
         return out.replace(tmp.encode(), b"TMP")
 
 
