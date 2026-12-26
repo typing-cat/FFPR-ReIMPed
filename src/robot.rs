@@ -445,36 +445,8 @@ impl Robot {
         }
         let map = g.s.at.map;
         let mut aims = Self::look_round(g, &self.lately);
-        if let Some(list) = &mut self.via {
-            let Some(want) = list.pop_front() else {
-                let near = Self::reach(g);
-                println!("[{}] all done on map {map} at {},{}; in reach:{near}", g.frame, g.s.at.x, g.s.at.y);
-                self.left = 1;
-                return true;
-            };
-            let found = aims.into_iter().filter(|a| format!("{:?}", a.0) == want).min_by_key(|a| a.1);
-            let Some((aim, _, path, look)) = found else {
-                // (a scene may be about to open the way, or to form the parties)
-                self.stuck += 1;
-                if self.stuck < 900 {
-                    list.push_front(want);
-                    return true;
-                }
-                let near = Self::reach(g);
-                println!("[{}] no way to {want}; in reach:{near}", g.frame);
-                self.left = 1;
-                return true;
-            };
-            self.stuck = 0;
-            println!("[{}]     via {want} from {},{} on map {map}", g.frame, g.s.at.x, g.s.at.y);
-            if aim == Aim::Swap {
-                self.swapped = g.frame;
-                Test::press(g, pad::AUTO);
-            } else {
-                (self.acted, self.still) = (0, 0);
-                self.goal = Some(Goal { map, aim, path, look });
-            }
-            return true;
+        if self.via.is_some() {
+            return self.next_of_list(g, aims);
         }
         // (not out of the Phoenix Cave or Kefka's Tower, back to the airship)
         let out = |n: i32| g.f.ents.iter().find(|e| tag(e) == n).is_some_and(|e| matches!(g.d.s("script", e.obj.i("script_id"), "script_name"), "sc_e_0793" | "sc_e_1098" | "sc_e_1099" | "sc_e_1100"));
@@ -597,6 +569,161 @@ impl Robot {
         self.goal = Some(Goal { map, aim, path, look });
         true
     }
+    /// A scene, a menu or a fight has the screen: reads on, answers, goes back.
+    fn through_scene(&mut self, g: &mut Game) -> bool {
+        // (an exit it was on its way to isn't tried yet)
+        if let Some(goal) = self.goal.take().filter(|w| matches!(w.aim, Aim::Exit(..)) && g.d.game == 6 && g.s.flag(3, 47)) {
+            self.lately.remove(&(goal.map, goal.aim));
+        }
+        // One place in a scene for three minutes of its time: it hangs.
+        let now = format!("{} {} {}", g.screen, g.trace_script, g.at_op);
+        if now == self.waiting.1 {
+            self.waiting.0 += 1;
+            // (a fight with talk in it may take longer)
+            if self.waiting.0 > if g.at_op.contains("Encount") || g.at_op.contains("コロシアム") || g.at_op.contains("スタッフロール") || g.screen == "opera" { 60_000 } else { 10_800 } {
+                self.stand(g, "this scene doesn't go on");
+                return false;
+            }
+        } else {
+            self.waiting = (0, now);
+        }
+        if g.screen == "title" && self.left % 600 == 0 {
+            self.stand(g, "back at the title");
+            return false;
+        }
+        // (while the mine's lights come up, OK would count as a try)
+        let lights = g.d.game == 6 && g.s.flag(3, 47);
+        if lights || Test::naming(g, g.frame as u64) || g.frame % 6 != 0 {
+            return true;
+        }
+        // Asked again, it gives the next answer, later on any.
+        if let Some((q, n, at)) = g.question.clone() {
+            let mind = match &self.reply {
+                Some((k, a)) if *k == q => *a,
+                _ => {
+                    let times = *self.asked.entry(q.clone()).and_modify(|c| *c += 1).or_insert(0);
+                    // (off the Floating Continent, back aboard: no)
+                    let a = if g.d.game == 6 && q.starts_with("sc_e_0567 ") {
+                        1
+                    } else if g.d.game == 6 && q.starts_with("sc_e_0674 ") && !g.s.flag(2, 83) {
+                        // (Figaro Castle: over to Kohlingen, and stay
+                        // there until Setzer is found)
+                        usize::from(q.ends_with(" 3"))
+                    } else if times < n { times } else { self.rng.range(0, n as i32 - 1) as usize };
+                    println!("[{}]     answers {} of {n} at {q}", g.frame, a + 1);
+                    self.reply = Some((q, a));
+                    if let Some(k) = self.last.filter(|_| times + 1 < n) {
+                        self.lately.remove(&k);
+                        self.ever.remove(&k);
+                        self.sides.retain(|s, _| (s.0, s.1) != k);
+                    }
+                    a
+                }
+            };
+            Test::press(g, if at == mind { pad::OK } else { pad::DOWN });
+            return true;
+        }
+        self.reply = None;
+        // A fight goes by itself; a nudge only if it seems to wait.
+        if matches!(g.screen, "command" | "target" | "spells" | "items") && g.probe.contains_key("foe_hp") && g.frame % 900 != 0 {
+            return true;
+        }
+        if g.screen != "formation" {
+            self.pick = 0;
+        }
+        let k = match g.screen {
+            "shop" | "menu" | "items" | "equip" | "status" | "config" | "worldmap" | "pause" | "help" | "abilities" | "spells" | "magicite" => pad::BACK,
+            // Takes four, or three where the scene asks for that, then goes.
+            "formation" => {
+                self.pick += 1;
+                if self.pick == 6 && crate::compass::wants_three(&g.d, g.s.at.map, &g.trace_script) {
+                    self.pick = 8;
+                }
+                // (with one or two left that takes them back again: one goes)
+                if self.pick > 8 {
+                    [pad::OK, pad::MENU][self.pick % 2]
+                } else {
+                    [pad::OK, pad::RIGHT, pad::OK, pad::DOWN, pad::OK, pad::LEFT, pad::OK, pad::MENU][(self.pick - 1) % 8]
+                }
+            }
+            _ if self.rng.range(0, 9) == 0 => pad::DOWN,
+            _ => pad::OK,
+        };
+        Test::press(g, k);
+        return true;
+    }
+    /// The next step towards the goal, if there is one still to take.
+    fn on_its_way(&mut self, g: &mut Game, at: (i32, i32, i32)) -> bool {
+        if let Some(goal) = self.goal.as_mut().filter(|w| w.map == at.0) {
+            if at != self.at {
+                // A scene or a push moved the party: the way there is void.
+                if (at.1 - self.at.1).abs() > 1 || (at.2 - self.at.2).abs() > 1 {
+                    goal.path.clear();
+                    goal.look = None;
+                } else if self.still > 0 {
+                    goal.path.pop_front();
+                }
+                (self.at, self.still) = (at, 0);
+            }
+            self.still += 1;
+            match (goal.path.front(), goal.look) {
+                (Some(&dir), _) if self.still < 90 => {
+                    g.p.held |= [pad::UP, pad::RIGHT, pad::DOWN, pad::LEFT][dir];
+                    return true;
+                }
+                (None, Some(dir)) if self.acted < 14 => {
+                    self.acted += 1;
+                    if g.f.men[0].dir as usize != dir {
+                        (g.f.men[0].dir, g.s.at.dir) = (dir as u8, dir as u8);
+                    } else if self.acted > 3 && self.still < 1200 && matches!(goal.aim, Aim::Act(n) if g.f.routes.iter().any(|r| r.0.stops().any(|s| s.0 == n)) && g.ahead().is_none_or(|i| tag(&g.f.ents[i]) != n)) {
+                        self.acted = 4;
+                    } else if self.acted > 3 {
+                        self.acted = 14;
+                        Test::press(g, pad::OK);
+                    }
+                    return true;
+                }
+                // There: the exit or event takes a moment to act.
+                (None, None) if self.still < 60 => return true,
+                _ => {}
+            }
+        }
+        false
+    }
+    /// The next of the goals it was given (`via`).
+    fn next_of_list(&mut self, g: &mut Game, aims: Vec<(Aim, i32, VecDeque<usize>, Option<usize>)>) -> bool {
+        let map = g.s.at.map;
+        let Some(list) = &mut self.via else { return false };
+        let Some(want) = list.pop_front() else {
+            let near = Self::reach(g);
+            println!("[{}] all done on map {map} at {},{}; in reach:{near}", g.frame, g.s.at.x, g.s.at.y);
+            self.left = 1;
+            return true;
+        };
+        let found = aims.into_iter().filter(|a| format!("{:?}", a.0) == want).min_by_key(|a| a.1);
+        let Some((aim, _, path, look)) = found else {
+            // (a scene may be about to open the way, or to form the parties)
+            self.stuck += 1;
+            if self.stuck < 900 {
+                list.push_front(want);
+                return true;
+            }
+            let near = Self::reach(g);
+            println!("[{}] no way to {want}; in reach:{near}", g.frame);
+            self.left = 1;
+            return true;
+        };
+        self.stuck = 0;
+        println!("[{}]     via {want} from {},{} on map {map}", g.frame, g.s.at.x, g.s.at.y);
+        if aim == Aim::Swap {
+            self.swapped = g.frame;
+            Test::press(g, pad::AUTO);
+        } else {
+            (self.acted, self.still) = (0, 0);
+            self.goal = Some(Goal { map, aim, path, look });
+        }
+        return true;
+    }
     fn stand(&self, g: &Game, why: &str) {
         println!("[{}] STOPPED: {why}; map {} at {},{} layer {}, screen {}, scene {} {}; party {:?}; {} flags", g.frame, g.s.at.map, g.s.at.x, g.s.at.y, g.f.men.first().map_or(0, |m| m.layer), g.screen, g.trace_script, g.at_op, g.s.party.iter().map(|c| c.cid).collect::<Vec<_>>(), self.flags.len());
     }
@@ -644,86 +771,7 @@ impl Driver for Robot {
             g.probe.insert("undying", 1);
         }
         if g.screen != "walk" || g.f.event {
-            // (an exit it was on its way to isn't tried yet)
-            if let Some(goal) = self.goal.take().filter(|w| matches!(w.aim, Aim::Exit(..)) && g.d.game == 6 && g.s.flag(3, 47)) {
-                self.lately.remove(&(goal.map, goal.aim));
-            }
-            // One place in a scene for three minutes of its time: it hangs.
-            let now = format!("{} {} {}", g.screen, g.trace_script, g.at_op);
-            if now == self.waiting.1 {
-                self.waiting.0 += 1;
-                // (a fight with talk in it may take longer)
-                if self.waiting.0 > if g.at_op.contains("Encount") || g.at_op.contains("コロシアム") || g.at_op.contains("スタッフロール") || g.screen == "opera" { 60_000 } else { 10_800 } {
-                    self.stand(g, "this scene doesn't go on");
-                    return false;
-                }
-            } else {
-                self.waiting = (0, now);
-            }
-            if g.screen == "title" && self.left % 600 == 0 {
-                self.stand(g, "back at the title");
-                return false;
-            }
-            // (while the mine's lights come up, OK would count as a try)
-            let lights = g.d.game == 6 && g.s.flag(3, 47);
-            if lights || Test::naming(g, g.frame as u64) || g.frame % 6 != 0 {
-                return true;
-            }
-            // Asked again, it gives the next answer, later on any.
-            if let Some((q, n, at)) = g.question.clone() {
-                let mind = match &self.reply {
-                    Some((k, a)) if *k == q => *a,
-                    _ => {
-                        let times = *self.asked.entry(q.clone()).and_modify(|c| *c += 1).or_insert(0);
-                        // (off the Floating Continent, back aboard: no)
-                        let a = if g.d.game == 6 && q.starts_with("sc_e_0567 ") {
-                            1
-                        } else if g.d.game == 6 && q.starts_with("sc_e_0674 ") && !g.s.flag(2, 83) {
-                            // (Figaro Castle: over to Kohlingen, and stay
-                            // there until Setzer is found)
-                            usize::from(q.ends_with(" 3"))
-                        } else if times < n { times } else { self.rng.range(0, n as i32 - 1) as usize };
-                        println!("[{}]     answers {} of {n} at {q}", g.frame, a + 1);
-                        self.reply = Some((q, a));
-                        if let Some(k) = self.last.filter(|_| times + 1 < n) {
-                            self.lately.remove(&k);
-                            self.ever.remove(&k);
-                            self.sides.retain(|s, _| (s.0, s.1) != k);
-                        }
-                        a
-                    }
-                };
-                Test::press(g, if at == mind { pad::OK } else { pad::DOWN });
-                return true;
-            }
-            self.reply = None;
-            // A fight goes by itself; a nudge only if it seems to wait.
-            if matches!(g.screen, "command" | "target" | "spells" | "items") && g.probe.contains_key("foe_hp") && g.frame % 900 != 0 {
-                return true;
-            }
-            if g.screen != "formation" {
-                self.pick = 0;
-            }
-            let k = match g.screen {
-                "shop" | "menu" | "items" | "equip" | "status" | "config" | "worldmap" | "pause" | "help" | "abilities" | "spells" | "magicite" => pad::BACK,
-                // Takes four, or three where the scene asks for that, then goes.
-                "formation" => {
-                    self.pick += 1;
-                    if self.pick == 6 && crate::compass::wants_three(&g.d, g.s.at.map, &g.trace_script) {
-                        self.pick = 8;
-                    }
-                    // (with one or two left that takes them back again: one goes)
-                    if self.pick > 8 {
-                        [pad::OK, pad::MENU][self.pick % 2]
-                    } else {
-                        [pad::OK, pad::RIGHT, pad::OK, pad::DOWN, pad::OK, pad::LEFT, pad::OK, pad::MENU][(self.pick - 1) % 8]
-                    }
-                }
-                _ if self.rng.range(0, 9) == 0 => pad::DOWN,
-                _ => pad::OK,
-            };
-            Test::press(g, k);
-            return true;
+            return self.through_scene(g);
         }
         self.waiting = (0, String::new());
         if !g.s.flag(3, 47) {
@@ -744,39 +792,8 @@ impl Driver for Robot {
             return true;
         }
         let at = (g.s.at.map, g.s.at.x, g.s.at.y);
-        if let Some(goal) = self.goal.as_mut().filter(|w| w.map == at.0) {
-            if at != self.at {
-                // A scene or a push moved the party: the way there is void.
-                if (at.1 - self.at.1).abs() > 1 || (at.2 - self.at.2).abs() > 1 {
-                    goal.path.clear();
-                    goal.look = None;
-                } else if self.still > 0 {
-                    goal.path.pop_front();
-                }
-                (self.at, self.still) = (at, 0);
-            }
-            self.still += 1;
-            match (goal.path.front(), goal.look) {
-                (Some(&dir), _) if self.still < 90 => {
-                    g.p.held |= [pad::UP, pad::RIGHT, pad::DOWN, pad::LEFT][dir];
-                    return true;
-                }
-                (None, Some(dir)) if self.acted < 14 => {
-                    self.acted += 1;
-                    if g.f.men[0].dir as usize != dir {
-                        (g.f.men[0].dir, g.s.at.dir) = (dir as u8, dir as u8);
-                    } else if self.acted > 3 && self.still < 1200 && matches!(goal.aim, Aim::Act(n) if g.f.routes.iter().any(|r| r.0.stops().any(|s| s.0 == n)) && g.ahead().is_none_or(|i| tag(&g.f.ents[i]) != n)) {
-                        self.acted = 4;
-                    } else if self.acted > 3 {
-                        self.acted = 14;
-                        Test::press(g, pad::OK);
-                    }
-                    return true;
-                }
-                // There: the exit or event takes a moment to act.
-                (None, None) if self.still < 60 => return true,
-                _ => {}
-            }
+        if self.on_its_way(g, at) {
+            return true;
         }
         // Someone stood in the way (the thieves on Zozo's stairs): it hasn't
         // been tried yet, and while they stand there another way is chosen.

@@ -165,6 +165,7 @@ impl Game {
         self.f.show_roof = None;
     }
     /// Runs a script's lines, one command after another.
+    /// Long because it is a list: one line for each command.
     fn run_code(&mut self, code: Rc<Code>) -> End {
         let mut run = Run { code: code.clone(), pc: 0, stack: vec![], queue: vec![], answer: 0, local: [0; 32] };
         let mut guard = 0u32;
