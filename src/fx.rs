@@ -729,6 +729,41 @@ pub struct Store {
     ready: HashMap<String, Option<Arc<Effect>>>,
     order: Vec<String>,
 }
+/// What an effect does to those it hits, or to the whole picture.
+fn react(r: &Value, melts: &HashMap<String, Arc<Tex>>) -> React {
+    let c = &r["fly"];
+    React {
+        kind: n(&r["type"]),
+        delay: f(&r["delay"]),
+        time: f(&r["time"]),
+        fade: keys(&r["fade"]),
+        again: n(&r["again"]) == 1,
+        who: n(&r["who"]),
+        tint: shades(&r["tint"]),
+        weight: f(&r["weight"]),
+        c1: v4(&r["c1"]),
+        c2: v4(&r["c2"]),
+        cweight: f(&r["cweight"]),
+        cspeed: f(&r["cspeed"]),
+        shake: n(&r["shake"]),
+        each: f(&r["each"]),
+        fly: c.is_object().then(|| Fly { x: keys(&c["x"]), y: keys(&c["y"]), from: n(&c["from"]), to: n(&c["to"]), node: n(&c["node"]) as usize }),
+        keep: n(&r["keep"]) == 1,
+        melt: r["melt"][0].as_str().and_then(|n| melts.get(n)).map(|t| (t.clone(), keys(&r["melt"][1]))),
+        make: r["make"]["node"].as_u64().map(|node| {
+            let seat = |s: &Value| Seat { at: n(&s["at"]), pos: v3(&s["pos"]), rot: v3(&s["rot"]), scale: v3(&s["scale"]) };
+            let m = &r["make"];
+            Make { node: node as usize, hold: m["hold"].as_i64().map(|h| h == 0), seat: seat(m), own: list(&m["own"]).iter().map(|o| (n(&o["cid"]), seat(o))).collect() }
+        }),
+        sway: r["sway"].is_object().then(|| (keys(&r["sway"]["x"]), keys(&r["sway"]["y"]), [f(&r["sway"]["far"][0]), f(&r["sway"]["far"][1])])),
+        pose: r["pose"].is_array().then(|| (n(&r["pose"][0]).max(0) as usize, n(&r["pose"][1]) == 1)),
+        go: r["go"].is_object().then(|| {
+            let (g, two) = (&r["go"], |k: &str| [f(&r["go"][k][0]), f(&r["go"][k][1])]);
+            Go { x: keys(&g["x"]), y: keys(&g["y"]), from: n(&g["from"]), to: n(&g["to"]), a: two("a"), b: two("b"), a2: two("a2"), b2: two("b2"), high: f(&g["high"]), spot: n(&g["at"]) }
+        }),
+    }
+}
+
 impl Store {
     pub fn new(root: &Path) -> Store {
         let dir = root.join("effect");
@@ -791,37 +826,7 @@ impl Store {
         let mut reacts = vec![];
         for x in list(&v["nodes"]) {
             for r in list(&x["react"]) {
-                let c = &r["fly"];
-                reacts.push(React {
-                    kind: n(&r["type"]),
-                    delay: f(&r["delay"]),
-                    time: f(&r["time"]),
-                    fade: keys(&r["fade"]),
-                    again: n(&r["again"]) == 1,
-                    who: n(&r["who"]),
-                    tint: shades(&r["tint"]),
-                    weight: f(&r["weight"]),
-                    c1: v4(&r["c1"]),
-                    c2: v4(&r["c2"]),
-                    cweight: f(&r["cweight"]),
-                    cspeed: f(&r["cspeed"]),
-                    shake: n(&r["shake"]),
-                    each: f(&r["each"]),
-                    fly: c.is_object().then(|| Fly { x: keys(&c["x"]), y: keys(&c["y"]), from: n(&c["from"]), to: n(&c["to"]), node: n(&c["node"]) as usize }),
-                    keep: n(&r["keep"]) == 1,
-                    melt: r["melt"][0].as_str().and_then(|n| melts.get(n)).map(|t| (t.clone(), keys(&r["melt"][1]))),
-                    make: r["make"]["node"].as_u64().map(|node| {
-                        let seat = |s: &Value| Seat { at: n(&s["at"]), pos: v3(&s["pos"]), rot: v3(&s["rot"]), scale: v3(&s["scale"]) };
-                        let m = &r["make"];
-                        Make { node: node as usize, hold: m["hold"].as_i64().map(|h| h == 0), seat: seat(m), own: list(&m["own"]).iter().map(|o| (n(&o["cid"]), seat(o))).collect() }
-                    }),
-                    sway: r["sway"].is_object().then(|| (keys(&r["sway"]["x"]), keys(&r["sway"]["y"]), [f(&r["sway"]["far"][0]), f(&r["sway"]["far"][1])])),
-                    pose: r["pose"].is_array().then(|| (n(&r["pose"][0]).max(0) as usize, n(&r["pose"][1]) == 1)),
-                    go: r["go"].is_object().then(|| {
-                        let (g, two) = (&r["go"], |k: &str| [f(&r["go"][k][0]), f(&r["go"][k][1])]);
-                        Go { x: keys(&g["x"]), y: keys(&g["y"]), from: n(&g["from"]), to: n(&g["to"]), a: two("a"), b: two("b"), a2: two("a2"), b2: two("b2"), high: f(&g["high"]), spot: n(&g["at"]) }
-                    }),
-                });
+                reacts.push(react(r, &melts));
             }
             let d = x.get("draw").filter(|d| n(&d["on"]) == 1);
             let mesh = x["mesh"].as_str().map(&mut shape_of);
@@ -1626,141 +1631,14 @@ fn run_system(fx: &Effect, root: usize, nodes: &mut [State], me: usize, dt: f32,
     sys.clock += dt;
     let mut born: Vec<(usize, V3, V3, [f32; 4], f32, u32, bool)> = vec![];
     // ---- those already there
-    let g = p.grav.at(0.0, 0.5);
     let q = nodes[me].wq;
     let scale = nodes[me].scale_for(p);
-    // Gravity pulls in the world's own units: a system that moves its dots in
-    // its own (scaled) space feels it divided by that scale, as Unity turns it
-    // with the world-to-local matrix.  (FFIV's torch embers, scaled 7 times
-    // upwards, so rise about 18 dots, as the original shows, not 120.)
-    let pull = if g != 0.0 || !matches!(p.grav, Curve::One(_)) {
-        Some(if p.world {
-            [0.0, -9.81, 0.0]
-        } else {
-            let v = turn(back(q), [0.0, -9.81, 0.0]);
-            let safe = |a: f32, b: f32| if b.abs() > 1e-6 { a / b } else { 0.0 };
-            [safe(v[0], scale[0]), safe(v[1], scale[1]), safe(v[2], scale[2])]
-        })
-    } else {
-        None
-    };
+    let pull = pull_of(p, q, scale);
     if let Some(m) = &p.noise {
         sys.scroll += m.scroll.at(0.0, 0.5) * dt;
     }
     for o in &mut sys.dots {
-        o.age += dt;
-        let t = (o.age / o.life).min(1.0);
-        if let Some(g) = pull {
-            o.vel = add(o.vel, mul(g, p.grav.at(t, of(o.seed, 30)) * dt));
-        }
-        if p.force.len() == 3 {
-            let mut a: V3 = std::array::from_fn(|i| p.force[i].at(t, of(o.seed, 31 + i as u32)));
-            if p.force_world && !p.world {
-                a = turn(back(q), a);
-            } else if !p.force_world && p.world {
-                a = turn(q, a);
-            }
-            o.vel = add(o.vel, mul(a, dt));
-        }
-        let mut go = o.vel;
-        let mut times = 1.0;
-        if let Some(m) = &p.moves {
-            let mut a: V3 = std::array::from_fn(|i| m.v[i].at(t, of(o.seed, 34 + i as u32)));
-            if m.world && !p.world {
-                a = turn(back(q), a);
-            } else if !m.world && p.world {
-                a = turn(q, each(a, scale));
-            }
-            go = add(go, a);
-            times = m.times.at(t, of(o.seed, 37));
-        }
-        if let Some(m) = &p.limit {
-            let to = m.to.at(t, of(o.seed, 38));
-            let sp = size_of(go);
-            if sp > to && sp > 0.0 {
-                let k = 1.0 - (1.0 - m.dampen).powf(dt * 30.0);
-                let f = (sp + (to - sp) * k) / sp;
-                o.vel = mul(o.vel, f);
-                go = mul(go, f);
-            }
-            let drag = m.drag.at(t, of(o.seed, 39));
-            if drag > 0.0 {
-                let sp = size_of(o.vel);
-                let mut k = drag;
-                if m.by_size {
-                    let r = o.size[0].max(o.size[1]) * 0.5;
-                    k *= std::f32::consts::PI * r * r;
-                }
-                if m.by_speed {
-                    k *= sp * sp;
-                }
-                if sp > 0.0 {
-                    let f = (sp - k * dt).max(0.0) / sp;
-                    o.vel = mul(o.vel, f);
-                    go = mul(go, f);
-                }
-            }
-        }
-        if let Some(m) = &p.noise {
-            let mut a = [0.0; 3];
-            let (mut f, mut w) = (m.freq, 1.0);
-            for k in 0..m.octaves {
-                for (i, a) in a.iter_mut().enumerate() {
-                    let at = [o.pos[0] * f + 13.7 * i as f32, o.pos[1] * f, o.pos[2] * f + sys.scroll];
-                    *a += wobble(at, 50 + i as u32 + k as u32 * 3) * w;
-                }
-                f *= m.scale;
-                w *= m.mul;
-            }
-            let amount = m.amount.at(t, of(o.seed, 40));
-            for i in 0..3 {
-                go[i] += a[i] * m.by[i.min(m.by.len() - 1)].at(t, of(o.seed, 41)) * amount;
-            }
-        }
-        go = mul(go, times);
-        let was = o.pos;
-        o.pos = add(o.pos, mul(go, dt));
-        if let Some(m) = p.moves.as_ref().filter(|m| m.spins) {
-            // circling and drifting out from a middle point
-            let mid: V3 = std::array::from_fn(|i| m.off[i].at(t, 0.5));
-            let mid = if p.world { nodes[me].out(p, mid) } else { mid };
-            let w: V3 = std::array::from_fn(|i| m.orbit[i].at(t, of(o.seed, 42 + i as u32)));
-            let mut d = sub(o.pos, mid);
-            let l = size_of(w);
-            if l > 1e-5 {
-                let mut a = mul(w, 1.0 / l);
-                if p.world {
-                    a = turn(q, a);
-                }
-                d = turn(axis(a, l * dt * times), d);
-            }
-            let r = m.out.at(t, of(o.seed, 45));
-            if r != 0.0 && size_of(d) > 1e-6 {
-                d = add(d, mul(unit(d), r * dt * times));
-            }
-            o.pos = add(mid, d);
-        }
-        if dt > 1e-6 {
-            o.went = mul(sub(o.pos, was), 1.0 / dt);
-        }
-        if !p.rots.is_empty() {
-            let r = p.rots[0].at(t, of(o.seed, 46)) * o.way;
-            o.rot[2] += r * dt;
-            if p.rots.len() == 3 {
-                o.rot[0] += p.rots[1].at(t, of(o.seed, 46)) * dt;
-                o.rot[1] += p.rots[2].at(t, of(o.seed, 46)) * dt;
-            }
-        }
-        if let Some(m) = &p.trail {
-            for q in &mut o.trail {
-                q.1 += dt;
-            }
-            let life = o.trail_life;
-            o.trail.retain(|q| q.1 < life);
-            if o.trail_life > 0.0 && o.trail.last().is_none_or(|q| size_of(sub(q.0, o.pos)) > m.gap) && o.trail.len() < 64 {
-                o.trail.push((o.pos, 0.0));
-            }
-        }
+        live_on(o, p, &nodes[me], scale, pull, sys.scroll, dt);
     }
     // ---- those whose time is up
     let mut i = 0;
@@ -1790,6 +1668,182 @@ fn run_system(fx: &Effect, root: usize, nodes: &mut [State], me: usize, dt: f32,
     let here = nodes[me].wp;
     let moved = sys.last_at.map_or(0.0, |l| size_of(sub(here, l)));
     sys.last_at = Some(here);
+    let made = due(fx, root, nodes, p, &mut sys, moved, dt, dice);
+    for (part, late, si, spread) in made {
+        if sys.dots.len() >= p.max {
+            break;
+        }
+        *next += 1;
+        let o = new_dot(p, &nodes[me], &sys.src[si], scale, (part, late, spread), *next, dice);
+        for &(node, _, takes, chance) in p.subs.iter().filter(|s| s.1 == 0) {
+            if dice.f() <= chance {
+                born.push((node, o.pos, o.vel, if takes & 1 != 0 { o.col } else { [1.0; 4] }, if takes & 2 != 0 { o.size[0] } else { 1.0 }, o.id, true));
+            }
+        }
+        sys.dots.push(o);
+    }
+    if sys.src.len() > 1 || x.is_sub {
+        sys.src.retain(|s| !s.done);
+    }
+    // ---- hand over to the systems that follow these dots
+    for (node, pos, vel, col, size, id, follows) in born {
+        let Some(k) = node.checked_sub(root).filter(|k| *k < nodes.len() && *k != me) else { continue };
+        let Some(child) = &fx.nodes[node].ps else { continue };
+        if !child.emits {
+            continue;
+        }
+        let (at, vel) = if p.world { (pos, vel) } else { (nodes[me].out(p, pos), turn(q, each(scale, vel))) };
+        let mut s = Source::new(child.delay.at(0.0, dice.f()));
+        s.of = follows.then_some((root + me, id));
+        (s.at, s.vel, s.col, s.size) = (at, vel, col, size);
+        nodes[k].sys.src.push(s);
+    }
+    nodes[me].sys = sys;
+}
+/// Gravity pulls in the world's own units: a system that moves its dots in
+/// its own (scaled) space feels it divided by that scale, as Unity turns it
+/// with the world-to-local matrix.  (FFIV's torch embers, scaled 7 times
+/// upwards, so rise about 18 dots, as the original shows, not 120.)
+fn pull_of(p: &System, q: [f32; 4], scale: V3) -> Option<V3> {
+    let g = p.grav.at(0.0, 0.5);
+    if g != 0.0 || !matches!(p.grav, Curve::One(_)) {
+        Some(if p.world {
+            [0.0, -9.81, 0.0]
+        } else {
+            let v = turn(back(q), [0.0, -9.81, 0.0]);
+            let safe = |a: f32, b: f32| if b.abs() > 1e-6 { a / b } else { 0.0 };
+            [safe(v[0], scale[0]), safe(v[1], scale[1]), safe(v[2], scale[2])]
+        })
+    } else {
+        None
+    }
+}
+/// One dot gets older by `dt`: what pushes it, where it goes, how it turns.
+fn live_on(o: &mut Dot, p: &System, node: &State, scale: V3, pull: Option<V3>, scroll: f32, dt: f32) {
+    let q = node.wq;
+    o.age += dt;
+    let t = (o.age / o.life).min(1.0);
+    if let Some(g) = pull {
+        o.vel = add(o.vel, mul(g, p.grav.at(t, of(o.seed, 30)) * dt));
+    }
+    if p.force.len() == 3 {
+        let mut a: V3 = std::array::from_fn(|i| p.force[i].at(t, of(o.seed, 31 + i as u32)));
+        if p.force_world && !p.world {
+            a = turn(back(q), a);
+        } else if !p.force_world && p.world {
+            a = turn(q, a);
+        }
+        o.vel = add(o.vel, mul(a, dt));
+    }
+    let mut go = o.vel;
+    let mut times = 1.0;
+    if let Some(m) = &p.moves {
+        let mut a: V3 = std::array::from_fn(|i| m.v[i].at(t, of(o.seed, 34 + i as u32)));
+        if m.world && !p.world {
+            a = turn(back(q), a);
+        } else if !m.world && p.world {
+            a = turn(q, each(a, scale));
+        }
+        go = add(go, a);
+        times = m.times.at(t, of(o.seed, 37));
+    }
+    if let Some(m) = &p.limit {
+        go = slowed(o, m, go, t, dt);
+    }
+    if let Some(m) = &p.noise {
+        let mut a = [0.0; 3];
+        let (mut f, mut w) = (m.freq, 1.0);
+        for k in 0..m.octaves {
+            for (i, a) in a.iter_mut().enumerate() {
+                let at = [o.pos[0] * f + 13.7 * i as f32, o.pos[1] * f, o.pos[2] * f + scroll];
+                *a += wobble(at, 50 + i as u32 + k as u32 * 3) * w;
+            }
+            f *= m.scale;
+            w *= m.mul;
+        }
+        let amount = m.amount.at(t, of(o.seed, 40));
+        for i in 0..3 {
+            go[i] += a[i] * m.by[i.min(m.by.len() - 1)].at(t, of(o.seed, 41)) * amount;
+        }
+    }
+    go = mul(go, times);
+    let was = o.pos;
+    o.pos = add(o.pos, mul(go, dt));
+    if let Some(m) = p.moves.as_ref().filter(|m| m.spins) {
+        // circling and drifting out from a middle point
+        let mid: V3 = std::array::from_fn(|i| m.off[i].at(t, 0.5));
+        let mid = if p.world { node.out(p, mid) } else { mid };
+        let w: V3 = std::array::from_fn(|i| m.orbit[i].at(t, of(o.seed, 42 + i as u32)));
+        let mut d = sub(o.pos, mid);
+        let l = size_of(w);
+        if l > 1e-5 {
+            let mut a = mul(w, 1.0 / l);
+            if p.world {
+                a = turn(q, a);
+            }
+            d = turn(axis(a, l * dt * times), d);
+        }
+        let r = m.out.at(t, of(o.seed, 45));
+        if r != 0.0 && size_of(d) > 1e-6 {
+            d = add(d, mul(unit(d), r * dt * times));
+        }
+        o.pos = add(mid, d);
+    }
+    if dt > 1e-6 {
+        o.went = mul(sub(o.pos, was), 1.0 / dt);
+    }
+    if !p.rots.is_empty() {
+        let r = p.rots[0].at(t, of(o.seed, 46)) * o.way;
+        o.rot[2] += r * dt;
+        if p.rots.len() == 3 {
+            o.rot[0] += p.rots[1].at(t, of(o.seed, 46)) * dt;
+            o.rot[1] += p.rots[2].at(t, of(o.seed, 46)) * dt;
+        }
+    }
+    if let Some(m) = &p.trail {
+        for q in &mut o.trail {
+            q.1 += dt;
+        }
+        let life = o.trail_life;
+        o.trail.retain(|q| q.1 < life);
+        if o.trail_life > 0.0 && o.trail.last().is_none_or(|q| size_of(sub(q.0, o.pos)) > m.gap) && o.trail.len() < 64 {
+            o.trail.push((o.pos, 0.0));
+        }
+    }
+}
+/// A dot's speed within the system's limit and after its drag.
+fn slowed(o: &mut Dot, m: &Limit, mut go: V3, t: f32, dt: f32) -> V3 {
+    let to = m.to.at(t, of(o.seed, 38));
+    let sp = size_of(go);
+    if sp > to && sp > 0.0 {
+        let k = 1.0 - (1.0 - m.dampen).powf(dt * 30.0);
+        let f = (sp + (to - sp) * k) / sp;
+        o.vel = mul(o.vel, f);
+        go = mul(go, f);
+    }
+    let drag = m.drag.at(t, of(o.seed, 39));
+    if drag > 0.0 {
+        let sp = size_of(o.vel);
+        let mut k = drag;
+        if m.by_size {
+            let r = o.size[0].max(o.size[1]) * 0.5;
+            k *= std::f32::consts::PI * r * r;
+        }
+        if m.by_speed {
+            k *= sp * sp;
+        }
+        if sp > 0.0 {
+            let f = (sp - k * dt).max(0.0) / sp;
+            o.vel = mul(o.vel, f);
+            go = mul(go, f);
+        }
+    }
+    go
+}
+/// The dots each source gives in this step: how far along it is, how long ago,
+/// which source, and its share of the burst.
+#[allow(clippy::too_many_arguments)]
+fn due(fx: &Effect, root: usize, nodes: &[State], p: &System, sys: &mut Sys, moved: f32, dt: f32, dice: &mut Dice) -> Vec<(f32, f32, usize, f32)> {
     let mut made: Vec<(f32, f32, usize, f32)> = vec![];
     for (si, s) in sys.src.iter_mut().enumerate() {
         if s.done {
@@ -1851,87 +1905,62 @@ fn run_system(fx: &Effect, root: usize, nodes: &mut [State], me: usize, dt: f32,
             s.done = true;
         }
     }
-    for (part, late, si, spread) in made {
-        if sys.dots.len() >= p.max {
-            break;
+    made
+}
+/// A new dot of source `s`, as the system's shape and curves have it.
+fn new_dot(p: &System, node: &State, s: &Source, scale: V3, (part, late, spread): (f32, f32, f32), id: u32, dice: &mut Dice) -> Dot {
+    let q = node.wq;
+    let (mut pos, dir) = match &p.shape {
+        Some(k) => birth(k, dice, part, spread),
+        None => ([0.0; 3], [0.0, 0.0, 1.0]),
+    };
+    let about = cross(dir, [0.0, 0.0, 1.0]);
+    let about = if size_of(about) > 0.1 { unit(about) } else { [0.0, 1.0, 0.0] };
+    let base = p.shape.as_ref().filter(|k| k.align).map(|_| facing(dir));
+    let mut vel = mul(dir, p.vel.at(part, dice.f()));
+    if s.of.is_some() || s.at != [0.0; 3] {
+        // beside the dot it follows
+        let mut l = node.inside(p, s.at);
+        if let Some(i) = &p.inherit {
+            let v = mul(s.vel, i.at(part, dice.f()));
+            let sc = node.scale_for(p);
+            let v = turn(back(q), v);
+            vel = add(vel, std::array::from_fn(|i| if sc[i].abs() > 1e-6 { v[i] / sc[i] } else { 0.0 }));
         }
-        let s = &sys.src[si];
-        let (mut pos, dir) = match &p.shape {
-            Some(k) => birth(k, dice, part, spread),
-            None => ([0.0; 3], [0.0, 0.0, 1.0]),
-        };
-        let about = cross(dir, [0.0, 0.0, 1.0]);
-        let about = if size_of(about) > 0.1 { unit(about) } else { [0.0, 1.0, 0.0] };
-        let base = p.shape.as_ref().filter(|k| k.align).map(|_| facing(dir));
-        let mut vel = mul(dir, p.vel.at(part, dice.f()));
-        if s.of.is_some() || s.at != [0.0; 3] {
-            // beside the dot it follows
-            let mut l = nodes[me].inside(p, s.at);
-            if let Some(i) = &p.inherit {
-                let v = mul(s.vel, i.at(part, dice.f()));
-                let sc = nodes[me].scale_for(p);
-                let v = turn(back(q), v);
-                vel = add(vel, std::array::from_fn(|i| if sc[i].abs() > 1e-6 { v[i] / sc[i] } else { 0.0 }));
-            }
-            l[2] = if l[2].is_finite() { l[2] } else { 0.0 };
-            pos = add(pos, l);
-        }
-        if p.world {
-            pos = nodes[me].out(p, pos);
-            vel = turn(q, each(scale, vel));
-        }
-        let r = dice.f();
-        let sx = p.size.at(part, r);
-        let size = if p.size3.len() == 2 { [sx, p.size3[0].at(part, r), p.size3[1].at(part, r)] } else { [sx; 3] };
-        let way = if dice.f() < p.turn { -1.0 } else { 1.0 };
-        let r = dice.f();
-        let rz = p.rot.at(part, r) * way;
-        let rot = if p.rot3.len() == 2 { [p.rot3[0].at(part, dice.f()) * way, p.rot3[1].at(part, dice.f()) * way, rz] } else { [0.0, 0.0, rz] };
-        let life = p.life.at(part, dice.f()).max(0.001);
-        let seed = dice.next();
-        *next += 1;
-        let trail_life = p.trail.as_ref().filter(|m| of(seed, 47) <= m.ratio).map_or(0.0, |m| m.life.at(part, of(seed, 48)) * life);
-        let o = Dot {
-            id: *next,
-            seed,
-            age: late.min(life * 0.99),
-            life,
-            pos: add(pos, mul(vel, late)),
-            vel,
-            went: vel,
-            size: mul(size, s.size),
-            rot,
-            way,
-            col: times4(p.col.at(part, dice.f()), s.col),
-            base,
-            spin: about,
-            trail: if trail_life > 0.0 { vec![(pos, late)] } else { vec![] },
-            trail_life,
-        };
-        for &(node, _, takes, chance) in p.subs.iter().filter(|s| s.1 == 0) {
-            if dice.f() <= chance {
-                born.push((node, o.pos, o.vel, if takes & 1 != 0 { o.col } else { [1.0; 4] }, if takes & 2 != 0 { o.size[0] } else { 1.0 }, o.id, true));
-            }
-        }
-        sys.dots.push(o);
+        l[2] = if l[2].is_finite() { l[2] } else { 0.0 };
+        pos = add(pos, l);
     }
-    if sys.src.len() > 1 || x.is_sub {
-        sys.src.retain(|s| !s.done);
+    if p.world {
+        pos = node.out(p, pos);
+        vel = turn(q, each(scale, vel));
     }
-    // ---- hand over to the systems that follow these dots
-    for (node, pos, vel, col, size, id, follows) in born {
-        let Some(k) = node.checked_sub(root).filter(|k| *k < nodes.len() && *k != me) else { continue };
-        let Some(child) = &fx.nodes[node].ps else { continue };
-        if !child.emits {
-            continue;
-        }
-        let (at, vel) = if p.world { (pos, vel) } else { (nodes[me].out(p, pos), turn(q, each(scale, vel))) };
-        let mut s = Source::new(child.delay.at(0.0, dice.f()));
-        s.of = follows.then_some((root + me, id));
-        (s.at, s.vel, s.col, s.size) = (at, vel, col, size);
-        nodes[k].sys.src.push(s);
+    let r = dice.f();
+    let sx = p.size.at(part, r);
+    let size = if p.size3.len() == 2 { [sx, p.size3[0].at(part, r), p.size3[1].at(part, r)] } else { [sx; 3] };
+    let way = if dice.f() < p.turn { -1.0 } else { 1.0 };
+    let r = dice.f();
+    let rz = p.rot.at(part, r) * way;
+    let rot = if p.rot3.len() == 2 { [p.rot3[0].at(part, dice.f()) * way, p.rot3[1].at(part, dice.f()) * way, rz] } else { [0.0, 0.0, rz] };
+    let life = p.life.at(part, dice.f()).max(0.001);
+    let seed = dice.next();
+    let trail_life = p.trail.as_ref().filter(|m| of(seed, 47) <= m.ratio).map_or(0.0, |m| m.life.at(part, of(seed, 48)) * life);
+    Dot {
+        id,
+        seed,
+        age: late.min(life * 0.99),
+        life,
+        pos: add(pos, mul(vel, late)),
+        vel,
+        went: vel,
+        size: mul(size, s.size),
+        rot,
+        way,
+        col: times4(p.col.at(part, dice.f()), s.col),
+        base,
+        spin: about,
+        trail: if trail_life > 0.0 { vec![(pos, late)] } else { vec![] },
+        trail_life,
     }
-    nodes[me].sys = sys;
 }
 fn takes_size(p: &System, o: &Dot, takes: i32) -> f32 {
     if takes & 2 != 0 { grown(p, o)[0] } else { 1.0 }
@@ -1986,79 +2015,10 @@ impl Show {
             let (first_v, first_b) = (out.v.len(), out.batches.len());
             for (i, s) in c.nodes.iter().enumerate() {
                 let x = &self.fx.nodes[c.root + i];
-                let batch = |out: &mut Scene, mat: Option<usize>, order: i32, z: f32, from: usize, thin: bool| {
-                    if let Some(l) = mat.and_then(|m| self.fx.looks.get(m)).filter(|_| out.tris.len() > from) {
-                        let mut look = l.clone();
-                        look.set(&s.over, self.t);
-                        if thin {
-                            look.both_sides();
-                        }
-                        let key = (order, l.queue, -z, out.batches.len());
-                        out.batches.push(Batch { look, tris: from..out.tris.len(), key });
-                    } else {
-                        out.tris.truncate(from);
-                    }
-                };
                 if let (Some(d), Some(p)) = (&x.draw, &x.ps) {
-                    let (from, first) = (out.tris.len(), out.v.len());
                     // turned over against the effect as a whole
                     let turned = (s.ws[0] < 0.0) != (c.nodes[0].ws[0] < 0.0);
-                    let mat = d.mats.first().copied().flatten();
-                    let sheet = p.tiles.as_ref();
-                    let mut dots: Vec<&Dot> = s.sys.dots.iter().collect();
-                    match d.sort {
-                        2 => dots.sort_by(|a, b| b.age.total_cmp(&a.age)),
-                        3 => dots.sort_by(|a, b| a.age.total_cmp(&b.age)),
-                        1 => dots.sort_by(|a, b| b.pos[2].total_cmp(&a.pos[2])),
-                        _ => dots.sort_by_key(|a| a.id),
-                    }
-                    if mat.is_some() && d.mode != 5 {
-                        for o in &dots {
-                            draw_dot(out, s, d, p, sheet, o, turned, broad);
-                        }
-                    }
-                    // This screen is taller than the original's: what fills
-                    // the picture there has to fill it here too.
-                    if d.mode == 4 && mat.and_then(|m| self.fx.looks.get(m)).is_some_and(|l| l.solid()) && wide(&out.v[first..]) {
-                        for v in &mut out.v[first..] {
-                            v.y = MIDDLE.1 + (v.y - MIDDLE.1) * 1.2;
-                        }
-                    }
-                    batch(out, mat, d.order, s.wp[2] + d.fudge, from, false);
-                    if let Some(m) = p.trail.as_ref().filter(|m| m.joined && !dots.is_empty()) {
-                        let from = out.tris.len();
-                        dots.sort_by_key(|a| a.id);
-                        let line: Vec<V3> = dots.iter().map(|o| o.pos).collect();
-                        let o = dots[0];
-                        let mut col = m.cols.at((o.age / o.life).min(1.0), of(o.seed, 28));
-                        if m.tint {
-                            col = times4(col, tone(p, o));
-                        }
-                        // As wide as the fountains in the original's pictures.
-                        let w = if m.by_size { grown(p, o)[0] * s.scale_for(p)[1].abs() } else { 1.0 };
-                        tape(out, &line, |v| if p.world { v } else { s.out(p, v) }, w, col, &m.width, &m.along, of(o.seed, 27));
-                        batch(out, d.mats.get(1).copied().flatten().or(mat), d.order, s.wp[2] + d.fudge, from, true);
-                    } else if let Some(m) = &p.trail {
-                        let from = out.tris.len();
-                        for o in &dots {
-                            let t = (o.age / o.life).min(1.0);
-                            let mut col = m.cols.at(t, of(o.seed, 28));
-                            if m.tint {
-                                col = times4(col, tone(p, o));
-                            }
-                            let sc = s.scale_for(p);
-                            let w = if m.by_size { grown(p, o)[0] * sc[0].abs() } else { 1.0 };
-                            let mut line: Vec<V3> = o.trail.iter().map(|q| q.0).collect();
-                            line.push(o.pos);
-                            tape(out, &line, |v| if p.world { v } else { s.out(p, v) }, w, col, &m.width, &m.along, of(o.seed, 27));
-                        }
-                        for (l, col, w, _) in &s.sys.left {
-                            let line: Vec<V3> = l.iter().map(|q| q.0).collect();
-                            let w = if m.by_size { w * s.scale_for(p)[0].abs() } else { 1.0 };
-                            tape(out, &line, |v| if p.world { v } else { s.out(p, v) }, w, *col, &m.width, &m.along, 0.5);
-                        }
-                        batch(out, d.mats.get(1).copied().flatten().or(mat), d.order, s.wp[2] + d.fudge, from, true);
-                    }
+                    self.lay_dots(out, s, d, p, turned, broad);
                 }
                 if !s.seen {
                     continue;
@@ -2071,49 +2031,11 @@ impl Show {
                         out.v.push(V { x: MIDDLE.0 + w[0], y: MIDDLE.1 - w[1], u: uv[0], v: uv[1], c: [1.0; 4] });
                     }
                     out.tris.extend(m.i.iter().map(|t| t.map(|k| k + b)));
-                    batch(out, Some(*mat), *order, s.wp[2], from, false);
+                    self.batch(out, s, Some(*mat), *order, s.wp[2], from, false);
                 }
                 if let Some(q) = &x.flat {
-                    let from = out.tris.len();
-                    let b = out.v.len() as u32;
-                    let told = |k: &str| s.over.iter().find(|o| o.0 == k).map(|o| o.1);
-                    let c = ["col.r", "col.g", "col.b", "col.a"];
-                    let c: [f32; 4] = std::array::from_fn(|i| told(c[i]).unwrap_or(q.col[i]).max(0.0));
-                    if q.size.is_none() && self.seen.is_none() {
-                        let n = told("sprite").map_or(q.cell, |n| (n >= 0.0).then_some(n.round() as usize));
-                        let Some(e) = n.and_then(|n| self.fx.cells.get(n)) else { continue };
-                        for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                            let side = |k: usize, i: i32| if q.flip[k] { e.pivot[k] - i as f32 } else { i as f32 - e.pivot[k] };
-                            let w = add(s.wp, turn(s.wq, each(s.ws, [e.size[0] * side(0, i), e.size[1] * side(1, j), 0.0])));
-                            out.v.push(V { x: MIDDLE.0 + w[0], y: MIDDLE.1 - w[1], u: e.at[i as usize * 2], v: e.at[j as usize * 2 + 1], c });
-                        }
-                        if c[3] > 0.0 {
-                            out.tris.extend([[b, b + 2, b + 1], [b + 1, b + 2, b + 3]]);
-                        }
-                        batch(out, Some(q.mat), q.order, s.wp[2], from, true);
-                        // (its material's own picture is coloured already)
-                        if let Some(l) = out.batches.last_mut().filter(|l| l.tris.start == from && !l.look.has(&e.name)) {
-                            l.look.shows(e.tex.clone());
-                        }
+                    if !self.lay_flat(out, s, q) {
                         continue;
-                    }
-                    // The field fills the screen; how near it is seen is said
-                    // by the share of it that shows.
-                    let size = q.size.unwrap_or([self.wide, 240.0]);
-                    let part = match (&self.seen, q.size) {
-                        (Some((_, all)), None) => [self.wide / all[0], 240.0 / all[1]].map(|k| k * told("_UVScale").unwrap_or(1.0) * 0.5),
-                        _ => [0.5; 2],
-                    };
-                    for (i, j) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-                        let w = add(s.wp, turn(s.wq, each(s.ws, [size[0] * 0.5 * i, size[1] * 0.5 * j, 0.0])));
-                        out.v.push(V { x: MIDDLE.0 + w[0], y: MIDDLE.1 - w[1], u: 0.5 + part[0] * i, v: 0.5 + part[1] * j, c });
-                    }
-                    if c[3] > 0.0 {
-                        out.tris.extend([[b, b + 2, b + 1], [b + 1, b + 2, b + 3]]);
-                    }
-                    batch(out, Some(q.mat), q.order, s.wp[2], from, true);
-                    if let (None, Some((t, _)), Some(l)) = (q.size, &self.seen, out.batches.last_mut().filter(|l| l.tris.start == from)) {
-                        l.look.shows(t.clone());
                     }
                 }
                 if let Some(r) = &x.ribbon {
@@ -2121,7 +2043,7 @@ impl Show {
                     let mut line: Vec<V3> = s.tail.iter().map(|q| q.0).collect();
                     line.push(s.wp);
                     tape(out, &line, |v| v, 1.0, [1.0; 4], &r.width, &r.cols, 0.5);
-                    batch(out, r.mat, r.order, s.wp[2], from, true);
+                    self.batch(out, s, r.mat, r.order, s.wp[2], from, true);
                 }
             }
             if c.reverse {
@@ -2140,6 +2062,126 @@ impl Show {
             }
         }
         out.batches.sort_by(|a, b| (a.key.0, a.key.1).cmp(&(b.key.0, b.key.1)).then(a.key.2.total_cmp(&b.key.2)).then(a.key.3.cmp(&b.key.3)));
+    }
+    /// The triangles since `from` become one batch, drawn with their material.
+    #[allow(clippy::too_many_arguments)]
+    fn batch(&self, out: &mut Scene, s: &State, mat: Option<usize>, order: i32, z: f32, from: usize, thin: bool) {
+        if let Some(l) = mat.and_then(|m| self.fx.looks.get(m)).filter(|_| out.tris.len() > from) {
+            let mut look = l.clone();
+            look.set(&s.over, self.t);
+            if thin {
+                look.both_sides();
+            }
+            let key = (order, l.queue, -z, out.batches.len());
+            out.batches.push(Batch { look, tris: from..out.tris.len(), key });
+        } else {
+            out.tris.truncate(from);
+        }
+    }
+    /// The dots of one system, and the trails behind them.
+    fn lay_dots(&self, out: &mut Scene, s: &State, d: &Draw, p: &System, turned: bool, broad: f32) {
+        let (from, first) = (out.tris.len(), out.v.len());
+        let mat = d.mats.first().copied().flatten();
+        let sheet = p.tiles.as_ref();
+        let mut dots: Vec<&Dot> = s.sys.dots.iter().collect();
+        match d.sort {
+            2 => dots.sort_by(|a, b| b.age.total_cmp(&a.age)),
+            3 => dots.sort_by(|a, b| a.age.total_cmp(&b.age)),
+            1 => dots.sort_by(|a, b| b.pos[2].total_cmp(&a.pos[2])),
+            _ => dots.sort_by_key(|a| a.id),
+        }
+        if mat.is_some() && d.mode != 5 {
+            for o in &dots {
+                draw_dot(out, s, d, p, sheet, o, turned, broad);
+            }
+        }
+        // This screen is taller than the original's: what fills
+        // the picture there has to fill it here too.
+        if d.mode == 4 && mat.and_then(|m| self.fx.looks.get(m)).is_some_and(|l| l.solid()) && wide(&out.v[first..]) {
+            for v in &mut out.v[first..] {
+                v.y = MIDDLE.1 + (v.y - MIDDLE.1) * 1.2;
+            }
+        }
+        self.batch(out, s, mat, d.order, s.wp[2] + d.fudge, from, false);
+        if let Some(m) = p.trail.as_ref().filter(|m| m.joined && !dots.is_empty()) {
+            let from = out.tris.len();
+            dots.sort_by_key(|a| a.id);
+            let line: Vec<V3> = dots.iter().map(|o| o.pos).collect();
+            let o = dots[0];
+            let mut col = m.cols.at((o.age / o.life).min(1.0), of(o.seed, 28));
+            if m.tint {
+                col = times4(col, tone(p, o));
+            }
+            // As wide as the fountains in the original's pictures.
+            let w = if m.by_size { grown(p, o)[0] * s.scale_for(p)[1].abs() } else { 1.0 };
+            tape(out, &line, |v| if p.world { v } else { s.out(p, v) }, w, col, &m.width, &m.along, of(o.seed, 27));
+            self.batch(out, s, d.mats.get(1).copied().flatten().or(mat), d.order, s.wp[2] + d.fudge, from, true);
+        } else if let Some(m) = &p.trail {
+            let from = out.tris.len();
+            for o in &dots {
+                let t = (o.age / o.life).min(1.0);
+                let mut col = m.cols.at(t, of(o.seed, 28));
+                if m.tint {
+                    col = times4(col, tone(p, o));
+                }
+                let sc = s.scale_for(p);
+                let w = if m.by_size { grown(p, o)[0] * sc[0].abs() } else { 1.0 };
+                let mut line: Vec<V3> = o.trail.iter().map(|q| q.0).collect();
+                line.push(o.pos);
+                tape(out, &line, |v| if p.world { v } else { s.out(p, v) }, w, col, &m.width, &m.along, of(o.seed, 27));
+            }
+            for (l, col, w, _) in &s.sys.left {
+                let line: Vec<V3> = l.iter().map(|q| q.0).collect();
+                let w = if m.by_size { w * s.scale_for(p)[0].abs() } else { 1.0 };
+                tape(out, &line, |v| if p.world { v } else { s.out(p, v) }, w, *col, &m.width, &m.along, 0.5);
+            }
+            self.batch(out, s, d.mats.get(1).copied().flatten().or(mat), d.order, s.wp[2] + d.fudge, from, true);
+        }
+    }
+    /// A flat picture, or the field itself. False for a picture of its own.
+    fn lay_flat(&self, out: &mut Scene, s: &State, q: &Flat) -> bool {
+        let from = out.tris.len();
+        let b = out.v.len() as u32;
+        let told = |k: &str| s.over.iter().find(|o| o.0 == k).map(|o| o.1);
+        let c = ["col.r", "col.g", "col.b", "col.a"];
+        let c: [f32; 4] = std::array::from_fn(|i| told(c[i]).unwrap_or(q.col[i]).max(0.0));
+        if q.size.is_none() && self.seen.is_none() {
+            let n = told("sprite").map_or(q.cell, |n| (n >= 0.0).then_some(n.round() as usize));
+            let Some(e) = n.and_then(|n| self.fx.cells.get(n)) else { return false };
+            for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let side = |k: usize, i: i32| if q.flip[k] { e.pivot[k] - i as f32 } else { i as f32 - e.pivot[k] };
+                let w = add(s.wp, turn(s.wq, each(s.ws, [e.size[0] * side(0, i), e.size[1] * side(1, j), 0.0])));
+                out.v.push(V { x: MIDDLE.0 + w[0], y: MIDDLE.1 - w[1], u: e.at[i as usize * 2], v: e.at[j as usize * 2 + 1], c });
+            }
+            if c[3] > 0.0 {
+                out.tris.extend([[b, b + 2, b + 1], [b + 1, b + 2, b + 3]]);
+            }
+            self.batch(out, s, Some(q.mat), q.order, s.wp[2], from, true);
+            // (its material's own picture is coloured already)
+            if let Some(l) = out.batches.last_mut().filter(|l| l.tris.start == from && !l.look.has(&e.name)) {
+                l.look.shows(e.tex.clone());
+            }
+            return false;
+        }
+        // The field fills the screen; how near it is seen is said
+        // by the share of it that shows.
+        let size = q.size.unwrap_or([self.wide, 240.0]);
+        let part = match (&self.seen, q.size) {
+            (Some((_, all)), None) => [self.wide / all[0], 240.0 / all[1]].map(|k| k * told("_UVScale").unwrap_or(1.0) * 0.5),
+            _ => [0.5; 2],
+        };
+        for (i, j) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+            let w = add(s.wp, turn(s.wq, each(s.ws, [size[0] * 0.5 * i, size[1] * 0.5 * j, 0.0])));
+            out.v.push(V { x: MIDDLE.0 + w[0], y: MIDDLE.1 - w[1], u: 0.5 + part[0] * i, v: 0.5 + part[1] * j, c });
+        }
+        if c[3] > 0.0 {
+            out.tris.extend([[b, b + 2, b + 1], [b + 1, b + 2, b + 3]]);
+        }
+        self.batch(out, s, Some(q.mat), q.order, s.wp[2], from, true);
+        if let (None, Some((t, _)), Some(l)) = (q.size, &self.seen, out.batches.last_mut().filter(|l| l.tris.start == from)) {
+            l.look.shows(t.clone());
+        }
+        true
     }
 }
 
