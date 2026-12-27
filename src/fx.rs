@@ -910,11 +910,12 @@ impl Store {
         let reach = list(&v["nodes"]).iter().map(|x| f(&x["ortho"])).fold(0.0, f32::max);
         let raw = list(&v["nodes"]);
         let cam_z = raw.iter().position(|x| f(&x["ortho"]) > 0.0).map(|mut i| {
+            // (counted like the parts' own places: from the outermost node, not with it)
             let mut z = 0.0;
             for _ in 0..64 {
                 z += f(&raw[i]["pos"][2]);
                 match raw[i]["up"].as_i64() {
-                    Some(u) if u >= 0 && (u as usize) < raw.len() => i = u as usize,
+                    Some(u) if u > 0 && (u as usize) < raw.len() => i = u as usize,
                     _ => break,
                 }
             }
