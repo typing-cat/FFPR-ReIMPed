@@ -867,8 +867,9 @@ The third and fourth numbers name a cell; only kind 2 uses it.
   route, plays their script. MapLocalVariable 0 is then the party (0 to 2), or 3
   at the end of the route: the defence is lost. Outside the two defences (Vector's soldiers)
   they turn round at the end.
-- Pace: a step, then the pause of `move_interval_id` (3.15 s in the moogles'
-  defence, 1.575 s at Narshe). `estimated`
+- Pace: a step at the foe's own speed, then the pause of `move_interval_id` (3.15 s in the
+  moogles' defence, 1.575 s at Narshe) times 0.8 to 1.2, drawn anew for each step and counted
+  while standing (read in the original's code: `FieldNonPlayerRouteMoveController`).
 - The moogles' defence begins with party 1 at (14, 15), the others at (13, 14)
   and (15, 14) (original, 2026-12-25).
 - Trance is offered once the scene in the esper world has added state 56.
