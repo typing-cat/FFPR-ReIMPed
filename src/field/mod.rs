@@ -131,6 +131,8 @@ pub struct Ent {
     /// keeps the walking picture).
     pub walk_t: f32,
     pub still: f32,
+    /// A scene has moved this one: no stepping in place till it is over.
+    pub led: bool,
     /// The machine this one sits in (FFVI's RideVehicleNPC: 6 is Magitek
     /// armor); 0 or 1 on foot.
     pub ride: i32,
@@ -177,6 +179,7 @@ impl Ent {
             dist: 0.0,
             walk_t: 0.0,
             still: 1.0,
+            led: false,
             ride: 0,
             back: false,
             pause: 0.0,

@@ -151,6 +151,7 @@ impl Game {
         // Whoever was left on a walk that has played out, or facing us so, acts
         // by himself again.
         for e in &mut self.f.ents {
+            e.led = false;
             if e.repeat > 0 && matches!(e.anim.as_str(), "Default" | "WalkL" | "WalkR" | "WalkB") && matches!(e.obj.kind(), 6 | 17) {
                 e.forced = false;
             }

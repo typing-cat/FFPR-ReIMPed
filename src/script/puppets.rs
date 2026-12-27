@@ -234,7 +234,9 @@ fn start_move(g: &mut Game, who: i32, dx: f32, dy: f32, secs: f32, anim: &str) -
         g.f.jobs_cam_moving = true;
         return true;
     }
+    let event = g.f.event;
     let Some(e) = g.f.ent(who) else { return false };
+    e.led |= event;
     e.mv = Some(mv);
     if !anim.is_empty() {
         e.set_anim(anim, -1, 0.0);
