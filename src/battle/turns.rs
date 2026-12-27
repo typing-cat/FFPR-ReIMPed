@@ -285,6 +285,12 @@ impl Battle {
                 at.queue.clear();
                 at.ready.clear();
             }
+            // Beaten up in the air: down at once.
+            for i in (0..n).filter(|&i| self.aloft(i) && !self.units[i].up()).collect::<Vec<_>>() {
+                self.later.retain(|l| l.0 != i);
+                at.queue.retain(|q| q.0 != i);
+                self.six_drops(g, i);
+            }
             for (i, a, due) in std::mem::take(&mut self.later) {
                 // (an order given before is lost)
                 at.queue.retain(|q| q.0 != i);
@@ -408,7 +414,9 @@ impl Battle {
             }
         } else if matches!(act, Act::Fall { .. }) {
             // (stopped or asleep up there: down without a blow)
-            self.units[i].cond.retain(|c| c.0 != six_jump::ALOFT);
+            if self.aloft(i) {
+                self.six_drops(g, i);
+            }
         }
         // (The last fight may have moved on to its next round.)
         if self.story.drop_acts || i >= self.units.len() {

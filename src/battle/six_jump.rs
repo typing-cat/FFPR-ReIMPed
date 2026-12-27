@@ -42,6 +42,15 @@ impl Battle {
     pub(super) fn heroes_open(&self) -> Vec<usize> {
         self.heroes_up().into_iter().filter(|&i| !self.aloft(i)).collect()
     }
+    /// Whoever can't come down by themselves falls back to their place
+    /// (`BattleConditionFunction.CheckJumpFaild`).
+    pub(super) fn six_drops(&mut self, g: &mut Game, i: usize) {
+        const DROPPED: i32 = 348;
+        self.units[i].cond.retain(|c| c.0 != ALOFT);
+        self.leaps = Some((self.units[i].x, self.units[i].y));
+        self.effect(g, DROPPED, i, &[i]);
+        self.leaps = None;
+    }
     /// Everyone is on the ground again.
     pub(super) fn all_down(&mut self) {
         if self.six_game {

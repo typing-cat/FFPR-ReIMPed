@@ -192,7 +192,7 @@ impl Battle {
             }
         }
         let mut order: Vec<usize> = (0..self.units.len()).collect();
-        order.sort_by_key(|&i| self.units[i].y);
+        order.sort_by_key(|&i| (-self.show.as_ref().map_or(0, |s| s.deep(i)), self.units[i].y));
         for i in order {
             self.draw_unit(g, i, rest[i], cheer);
         }
@@ -655,7 +655,9 @@ impl Battle {
         self.echoes.retain_mut(|s| s.step(dt));
         self.play_story(g, g.dt);
         if let Some(v) = g.probe.remove("mark") {
-            self.units[(v / 1000) as usize].cond = vec![(v % 1000, 9)];
+            let c = &mut self.units[(v / 1000) as usize].cond;
+            c.retain(|c| c.0 == six_jump::ALOFT);
+            c.push((v % 1000, 9));
         }
         let mut want: Vec<(usize, i32)> = vec![];
         for (i, u) in self.units.iter().enumerate().filter(|(_, u)| u.up() || (u.hero.is_some() && u.has(STONE()))) {

@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
 /// Bumped whenever what is written here changes.
-pub const FORMAT: &str = "23";
+pub const FORMAT: &str = "24";
 /// A kind of our own among the reactions: the blades a leap comes down with.
 const BLADES: i64 = 100;
 
@@ -717,6 +717,8 @@ impl One<'_> {
                 }
             }
             9 => r["wave"] = waves(e.at("rasterStatus")),
+            // Nearer to whoever looks on, or farther (`EffectReactionZpos`).
+            27 => r["deep"] = num(e.at("moveProperty").at("zPosition").f()),
             10 => r["cut"] = json!([num(e.at("shaderProperty").at("CuttingRange").f()), num(e.at("shaderProperty").at("CuttingHeight").f())]),
             18 => r["name"] = json!(e.at("uniqueName").s()),
             26 => {
