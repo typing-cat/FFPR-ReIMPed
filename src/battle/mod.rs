@@ -507,7 +507,7 @@ pub struct Battle {
     /// figure stands on it.
     veil: Option<(fx::Show, bool)>,
     /// How large and how clear the backdrop is meanwhile.
-    back: (f32, f32),
+    back: (f32, f32, u32),
     /// FFVI's time gauges, one for each in the fight (0 empty, 1 full),
     /// empty while the fight is fought in rounds.
     atb: Vec<f32>,

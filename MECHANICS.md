@@ -261,10 +261,10 @@ unless a rule here says otherwise.
 Which opening plays comes from `encount_effect.csv`; the timing and pictures
 come from the game's own `encount_*` effect files. All play sound 13 while the
 field's music fades in 0.2 s.
-- **World map** (`encount_screenscale`, 1.2 s): the view blinks to a quarter
-  of its brightness at 0.03-0.07 s, then zooms: size 1, out to 1/0.4 at
+- **World map** (`encount_screenscale`, 1.2 s): the view blinks white, a quarter
+  of it still seen, at 0.03-0.07 s (white measured in VI, the same file in the others: `estimated`), then zooms: size 1, out to 1/0.4 at
   0.23 s, in to 1.5 at 0.37 s, and right in (0.1) by 0.87 s. The party's figure
-  keeps its size until 0.62 s. The battle scene shrinks from 3 times to normal
+  keeps its size until 0.62 s; FFVI shows nobody (case `ff6/opening-world`). The battle scene shrinks from 3 times to normal
   size between 0.7 and 0.95 s; music starts at 0.82 s.
 - **Everywhere else** (`encount_dungeon`, 1.33 s): the view turns 23.3° and
   grows to 2.4 times while rows of falling squares, each in the colour the field has at the mirrored place, wipe it away from top to
