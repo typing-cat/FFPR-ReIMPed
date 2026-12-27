@@ -207,7 +207,7 @@ impl Game {
             (dx, dy)
         };
         // Where figures stand in their tile, from its middle.
-        let stand = 8.0 + (crate::flight::FEET - crate::flight::AFOOT - 8.0) * (1.0 - up);
+        let stand = 8.0;
         let aboard = self.s.ride == 3;
         let mut v: Vec<(f32, bool, &Ent)> = Vec::new();
         for (e, man) in self.f.ents.iter().map(|e| (e, false)).chain(self.f.men.iter().rev().map(|e| (e, true))) {

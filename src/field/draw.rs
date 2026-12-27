@@ -861,6 +861,6 @@ impl Game {
 pub(super) fn shadow(lo: &mut gfx::Img, lens: &crate::flight::Lens, s: &gfx::Img, (rx, ry, rw, rh): (i32, i32, i32, i32), (dx, dy): (f32, f32)) {
     let u = lens.depth(dx, dy);
     let (Some((x, y, k)), Some(a), Some(b)) = (lens.project(dx, dy, 0.0, lo.w), lens.place(u + 4.0, 0.0, 0.0, lo.w), lens.place(u - 4.0, 0.0, 0.0, lo.w)) else { return };
-    let (w, h) = ((rw as f32 * k).round() as i32, ((b.1 - a.1) * rh as f32 / 8.0).round() as i32);
+    let (w, h) = ((rw as f32 * k).round() as i32, ((b.1 - a.1) * rh as f32 / (8.0 * lens.wide)).round() as i32);
     lo.stretch(s, rx, ry, rw, rh, (x - w as f32 / 2.0).round() as i32, (y - h as f32 / 2.0).round() as i32, w, h, Opt { alpha: 140, ..O });
 }

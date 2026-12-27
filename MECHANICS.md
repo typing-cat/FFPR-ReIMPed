@@ -936,10 +936,14 @@ Wins: DDD 213, CCC 211, BBB 214, AAA 212, HHH 112, 777 216 (the foes die), 77B 2
 
 - **Ground:** flat behind the camera's point, then strips bending down: 45 dots at 1°,
   45 at 2°, 22.5 at 3° and 4°, 11.25 at 5° and 6°, 5.625 at 7° to 10°.
+- **Scale of the ground:** 2 of the original's units to a map dot in every view from the air,
+  rides included; 2.74 on foot (1280 units show 467.2 dots). Figures keep 2 units to a dot, so on
+  foot the ground is 1.37 times as large beside them. In between ours blends the two (`estimated`).
 - **Camera:** 155.885 dots from its point. On foot it looks down 70° with a 60° lens,
   aboard 35° with a lens of 35° + 25° × height. It banks 5° in turns, 5° a second.
 - **Ship:** its ground point lies 16 dots behind the camera's; it hangs 12 + 24 × height
-  dots along the camera's up. On foot the feet stand 21.9 dots behind the point.
+  dots along the camera's up. On foot the feet stand 43.8 units behind the point: the
+  tile's lower edge.
 - **Sky:** the cloud picture dot for dot, centred, its lower edge on the horizon. It
   neither drifts nor turns with the ship. 7.26 rows of `skyfog` to a dot.
 - **Haze:** `fogtex` by distance along the ground, not by row: height in the picture

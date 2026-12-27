@@ -2,8 +2,8 @@ system = "maps"
 about  = "The first world on foot: sea, trees, the hero's size and place"
 at     = [1, 1]
 party  = "5:7 2:7"
-checks = []
-open   = ["people", "picture"]   # the original looks on from a tilted camera
+checks = ["people", "picture"]
+open   = []
 steps  = """
 wait 2
 log on
