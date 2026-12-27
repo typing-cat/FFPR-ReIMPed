@@ -500,6 +500,8 @@ struct React {
     /// Rows that swing, halves that slide apart (`_CuttingRange`, the height),
     /// a second picture over the first.
     wave: Option<Wave>,
+    /// How much farther away they stand meanwhile.
+    deep: Option<f32>,
     cut: Option<(f32, f32)>,
     film: Option<Film>,
     /// Copies left behind on the way: at most how many, dots between them, how
@@ -819,6 +821,7 @@ fn react(r: &Value, melts: &HashMap<String, Arc<Tex>>) -> React {
         sway: r["sway"].is_object().then(|| (keys(&r["sway"]["x"]), keys(&r["sway"]["y"]), [f(&r["sway"]["far"][0]), f(&r["sway"]["far"][1])])),
         pose: r["pose"].is_array().then(|| (n(&r["pose"][0]).max(0) as usize, n(&r["pose"][1]) == 1)),
         go: r["go"].is_object().then(|| go(&r["go"])),
+        deep: r["deep"].as_f64().map(|d| d as f32),
         wave: r["wave"].is_object().then(|| wave(&r["wave"])),
         cut: r["cut"].is_array().then(|| (f(&r["cut"][0]), f(&r["cut"][1]))),
         film: r["film"]["pic"].as_str().and_then(|p| melts.get(p)).map(|pic| {
@@ -1588,6 +1591,13 @@ impl Show {
             }
             Some(t)
         })
+    }
+    /// Whether someone stands before everyone else (-1) or behind them (1)
+    /// right now, whatever their row says.
+    pub fn deep(&self, unit: usize) -> i32 {
+        let on = |r: &&React| self.t >= r.delay && (r.keep || self.t < r.delay + r.time) && self.means(r, unit);
+        let d = self.fx.reacts.iter().filter(|r| r.deep.is_some()).filter(on).max_by(|a, b| a.delay.total_cmp(&b.delay)).and_then(|r| r.deep).unwrap_or(0.0);
+        if d == 0.0 { 0 } else { d.signum() as i32 }
     }
     pub fn backdrop(&self) -> Dye {
         self.dyes(|r| r.who == 1)

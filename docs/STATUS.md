@@ -3,7 +3,7 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 7 (battle effects).** Systems 1 to 6 are closed.
+**Now: FFVI, system 8 (battle rules).** Systems 1 to 7 are closed.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
 
 ## Systems
@@ -18,7 +18,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 4 | Maps | **closed 2026-12-27** | open | open | open | open | open |
 | 5 | Battle layout | **closed 2026-12-27** | open | open | open | open | open |
 | 6 | Monster scripts | **closed 2026-12-27** | open | open | open | open | open |
-| 7 | Battle effects | open; Magitek beam measured | open | open | open | open | open |
+| 7 | Battle effects | **closed 2026-12-27** | open | open | open | open | open |
 | 8 | Battle rules | open | open | open | open | open | open |
 | 9 | The game's own | open | open | not begun | not begun | not begun | open |
 | 10 | Menus | open | open | open | open | open | open |
@@ -298,23 +298,27 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - VI: every line the monsters' scripts use is read (2026-12-25); FFV's list: `SWEEP.md`.
 
 **7 Battle effects**
+- VI closed 2026-12-27: each of the 574 effects its tables name was played both ways and draws all its parts, but for one
+  (`ef_ff6_0000_common_015`) the original has no file for either. Cases `fx-1` to `fx-7`, `opening-*`, `fields-*`.
+  What is still open below for VI: 693, the cost on the H700 (system 12); a foe that slides off (type 4) is read, not recorded.
 - All games, 2026-12-26: the planes effects are filmed on lie in the original's order; two that belong
   behind the fighters were in front. Parts an effect makes or holds on a figure as it moves are drawn
   (307 in VI: Edgar's tools, trails of Bushido and Blitz). A beaten foe goes as in the original: after
   its number, dot by dot, a great one in ten seconds (MECHANICS.md, *How a beaten foe goes*). Compared: Chainsaw, Flash,
   a soldier's and a boss's end in VI. Open: V's last boss, foes that slide off (V, one in VI), the
-  cost of the long crumbling on the H700; reaction kinds 27 (Zpos: 14 effects of V, 2 of VI) and 45 (ConditionEffectView: 2 of VI) aren't built.
+  cost of the long crumbling on the H700. Reaction kind 27 (a figure nearer or farther: Slam, V's arrows and Kick) is
+  built since 2026-12-27; in V not compared. Kind 45 hides the numbers of poison and regeneration for the moment
+  someone is swallowed (VI): nothing of ours shows then.
 - All games, 2026-12-27: the squares that wipe the field away as a fight opens have the field's colours, mirrored left to
   right as in the original (case `opening-squares`). On the world map the opening blinks white, and in VI it rushes at the party's
   place on the tilted ground, with nobody shown (case `opening-world`).
 - All games, 2026-12-27: battlefields move (MECHANICS.md, *Moving battlefields*; cases `fields-1`, `fields-2`): VI's river and
   raft, train roof, mine cart, clouds, falls, dream maze; V's water, torches and ships; IV's 22. In V and IV not compared yet.
   Not built: the last battlefields of IV (23) and V (31), solid scenes with their own camera. Their cost on the H700 (system 12) is unmeasured.
-- VI: the magicite's black vortex lies behind the esper in the original, over it in ours.
 - VI, 2026-12-27: missed targets get no effect, the party makes room for a summon, things thrown fly, Jump goes up and
   comes down later (MECHANICS.md, *What plays when*; cases `fx-1` to `fx-7`). Which effects missed targets get in the
-  other five games is unread. V's Jump is still one move that waits half a second out of sight. Not built: the way down when Jump fails (348),
-  the condition signs of misc.json's `special_battle_effect` (1036, 1165), 693's effect on those it misses.
+  other five games is unread. V's Jump is still one move that waits half a second out of sight. Whoever can't come down by
+  themselves drops back to their place (348). Not built: 693's effect on those it misses (one move of four foes).
 
 **8 Battle rules**
 - VI, 2026-12-26: Tools, Blitz and Bushido strike with their own power, no longer the weapon's

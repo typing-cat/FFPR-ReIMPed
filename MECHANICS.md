@@ -1155,7 +1155,10 @@ where the pointer starts: 1, 2 and 4 on our side, the rest on the foes', on the 
   (picture 4, 4, 0, 1, 3, 2, none, 5); the wait counts from the leap's beginning; then 1046 home, or 1047 when another fall follows (Dragon Horn, armor 120:
   one to three more falls, each on any foe). Its target gone: any foe.
 - Foes jump by their own effects (1190 up, 1191 down on a hero, `EnemyJumpEffectActFunction`), with the same wait. Stopped or
-  asleep when the time comes: down without a blow (the original's own effect for it, 348, isn't built).
+  asleep when the time comes: back to one's place without a blow, by effect 348; beaten or petrified: at once
+  (`BattleConditionFunction.CheckJumpFaild`).
+- Reaction kind 27 (`EffectReactionZpos`): `zPosition` is added to the figure's depth while it lasts (or stays, with
+  `isNotReset`); below 0 is nearer. Ours: before or behind everyone else.
 - Sonic Dive (103) takes the whole party up the same way; 104 brings each down on a foe.
 - misc.json: `battle_effect_offsets` moves the effects on monster 263, as the only target, 65 dots to the side;
   `battle_effect_center_bottom_to_center` (270, 271): moves that go for the foot go for the middle.
