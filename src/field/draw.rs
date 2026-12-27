@@ -697,8 +697,8 @@ impl Game {
             || matches!(e.obj.kind(), 6 | 17)
                 && match e.obj.i("move_type") {
                     0 => true,
-                    1 => false,
-                    _ => e.obj.i("idling") == 0,
+                    1 => e.led,
+                    _ => e.led || e.obj.i("idling") == 0,
                 };
         let stepper = !e.forced && (stands || e.mv.is_some());
         Some(match stepper.then(|| step_frame(s, key, e)).flatten() {

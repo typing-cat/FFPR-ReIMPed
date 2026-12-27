@@ -195,12 +195,13 @@ unless a rule here says otherwise.
   too. A sheet without a picture for that way shows its usual one, still
   (`estimated`). 0.2 s a picture; FFVI's sheets name a second walk (`next_anim_name`:
   `WalkL`, `WalkL-S`), and a loop takes turns between the two: both feet step (case
-  `ff6/stands-or-steps`: 13 people of type 1). A loop ordered by a scene (`PlayAnim` -1) plays all the same.
+  `ff6/stands-or-steps`: 13 people of type 1). A loop ordered by a scene (`PlayAnim` -1) plays all the same. Whoever
+  a scene has moved stands still until it is over (read: `MoveStamp` is called by the controllers alone).
 - `PlayAnim` runs, speed, name (`Puppet.PlayAnim`, case `ff6/anim-speeds`): a run lasts the
   animation's own time divided by the speed (0: its usual pace) and one 1/60 s more. Below 0
   runs it loops and the scene goes on; else the scene waits for every run (0 is one) and the
   last picture stays. Ten laughs at speed 3 take 1.5 s.
-  When the scene is over, people act by themselves again. How a map effect takes the speed is open.
+  When the scene is over, people act by themselves again. A map effect takes no notice of the speed (`FieldEffectBoardEntity.PlayAnimation`).
 - A walk runs on from tile to tile and starts anew after a stop; standing shows
   its last picture. Up to 0.48 s a tile its pictures keep their own time, slower
   steps stretch it (`PlayMovingAnim`: times seconds a tile / 0.48). Monsters with
