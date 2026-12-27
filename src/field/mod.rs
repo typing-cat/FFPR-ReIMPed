@@ -13,6 +13,7 @@ mod six;
 pub mod wash;
 mod touch;
 mod walk;
+mod way;
 
 use crate::data::Kind;
 use crate::fx::{self, Effect, Scene, Show};
@@ -117,7 +118,16 @@ pub struct Ent {
     pub nudge: (f32, f32),
     pub solid: bool,
     pub idle: f32,
+    /// How long the hero has leaned on them, and the frame of the last time.
     pub push: f32,
+    pub pushed_at: u64,
+    /// The steps of the way they are on, and seconds a tile.
+    pub way: std::collections::VecDeque<way::Leg>,
+    pub way_secs: f32,
+    /// Where they go back to after making way.
+    pub home: Option<(i32, i32)>,
+    /// On a route of the map's.
+    pub routed: bool,
     pub over: bool,
     /// Placed by a scene where the original's narrower view can't see it:
     /// kept out of ours too until it moves or comes into that view.
@@ -173,6 +183,11 @@ impl Ent {
             solid: false,
             idle: 0.0,
             push: 0.0,
+            pushed_at: 0,
+            way: Default::default(),
+            way_secs: 0.24,
+            home: None,
+            routed: false,
             over: false,
             offstage: false,
             fresh: false,
@@ -217,6 +232,22 @@ impl Ent {
     /// time of a straight one, which keeps both ways on whole dots.
     pub fn go_slant(&mut self, side: usize, rise: usize, secs: f32) {
         self.mv = Some(Mv { dx: DX[side] as f32, dy: DY[rise] as f32, left: 1.0, secs });
+    }
+    /// The next step of a way.
+    fn step_on(&mut self) {
+        while let Some((dx, dy, layer)) = self.way.pop_front() {
+            self.layer = layer;
+            if (dx, dy) != (0, 0) {
+                self.step_to(dx, dy);
+                break;
+            }
+        }
+    }
+    /// One step of a way.
+    fn step_to(&mut self, dx: i32, dy: i32) {
+        self.dir = if dx > 0 { 1 } else if dx < 0 { 3 } else if dy > 0 { 2 } else { 0 };
+        self.forced = false;
+        self.mv = Some(Mv { dx: dx as f32, dy: dy as f32, left: 1.0, secs: self.way_secs });
     }
     /// Dots above the ground, in a hop.
     pub fn lift(&self) -> f32 {
@@ -554,6 +585,7 @@ impl Game {
             }
         }
         crate::script::run_jobs(self);
+        self.walk_ways();
         self.fly_on(dt);
         for e in self.f.ents.iter_mut().chain(self.f.men.iter_mut()) {
             e.update(dt);
@@ -648,6 +680,7 @@ impl Game {
             }
         }
         if !self.f.event {
+            self.go_home();
             self.wander();
         }
     }

@@ -108,7 +108,7 @@ impl Game {
         for i in 0..self.f.ents.len() {
             let e = &self.f.ents[i];
             let kind = e.obj.i("move_type");
-            if e.mv.is_some() || !matches!(kind, 2 | 3) || !matches!(e.obj.kind(), 6 | 17) || e.alpha_to <= 0.0 || self.f.met.is_some() {
+            if e.mv.is_some() || e.home.is_some() || e.push > 0.0 || !matches!(kind, 2 | 3) || !matches!(e.obj.kind(), 6 | 17) || e.alpha_to <= 0.0 || self.f.met.is_some() {
                 continue;
             }
             // Someone a scene has set walking goes that way only.
@@ -225,27 +225,9 @@ impl Game {
         let rafters = one && !walls[2].is_empty();
         self.f.ents.iter().enumerate().any(|(i, e)| {
             let met = e.layer == lay || one && !(rafters && e.layer == 0 && e.obj.kind() == 6);
-            i as i32 != not && e.solid && e.at(x, y) && (not >= 0 || met)
+            // (whoever makes way keeps their place: nobody slips in, recorded)
+            i as i32 != not && e.solid && (e.at(x, y) || e.home == Some((x, y))) && (not >= 0 || met)
         })
-    }
-    /// People in the way step aside when leaned on; only those who walk
-    /// about by themselves (FFIV's guard at Baron's treasure room stays put).
-    pub(super) fn push_aside(&mut self, x: i32, y: i32, dir: usize) {
-        let walks = |e: &Ent| e.obj.i("move_type") != 0 && e.obj.i("move_interval_id") != 0;
-        let Some(i) = self.f.ents.iter().position(|e| e.solid && e.at(x, y) && e.obj.kind() == 6 && e.obj.i("pushed") != 0 && walks(e) && e.mv.is_none()) else { return };
-        self.f.ents[i].push += self.dt;
-        if self.f.ents[i].push < 0.5 {
-            return;
-        }
-        self.f.ents[i].push = 0.0;
-        let (layer, m) = (self.f.ents[i].layer, self.map());
-        for d in [dir, (dir + 1) % 4, (dir + 3) % 4] {
-            let (nx, ny) = (x + DX[d], y + DY[d]);
-            if !m.wall(nx, ny, layer) && !self.someone_at(nx, ny, i as i32) && !m.objs.iter().any(|o| matches!(o.kind(), 2 | 3 | 4) && o.covers(nx, ny)) {
-                self.f.ents[i].go(d, 1.0, 0.24);
-                return;
-            }
-        }
     }
     pub fn rebuild_men(&mut self) {
         self.end_cast();

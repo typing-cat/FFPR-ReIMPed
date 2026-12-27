@@ -129,6 +129,7 @@ impl Game {
         let map = self.s.at.map;
         if let Some(e) = self.f.men.first_mut() {
             let m = e.mv.take();
+            e.way.clear();
             if let Some(m) = m {
                 e.x += m.dx * m.left;
                 e.y += m.dy * m.left;
@@ -152,6 +153,9 @@ impl Game {
         // by himself again.
         for e in &mut self.f.ents {
             e.led = false;
+            if !e.routed {
+                e.way.clear();
+            }
             if e.repeat > 0 && matches!(e.anim.as_str(), "Default" | "WalkL" | "WalkR" | "WalkB") && matches!(e.obj.kind(), 6 | 17) {
                 e.forced = false;
             }
