@@ -184,6 +184,7 @@ pub struct Look {
     steps: f32,
     alpha_steps: f32,
     premul: bool,
+    ramp: Option<Ramp>,
     /// Nothing shows where the cover is zero.
     needs_cover: bool,
     clock: Option<f32>,
@@ -191,6 +192,16 @@ pub struct Look {
     rush: Option<Rush>,
 }
 
+/// Its brightness, running on with time, picks a colour from a strip
+/// (`GRADIENT_TEX_ON`), and some of a set colour is mixed in.
+#[derive(Clone)]
+struct Ramp {
+    strip: Arc<Tex>,
+    by: f32,
+    speed: f32,
+    other: [f32; 3],
+    at: f32,
+}
 /// The field rushing towards one point, whiter and clearer as it goes.
 #[derive(Clone, Copy)]
 struct Rush {
@@ -263,6 +274,7 @@ impl Look {
             steps: if has("COLOR_REDUCTION") { f("_ColorReductionLevel", 8.0) } else { 0.0 },
             alpha_steps: if has("ALPHA_REDUCTION") { f("_AlphaReductionLevel", 8.0) } else { 0.0 },
             premul: has("PREMULTIPLYALPHA"),
+            ramp: if has("GRADIENT_TEX") { pic("ramp", None).map(|strip| Ramp { strip, by: f("_GradientTexBlend", 1.0), speed: f("_GradientTexSpeed", 0.0), other: black, at: 0.0 }) } else { None },
             needs_cover: has("PREMULTIPLYALPHA") || matches!(blend, Blend::Glow | Blend::Mix),
             clock: (f("_BuiltInTime", 1.0) < 0.5).then(|| f("_ElapsedSec", 0.0)),
             cull: f("_Cull", 0.0) as i32,
@@ -318,6 +330,9 @@ impl Look {
             }
         }
         let t = self.clock.unwrap_or(t);
+        if let Some(r) = &mut self.ramp {
+            r.at = (self.clock.unwrap_or(t) * r.speed / 20.0).fract();
+        }
         for r in [&mut self.run, &mut self.mask_run, &mut self.noise_run] {
             *r = r.map(|v| (v * t).rem_euclid(1.0));
         }
@@ -364,6 +379,10 @@ impl Look {
         const K: f32 = 1.0 / 255.0;
         let mut a = (s >> 24) as f32 * K * veil * self.alpha;
         let mut rgb = [(s >> 16 & 255) as f32 * K, (s >> 8 & 255) as f32 * K, (s & 255) as f32 * K];
+        if let Some(r) = &self.ramp {
+            let s = r.strip.dot(rgb[0] + r.at, 0.5);
+            rgb = std::array::from_fn(|i| r.other[i] + (s[i] - r.other[i]) * r.by);
+        }
         if let Some((lo, hi, e)) = self.rim {
             let t = ((a - lo) / (hi - lo).max(1e-4)).clamp(0.0, 1.0);
             let k = t * t * (3.0 - 2.0 * t);
@@ -444,7 +463,7 @@ fn rows(scene: &Scene, dst: &mut [u32], w: usize, y0: i32, ox: f32) {
             rush(r, &tex, dst, w, y0, y1);
             continue;
         }
-        let plain = !b.look.polar && !b.look.turned && b.look.pixel <= 0.0 && b.look.noise.is_none() && b.look.mask.is_none();
+        let plain = !b.look.polar && !b.look.turned && b.look.pixel <= 0.0 && b.look.noise.is_none() && b.look.mask.is_none() && b.look.ramp.is_none();
         for t in &scene.tris[b.tris.clone()] {
             let p = t.map(|i| {
                 let mut v = scene.v[i as usize];

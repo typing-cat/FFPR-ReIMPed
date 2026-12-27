@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
 /// Bumped whenever what is written here changes.
-pub const FORMAT: &str = "20";
+pub const FORMAT: &str = "23";
 /// A kind of our own among the reactions: the blades a leap comes down with.
 const BLADES: i64 = 100;
 
@@ -375,7 +375,7 @@ fn clip(v: &Val, paths: &HashMap<u32, usize>, floats: &[&str]) -> Value {
 }
 
 const FLOATS: &[&str] = &[
-    "_FlipX",
+    "_FlipX", "_GradientTexBlend", "_GradientTexSpeed",
     "_AEmission", "_AlphaEdgeMax", "_AlphaEdgeMin", "_AlphaMask", "_AlphaReductionLevel", "_BaseOffsetX", "_BaseOffsetY", "_BaseScrollX", "_BaseScrollY", "_BuiltInTime",
     "_CenterX", "_CenterY", "_ColorReductionLevel", "_Cull", "_CutOffThreshold", "_DissolveOffset", "_Dst", "_Edge", "_EffectAmount", "_ElapsedSec", "_Emission", "_MOffsetX", "_MOffsetY", "_MTileX", "_MTileY",
     "_MaskScrollX", "_MaskScrollY", "_NOffsetX", "_NOffsetY", "_NTileX", "_NTileY", "_NoiseScale", "_NoiseScrollX", "_NoiseScrollY", "_PixelScale", "_Src", "_TileX", "_TileY",
@@ -485,7 +485,7 @@ impl One<'_> {
         if rule.1 {
             o.insert("own".into(), json!(self.rec(rule.0).map_or("", |s| s.1.at("m_ParsedForm").at("m_Name").s())));
         }
-        for (k, f) in [("tex", "_MainTex"), ("mask", "_MaskTex"), ("noise", "_NoiseTex")].into_iter().filter(|_| !rule.1) {
+        for (k, f) in [("tex", "_MainTex"), ("mask", "_MaskTex"), ("noise", "_NoiseTex"), ("ramp", "_GradientTex")].into_iter().filter(|k| !rule.1 && (k.0 != "ramp" || m.at("m_ShaderKeywords").s().contains("GRADIENT_TEX_ON"))) {
             if let Some(t) = p.at("m_TexEnvs").list().iter().find(|t| t.at("first").s() == f) {
                 let id = t.at("second").at("m_Texture").link().0;
                 if let Some(n) = self.pics.names.get(&id).cloned() {
@@ -497,6 +497,11 @@ impl One<'_> {
         }
         o.insert("keys".into(), json!(m.at("m_ShaderKeywords").s().split_whitespace().map(|k| k.trim_end_matches("_ON")).collect::<Vec<_>>()));
         o.insert("queue".into(), json!(m.at("m_CustomRenderQueue").i()));
+        // A sprite's picture that runs (`_Time.x`, a twentieth of the seconds).
+        if m.at("m_ShaderKeywords").s().split_whitespace().any(|k| k == "IS_UVSCROLL") {
+            let v = |n: &str| p.at("m_Floats").list().iter().find(|f| f.at("first").s() == n).map_or(0.0, |f| f.at("second").f() / 20.0);
+            o.insert("scroll".into(), json!([num(v("_UVScrollX")), num(v("_UVScrollY"))]));
+        }
         for f in p.at("m_Floats").list() {
             if FLOATS.contains(&f.at("first").s()) {
                 o.insert(f.at("first").s().into(), num(f.at("second").f()));
@@ -582,6 +587,10 @@ impl One<'_> {
                 }
                 SCRIPTED => {
                     let k = self.rec(v.at("m_Script").link().0).map_or("", |s| s.1.at("m_ClassName").s()).to_string();
+                    if v.at("isRaster").i() == 1 {
+                        let w = v.at("rasterStatus");
+                        self.nodes[me]["wave"] = json!({"often": num(w.at("frequency").f()), "far": [num(w.at("amplitude").at("x").f()), num(w.at("amplitude").at("y").f())], "speed": num(w.at("speed").f())});
+                    }
                     if k == "EffectPositionInfo" {
                         self.nodes[me]["place"] = json!({"use": v.at("usageType").i(), "layer": v.at("selectedCameraType").i(), "at": v.at("positionType").i(),
                             "delay": num(v.at("delayViewTime").f()), "once": v.at("isUnique").i(), "big": v.at("isScaleUp").i()});
@@ -774,10 +783,51 @@ pub fn effect(b: &Bundle, pics: &mut Pictures, shapes: &mut BTreeMap<String, i64
             recs.insert(o.id, (o.class, b.record(o)?));
         }
     }
-    let root = recs.iter().find(|(_, r)| r.0 == OBJECT && matches!(r.1.at("m_Name").s(), "EffectPrefab" | "EncountPrefab")).map(|r| *r.0).ok_or("no effect inside")?;
+    let root = recs.iter().find(|(_, r)| r.0 == OBJECT && matches!(r.1.at("m_Name").s(), "EffectPrefab" | "EncountPrefab" | "BgPrefab")).map(|r| *r.0).ok_or("no effect inside")?;
     let shot = recs.values().filter(|r| r.0 == SCRIPTED).flat_map(|r| ["screenshotRenderer", "blackfilterRenderer"].map(|n| r.1.at(n).link().0)).filter(|l| *l != 0).collect();
     let own = |id: i64| b.get(id).is_some_and(|o| o.class == MESH).then(|| shape(b, id));
     tree(recs, root, shot, pics, shapes, &own)
+}
+/// A battlefield: what it has beyond its one still picture `base`, which is
+/// drawn apart from the rest. Nothing if it has nothing.
+pub fn ground(b: &Bundle, pics: &mut Pictures, shapes: &mut BTreeMap<String, i64>, base: &str) -> Result<Option<String>, String> {
+    let mut v: Value = serde_json::from_str(&effect(b, pics, shapes)?).map_err(|e| e.to_string())?;
+    let mut mats = v["mats"].take();
+    let mut g = Map::new();
+    let mut more = false;
+    for x in v["nodes"].as_array_mut().into_iter().flatten() {
+        if x["solid"].is_object() {
+            return Err("a scene with solid shapes and a camera of its own".into());
+        }
+        if x["wave"].is_object() {
+            g.insert("wave".into(), x["wave"].take());
+        }
+        if x["flat"]["pic"][0] == *base {
+            x["flat"]["on"] = json!(0);
+            if let Some(m) = x["flat"]["mat"].as_u64().and_then(|m| mats[m as usize].get("scroll")) {
+                g.insert("scroll".into(), m.clone());
+            }
+            g.insert("up".into(), x["pos"][1].clone());
+        } else {
+            more |= x["flat"].is_object() || x["ps"].is_object();
+            // A sprite shows its own picture whatever its material is.
+            if let (Some(p), Some(m)) = (x["flat"]["pic"][0].as_str(), x["flat"]["mat"].as_u64()) {
+                let mut m = mats[m as usize].clone();
+                m["tex"] = json!([p, 1, 1, 0, 0]);
+                let l = mats.as_array_mut().ok_or("no materials")?;
+                l.push(m);
+                x["flat"]["mat"] = json!(l.len() - 1);
+            }
+        }
+    }
+    v["mats"] = mats;
+    if !more && !g.contains_key("wave") && !g.contains_key("scroll") {
+        return Ok(None);
+    }
+    g.insert("more".into(), json!(more));
+    v["ground"] = g.into();
+    pics.used.remove(base);
+    serde_json::to_string(&v).map(Some).map_err(|e| e.to_string())
 }
 /// One part of a scene that isn't a file of its own (FFVI's opera), out of
 /// the records given; `own` reads the shapes that come with it.

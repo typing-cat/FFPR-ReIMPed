@@ -275,12 +275,17 @@ impl Battle {
             }
             self.painted.1 = n;
         }
+        if let Some(f) = &mut self.field {
+            f.step(g.dt);
+        }
         let lo = &mut g.lo;
         // Everyone stands in the middle 320 columns; on a wider screen only
         // the backdrop reaches the sides.
         lo.ox = 0;
         lo.clear(0xff000000);
-        if let Some(b) = &self.backdrop {
+        if let (Some(b), Some(f)) = (&self.backdrop, self.field.as_ref().filter(|f| f.runs())) {
+            f.paint(lo, b);
+        } else if let Some(b) = &self.backdrop {
             // The painted part sits inside a black rim; show its middle, down
             // to the very bottom where the windows leave gaps.
             let w = lo.w.min(b.w - 40);
@@ -304,6 +309,9 @@ impl Battle {
                     lo.part(b, (b.w - w) / 2, 12 + h - 1 - k, w, 1, x, h + k, O);
                 }
             }
+        }
+        if let Some(f) = &self.field {
+            f.finish(lo, &mut self.scene);
         }
         let (size, clear, behind) = self.back;
         if size > 1.0 || clear < 1.0 {

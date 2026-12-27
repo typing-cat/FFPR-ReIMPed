@@ -525,16 +525,22 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
     x.save("effect/format.txt", fxs::FORMAT.as_bytes())
 }
 
-/// How the field gives way to a fight; these carry pictures of their own.
+/// How the field gives way to a fight, and the battlefields that move; these
+/// carry pictures of their own.
 fn openings(x: &mut Ex, pics: &mut fxs::Pictures, shapes: &mut BTreeMap<String, i64>, modes: &mut String, bad: &mut Vec<String>) {
-    for n in ["encount_screenscale", "encount_dungeon", "encount_bossec"] {
+    let mut all: Vec<String> = x.names.keys().filter(|k| k.starts_with("bg_ff")).cloned().collect();
+    all.sort();
+    all.extend(["encount_screenscale", "encount_dungeon", "encount_bossec"].map(String::from));
+    for n in all.iter().map(String::as_str) {
         let mut one = |x: &mut Ex| -> Result<(), String> {
             let b = x.open(n)?;
             let own = fxs::pictures(&b)?.names;
             pics.names.extend(own.iter().map(|(id, k)| (*id, format!("{n}_{k}"))));
-            let t = fxs::effect(&b, pics, shapes)?;
+            let field = n.starts_with("bg_");
+            let t = if field { fxs::ground(&b, pics, shapes, &format!("{n}_{n}"))? } else { Some(fxs::effect(&b, pics, shapes)?) };
+            let Some(t) = t else { return Ok(()) };
             x.save(&format!("effect/{n}.json"), t.as_bytes())?;
-            x.credit(n, "opening of a fight");
+            x.credit(n, if field { "moving battlefield" } else { "opening of a fight" });
             for (id, k) in own {
                 let k = format!("{n}_{k}");
                 if let Some(o) = b.get(id).filter(|_| pics.used.contains_key(&k)) {

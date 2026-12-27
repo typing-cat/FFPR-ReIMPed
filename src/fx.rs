@@ -787,7 +787,7 @@ fn go(g: &Value) -> Go {
     let two = |k: &str| [f(&g[k][0]), f(&g[k][1])];
     Go { x: keys(&g["x"]), y: keys(&g["y"]), from: n(&g["from"]), to: n(&g["to"]), a: two("a"), b: two("b"), a2: two("a2"), b2: two("b2"), high: f(&g["high"]), spot: n(&g["at"]) }
 }
-fn wave(w: &Value) -> Wave {
+pub fn wave(w: &Value) -> Wave {
     Wave { far: [f(&w["far"][0]), f(&w["far"][1])], often: f(&w["often"]), speed: f(&w["speed"]) }
 }
 /// What an effect does to those it hits, or to the whole picture.
@@ -849,6 +849,9 @@ impl Store {
         let shapes = std::fs::read(dir.join("shapes.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
         Store { dir, modes, shapes, solids: HashMap::new(), ready: HashMap::new(), order: vec![] }
     }
+    pub fn path(&self, name: &str) -> std::path::PathBuf {
+        self.dir.join(format!("{name}.json"))
+    }
     pub fn get(&mut self, name: &str) -> Option<Arc<Effect>> {
         if let Some(e) = self.ready.get(name) {
             return e.clone();
@@ -864,7 +867,7 @@ impl Store {
         e
     }
     fn read(&mut self, name: &str) -> Option<Effect> {
-        let v: Value = serde_json::from_slice(&std::fs::read(crate::games::resolve(&self.dir.join(format!("{name}.json")))).ok()?).ok()?;
+        let v: Value = serde_json::from_slice(&std::fs::read(crate::games::resolve(&self.path(name))).ok()?).ok()?;
         let looks: Vec<Look> = {
             let mut raw: HashMap<String, Option<Arc<Tex>>> = HashMap::new();
             list(&v["mats"]).iter().map(|m| Look::read(m, &mut |n, bake| self.tex(&mut raw, n, bake))).collect()
