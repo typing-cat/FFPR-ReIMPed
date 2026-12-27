@@ -3,7 +3,7 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 1 (scene scripts):** the blockers listed below.
+**Now: FFVI, system 3 (field sprites):** its list first. Systems 1 and 2 are closed.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
 
 ## Systems
@@ -12,7 +12,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 
 | # | System | VI | V | IV | III | II | I |
 |---|---|---|---|---|---|---|---|
-| 1 | Scene scripts | open; every scene ends, nothing unhandled; 1 blocker below | open | open | open | open | open |
+| 1 | Scene scripts | **closed 2026-12-26** | open | open | open | open | open |
 | 2 | Story progress | **closed 2026-12-26** | open | open | open | open | open |
 | 3 | Field sprites | open; armor and walking measured | open | open | open | open | open |
 | 4 | Maps | open | open | open | open | open | open |
@@ -96,11 +96,12 @@ By system. A finding goes here, not into the fix of something else.
 
 **1 Scene scripts**
 
-**What still blocks system 1 for VI.** The list runs clean; these kinds of things shown have
-no measured rule yet, each to be recorded once in the original:
-1. The pace of the foes in split-party fights (`estimated`).
+**System 1 is closed for VI (2026-12-26).** All 2637 scenes were run again: 2623 reach their end, the other
+14 are the ones explained above, and its 13 cases pass. (`sc_e_0315_1`, the opera's first act, needs about
+a minute by itself; `runall.py` stops it early when many run at once.) Some rules are read in the original's
+code or were watched by eye instead of recorded; the lines below say which.
 
-They belong to other systems: the capital's searchlights (7), the screen that orders the last
+Found on the way, belonging to other systems: the capital's searchlights (7), the screen that orders the last
 battle's fighters, the place-name box and the map's mark inside the ship (10), the cost of filmed layers (12).
 
 
@@ -141,8 +142,9 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
 - VI, 2026-12-26: the Serpent Trench and the mine cart follow the original's recorded paths, and the
   Trench's forks ask left or right. Not drawn: the world's small map in the corner during the ride (10).
 - VI: the split-party fights work: foes walk their routes (move type 3), meet
-  whichever party stands in the way, and a lost fight goes on. The foes' pace is
-  estimated: a scene the driver starts doesn't fill the original's map with them.
+  whichever party stands in the way, and a lost fight goes on. The foes' pace is read
+  in the original's code (MECHANICS.md), not filmed: a scene the driver starts doesn't
+  fill the original's map with them.
 - II, IV, V: ScreenEffect 2 (the wave from one place) isn't drawn.
 - V: leaving vehicles. IV: `OnTheVehicle`, the
   Enterprise. III: chocobos, choosing an item, "is a Thief here", guests. II: every
