@@ -25,6 +25,9 @@ enum Next {
 impl Battle {
     /// Lets time pass with the picture running.
     pub(super) fn pause(&mut self, g: &mut Game, secs: f32) {
+        if g.hush {
+            return;
+        }
         self.speed = six_time::pace(g);
         let mut t = 0.0;
         while t < secs {
@@ -42,6 +45,7 @@ impl Battle {
         if g.d.ways.gauges {
             let out = self.run_atb(g, no_escape, first, ambushed);
             self.waits.clear();
+            self.later.clear();
             return out;
         }
         self.run_rounds(g, no_escape, first, ambushed)
@@ -270,12 +274,23 @@ impl Battle {
             if g.probe.remove("end_fight").is_some() {
                 return Outcome::Fled;
             }
+            if let Some(o) = g.probe.remove("do_act").and_then(|v| self.act_told(g, v)) {
+                return o;
+            }
             // A scene may have brought someone in, or taken the orders back.
             n = self.units.len();
             self.atb.resize(n, 0.0);
             if std::mem::take(&mut self.story.drop_acts) {
+                self.all_down();
                 at.queue.clear();
                 at.ready.clear();
+            }
+            for (i, a, due) in std::mem::take(&mut self.later) {
+                // (an order given before is lost)
+                at.queue.retain(|q| q.0 != i);
+                at.queue.push_back((i, a));
+                self.cast_at.resize(n.max(self.cast_at.len()), 0.0);
+                self.cast_at[i] = due;
             }
             // The first order given whose casting time is over is carried out.
             let due = at.queue.iter().position(|q| self.clock >= self.cast_at.get(q.0).copied().unwrap_or(0.0));
@@ -368,7 +383,7 @@ impl Battle {
     /// One order carried out, with all that answers it.
     fn carry_out(&mut self, g: &mut Game, i: usize, act: Act, no_escape: bool) -> Next {
         if self.units[i].can_act() {
-            let act = if self.units[i].hero.is_none() { self.foe_choice(g, i) } else { act };
+            let act = if self.units[i].hero.is_none() && !matches!(act, Act::Fall { .. }) { self.foe_choice(g, i) } else { act };
             self.units[i].defending = act == Act::Defend;
             let before: Vec<(i32, Vec<(i32, i32)>, bool)> = self.units.iter().map(|u| (u.hp, u.cond.clone(), u.up())).collect();
             if let (6, Some(h), Act::Cast { ab, .. }) = (g.d.game, self.units[i].hero, act) {
@@ -391,6 +406,9 @@ impl Battle {
             if let Some(o) = self.over(g) {
                 return Next::End(o);
             }
+        } else if matches!(act, Act::Fall { .. }) {
+            // (stopped or asleep up there: down without a blow)
+            self.units[i].cond.retain(|c| c.0 != six_jump::ALOFT);
         }
         // (The last fight may have moved on to its next round.)
         if self.story.drop_acts || i >= self.units.len() {
@@ -611,6 +629,7 @@ impl Battle {
     /// The end of a won fight: the spoils, or for the story's fights marked
     /// NoResultNoSave only the fanfare (and not even that with NoFanfare).
     pub(super) fn won(&mut self, g: &mut Game) {
+        self.all_down();
         // The map's music playing on is not cut by the fanfare either.
         let quiet = self.keep_music || self.flags.contains(&NO_FANFARE) || self.flags.contains(&NO_FANFARE_NO_RESULT);
         if !(self.flags.contains(&NO_RESULT) || self.flags.contains(&NO_FANFARE_NO_RESULT)) {
@@ -671,7 +690,10 @@ impl Battle {
     /// Carries one action out.
     pub(super) fn act(&mut self, g: &mut Game, i: usize, act: Act, no_escape: bool) -> Option<Outcome> {
         let hero = self.units[i].hero;
-        let act = if self.six_game && hero.is_some() {
+        self.began = self.clock;
+        let act = if matches!(act, Act::Fall { .. }) {
+            act
+        } else if self.six_game && hero.is_some() {
             self.six_will(g, i).unwrap_or(act)
         } else if hero.is_some() && self.units[i].has(CONFUSE()) {
             let all: Vec<usize> = (0..self.units.len()).filter(|&k| k != i && self.units[k].up()).collect();
@@ -679,7 +701,7 @@ impl Battle {
         } else {
             act
         };
-        if hero.is_some() && g.d.ways.gauges && !matches!(act, Act::Nothing | Act::Flee) {
+        if hero.is_some() && g.d.ways.gauges && !matches!(act, Act::Nothing | Act::Flee | Act::Fall { .. }) {
             self.last_hero = Some(act);
         }
         let act = self.desperation(g, i, act);
@@ -694,6 +716,7 @@ impl Battle {
             Act::Tool { content, target } => self.use_thing(g, i, content, target, false),
             Act::Throw { content, target } => return self.throw(g, i, content, target),
             Act::Jump(target) => return self.jump(g, i, target),
+            Act::Fall { ab, target } => self.six_fall(g, i, ab, target),
             Act::Catch(target) => return self.catch(g, target),
             Act::Release(target) => return self.release(g, i, target),
             Act::Sketch(target) => self.six_draw(g, i, target),
@@ -701,64 +724,26 @@ impl Battle {
             Act::Attack(t) if g.d.ways.battle == Rules::Six && hero.is_some() => self.six_attack(g, i, t),
             Act::Attack(t) => self.attack(g, i, t),
             Act::Steal { target, mug } => self.steal(g, i, target, mug),
+            Act::Cast { ab, target, .. } if self.six_game && hero.is_none() && g.d.i("ability", ab, "type_id") == six_jump::UP => self.six_foe_rise(g, i, ab, target & !ALL),
             Act::Cast { ab, target, level } => return self.pay_and_cast(g, i, ab, target, level),
             Act::Item { content, target } => return self.use_item(g, i, content, target),
         }
         None
     }
-    /// A blade thrown strikes, anything else is used on its target.
-    fn throw(&mut self, g: &mut Game, i: usize, content: i32, target: usize) -> Option<Outcome> {
-        if !g.s.take(content, 1) {
+    /// Up out of sight, then down on the foe (FFVI: `six_jump`).
+    fn jump(&mut self, g: &mut Game, i: usize, target: usize) -> Option<Outcome> {
+        if self.six_game {
+            self.six_rise(g, i, target);
             return None;
         }
-        if let Kind::Weapon(w) = g.d.kind(content) {
-            // A thrown blade: a sure blow with its battle power,
-            // twice as hard as wielding it.
-            let mut a = self.units[i].clone();
-            (a.six.bp, a.six.arm, a.six.bp2, a.six.four, a.six.sure, a.six.raw) = (g.d.i("weapon", w, "attack"), w, 0, false, true, true);
-            self.step_out(g, i, true);
-            self.banner = g.d.plain_name(content);
-            self.pause(g, 0.3);
-            self.banner.clear();
-            let t = if self.units[target].up() { target } else { self.foes_open().first().copied()? };
-            let h = physical(&g.d, &mut g.rng, &a, &self.units[t]);
-            self.six_struck(g, t, h.hits > 0);
-            self.land(g, t, h.hits, h.dmg * 2);
-            self.step_out(g, i, false);
-        } else {
-            self.use_thing(g, i, content, target, true);
-        }
-        None
-    }
-    /// Up out of sight, then down on the foe.
-    fn jump(&mut self, g: &mut Game, i: usize, target: usize) -> Option<Outcome> {
-        let mut t = if self.units[target].up() { target } else { self.foes_open().first().copied()? };
+        let t = if self.units[target].up() { target } else { self.foes_open().first().copied()? };
         let mut a = self.units[i].clone();
-        if g.d.ways.battle == Rules::Six {
-            let spear = g.d.i("weapon", a.six.arm.max(1), "category_type") == 6;
-            (a.six.jump, a.six.four, a.six.sure, a.six.bp2) = (if spear { 4 } else { 3 }, false, true, 0);
-        } else {
-            a.six.bp = a.six.bp * 3 / 2;
-        }
-        // Up out of sight, then down on the foe; the Dragon Horn
-        // comes down two to four times on foes at random (SNES-like,
-        // estimated).
-        let horn = self.units[i].hero.is_some_and(|h| g.s.party[h].wears(&g.d, crate::rules::relic::DRAGON_HORN) > 0);
-        let falls = if horn { g.rng.range(2, 4) } else { 1 };
+        a.six.bp = a.six.bp * 3 / 2;
         self.step_out(g, i, true);
         self.units[i].fade = 0.0;
         self.pause(g, 0.5);
-        for n in 0..falls {
-            if n > 0 {
-                let foes = self.foes_up();
-                let Some(&k) = foes.get(g.rng.range(0, foes.len() as i32 - 1).max(0) as usize) else { break };
-                t = k;
-                self.pause(g, 0.3);
-            }
-            let h = physical(&g.d, &mut g.rng, &a, &self.units[t]);
-            self.six_struck(g, t, h.hits > 0);
-            self.land(g, t, h.hits.max(1), h.dmg);
-        }
+        let h = physical(&g.d, &mut g.rng, &a, &self.units[t]);
+        self.land(g, t, h.hits.max(1), h.dmg);
         self.units[i].fade = 1.0;
         self.step_out(g, i, false);
         None
@@ -853,9 +838,16 @@ impl Battle {
         self.step_out(g, i, true);
         self.banner = g.d.plain_name(content);
         self.units[i].pose = "Win_00";
-        self.effect(g, g.d.i("item", it, "battle_effect_asset_id"), i, &targets);
         let (fg, v) = (g.d.i("item", it, "battle_function_group_id"), g.d.i("item", it, "standard_value"));
         let own = if g.d.ways.battle == Rules::Six { -it } else { 0 };
+        let (seen, seed) = (self.six_shown(g, i, &targets, own, fg, v), g.rng.0);
+        if !seen.is_empty() {
+            self.effect(g, g.d.i("item", it, "battle_effect_asset_id"), i, &seen);
+        }
+        if self.six_game {
+            g.rng.0 = seed;
+        }
+        self.six_unshow();
         for &t in &targets {
             self.apply(g, i, t, own, fg, v);
         }
@@ -930,10 +922,10 @@ impl Battle {
     }
     /// A fallen target hands over to the next one on its side.
     pub(super) fn stands_in(&self, t: usize) -> Option<usize> {
-        if self.units[t].up() && !self.units[t].hidden {
+        if self.units[t].up() && !self.units[t].hidden && !self.aloft(t) {
             return Some(t);
         }
-        if self.units[t].hero.is_some() { self.heroes_up() } else { self.foes_open() }.first().copied()
+        if self.units[t].hero.is_some() { self.heroes_open() } else { self.foes_open() }.first().copied()
     }
     /// Waits `secs` seconds as the original takes them at the usual battle
     /// speed (shorter or longer with the "Battle Speed" setting).

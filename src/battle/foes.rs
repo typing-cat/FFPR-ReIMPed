@@ -143,7 +143,7 @@ impl Battle {
     }
     /// What a foe does this time.
     pub(super) fn foe_choice(&mut self, g: &mut Game, i: usize) -> Act {
-        let heroes = self.heroes_up();
+        let heroes = self.heroes_open();
         if heroes.is_empty() {
             return Act::Nothing;
         }
@@ -584,7 +584,7 @@ impl Battle {
             // Steal is a move of its own (8), not a blow: Locke's merchant
             // and soldier in South Figaro answer to it.
             Act::Steal { mug: false, .. } => (hit.kind, hit.ab) = (4, 8),
-            Act::Attack(_) | Act::Jump(_) | Act::Steal { .. } => (hit.kind, hit.ab, hit.physical) = (4, 1, true),
+            Act::Attack(_) | Act::Jump(_) | Act::Fall { .. } | Act::Steal { .. } => (hit.kind, hit.ab, hit.physical) = (4, 1, true),
             Act::Cast { ab, .. } => {
                 hit.ab = ab;
                 hit.el = g.d.i("ability", ab, "attribute_id");
@@ -680,6 +680,26 @@ impl Battle {
                 Act::Cast { ab, target, level: -1 }
             }
         })
+    }
+    /// `act MOVE WHO AT` in a tour: someone does that move at once.
+    pub(super) fn act_told(&mut self, g: &mut Game, v: i32) -> Option<Outcome> {
+        // everyone well again, so that one move doesn't spoil the next
+        for u in &mut self.units {
+            u.hp = u.mhp;
+            u.cond.clear();
+        }
+        g.s.party.iter_mut().for_each(|c| c.mp = c.mmp);
+        let (heroes, foes): (Vec<usize>, Vec<usize>) = (self.heroes().collect(), self.foes().collect());
+        let one = |k: i32| match k {
+            0 => heroes.first().map(|h| h + ALL),
+            10 => foes.first().map(|f| f + ALL),
+            1..=9 => heroes.get(k as usize - 1).copied(),
+            _ => foes.get(k as usize - 11).copied(),
+        };
+        let (by, at) = (one(v / 100 % 100)? % ALL, one(v % 100)?);
+        let ab = v / 10_000;
+        let jump = self.units[by].hero.is_some() && self.six_game && g.d.i("ability", ab, "type_id") == six_jump::UP;
+        self.act(g, by, if jump { Act::Jump(at) } else { Act::Cast { ab, target: at, level: -1 } }, true)
     }
     /// The order a test wants given in place of a hero's own.
     pub(super) fn told(&mut self, g: &mut Game, i: usize, act: Act) -> Act {

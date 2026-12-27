@@ -1,0 +1,33 @@
+system = "battle effects"
+about = "Jump, an esper during whom the party stays, Dive Bomb: where, on which layer, how long"
+at = [21, 1]
+party = "1:40 2:40 3:40 4:40"
+checks = []
+open = ["picture"]
+steps = """
+strong
+foes 26 225 -40 -10 359 25 30
+battle 26
+until command 40
+still
+act 11 h1 h1
+wait 3
+log on
+act 21 h1 f1
+wait 1.5
+shot 21-1
+wait 2
+shot 21-2
+act 89 h1 foes
+wait 1.5
+shot 89-1
+wait 2
+shot 89-2
+act 212 h2 foes
+wait 1.5
+shot 212-1
+wait 2
+shot 212-2
+act 11 h3 h3
+log off
+"""

@@ -369,11 +369,26 @@ namespace AnimLogger
                 case "layers": _layers = a(1) == "listener" ? 1 : a(1) == "system" ? 2 : 3; Out("layers " + _layers); break;
                 case "echo": Out(rest(1)); break;
                 case "quit": Out("quitting"); Application.Quit(); break;
-                case "startat": case "party": case "slot": case "op": case "syscall": case "static": case "owned": case "foehp": case "endbattle": case "foes": case "row": case "colosseum": case "bird": case "birdlog": case "strong": case "gil": case "item": case "goto": case "gotocell": case "vehicle": case "encounters":
+                case "startat": case "party": case "slot": case "op": case "syscall": case "static": case "owned": case "foehp": case "endbattle": case "still": case "foes": case "row": case "colosseum": case "bird": case "birdlog": case "strong": case "gil": case "item": case "equip": case "goto": case "gotocell": case "vehicle": case "encounters":
                 case "battle": case "get": case "flags": case "guards": case "presets":
                     Out(AnimLogger.State.Run(w[0].ToLowerInvariant(), w, rest));
                     _until = Time.unscaledTime + 0.3f;
                     break;
+                case "act":
+                {
+                    // Once nobody moves any more, with everyone well again.
+                    _deadline = Time.unscaledTime + 60;
+                    float calm = -1;
+                    _cond = () =>
+                    {
+                        if (!AnimLogger.State.Calm()) { calm = -1; return false; }
+                        if (calm < 0) calm = Time.unscaledTime;
+                        if (Time.unscaledTime - calm < 0.5f) return false;
+                        Out(AnimLogger.State.Run("act", w, rest));
+                        return true;
+                    };
+                    break;
+                }
                 case "cell": Out(PlaceAt((int)num(1, 0), (int)num(2, 0), w.Length > 3 ? num(3, 0) : (float?)null)); break;
                 case "flag":
                 {

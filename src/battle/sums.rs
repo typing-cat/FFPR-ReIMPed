@@ -8,6 +8,8 @@ pub struct Hit {
     pub added: bool,
     /// MP the blow takes from who strikes.
     pub mp: i32,
+    /// What dice show.
+    pub pips: Vec<i32>,
 }
 
 /// How many times a fighter swings for a number of blows.
@@ -54,7 +56,7 @@ pub fn physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit 
     }
     let hits = hits.max(1);
     let def = t.defence(d);
-    let mut out = Hit { dmg: 0, hits: 0, crit: false, added: false, mp: 0 };
+    let mut out = Hit { dmg: 0, hits: 0, crit: false, added: false, mp: 0, pips: vec![] };
     for _ in 0..hits {
         let r = rng.range(0, 200);
         if r > hit {
@@ -87,7 +89,7 @@ pub fn physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit 
 /// lands when 0-99 falls under the weapon's hit rate less the target's
 /// evasion; one blow in 32 is critical (double, defence ignored).
 fn five_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit {
-    let mut out = Hit { dmg: 0, hits: 0, crit: false, added: false, mp: 0 };
+    let mut out = Hit { dmg: 0, hits: 0, crit: false, added: false, mp: 0, pips: vec![] };
     let hero = a.hero.is_some();
     let (bp, rate) = if hero { (a.six.bp, a.six.hit) } else { (a.st.atk, a.st.acc.max(1)) };
     let eva = if t.hero.is_some() { t.six.eva } else { t.st.eva };

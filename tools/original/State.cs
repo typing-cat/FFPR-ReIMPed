@@ -92,6 +92,8 @@ namespace AnimLogger
                 case "owned": return Everyone();
                 case "foehp": return FoeHp(num(1, 1));
                 case "endbattle": return EndBattle();
+                case "still": return Still(num(1, 1) != 0);
+                case "act": return ActNow(num(1, 1), w.Length > 2 ? w[2] : "h1", w.Length > 3 ? w[3] : "f1");
                 case "foes": return Foes(num(1, 0), w);
                 case "row": return Row(num(1, 0), w[^1] == "back");
                 case "colosseum": return Colosseum(rest(1));
@@ -100,6 +102,7 @@ namespace AnimLogger
                 case "strong": return Strong();
                 case "gil": return Gil(num(1, 0));
                 case "item": return Item(num(1, 0), num(2, 1));
+                case "equip": return Equip(num(1, 0), num(2, 1), num(3, 0));
                 case "goto": return Goto(num(1, 0), num(2, 1), null, 0);
                 // gotocell MAP X Y [DIR] [Z]: cells count from the corner of
                 // the map's own range (as `where` tells them); Z is the depth,
@@ -503,6 +506,95 @@ namespace AnimLogger
             return "endbattle";
         }
 
+        // The foes let their turns go by (as Laragorn does while away).
+        static bool _still;
+        static string Still(bool on)
+        {
+            _still = on;
+            var b = Last.Battle.BattlePlugManager.instance;
+            if (b == null || !b.isBattle) return "still: no fight";
+            foreach (var u in b.GetEnemyUnits()) if (u != null) Hold(u, on);
+            return "still " + on;
+        }
+        // The game counts these calls, so each foe is held once and freed once.
+        static readonly System.Collections.Generic.HashSet<IntPtr> _held = new();
+        static void Hold(Last.Battle.BattleUnitData u, bool on)
+        {
+            if (on ? _held.Add(u.Pointer) : _held.Remove(u.Pointer)) u.SetActNotPossible(on);
+        }
+
+        // act ABILITY WHO AT: someone in the fight does that move at once, as the
+        // battle scripts have it done (`Current.InstanseActAbility`). h1 to h4
+        // the heroes, f1 to f9 the foes in their order; `heroes`, `foes` a side.
+        static string ActNow(int ability, string who, string at)
+        {
+            var b = Last.Battle.BattlePlugManager.instance;
+            if (b == null || !b.isBattle) return "act: no fight";
+            var ab = Last.Data.Master.MasterManager.Instance.GetData<Last.Data.Master.Ability>(ability);
+            if (ab == null) return "act: no ability " + ability;
+            var heroes = new System.Collections.Generic.List<Last.Battle.BattleUnitData>();
+            var foes = new System.Collections.Generic.List<Last.Battle.BattleUnitData>();
+            foreach (var u in b.GetPlayerUnits()) if (u != null) heroes.Add(u);
+            foreach (var u in b.GetEnemyUnits()) if (u != null) foes.Add(u);
+            System.Collections.Generic.List<Last.Battle.BattleUnitData> of(string s)
+            {
+                if (s == "heroes") return heroes;
+                if (s == "foes") return foes;
+                var side = s[0] == 'h' ? heroes : foes;
+                return int.TryParse(s.Substring(1), out var k) && k >= 1 && k <= side.Count ? side.GetRange(k - 1, 1) : new();
+            }
+            Refresh(b, heroes);
+            Refresh(b, foes);
+            var by = of(who);
+            // (a foe held `still` can't be told to act either)
+            if (_still) foreach (var u in foes) Hold(u, by.Count == 0 || u.Pointer != by[0].Pointer);
+            var targets = of(at);
+            if (by.Count == 0 || targets.Count == 0) return "act: nobody at " + who + " or " + at;
+            var list = new Il2CppSystem.Collections.Generic.List<Last.Data.Master.Ability>();
+            list.Add(ab);
+            bool own = who[0] == at[0];
+            var kind = at.Length > 2 ? (own ? "AllMember" : "AllEnemy") : who == at ? "Self" : own ? "SingleMember" : "SingleEnemy";
+            // The games' constructors differ in their last arguments.
+            foreach (var c in typeof(Last.Battle.BattleActData).GetConstructors())
+            {
+                var ps = c.GetParameters();
+                if (ps.Length < 6 || ps[3].ParameterType != list.GetType() || !ps[4].ParameterType.IsEnum) continue;
+                var args = new object[ps.Length];
+                for (int i = 0; i < ps.Length; i++)
+                {
+                    var t = ps[i].ParameterType;
+                    args[i] = i == 0 ? by[0] : i == 1 ? new Il2CppReferenceArray<Last.Battle.BattleUnitData>(targets.ToArray()) : i == 3 ? list
+                        : i == 4 ? Enum.Parse(t, "Interrupt") : i == 5 ? Enum.Parse(t, kind) : t == typeof(int) ? 1 : t.IsValueType ? Activator.CreateInstance(t) : null;
+                }
+                b.BattleActExection.SetBattleActData((Last.Battle.BattleActData)c.Invoke(args));
+                return "act " + ability + " by " + who + " at " + at;
+            }
+            return "act: this game has no such call";
+        }
+
+        // Nobody acts and nobody waits to: `act` starts then.
+        public static bool Calm()
+        {
+            var b = Last.Battle.BattlePlugManager.instance;
+            if (b == null || !b.isBattle) return true;
+            return b.BattleActExection.InStagingBattleActData == null && b.BattleActExection.IsEmptyActStack();
+        }
+
+        // Full HP and MP and no conditions, for both sides.
+        static void Refresh(Last.Battle.BattlePlugManager b, System.Collections.Generic.List<Last.Battle.BattleUnitData> all)
+        {
+            foreach (var u in all)
+            {
+                var p = u?.BattleUnitDataInfo?.Parameter;
+                if (p == null) continue;
+                var ids = new System.Collections.Generic.List<int>();
+                foreach (var c in p.CurrentConditionList) if (c != null) ids.Add(c.Id);
+                foreach (var id in ids) try { b.BattleConditionController.InterruptRemoveCondition(u, id); } catch (Exception) { }
+                p.currentHP = p.ConfirmedMaxHp();
+                p.currentMP = p.ConfirmedMaxMp();
+            }
+        }
+
         static string FoeHp(int n)
         {
             var b = Last.Battle.BattlePlugManager.instance;
@@ -566,6 +658,20 @@ namespace AnimLogger
         {
             new OwnedItemClient().AddOwnedItem(content, n);
             return "item " + content + " +" + n;
+        }
+
+        // Someone wears that content in that slot (1 and 2 the hands, 3 head,
+        // 4 body, 5 and 6 relics), from now on.
+        static string Equip(int cid, int slot, int content)
+        {
+            var c = Owned(UserDataManager.Instance(), cid);
+            var m = Last.Data.Master.MasterManager.Instance.GetData<Last.Data.Master.Content>(content);
+            if (c == null || m == null) return "equip: no " + (c == null ? "member " + cid : "content " + content);
+            var o = new OwnedItemClient();
+            o.AddOwnedItem(content, 1);
+            c.SetEquip((Last.Defaine.EquipSlotType)slot, o.CreateOwnedItem(m, 1));
+            c.UpdateParameter();
+            return "equip " + cid + " " + slot + " " + content;
         }
 
         static Last.Map.FieldController Field(out FieldMap fm)

@@ -182,6 +182,7 @@ impl Battle {
             Act::Steal { mug, .. } => g.d.msg(if mug { "MSG_CMD_NAME_07" } else { "MSG_CMD_NAME_06" }).to_string(),
             Act::Tool { content, .. } | Act::Throw { content, .. } => g.d.plain_name(content),
             Act::Jump(_) => g.d.msg("MSG_CMD_NAME_23").to_string(),
+            Act::Fall { .. } => String::new(),
             Act::Sketch(_) => g.d.msg("MSG_CMD_NAME_14").to_string(),
             Act::Catch(_) => crate::data::strip(g.d.msg(g.d.s("command", 30, "mes_id_name"))),
             Act::Release(_) => crate::data::strip(g.d.msg(g.d.s("command", 31, "mes_id_name"))),
@@ -211,7 +212,7 @@ impl Battle {
             Act::Tool { content, target } if g.s.count(content) > 0 => Act::Tool { content, target: again(target) },
             Act::Throw { content, target } if g.s.count(content) > 0 => Act::Throw { content, target: again(target) },
             Act::Jump(t) | Act::Sketch(t) if !self.units[t].up() => Act::Attack(first),
-            a @ (Act::Jump(_) | Act::Sketch(_)) => a,
+            a @ (Act::Jump(_) | Act::Fall { .. } | Act::Sketch(_)) => a,
             // Trance isn't for the next turn too, nor for Gogo (estimated).
             Act::Cast { ab: 6 | 7, level: CMD_CAST, .. } if g.d.ways.battle == Rules::Six => Act::Attack(first),
             Act::Cast { ab, target, level: CMD_CAST } => {
@@ -264,7 +265,7 @@ impl Battle {
             if self.flowing {
                 self.listed += g.dt * six_time::gauge_pace(g);
             }
-            if self.flowing && self.six_breaks_in(g) {
+            if self.flowing && self.six_breaks_in() || self.six_game && ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) {
                 (self.paused, self.flowing) = (true, false);
                 self.resume = Some((i, sel, page, run_held));
                 return None;
@@ -515,13 +516,13 @@ impl Battle {
     pub(super) fn reach(&self, rng: &mut crate::rng::Rng, i: usize, range: i32, target: usize) -> Vec<usize> {
         let (all, t) = (target & ALL != 0, target & !ALL);
         let mine = self.units[i].hero.is_some();
-        let heroes = || if mine { self.heroes().filter(|&k| !self.units[k].gone).collect() } else { self.heroes_up() };
+        let heroes = || if mine { self.heroes().filter(|&k| !self.units[k].gone && !self.aloft(k)).collect() } else { self.heroes_open() };
         let foes = || if mine { self.foes_open() } else { self.foes_up() };
         let side = |h: bool| -> Vec<usize> { if h { heroes() } else { foes() } };
         // One of them; if that one is down by now, a foe takes the place.
         let one = |t: usize| {
             let u = &self.units[t];
-            if u.up() && !u.hidden || u.hero.is_some() == mine {
+            if (u.up() && !u.hidden || u.hero.is_some() == mine) && !self.aloft(t) {
                 vec![t]
             } else {
                 side(u.hero.is_some()).first().copied().into_iter().collect()
@@ -534,7 +535,7 @@ impl Battle {
             8 => side(self.units[t].hero.is_some()),
             9 => {
                 let mut v = side(!mine);
-                v.extend(if mine { self.heroes_up() } else { self.foes_up() });
+                v.extend(if mine { self.heroes_open() } else { self.foes_up() });
                 v
             }
             13 => {

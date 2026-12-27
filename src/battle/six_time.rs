@@ -42,6 +42,7 @@ impl Battle {
             Act::Tool { .. } => of(24),
             Act::Sketch(_) => of(12),
             Act::Jump(_) => of(21),
+            Act::Fall { ab, .. } => of(ab),
             Act::Throw { content, .. } if matches!(d.kind(content), Kind::Weapon(_)) => of(10),
             _ => return 0.0,
         };
@@ -116,8 +117,8 @@ impl Battle {
     }
     /// The order list is left for a moment: a foe acts, an order given
     /// earlier is due, or time does its work.
-    pub(super) fn six_breaks_in(&self, g: &Game) -> bool {
-        self.six_game && (g.probe.contains_key("end_fight") || self.clock >= self.due_at || self.passed > 0.5 || self.foes_up().iter().any(|&k| self.six_full(k)))
+    pub(super) fn six_breaks_in(&self) -> bool {
+        self.six_game && (self.clock >= self.due_at || self.passed > 0.5 || self.foes_up().iter().any(|&k| self.six_full(k)))
     }
     /// The gauges fill while a move is shown and while the list of orders is
     /// open; not while a target, a spell or an item is chosen, unless the
@@ -136,7 +137,9 @@ impl Battle {
             self.owed = if self.heroes_up().iter().any(|&k| self.six_full(k) && !self.busy.contains(&k)) { self.owed + g.dt } else { 0.0 };
         }
         for i in 0..self.units.len() {
-            if self.units[i].up() && !self.units[i].hidden && !self.units[i].away {
+            if self.units[i].hero.is_none() && g.probe.get("still") == Some(&1) {
+                self.atb[i] = 0.0;
+            } else if self.units[i].up() && !self.units[i].hidden && !self.units[i].away && (self.units[i].hero.is_some() || !self.aloft(i)) {
                 self.atb[i] = (self.atb[i] + dt * self.six_rate(g, i)).min(1.0);
             }
         }
@@ -150,6 +153,10 @@ impl Battle {
         let dt = std::mem::take(&mut self.passed);
         let mut told = false;
         for i in 0..self.units.len() {
+            // (nothing reaches one in the air: `JumpConditionFunction`)
+            if self.aloft(i) {
+                continue;
+            }
             let mut k = std::mem::take(&mut self.units[i].clock);
             self.six_refresh(&g.d, i);
             if !self.units[i].up() || self.units[i].hidden {

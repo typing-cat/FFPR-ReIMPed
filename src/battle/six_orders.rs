@@ -320,6 +320,7 @@ impl Battle {
                 let name = g.d.s("battle_background_asset", self.ground.0, "asset_name").to_string();
                 if let Some(b) = Img::load(&g.d.root.join("monster").join(format!("{name}.png"))) {
                     self.backdrop = Some(b);
+                    self.painted = (name, 0);
                 }
             }
         }
@@ -351,7 +352,7 @@ impl Battle {
         let t = if for_own(g, pick) {
             i
         } else if f[3] == 1 || self.units[aimed & !ALL].hero.is_some() == hero {
-            let them = if hero { self.foes_open() } else { self.heroes_up() };
+            let them = if hero { self.foes_open() } else { self.heroes_open() };
             if them.is_empty() {
                 return true;
             }

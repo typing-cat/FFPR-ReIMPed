@@ -220,6 +220,9 @@ impl Battle {
                 self.critical(g, b.fx, i);
             }
             self.spark(g, b.fx, i, t);
+            if let Some(s) = self.echoes.last_mut() {
+                s.rolled(&h.pips);
+            }
             // (a comrade hit by mistake)
             if self.units[t].hero.is_some() && t != i {
                 self.units[t].pose = "Damage_00";
@@ -430,7 +433,7 @@ impl Battle {
             u.x += u.shift as i32;
             u.shift = 0.0;
             if let Some(h) = self.story.home.get_mut(k) {
-                *h = (u.x, u.y);
+                *h = self.leaps.filter(|_| k == by).unwrap_or((u.x, u.y));
             }
             old
         }).collect();

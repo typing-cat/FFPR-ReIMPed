@@ -93,6 +93,8 @@ pub struct Game {
     pub signs: Vec<Option<crate::gfx::Img>>,
     pub shown: Vec<(String, i32)>,
     pub probe: std::collections::HashMap<&'static str, i32>,
+    /// A move is worked out without being shown: no sound, no time.
+    pub hush: bool,
     /// A scene to play at once, for pictures: map, entrance, from the air, script.
     pub jump: Option<(i32, i32, bool, String)>,
     /// A state to go to (a test's `state FILE`).
@@ -182,6 +184,7 @@ impl Game {
             signs,
             shown: Vec::new(),
             probe: Default::default(),
+            hush: false,
             jump: None,
             shake: Default::default(),
             loading: None,
@@ -291,7 +294,7 @@ impl Game {
         self.se_tag(id, 0, false);
     }
     pub fn se_tag(&mut self, id: i32, tag: i32, looped: bool) {
-        if id <= 0 {
+        if id <= 0 || self.hush {
             return;
         }
         let file = self.d.se_file(id);

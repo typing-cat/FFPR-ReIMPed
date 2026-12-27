@@ -49,7 +49,6 @@ Found on the way and fixed on their own:
 
 Found on the way, still open:
 - System 12, III: the story robot needs about 700 s for 60,000 frames, I needs 27 s. Not from the tidying.
-- System 7: a node of an effect with both a picture and a ribbon never draws its ribbon (`fx.rs`, `lay_flat`); whether any effect has both isn't checked.
 
 FFVI's story progress is the only system closed yet. FFI's haven't been through the
 four steps either. FFI has been played and compared the most.
@@ -304,12 +303,16 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   (307 in VI: Edgar's tools, trails of Bushido and Blitz). A beaten foe goes as in the original: after
   its number, dot by dot, a great one in ten seconds (MECHANICS.md, *How a beaten foe goes*). Compared: Chainsaw, Flash,
   a soldier's and a boss's end in VI. Open: V's last boss, foes that slide off (V, one in VI), the
-  cost of the long crumbling on the H700; reaction kinds not drawn yet (3, 4, 5, 8, 9, 10, 18, 22, 26, 37, 41 to 43 in part).
+  cost of the long crumbling on the H700; reaction kinds 27 (Zpos: 14 effects of V, 2 of VI) and 45 (ConditionEffectView: 2 of VI) aren't built.
 - All games: the squares that wipe the field away as a fight opens (`encount_dungeon`) are white in ours. In the original
   each has the colour of the field's picture where it is born (`EncountAnimation.SetTexture` gives the picture to the
   particles' shape, whose `m_TextureColorAffectsParticles` is on).
 - VI: the sea behind a fight (the raft's) moves in the original, in ours it is one flat blue.
 - VI: the magicite's black vortex lies behind the esper in the original, over it in ours.
+- VI, 2026-12-27: missed targets get no effect, the party makes room for a summon, things thrown fly, Jump goes up and
+  comes down later (MECHANICS.md, *What plays when*; cases `fx-1` to `fx-7`). Which effects missed targets get in the
+  other five games is unread. V's Jump is still one move that waits half a second out of sight. Not built: the way down when Jump fails (348),
+  the condition signs of misc.json's `special_battle_effect` (1036, 1165), 693's effect on those it misses.
 
 **8 Battle rules**
 - VI, 2026-12-26: Tools, Blitz and Bushido strike with their own power, no longer the weapon's

@@ -450,15 +450,41 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
     let mut pics = fxs::pictures(&art)?;
     let mut shapes = BTreeMap::new();
     let mut bad = vec![];
+    let mut later = vec![];
     for (i, (n, kind)) in list.iter().enumerate() {
         progress(0.5 * i as f32 / list.len() as f32, what);
-        match x.open(n).and_then(|b| fxs::effect(&b, &mut pics, &mut shapes)) {
+        let read = x.open(n).and_then(|b| {
+            pics.lend(&b);
+            fxs::effect(&b, &mut pics, &mut shapes)
+        });
+        let lost = pics.lost();
+        if !lost.is_empty() {
+            later.push((n, lost));
+        }
+        match read {
             Ok(t) => {
                 x.save(&format!("effect/{n}.json"), t.as_bytes())?;
                 x.credit(n, kind);
             }
             Err(e) => bad.push(format!("effect {n}: {e}")),
         }
+    }
+    // Some use the materials of an effect read after them, or of one that no
+    // table names.
+    if later.iter().any(|l| l.1.iter().any(|&id| !pics.lends(id))) {
+        let more: Vec<String> = x.names.keys().filter(|k| k.starts_with("ef_") && !seen.contains(*k)).cloned().collect();
+        for n in more {
+            if let Ok(b) = x.open(&n) {
+                pics.lend(&b);
+            }
+        }
+    }
+    for (n, _) in later {
+        match x.open(n).and_then(|b| fxs::effect(&b, &mut pics, &mut shapes)) {
+            Ok(t) => x.save(&format!("effect/{n}.json"), t.as_bytes())?,
+            Err(e) => bad.push(format!("effect {n}: {e}")),
+        }
+        bad.extend(pics.lost().iter().map(|id| format!("effect {n}: its material {id} is nowhere")));
     }
     let mut modes = String::new();
     openings(x, &mut pics, &mut shapes, &mut modes, &mut bad);

@@ -162,6 +162,7 @@ struct Looks {
     dye: Option<fx::Dye>,
     melt: Option<(std::sync::Arc<fx_paint::Tex>, f32)>,
     sway: (f32, f32),
+    bend: crate::fx_bend::Bend,
 }
 
 impl Battle {
@@ -179,6 +180,10 @@ impl Battle {
         for d in self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).map(|s| s.backdrop()).chain(self.story.dim) {
             fx_paint::dye(&mut lo.px, &d);
         }
+        for b in self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).map(|s| s.bend(None)).filter(|b| !b.still()) {
+            let to = b.of(lo, true).0;
+            lo.px.copy_from_slice(&to.px);
+        }
         // Filmed on planes of their own, two behind everyone and two before
         // (FxQuad3, 1, 0, 2 by depth); 4 is among the fighters.
         for layer in [3, 1, 4] {
@@ -194,7 +199,7 @@ impl Battle {
         for a in &self.arms {
             a.draw(&mut g.lo);
         }
-        for m in &self.marks {
+        for m in self.marks.iter().filter(|m| !self.room.away || self.units[m.0].hero.is_none()) {
             Self::paint_layer(Some(&m.2), &mut self.scene, &mut self.sheet, 0, &mut g.lo);
         }
         // Layer 5: those layer-4 parts that cover their targets (fx::Cast::front).
@@ -262,6 +267,14 @@ impl Battle {
     /// What lies behind everyone, and the whole of it closer or paler while a
     /// fight opens.
     fn draw_backdrop(&mut self, g: &mut Game) {
+        // (Chadarnook's field has two more pictures, put up by its effects)
+        if let Some(n) = self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).find_map(|s| s.ground()).filter(|n| *n != self.painted.1) {
+            let more = if n > 0 { format!("_{}", n + 1) } else { String::new() };
+            if let Some(b) = Img::load(&g.d.root.join("monster").join(format!("{}{more}.png", self.painted.0))) {
+                self.backdrop = Some(b);
+            }
+            self.painted.1 = n;
+        }
         let lo = &mut g.lo;
         // Everyone stands in the middle 320 columns; on a wider screen only
         // the backdrop reaches the sides.
@@ -312,9 +325,15 @@ impl Battle {
         let melt = shows().find_map(|s| s.melt(i));
         let sway = shows().map(|s| s.sway(i)).find(|w| *w != (0.0, 0.0)).unwrap_or_default();
         let clear = self.story.party.map_or(1.0, |p| p.0);
-        let looks = Looks { dye, melt, sway };
+        let bend = shows().map(|s| s.bend(Some(i))).find(|b| !b.still()).unwrap_or_default();
+        let trail = shows().find_map(|s| s.trail(i));
+        self.leave_copies(g, i, trail);
+        let white = if self.units[i].hero.is_some() { self.room.white } else { 0.0 };
+        let dye = if white > 0.0 { Some(fx::Dye { run: ([1.0; 3], [1.0; 3], 0.0, white), ..dye.unwrap_or(fx::PLAIN) }) } else { dye };
+        let looks = Looks { dye, melt, sway, bend };
+        let aloft = self.aloft(i);
         let u = &mut self.units[i];
-        if u.away || u.hero.is_some() && clear <= 0.0 {
+        if u.away || aloft || u.hero.is_some() && (clear <= 0.0 || self.room.away) {
             return;
         }
         if self.six_game && (self.mech.is_none() || u.hero.is_none()) {
@@ -328,11 +347,19 @@ impl Battle {
         if u.hero.is_none() {
             self.draw_foe(g, i, looks, flicker);
         } else {
+            // (carried off by an effect)
+            let n = self.units[..i].iter().filter(|u| u.hero.is_some()).count();
+            let foot = self.spot(&g.d, i);
+            let (dx, dy) = self.show.as_ref().map_or((0.0, 0.0), |s| s.rides(n, (foot.x, foot.y)));
+            let u = &mut self.units[i];
+            let was = (u.x, u.y);
+            (u.x, u.y) = (u.x + dx.round() as i32, u.y - dy.round() as i32);
             self.draw_hero(g, i, looks, clear, rest, cheer);
+            (self.units[i].x, self.units[i].y) = was;
         }
     }
     fn draw_foe(&mut self, g: &mut Game, i: usize, looks: Looks, flicker: bool) {
-        let Looks { dye, melt, sway } = looks;
+        let Looks { dye, melt, sway, bend } = looks;
         let above = self.story.above as i32;
         let lo = &mut g.lo;
         let u = &mut self.units[i];
@@ -389,7 +416,13 @@ impl Battle {
             fall::crumble(im, &self.dots, going.as_ref().map_or(u.fade, |k| k.left));
         }
         let hollow = u.ghost.then(|| six_states::outline(dyed.as_ref().unwrap_or(p)));
-        lo.part(hollow.as_ref().or(dyed.as_ref()).unwrap_or(p), 0, 0, p.w, p.h, x + sway.0.round() as i32, u.y - p.h + down - above - sway.1.round() as i32, Opt { flip: u.turn, ..O });
+        let (im, at) = (hollow.as_ref().or(dyed.as_ref()).unwrap_or(p), (x + sway.0.round() as i32, u.y - p.h + down - above - sway.1.round() as i32));
+        if bend.still() {
+            lo.part(im, 0, 0, p.w, p.h, at.0, at.1, Opt { flip: u.turn, ..O });
+        } else {
+            let (im, px, py) = bend.of(im, false);
+            lo.part(&im, 0, 0, im.w, im.h, at.0 - px, at.1 - py, Opt { flip: u.turn, ..O });
+        }
         crate::trace::body("foe", i, if u.guises.is_empty() { &u.name } else { u.pose }, (x, u.y - p.h + down, p.w, p.h), going.map_or(u.fade, |k| k.left), false);
     }
     /// The picture that shows how a hero is, and whether it is a walk.
@@ -468,6 +501,10 @@ impl Battle {
                     lo.fill(x + 8, u.y - 3, 16, 3, 0x50000000);
                 }
                 match dye {
+                    _ if !looks.bend.still() => {
+                        let (im, px, py) = looks.bend.of(&s.img.dyed(sx, sy, w, h, &dye.unwrap_or(fx::PLAIN)), false);
+                        lo.part(&im, 0, 0, im.w, im.h, x - px, u.y - h - py, o);
+                    }
                     Some(d) => lo.part(&s.img.dyed(sx, sy, w, h, &d), 0, 0, w, h, x, u.y - h, o),
                     None => lo.part(&s.img, sx, sy, w, h, x, u.y - h, o),
                 }

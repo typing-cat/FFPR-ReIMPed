@@ -1,0 +1,64 @@
+system = "battle effects"
+about = "Moves whose effects cover every kind of place, layer and reaction (4 of 4): where, on which layer, how long, when the numbers show"
+at = [21, 1]
+party = "1:40 2:40 3:40 4:40"
+checks = []
+open = ["picture"]
+steps = """
+strong
+foes 26 225 -40 -10 359 25 30
+battle 26
+until command 40
+still
+act 11 h3 h3
+wait 3
+log on
+act 237 h3 foes
+wait 0.8
+shot 237-1
+wait 1.2
+shot 237-2
+act 300 f1 heroes
+wait 0.8
+shot 300-1
+wait 1.2
+shot 300-2
+act 323 f1 heroes
+wait 0.8
+shot 323-1
+wait 1.2
+shot 323-2
+act 364 f1 h1
+wait 0.8
+shot 364-1
+wait 1.2
+shot 364-2
+act 464 f1 h2
+wait 0.8
+shot 464-1
+wait 1.2
+shot 464-2
+act 40 f1 h1
+wait 0.8
+shot 40-1
+wait 1.2
+shot 40-2
+act 54 f1 h2
+wait 0.8
+shot 54f-1
+wait 1.2
+shot 54f-2
+act 1109 f1 f1
+wait 0.8
+shot 1109-1
+wait 1.2
+shot 1109-2
+act 53 h1 f1
+wait 0.8
+shot 53-1
+wait 1.2
+shot 53-2
+act 11 h3 h3
+wait 3
+log off
+"""

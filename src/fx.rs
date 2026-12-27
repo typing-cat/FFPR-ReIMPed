@@ -1,6 +1,7 @@
 //! The battle effects: moving dots, ribbons and shapes, driven by the numbers
 //! the extractor took from the original.  Lengths are the original's own
 //! units, one per dot of the 320x240 picture, with y pointing up.
+use crate::fx_bend::{Bend, Film, Wave};
 use crate::fx_paint::{Look, Tex, V};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -289,6 +290,8 @@ struct Tiles {
     start: Curve,
     cycles: f32,
     fps: Option<f32>,
+    /// Single pictures instead of a sheet's squares.
+    cells: Vec<usize>,
 }
 struct Move {
     v: Vec<Curve>,
@@ -318,6 +321,8 @@ struct Noise {
 struct Trail {
     /// One band runs from dot to dot, instead of each drawing its own.
     joined: bool,
+    /// It stays where it was drawn, whatever its part does.
+    world: bool,
     ratio: f32,
     life: Curve,
     gap: f32,
@@ -406,6 +411,13 @@ struct Place {
     once: bool,
     big: bool,
 }
+/// A clip's curve at that time: pieces of a cube each, from when they begin.
+fn on_steps(c: &[[f32; 5]], t: f32) -> f32 {
+    let i = c.partition_point(|p| p[0] <= t).saturating_sub(1);
+    let Some(p) = c.get(i) else { return 0.0 };
+    let d = if p[0] < -1e6 { 0.0 } else { t - p[0] };
+    ((p[1] * d + p[2]) * d + p[3]) * d + p[4]
+}
 struct Track {
     node: usize,
     what: String,
@@ -436,6 +448,7 @@ struct Cell {
     pivot: [f32; 2],
 }
 struct Node {
+    name: String,
     up: i32,
     on: bool,
     pos: V3,
@@ -482,6 +495,28 @@ struct React {
     make: Option<Make>,
     /// Away from its place along curves, so far at most.
     sway: Option<(Keys, Keys, [f32; 2])>,
+    /// Rows that swing, halves that slide apart (`_CuttingRange`, the height),
+    /// a second picture over the first.
+    wave: Option<Wave>,
+    cut: Option<(f32, f32)>,
+    film: Option<Film>,
+    /// Copies left behind on the way: at most how many, dots between them, how
+    /// long they are left, their fading and their life, and how clear they are.
+    trail: Option<[f32; 6]>,
+    /// What it is called for (`uniqueName`).
+    name: String,
+    /// Every hero's own way, with its delay and time.
+    dives: Vec<(f32, f32, Go)>,
+    /// Which die this is, and the pictures of its sides.
+    dice: Option<(usize, Vec<Option<usize>>)>,
+    /// The other picture of the field.
+    ground: Option<i32>,
+    /// The part of the effect it is about, and how fast one goes round (turns
+    /// in a second).
+    part: Option<usize>,
+    /// The blades one can come down with (FFVI's Jump).
+    blades: Vec<Option<usize>>,
+    whirl: Option<f32>,
 }
 /// A part made at a figure's spot (`EffectReactionCreatePrefab`), or one that
 /// stays with the figure as it moves (`EffectReactionFollow`).
@@ -539,18 +574,25 @@ pub struct Deed {
     pub go: Option<Go>,
     /// The target crumbles away (`Dissolve`).
     pub dissolve: bool,
+    /// Round and round the target, so many turns a second.
+    pub whirl: Option<f32>,
     /// Whose it is: 3 (and every move) the one who acts, 0 the target.
     pub who: i32,
 }
 impl Deed {
     pub fn pose(delay: f32, motion: usize) -> Deed {
-        Deed { delay, time: 0.0, pose: Some((motion, false)), go: None, dissolve: false, who: 3 }
+        Deed { delay, time: 0.0, pose: Some((motion, false)), go: None, dissolve: false, whirl: None, who: 3 }
     }
 }
 impl Effect {
+    /// Where the part's own clip has it at that time.
+    fn moved(&self, node: usize, t: f32) -> [f32; 2] {
+        let c = self.nodes.iter().filter_map(|n| n.clip.as_ref()).flat_map(|c| &c.tracks).find(|k| k.node == node && k.what == "pos");
+        c.map_or([0.0; 2], |k| [on_steps(&k.c[0], t), on_steps(&k.c[1], t)])
+    }
     /// The poses and moves in it, in order.
     pub fn deeds(&self) -> Vec<Deed> {
-        let mut v: Vec<Deed> = self.reacts.iter().filter(|r| r.pose.is_some() || r.go.is_some() || r.kind == 36).map(|r| Deed { delay: r.delay, time: r.time, pose: r.pose, go: r.go.clone(), dissolve: r.kind == 36, who: if r.go.is_some() { 3 } else { r.who } }).collect();
+        let mut v: Vec<Deed> = self.reacts.iter().filter(|r| r.pose.is_some() || r.go.is_some() || r.whirl.is_some() || r.kind == 36).map(|r| Deed { delay: r.delay, time: r.time, pose: r.pose, go: r.go.clone(), dissolve: r.kind == 36, whirl: r.whirl, who: if r.go.is_some() || r.whirl.is_some() { 3 } else { r.who } }).collect();
         v.sort_by(|a, b| a.delay.total_cmp(&b.delay));
         v
     }
@@ -692,6 +734,7 @@ fn system(v: &Value, shape_of: &mut dyn FnMut(&str) -> Arc<Solid>) -> System {
             start: curve(&t["start"]),
             cycles: f(&t["cycles"]),
             fps: (n(&t["time"]) == 2).then(|| f(&t["fps"])),
+            cells: list(&t["cells"]).iter().map(|c| n(c) as usize).collect(),
         }),
         moves: opt("move").map(|m| {
             let (orbit, out, times) = (curves(&m["orbit"]), curve(&m["out"]), curve(&m["times"]));
@@ -713,6 +756,7 @@ fn system(v: &Value, shape_of: &mut dyn FnMut(&str) -> Arc<Solid>) -> System {
         }),
         trail: opt("trail").map(|m| Trail {
             joined: n(&m["mode"]) == 1,
+            world: n(&m["world"]) == 1,
             ratio: f(&m["ratio"]),
             life: curve(&m["life"]),
             gap: f(&m["gap"]),
@@ -735,6 +779,13 @@ pub struct Store {
     solids: HashMap<String, Arc<Solid>>,
     ready: HashMap<String, Option<Arc<Effect>>>,
     order: Vec<String>,
+}
+fn go(g: &Value) -> Go {
+    let two = |k: &str| [f(&g[k][0]), f(&g[k][1])];
+    Go { x: keys(&g["x"]), y: keys(&g["y"]), from: n(&g["from"]), to: n(&g["to"]), a: two("a"), b: two("b"), a2: two("a2"), b2: two("b2"), high: f(&g["high"]), spot: n(&g["at"]) }
+}
+fn wave(w: &Value) -> Wave {
+    Wave { far: [f(&w["far"][0]), f(&w["far"][1])], often: f(&w["often"]), speed: f(&w["speed"]) }
 }
 /// What an effect does to those it hits, or to the whole picture.
 fn react(r: &Value, melts: &HashMap<String, Arc<Tex>>) -> React {
@@ -764,10 +815,21 @@ fn react(r: &Value, melts: &HashMap<String, Arc<Tex>>) -> React {
         }),
         sway: r["sway"].is_object().then(|| (keys(&r["sway"]["x"]), keys(&r["sway"]["y"]), [f(&r["sway"]["far"][0]), f(&r["sway"]["far"][1])])),
         pose: r["pose"].is_array().then(|| (n(&r["pose"][0]).max(0) as usize, n(&r["pose"][1]) == 1)),
-        go: r["go"].is_object().then(|| {
-            let (g, two) = (&r["go"], |k: &str| [f(&r["go"][k][0]), f(&r["go"][k][1])]);
-            Go { x: keys(&g["x"]), y: keys(&g["y"]), from: n(&g["from"]), to: n(&g["to"]), a: two("a"), b: two("b"), a2: two("a2"), b2: two("b2"), high: f(&g["high"]), spot: n(&g["at"]) }
+        go: r["go"].is_object().then(|| go(&r["go"])),
+        wave: r["wave"].is_object().then(|| wave(&r["wave"])),
+        cut: r["cut"].is_array().then(|| (f(&r["cut"][0]), f(&r["cut"][1]))),
+        film: r["film"]["pic"].as_str().and_then(|p| melts.get(p)).map(|pic| {
+            let m = &r["film"];
+            Film { pic: pic.clone(), by: f(&m["by"]), scroll: [f(&m["scroll"][0]), f(&m["scroll"][1])], wave: wave(&m["wave"]), col: v4(&m["col"]) }
         }),
+        trail: r["trail"].is_array().then(|| std::array::from_fn(|i| f(&r["trail"][i]))),
+        name: r["name"].as_str().unwrap_or("").to_string(),
+        dives: list(&r["dives"]).iter().map(|d| (f(&d["delay"]), f(&d["time"]), go(d))).collect(),
+        dice: r["dice"].is_array().then(|| (n(&r["dice"][0]).max(0) as usize, list(&r["dice"][1]).iter().map(|c| c.as_u64().map(|c| c as usize)).collect())),
+        ground: r["ground"].as_i64().map(|g| g as i32),
+        part: r["part"].as_u64().map(|p| p as usize),
+        blades: list(&r["blades"]).iter().map(|b| b.as_u64().map(|b| b as usize)).collect(),
+        whirl: r["whirl"].is_array().then(|| f(&r["whirl"][0])),
     }
 }
 
@@ -806,7 +868,7 @@ impl Store {
         };
         let mut melts: HashMap<String, Arc<Tex>> = HashMap::new();
         for r in list(&v["nodes"]).iter().flat_map(|x| list(&x["react"])) {
-            if let Some((n, t)) = r["melt"][0].as_str().and_then(|n| Some((n, self.tex(&mut HashMap::new(), n, None)?))) {
+            if let Some((n, t)) = r["melt"][0].as_str().or(r["film"]["pic"].as_str()).and_then(|n| Some((n, self.tex(&mut HashMap::new(), n, None)?))) {
                 melts.insert(n.to_string(), t);
             }
         }
@@ -838,6 +900,7 @@ impl Store {
             let d = x.get("draw").filter(|d| n(&d["on"]) == 1);
             let mesh = x["mesh"].as_str().map(&mut shape_of);
             nodes.push(Node {
+                name: x["name"].as_str().unwrap_or("").to_string(),
                 up: n(&x["up"]),
                 on: n(&x["on"]) == 1,
                 pos: v3(&x["pos"]),
@@ -991,6 +1054,9 @@ struct State {
     over: Vec<(String, f32)>,
     sys: Sys,
     tail: Vec<(V3, f32)>,
+    /// The picture told for it: a die's side, or somebody's own.
+    side: Option<usize>,
+    skin: Option<Arc<Tex>>,
 }
 struct Cast {
     root: usize,
@@ -1127,9 +1193,16 @@ impl Show {
         }
         for (i, r) in fx.reacts.iter().enumerate() {
             if let Some(m) = &r.make {
-                let whom: Vec<Option<usize>> = if r.who == 3 { vec![None] } else { (0..targets.len().min(9)).map(Some).collect() };
+                // Parts of the world stand at the middle, once, whoever is meant
+                // (Dive Bomb's airship: tests/cases/ff6/fx-6).
+                let world = m.hold.is_none() && fx.nodes[m.node].place.as_ref().is_some_and(|p| p.kind == 1);
+                let whom: Vec<Option<usize>> = if r.who == 3 || world { vec![None] } else { (0..targets.len().min(9)).map(Some).collect() };
                 if m.hold == Some(false) {
-                    // one of the effect's own parts
+                    // one of the effect's own parts (for no time at all: it
+                    // stays where it is, `ef_ff6_bushimoon` in case `fx-3`)
+                    if r.time <= 0.0 && !r.keep {
+                        continue;
+                    }
                     if let Some(c) = s.casts.iter_mut().find(|c| c.root == m.node) {
                         c.held.push((i, whom[0]));
                     }
@@ -1139,7 +1212,7 @@ impl Show {
                 for w in whom {
                     let q = w.map_or(from.1, |k| targets[k].1);
                     let at = if m.hold.is_some() { m.seat.at } else { x.place.as_ref().map_or(5, |p| p.at) };
-                    let mut pos = q.at(at, reverse);
+                    let mut pos = if world { [0.0; 3] } else { q.at(at, reverse) };
                     pos = add(pos, [if reverse { -m.seat.pos[0] } else { m.seat.pos[0] }, m.seat.pos[1], 0.0]);
                     pos[2] = x.pos[2] + m.seat.pos[2];
                     // Parts nearer than the figure they are on cover it.
@@ -1236,6 +1309,8 @@ impl Show {
                 over: vec![],
                 sys: Sys::default(),
                 tail: vec![],
+                side: None,
+                skin: None,
             })
             .collect();
         // The foes' side plays everything as in a mirror: it runs the usual way
@@ -1446,6 +1521,68 @@ impl Show {
         };
         (at(x) * far[0], at(y) * far[1])
     }
+    /// How far the hero in this place of the line has been taken: each leaps to
+    /// a part of the effect on a way of its own and goes along with it from
+    /// then on (`EffectReactionMoveCharaMulti`). `foot` is where it stands.
+    pub fn rides(&self, n: usize, foot: (f32, f32)) -> (f32, f32) {
+        let ride = self.fx.reacts.iter().find_map(|r| Some((r, r.dives.get(n)?, r.part?)));
+        let Some((r, (wait, time, go), part)) = ride else { return (0.0, 0.0) };
+        let t = self.t - r.delay - wait;
+        if t <= 0.0 {
+            return (0.0, 0.0);
+        }
+        let end = go.b2;
+        let k = (t / time.max(0.1)).min(1.0);
+        // Down goes by the same curve turned over, but for its end.
+        let y = if foot.1 > end[1] {
+            let mut c = go.y.clone();
+            if let Some(l) = c.last_mut() {
+                l[1] = -1.0;
+            }
+            -on_keys(&c, k)
+        } else {
+            on_keys(&go.y, k)
+        };
+        let mut off = ((end[0] - foot.0) * on_keys(&go.x, k), (end[1] - foot.1) * y);
+        if t > *time {
+            let (now, then) = (self.fx.moved(part, self.t), self.fx.moved(part, r.delay + wait + time));
+            // (the part flies in a mirror)
+            off = (off.0 - (now[0] - then[0]), off.1 + now[1] - then[1]);
+        }
+        off
+    }
+    /// What it does to someone's picture right now (`who` 1: the field's).
+    pub fn bend(&self, unit: Option<usize>) -> Bend {
+        let mut b = Bend::default();
+        for r in &self.fx.reacts {
+            let t = self.t - r.delay;
+            if t < 0.0 || t >= r.time && !r.keep || !unit.map_or(r.who == 1, |u| self.means(r, u)) {
+                continue;
+            }
+            let fade = on_keys(&r.fade, (t / r.time.max(1e-3)).min(1.0));
+            if let Some(w) = r.wave.filter(|_| t < r.time) {
+                b.wave = Some((Wave { far: w.far.map(|f| f * fade), ..w }, w.speed * t));
+            }
+            if let Some((far, high)) = r.cut {
+                b.cut = Some((far * fade, high));
+            }
+            if let Some(m) = &r.film {
+                b.films.push((Film { col: m.col.map(|c| c * fade), ..m.clone() }, t));
+            }
+        }
+        b
+    }
+    /// The copies it leaves behind someone right now (see `React::trail`).
+    pub fn trail(&self, unit: usize) -> Option<[f32; 6]> {
+        self.fx.reacts.iter().filter(|r| self.means(r, unit) && self.t >= r.delay && self.t < r.delay + r.time).find_map(|r| {
+            let mut t = r.trail?;
+            // (none any more once this time is over)
+            if self.t - r.delay >= t[2] {
+                t[0] = 0.0;
+            }
+            Some(t)
+        })
+    }
     pub fn backdrop(&self) -> Dye {
         self.dyes(|r| r.who == 1)
     }
@@ -1480,6 +1617,55 @@ impl Show {
             }
         }
         d
+    }
+    /// When the conditions it brings are to be seen (`EffectReactionPreset`).
+    pub fn brings_at(&self) -> Option<f32> {
+        self.fx.reacts.iter().filter(|r| r.kind == 12 && r.who == 0).map(|r| r.delay).min_by(f32::total_cmp)
+    }
+    /// Which picture of the field it has put up last (`EffectReactionSwitchBgSprite`).
+    pub fn ground(&self) -> Option<i32> {
+        self.fx.reacts.iter().filter(|r| r.ground.is_some() && self.t >= r.delay).max_by(|a, b| a.delay.total_cmp(&b.delay))?.ground
+    }
+    /// Dice show what was rolled, or anything (`EffectReactionDice`).
+    pub fn rolled(&mut self, pips: &[i32]) {
+        let fx = self.fx.clone();
+        for r in &fx.reacts {
+            let (Some((k, sides)), Some(part)) = (&r.dice, r.part) else { continue };
+            let n = pips.get(*k).copied().unwrap_or_else(|| 1 + (self.dice.f() * 5.0) as i32);
+            let side = sides.get((n - 1).max(0) as usize).copied().flatten();
+            self.each_state(part, |s| s.side = side);
+        }
+    }
+    /// Which blade falls ahead of a leap.
+    pub fn falls(&mut self, blade: usize) {
+        let fx = self.fx.clone();
+        for r in &fx.reacts {
+            if let (Some(side), Some(part)) = (r.blades.get(blade).copied().flatten(), r.part) {
+                self.each_state(part, |s| s.side = Some(side));
+            }
+        }
+    }
+    /// Whether it shows its fighter's own picture somewhere.
+    pub fn wears(&self) -> bool {
+        self.fx.reacts.iter().any(|r| r.kind == 43)
+    }
+    pub fn wear(&mut self, pic: &crate::gfx::Img) {
+        let t = Arc::new(Tex::of(pic));
+        let parts: Vec<usize> = self.fx.reacts.iter().filter(|r| r.kind == 43).filter_map(|r| r.part).collect();
+        for part in parts {
+            self.each_state(part, |s| s.skin = Some(t.clone()));
+        }
+    }
+    fn each_state(&mut self, part: usize, mut f: impl FnMut(&mut State)) {
+        for c in &mut self.casts {
+            if let Some(s) = part.checked_sub(c.root).and_then(|n| c.nodes.get_mut(n)) {
+                f(s);
+            }
+        }
+    }
+    /// When its numbers are to show, if that is before its end.
+    pub fn calc_at(&self) -> Option<f32> {
+        self.fx.reacts.iter().filter(|r| r.name == "DAMAGE_CALC").map(|r| r.delay).min_by(f32::total_cmp)
     }
     /// When whatever is thrown gets there.
     pub fn arrives(&self) -> f32 {
@@ -1523,13 +1709,7 @@ impl Source {
 
 impl State {
     fn play(&mut self, k: &Track, t: f32) {
-        let at = |c: &Vec<[f32; 5]>| -> f32 {
-            let i = c.partition_point(|p| p[0] <= t).saturating_sub(1);
-            let Some(p) = c.get(i) else { return 0.0 };
-            let d = if p[0] < -1e6 { 0.0 } else { t - p[0] };
-            ((p[1] * d + p[2]) * d + p[3]) * d + p[4]
-        };
-        let v: Vec<f32> = k.c.iter().map(at).collect();
+        let v: Vec<f32> = k.c.iter().map(|c| on_steps(c, t)).collect();
         match (k.what.as_str(), v.len()) {
             ("pos", 3) => self.pos = [v[0], v[1], v[2]],
             ("scale", 3) => self.scale = [v[0], v[1], v[2]],
@@ -1850,8 +2030,9 @@ fn live_on(o: &mut Dot, p: &System, node: &State, scale: V3, pull: Option<V3>, s
         }
         let life = o.trail_life;
         o.trail.retain(|q| q.1 < life);
-        if o.trail_life > 0.0 && o.trail.last().is_none_or(|q| size_of(sub(q.0, o.pos)) > m.gap) && o.trail.len() < 64 {
-            o.trail.push((o.pos, 0.0));
+        let at = if m.world && !p.world { node.out(p, o.pos) } else { o.pos };
+        if o.trail_life > 0.0 && o.trail.last().is_none_or(|q| size_of(sub(q.0, at)) > m.gap) && o.trail.len() < 64 {
+            o.trail.push((at, 0.0));
         }
     }
 }
@@ -2093,6 +2274,10 @@ impl Show {
                     self.batch(out, s, r.mat, r.order, s.wp[2], from, true);
                 }
             }
+            if out.v.len() > first_v && crate::trace::on() {
+                let p = c.nodes[0].wp;
+                crate::trace::part(&self.fx.nodes[c.root].name, (if c.reverse { -p[0] } else { p[0] }, p[1]), layer);
+            }
             if c.reverse {
                 for v in &mut out.v[first_v..] {
                     v.x = 2.0 * MIDDLE.0 - v.x;
@@ -2139,9 +2324,11 @@ impl Show {
         }
         if mat.is_some() && d.mode != 5 {
             for o in &dots {
-                draw_dot(out, s, d, p, sheet, o, turned, broad);
+                draw_dot(out, s, d, p, sheet, &self.fx.cells, o, turned, broad);
             }
         }
+        // (single pictures bring their own sheet along)
+        let own = s.skin.clone().or_else(|| s.side.or(sheet.and_then(|k| k.cells.first().copied())).and_then(|c| self.fx.cells.get(c)).map(|c| c.tex.clone()));
         // This screen is taller than the original's: what fills
         // the picture there has to fill it here too.
         if d.mode == 4 && mat.and_then(|m| self.fx.looks.get(m)).is_some_and(|l| l.solid()) && wide(&out.v[first..]) {
@@ -2150,6 +2337,9 @@ impl Show {
             }
         }
         self.batch(out, s, mat, d.order, s.wp[2] + d.fudge, from, false);
+        if let (Some(t), Some(l)) = (own, out.batches.last_mut().filter(|l| l.tris.start == from)) {
+            l.look.shows(t);
+        }
         if let Some(m) = p.trail.as_ref().filter(|m| m.joined && !dots.is_empty()) {
             let from = out.tris.len();
             dots.sort_by_key(|a| a.id);
@@ -2165,6 +2355,7 @@ impl Show {
             self.batch(out, s, d.mats.get(1).copied().flatten().or(mat), d.order, s.wp[2] + d.fudge, from, true);
         } else if let Some(m) = &p.trail {
             let from = out.tris.len();
+            let there = p.world || m.world;
             for o in &dots {
                 let t = (o.age / o.life).min(1.0);
                 let mut col = m.cols.at(t, of(o.seed, 28));
@@ -2174,13 +2365,13 @@ impl Show {
                 let sc = s.scale_for(p);
                 let w = if m.by_size { grown(p, o)[0] * sc[0].abs() } else { 1.0 };
                 let mut line: Vec<V3> = o.trail.iter().map(|q| q.0).collect();
-                line.push(o.pos);
-                tape(out, &line, |v| if p.world { v } else { s.out(p, v) }, w, col, &m.width, &m.along, of(o.seed, 27));
+                line.push(if m.world && !p.world { s.out(p, o.pos) } else { o.pos });
+                tape(out, &line, |v| if there { v } else { s.out(p, v) }, w, col, &m.width, &m.along, of(o.seed, 27));
             }
             for (l, col, w, _) in &s.sys.left {
                 let line: Vec<V3> = l.iter().map(|q| q.0).collect();
                 let w = if m.by_size { w * s.scale_for(p)[0].abs() } else { 1.0 };
-                tape(out, &line, |v| if p.world { v } else { s.out(p, v) }, w, *col, &m.width, &m.along, 0.5);
+                tape(out, &line, |v| if there { v } else { s.out(p, v) }, w, *col, &m.width, &m.along, 0.5);
             }
             self.batch(out, s, d.mats.get(1).copied().flatten().or(mat), d.order, s.wp[2] + d.fudge, from, true);
         }
@@ -2193,7 +2384,7 @@ impl Show {
         let c = ["col.r", "col.g", "col.b", "col.a"];
         let c: [f32; 4] = std::array::from_fn(|i| told(c[i]).unwrap_or(q.col[i]).max(0.0));
         if q.size.is_none() && self.seen.is_none() {
-            let n = told("sprite").map_or(q.cell, |n| (n >= 0.0).then_some(n.round() as usize));
+            let n = told("sprite").map_or(s.side.or(q.cell), |n| (n >= 0.0).then_some(n.round() as usize));
             let Some(e) = n.and_then(|n| self.fx.cells.get(n)) else { return false };
             for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
                 let side = |k: usize, i: i32| if q.flip[k] { e.pivot[k] - i as f32 } else { i as f32 - e.pivot[k] };
@@ -2287,7 +2478,7 @@ fn quad(out: &mut Scene, p: [[f32; 2]; 4], uv: [f32; 4], c: [f32; 4]) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, sheet: Option<&Tiles>, o: &Dot, flip: bool, broad: f32) {
+fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, sheet: Option<&Tiles>, cells: &[Cell], o: &Dot, flip: bool, broad: f32) {
     let t = (o.age / o.life).min(1.0);
     let col = tone(p, o);
     if col[3] <= 0.002 {
@@ -2301,7 +2492,18 @@ fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, sheet: Option<&Til
     }
     let at = if p.world { o.pos } else { s.out(p, o.pos) };
     let mut uv = [0.0, 0.0, 1.0, 1.0];
-    if let Some(k) = sheet {
+    if let Some(k) = sheet.filter(|k| !k.cells.is_empty()) {
+        let n = k.cells.len() as f32;
+        let run = match k.fps {
+            Some(f) => o.age * f / n,
+            None => k.frame.at((t * k.cycles.max(0.001)).fract().max(if t >= 1.0 { 0.999 } else { 0.0 }), of(o.seed, 25)),
+        };
+        // (where it starts is a picture's number)
+        let c = ((k.start.at(0.0, of(o.seed, 26)) + run) * n + 1e-3).floor() as usize % k.cells.len();
+        if let Some(e) = s.side.or(Some(k.cells[c])).and_then(|c| cells.get(c)) {
+            uv = e.at;
+        }
+    } else if let Some(k) = sheet {
         let cells = if k.row { k.x } else { k.x * k.y };
         let run = match k.fps {
             Some(f) => o.age * f / cells as f32,

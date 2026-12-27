@@ -5,7 +5,9 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
 /// Bumped whenever what is written here changes.
-pub const FORMAT: &str = "15";
+pub const FORMAT: &str = "19";
+/// A kind of our own among the reactions: the blades a leap comes down with.
+const BLADES: i64 = 100;
 
 const OBJECT: i32 = 1;
 const CAMERA: i32 = 20;
@@ -372,6 +374,7 @@ fn clip(v: &Val, paths: &HashMap<u32, usize>, floats: &[&str]) -> Value {
 }
 
 const FLOATS: &[&str] = &[
+    "_FlipX",
     "_AEmission", "_AlphaEdgeMax", "_AlphaEdgeMin", "_AlphaMask", "_AlphaReductionLevel", "_BaseOffsetX", "_BaseOffsetY", "_BaseScrollX", "_BaseScrollY", "_BuiltInTime",
     "_CenterX", "_CenterY", "_ColorReductionLevel", "_Cull", "_CutOffThreshold", "_DissolveOffset", "_Dst", "_Edge", "_EffectAmount", "_ElapsedSec", "_Emission", "_MOffsetX", "_MOffsetY", "_MTileX", "_MTileY",
     "_MaskScrollX", "_MaskScrollY", "_NOffsetX", "_NOffsetY", "_NTileX", "_NTileY", "_NoiseScale", "_NoiseScrollX", "_NoiseScrollY", "_PixelScale", "_Src", "_TileX", "_TileY",
@@ -384,6 +387,27 @@ pub struct Pictures {
     /// Sprites cut from them: the picture, its place there in parts of it
     /// (from the bottom left), size and pivot.
     pub cuts: HashMap<i64, (i64, [f32; 4], [f32; 2], [f32; 2])>,
+    /// The materials of every effect read so far, as some lend theirs to
+    /// others, and those that weren't there when one asked for them.
+    mats: HashMap<i64, Val>,
+    lost: Vec<i64>,
+}
+impl Pictures {
+    /// The materials the last effect asked for in vain.
+    pub fn lost(&mut self) -> Vec<i64> {
+        std::mem::take(&mut self.lost)
+    }
+    pub fn lends(&self, id: i64) -> bool {
+        self.mats.contains_key(&id)
+    }
+    /// Keeps the materials of a file, for others.
+    pub fn lend(&mut self, b: &Bundle) {
+        for o in b.objs.iter().filter(|o| o.class == MATERIAL) {
+            if let Ok(v) = b.record(o) {
+                self.mats.insert(o.id, v);
+            }
+        }
+    }
 }
 
 struct One<'a> {
@@ -395,6 +419,8 @@ struct One<'a> {
     pics: &'a mut Pictures,
     meshes: Meshes,
     flying: Vec<(usize, i64)>,
+    /// Reactions that name a part of the effect: the part's number to come.
+    points: Vec<(usize, i64)>,
     /// Parts a reaction makes (or holds): whose, and which.
     made: Vec<(usize, usize, i64)>,
     cells: Vec<Value>,
@@ -404,6 +430,14 @@ struct One<'a> {
     shot: Vec<i64>,
     /// Which parts are the bones of one.
     bones: Vec<(usize, Vec<i64>)>,
+}
+
+/// A figure's way from one place to another along curves.
+fn way(path: &Val) -> Value {
+    let two = |k: &str| json!([num(path.at(k).at("x").f()), num(path.at(k).at("y").f())]);
+    json!({"x": keys(path.at("x")), "y": keys(path.at("y")), "from": path.at("startTargetType").i(), "to": path.at("endTargetType").i(),
+        "a": two("startDirectPosition"), "b": two("endDirectPosition"), "a2": two("startInjectionPosition"), "b2": two("endInjectionPosition"),
+        "high": num(path.at("parabolaValue").f()), "at": path.at("endPositionType").i()})
 }
 
 impl One<'_> {
@@ -430,7 +464,18 @@ impl One<'_> {
         if let Some(n) = self.mat_no.get(&id) {
             return json!(n);
         }
-        let Some((MATERIAL, m)) = self.rec(id).cloned() else { return Value::Null };
+        let m = match self.rec(id) {
+            Some((MATERIAL, m)) => m.clone(),
+            _ => match self.pics.mats.get(&id) {
+                Some(m) => m.clone(),
+                None => {
+                    if id != 0 {
+                        self.pics.lost.push(id);
+                    }
+                    return Value::Null;
+                }
+            },
+        };
         let p = m.at("m_SavedProperties");
         let mut o = Map::new();
         // Drawn by a rule of its own instead of the common one, on the picture
@@ -489,7 +534,15 @@ impl One<'_> {
                 }
                 // The camera a map effect is filmed with: how far it sees.
                 CAMERA => self.nodes[me]["ortho"] = num(v.at("orthographic size").f().max(v.at("m_OrthographicSize").f())),
-                SYSTEM => self.nodes[me]["ps"] = system(&v, &mut self.meshes),
+                SYSTEM => {
+                    let mut p = system(&v, &mut self.meshes);
+                    let m = v.at("UVModule");
+                    // Its pictures are single ones, not the squares of a sheet.
+                    if p["tiles"].is_object() && m.at("mode").i() == 1 {
+                        p["tiles"]["cells"] = m.at("sprites").list().iter().filter_map(|c| self.cell(c.at("sprite").link().0)).map(|c| json!(c)).collect();
+                    }
+                    self.nodes[me]["ps"] = p;
+                }
                 SYSTEM_DRAW => {
                     let mats: Vec<Value> = v.at("m_Materials").list().iter().map(|m| self.material(m)).collect();
                     let mode = v.at("m_RenderMode").i();
@@ -533,6 +586,13 @@ impl One<'_> {
                             "delay": num(v.at("delayViewTime").f()), "once": v.at("isUnique").i(), "big": v.at("isScaleUp").i()});
                     } else if k == "EffectReactionInspector" {
                         self.reaction(me, &v);
+                    } else if !v.at("weaponSprites").list().is_empty() {
+                        // (FFVI's Jump: the blade that falls ahead)
+                        let own = v.at("spriteRenderer").link().0;
+                        self.points.push((me, self.rec(own).map_or(0, |o| o.1.at("m_GameObject").link().0)));
+                        let blades: Vec<Value> = v.at("weaponSprites").list().iter().map(|s| json!(self.cell(s.link().0))).collect();
+                        let r = json!({"type": BLADES, "delay": 0, "time": 0, "who": 3, "blades": blades});
+                        self.nodes[me].as_object_mut().unwrap().entry("react").or_insert(json!([])).as_array_mut().unwrap().push(r);
                     }
                 }
                 _ => {}
@@ -633,6 +693,47 @@ impl One<'_> {
                 r["melt"] = json!([n, keys(e.at("dissolveProperty").at("alpha"))]);
             }
         }
+        // What it does to the figure's (or the field's) picture itself.
+        let two = |v: &Val| [num(v.at("x").f()), num(v.at("y").f())];
+        let waves = |w: &Val| json!({"often": num(w.at("frequency").f()), "far": two(w.at("amplitude")), "speed": num(w.at("speed").f())});
+        match v.at("currentType").i() {
+            8 => {
+                let m = e.at("multiSpriteProperty");
+                let t = m.at("Texture").link().0;
+                if let Some(n) = self.pics.names.get(&t).cloned() {
+                    self.pics.used.insert(n.clone(), t);
+                    r["film"] = json!({"pic": n, "by": num(m.at("Overlapped").f()), "scroll": two(m.at("ScrollSpeed")), "wave": waves(m.at("rasterStatus")),
+                        "adds": m.at("ColorType").i() == 0, "col": rgba(m.at("Color"))});
+                }
+            }
+            9 => r["wave"] = waves(e.at("rasterStatus")),
+            10 => r["cut"] = json!([num(e.at("shaderProperty").at("CuttingRange").f()), num(e.at("shaderProperty").at("CuttingHeight").f())]),
+            18 => r["name"] = json!(e.at("uniqueName").s()),
+            26 => {
+                let a = e.at("afterImageProperty");
+                r["trail"] = json!([a.at("size").i(), num(a.at("distance").f()), num(a.at("duration").f()), num(a.at("fadeTime").f()), num(a.at("lifeTime").f()), num(a.at("defalutAlpha").f())]);
+            }
+            31 => {
+                self.points.push((me, e.at("moveCharaMultiSetting").at("targetObject").link().0));
+                r["dives"] = e.at("moveCharaMultiSetting").at("moveCharaMultiProperties").list().iter().map(|m| {
+                    let mut g = way(m);
+                    (g["delay"], g["time"]) = (num(m.at("delayTime").f()), num(m.at("activeTime").f()));
+                    g
+                }).collect();
+            }
+            33 => {
+                let m = e.at("moveCharaVortexProperty");
+                r["whirl"] = json!([num(m.at("spinCount").f()), num(m.at("offset").f()), num(m.at("vortexMoveTime").f()), num(m.at("curveMoveTime").f())]);
+            }
+            37 => {
+                let sides: Vec<Value> = (1..=6).map(|k| json!(self.cell(e.at(&format!("diceSprite{k}")).link().0))).collect();
+                r["dice"] = json!([e.at("dicePosition").i(), sides]);
+                self.points.push((me, e.at("targetObject").link().0));
+            }
+            43 => self.points.push((me, e.at("targetObject").link().0)),
+            42 => r["ground"] = json!(e.at("switchSpriteIndex").i()),
+            _ => {}
+        }
         // MoveCharaProg: away from its place along curves.
         if v.at("currentType").i() == 14 {
             let m = e.at("moveProperty");
@@ -658,10 +759,8 @@ impl One<'_> {
             _ => v.at("none"),
         };
         if matches!(kind, 24 | 28 | 35 | 44) {
-            let two = |k: &str| json!([num(path.at(k).at("x").f()), num(path.at(k).at("y").f())]);
-            r["go"] = json!({"x": keys(path.at("x")), "y": keys(path.at("y")), "from": path.at("startTargetType").i(), "to": path.at("endTargetType").i(),
-                "a": two("startDirectPosition"), "b": two("endDirectPosition"), "a2": two("startInjectionPosition"), "b2": two("endInjectionPosition"),
-                "high": num(path.at("parabolaValue").f()), "at": path.at("endPositionType").i(), "keep": e.at("isNotReset").i()});
+            r["go"] = way(path);
+            r["go"]["keep"] = json!(e.at("isNotReset").i());
         }
     }
 }
@@ -687,7 +786,7 @@ pub fn part(recs: Recs, root: i64, pics: &mut Pictures, own: Own) -> Result<Stri
 pub type Recs = HashMap<i64, (i32, Val)>;
 type Own<'a> = &'a dyn Fn(i64) -> Option<Result<Value, String>>;
 fn tree(recs: Recs, root: i64, shot: Vec<i64>, pics: &mut Pictures, shapes: &mut BTreeMap<String, i64>, own: Own) -> Result<String, String> {
-    let mut x = One { shot, bones: vec![], recs, nodes: vec![], index: HashMap::new(), mats: vec![], mat_no: HashMap::new(), pics, meshes: Meshes::default(), flying: vec![], made: vec![], cells: vec![], cell_no: HashMap::new() };
+    let mut x = One { shot, bones: vec![], recs, nodes: vec![], index: HashMap::new(), mats: vec![], mat_no: HashMap::new(), pics, meshes: Meshes::default(), flying: vec![], points: vec![], made: vec![], cells: vec![], cell_no: HashMap::new() };
     x.walk(root, -1, "", &mut vec![]);
     for (n, id) in std::mem::take(&mut x.flying) {
         let at = x.nodes.len();
@@ -713,6 +812,16 @@ fn tree(recs: Recs, root: i64, shot: Vec<i64>, pics: &mut Pictures, shapes: &mut
         if let Some(at) = at.filter(|at| *at < x.nodes.len()) {
             x.nodes[n]["react"][k]["make"]["node"] = json!(at);
         }
+    }
+    // (in the order they were read, as `points` has them)
+    let mut named: HashMap<usize, usize> = HashMap::new();
+    for (n, id) in std::mem::take(&mut x.points) {
+        let nth = named.entry(n).or_insert(0);
+        let at = x.index.get(&id).copied();
+        if let Some(r) = x.nodes[n]["react"].as_array_mut().into_iter().flatten().filter(|r| matches!(r["type"].as_i64(), Some(31 | 37 | 43 | BLADES))).nth(*nth) {
+            r["part"] = json!(at);
+        }
+        *nth += 1;
     }
     // Links between parts become places in the list.
     for (me, l) in std::mem::take(&mut x.bones) {
@@ -779,7 +888,7 @@ pub fn pictures(b: &Bundle) -> Result<Pictures, String> {
         let at = [l / size[0], t / size[1], (l + q.at("width").f()) / size[0], (t + q.at("height").f()) / size[1]];
         cuts.insert(o.id, (tex, at, [whole.at("width").f() / k, whole.at("height").f() / k], [p.at("m_Pivot").at("x").f(), p.at("m_Pivot").at("y").f()]));
     }
-    Ok(Pictures { names, used: BTreeMap::new(), cuts })
+    Ok(Pictures { names, used: BTreeMap::new(), cuts, mats: HashMap::new(), lost: vec![] })
 }
 /// How a picture is read beyond its edge and between its dots.
 pub fn picture_mode(b: &Bundle, o: &Obj) -> Result<String, String> {
