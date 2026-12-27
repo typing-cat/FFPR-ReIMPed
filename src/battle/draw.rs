@@ -578,8 +578,11 @@ impl Battle {
         }
         // `foehp N`: the foes are down to N, to reach a boss's next stage.
         if let Some(n) = g.probe.remove("set_foe_hp") {
-            for i in self.foes_up() {
-                self.units[i].hp = self.units[i].hp.min(n);
+            let one = g.probe.remove("set_foe_one").unwrap_or(0) as usize;
+            let foes = self.foes_up();
+            for (_, i) in foes.into_iter().enumerate().filter(|(k, _)| one == 0 || k + 1 == one) {
+                let u = &mut self.units[i];
+                u.hp = u.hp.min(if n < 0 { (u.mhp as f32 * -n as f32 / 100.0).ceil() as i32 } else { n });
             }
         }
         // The tour can ask for any effect, to look at it.

@@ -29,6 +29,5 @@ The tables are listed in [EQUIPMENT.md](EQUIPMENT.md). Ours against them:
 - **Gauges at the start** of a normal fight are random from 0 to 60 % in ours. The original's start values haven't been measured.
 - **Steal chances and the rare 1-in-8** are the SNES rules. The remaster's own numbers are in native code.
 - **Figaro Castle's left counter = tools** is read from what each product group sells. It hasn't been checked against the original's counters.
-- **Several Act lines in one AI table** take turns in ours (estimated; the original's code is native).
 - **Throw and Jump** hit at 1.5 × (estimated). **Magicite bonuses** follow the SNES list (estimated).
 - **The field view is 240 rows** against the original's 180. People the original keeps out of sight stay out of sight.

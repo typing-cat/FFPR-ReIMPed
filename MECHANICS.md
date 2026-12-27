@@ -816,7 +816,7 @@ See `docs/ff6/BATTLE.md`.
 - **Condition numbers.** FFII–FFVI number the lasting conditions from 5 (KO 5, Silence 6, Sleep 7, Paralysis 8, Darkness 9, Poison 10, Petrify 11, Confuse 12). FFI numbers them from 4. The rebuild's names (`rules::KO()` …) follow the loaded game.
 - **Magic AP** is `monster_party.get_value`. Each spell an esper teaches moves `learning.value2` × AP percent toward 100, and is known at 100. Checked: 1 AP with Ramuh gives Thunder 10 %, Thundara 2 %, Poison 5 %.
 - **Summons**: once per hero per battle (SNES rule, estimated). They are named by the content's `mes_id_battle`. The level-up bonus follows the SNES list (estimated).
-- **Monster scripts** run as a jump program (docs/ff6/BATTLE.md). 696 is "do nothing". Several Act lines in a table take turns (estimated).
+- **Monster scripts** run as a jump program (docs/ff6/BATTLE.md). 696 is "do nothing". Several Act lines in a table take turns (*How the monsters' scripts run*).
 - **Throw and Jump** hit at 1.5 × (estimated). 1000 Needles is 1000 × power. Traveler is steps ÷ power. Gil Toss costs level × 30 per foe and does twice that (estimated).
 
 
@@ -1445,13 +1445,40 @@ its variables 8 and 9. In ours `boss_call` in `battle/story.rs`.
 - Out of sight is condition 67 (84 for Chadarnook): such a one can't be aimed at and doesn't act.
 - `IsEnemyAttackJump` in a monster's script means "has just acted itself", not "was attacked":
   Ultros, the Guardian and Chadarnook count their turns by it.
-- Not done: the Dream Stooges' rare 30 s stop when everyone wears Reflect.
 - Conditions in monster scripts: `IsMyCondition`, `IsCondition`, `IsCheckPlayerConditionAll` name the
   row of `condition.csv`; `IsNotCondition`, `IsCheckUnitStatus`, `IsConditionAct`,
   `IsUsedConditionTargetAct`, `IsUnitAddCondition` the `condition_type` (413 Reflect, 5 KO).
 - `IsReverseUnit` [side, place, line]: the ally in that place was struck, and this one answers for it.
   `MonsterActRemove`: what it was about to do is dropped after a counter, its gauge starts over.
 - A party that is blown away (Snort) hasn't lost: the fight ends as if it had run.
+
+## How the monsters' scripts run (IV to VI), read 2026-12-27
+
+`foes.rs` (`six_script`, `foes_begin`, `script_due`). Read from `BattleAI`, `ActSelectEnemy` and
+`BattlePlugManager` in FFVI's code; the times are measured. IV and V use the same reader
+and the same rules (`estimated`: their own code isn't read).
+
+- **Every line on the way is carried out**, inside a table or not, until `EndTable`.
+- **Turns.** A monster has one count of its turns, not one for each table. Of the Act lines the one
+  whose number is the count is used; at `EndTable` the count goes up by one, or back to the first when the
+  table has no more. `StartTable [n]` with another n than the last one's starts over (VI's are all 0).
+- **First moves.** `FirstAttackAct` and `FirstLoopAttackAct` hold the ordinary move back. Those before `SyncAI` come as the
+  fight opens, before any gauge runs. Measured from the first of the opening's squares: Tsunami of the Blue Dragon
+  4.16 s, the Flame Eater's bombs 4.4 s (case `scripts-first`).
+- **Time.** One clock serves all monsters of a fight and runs with the gauges. `IsTimerJump`, `TimerAttackAct` and
+  `TimerAddValiable [seconds, variable]` (one more in the variable) come true once it has reached
+  their seconds; then it goes back to 0 and stands still until the move being chosen is done. Only a monster's
+  own turn asks the first two; the third counts whenever the script is read, when struck too. Ours lets gauges and
+  clock run during the first moves (not checked in the original). A `TimerAttackAct` takes the whole turn; the Act waits for the next (Blue Dragon, case `scripts-timer`).
+- **Answers.** All lines that fit answer, one after the other. `CounterAct`, `CounterActRandom` and `CounterActAnyConditionTarget`
+  don't answer moves of `system_id` 2 and 5 (help and harm by condition, Steal); `CounterActAll` answers all.
+- `IsOnlyAlive` asks about the others only: a monster that is just falling may be the last (Long Arm, Visage).
+- Some lines can't be reached in the original either: `IsNotCondition` compares the type but is given a row's
+  number in Inferno's and the Flame Eater's scripts (21, 24), so it always holds.
+- **Curlax, Laragorn and Moebius** (`Current.CurlaxsBattle`). They count the blows they take together (variable 3). At four each is ready
+  for the Delta Attack (5); whoever does it starts the count again. After the fourth blow since a
+  brother fell (2) Laragorn runs away, once in the fight, and returns after 30 s with all HP. The fight waits
+  even if nobody else is left: condition type 625 is no `game_over_target`.
 
 ## Defeat, and the ending's cast (FFVI), read and watched in the original (2026-12-25)
 

@@ -116,8 +116,8 @@ impl Battle {
     }
     /// The order list is left for a moment: a foe acts, an order given
     /// earlier is due, or time does its work.
-    pub(super) fn six_breaks_in(&self) -> bool {
-        self.six_game && (self.clock >= self.due_at || self.passed > 0.5 || self.foes_up().iter().any(|&k| self.six_full(k)))
+    pub(super) fn six_breaks_in(&self, g: &Game) -> bool {
+        self.six_game && (g.probe.contains_key("end_fight") || self.clock >= self.due_at || self.passed > 0.5 || self.foes_up().iter().any(|&k| self.six_full(k)))
     }
     /// The gauges fill while a move is shown and while the list of orders is
     /// open; not while a target, a spell or an item is chosen, unless the
@@ -129,6 +129,9 @@ impl Battle {
         let dt = g.dt * gauge_pace(g);
         self.passed += dt;
         self.clock += dt;
+        if !self.script_clock_held {
+            self.script_clock += dt;
+        }
         if self.active.is_none() && !g.auto_battle {
             self.owed = if self.heroes_up().iter().any(|&k| self.six_full(k) && !self.busy.contains(&k)) { self.owed + g.dt } else { 0.0 };
         }

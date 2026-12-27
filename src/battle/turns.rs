@@ -259,10 +259,16 @@ impl Battle {
         if g.d.ways.battle == Rules::Six {
             self.side_pass(g);
         }
+        if let Some(o) = self.foes_begin(g, no_escape) {
+            return o;
+        }
         let mut at = Gauges::default();
         loop {
             if self.story.forced > 0 {
                 return Outcome::Won;
+            }
+            if g.probe.remove("end_fight").is_some() {
+                return Outcome::Fled;
             }
             // A scene may have brought someone in, or taken the orders back.
             n = self.units.len();
@@ -277,7 +283,9 @@ impl Battle {
             let next = due.and_then(|k| at.queue.remove(k));
             self.waits = at.queue.iter().map(|q| q.0).collect();
             if let Some((i, act)) = next {
-                match self.carry_out(g, i, act, no_escape) {
+                let done = self.carry_out(g, i, act, no_escape);
+                self.script_clock_held = false;
+                match done {
                     Next::End(o) => return o,
                     _ => continue,
                 }
@@ -343,7 +351,7 @@ impl Battle {
             if !self.six_game {
                 self.clock += dt;
             }
-            if self.time_did(g, gone, dt) || g.probe.remove("end_fight").is_some() {
+            if self.time_did(g, gone, dt) {
                 return Outcome::Fled;
             }
             if at.since_tick >= 6.0 {

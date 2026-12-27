@@ -310,6 +310,8 @@ impl Battle {
             golem: 0,
             six_game: g.d.ways.battle == Rules::Six,
             passed: 0.0,
+            script_clock: 0.0,
+            script_clock_held: false,
             warded: Vec::new(),
             auto: Vec::new(),
             flags: Vec::new(),

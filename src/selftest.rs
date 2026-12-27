@@ -584,7 +584,11 @@ impl Tour {
         match a(0) {
             // Puts the foes at N HP at most, once.
             "foehp" => {
-                g.probe.insert("set_foe_hp", n(1));
+                // (N% of what each had: kept as a negative number)
+                let part = o.get(1).and_then(|w| w.strip_suffix('%')).and_then(|w| w.parse::<i32>().ok());
+                g.probe.insert("set_foe_hp", part.map_or(n(1), |p| -p));
+                // (a second number: only the first, second … still standing)
+                g.probe.insert("set_foe_one", n(2));
             }
             // The fight is over, as if the party had fled.
             "endbattle" => {

@@ -264,7 +264,7 @@ impl Battle {
             if self.flowing {
                 self.listed += g.dt * six_time::gauge_pace(g);
             }
-            if self.flowing && self.six_breaks_in() {
+            if self.flowing && self.six_breaks_in(g) {
                 (self.paused, self.flowing) = (true, false);
                 self.resume = Some((i, sel, page, run_held));
                 return None;

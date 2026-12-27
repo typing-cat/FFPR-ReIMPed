@@ -100,14 +100,14 @@ The script is a small program read from the top every time the monster has a tur
   - `IsVariableComparison [var, value, line] op`, `IsTimerJump [line] [seconds]`, `IsOnlyAlive [line]`, `IsUnitAliveCount [side, n, line] op`, `IsCheckUnitStatus [side, condition, _, line]`, `IsCheckPlayerId [hero, line]` (Heavy Armor's "セリスがいる", Celes is here), `IsCheckMonsterPTId`.
   - On being struck: `DamagedJump`, `IsRecevieAttackByHit`, `IsRecevieAbility [ability, line]` (Vargas: 132, "ばくれつけんを受けた", hit by Pummel), `IsRecevieItem`, `IsCheckReceiveCommand [kind, line]` (Fafnir: 4, "戦うを受けた時", hit by Fight; Behemoth: 9, "幻獣", an esper), `IsCounterTypeId [2, line]` (Borghese: "魔法を受けた時", hit by magic).
 - `JumpBattleAI [line]` jumps; `JumpBattleAI []`, `EndTable` and `Exit` end the reading.
-- **The first `StartTable … EndTable` reached** holds the monster's choices:
+- **Every other line on the way is carried out**, until `EndTable`; the moves mostly stand in a `StartTable … EndTable`:
   - on its turn: `Act [abilities] [weights]`, `LoopAct` (all in order, in one turn), `ActForTarget`, `IsConditionAct`, `FirstAttackAct` (its first turn only);
   - when struck: `CounterAct`, `CounterActAll`, `CounterActRandom`, `DamagedCounterAct`, `CounterActByHit`, `CounterActReceiveCommand [kind, abilities…] [0, weights…]`, `CounterActByAbility [ability, …]`;
   - when it falls: `FinalAttackAct`, `FinalLoopAttackAct`.
 - `VariableAssign [var, value]` and `ValueCalc [var, n] ＋` keep the monster's own numbers.
 - Ability 696 has no name and no effect: it is "do nothing" (Imperial Soldier: `CounterAct [378, 696] [35, 65]`, so it counters 35 % of the time). Abilities with function 46 are the monster changing itself, with the system text of their value ("Now immune to fire." is 52).
 
-Ours (`six_script`, `six_react` in `src/battle/`) reads them this way. Several Act lines in one table take turns in order (Vargas: attack, Gale Cut, attack). This is estimated: the original's code for it is native. Counters answer the hero who struck. Not made yet: `TimerAttackAct`, `IsCondition`, `IsReverseAttribute`, `IsWeakCheck`, `ModeSet`/`ModeCount`, `CounterActAttribute*`, the boss messages (`ExecMsg`, `AttackAfterMes`, the sValues on Act lines), and the change itself of the function-46 moves.
+Ours (`six_script`, `six_react` in `src/battle/`) reads them this way. Several Act lines in one table take turns in order (Vargas: attack, Gale Cut, attack). Counters answer the hero who struck. The exact rules, read from the original's code: MECHANICS.md, *How the monsters' scripts run*.
 
 Checked in a tour: a lone Imperial Soldier answered 3 of 9 blows with "Counterattack" (378) and did nothing when it fell.
 

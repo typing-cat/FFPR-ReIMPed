@@ -1,0 +1,17 @@
+system = "monster scripts"
+about  = "Timed moves (TimerAttackAct): the Blue Dragon's Tsunami every 40 s, whether it comes alone or beside the turn's own move"
+at     = [21, 1]
+party  = "1:99 2:99 3:99 4:99"
+checks = []
+steps  = """
+log on
+battle 372
+until battle 20
+wait 3
+shot dragon-3
+wait 82
+shot dragon-85
+endbattle
+until free 30
+log off
+"""

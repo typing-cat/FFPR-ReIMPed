@@ -270,7 +270,10 @@ impl Battle {
     /// foe, or at the hero for moves on one's own side.
     pub(super) fn auto_move(&mut self, g: &mut Game, i: usize, grp: i32) -> Act {
         let foes = self.foes_open();
-        let foe = if foes.is_empty() { i } else { foes[g.rng.range(0, foes.len() as i32 - 1) as usize] };
+        if foes.is_empty() {
+            return Act::Nothing;
+        }
+        let foe = foes[g.rng.range(0, foes.len() as i32 - 1) as usize];
         // An imp only strikes.
         if self.units[i].has(IMP) {
             return Act::Attack(foe);
