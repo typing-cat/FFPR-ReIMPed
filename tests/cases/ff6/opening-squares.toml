@@ -1,0 +1,35 @@
+system = "battle effects"
+about = "How a fight wipes the field away: squares in the field's own colours, mirrored left to right"
+at = [30, 1]
+party = "1:20"
+checks = ["foes"]
+open = ["picture"]
+steps = """
+log on
+wait 1
+battle 26
+wait 0.2
+shot a
+wait 0.1
+shot b
+wait 0.1
+shot c
+wait 0.1
+shot d
+wait 0.1
+shot e
+wait 0.1
+shot f
+wait 0.1
+shot g
+wait 0.1
+shot h
+wait 0.1
+shot i
+wait 0.1
+shot j
+wait 0.1
+shot k
+until command 40
+log off
+"""
