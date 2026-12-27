@@ -28,6 +28,7 @@ Checks (each prints PASS, FAIL or SKIP with the numbers):
   people         who stands around the hero as the log ends: as many, each
                  within a tile (people wander)
   party          where the heroes stand in battle, their feet
+  feet           many fights in one log: every monster's foot, fight by fight
   rests          every spot where a hero stands still for a second in one
                  battle log is one where somebody stops in the other: scenes
                  that move people about
@@ -441,6 +442,57 @@ def rests(orig, ours):
         report("rests", None, "no hero stands still in the original's log")
 
 
+def fights(log, pick):
+    """Per fight of a log: where each foe stood longest, {foe: (x, foot, name)}."""
+    out, now, last = [], {}, 0.0
+    for t, st in frames(log):
+        seen = [r for r in map(pick, st.values()) if r and 0 <= r[1][0] <= 320]
+        if seen and t - last > 0.4 and now:
+            out.append(now)
+            now = {}
+        last = t if seen else last
+        for key, at in seen:
+            c = now.setdefault(key, {})
+            c[at] = c.get(at, 0) + 1
+    if now:
+        out.append(now)
+    # (whoever only passes by, or slides in and is hidden, stands nowhere)
+    return [{k: max(c, key=c.get) for k, c in f.items() if max(c.values()) >= 5} for f in out]
+
+
+def feet(orig, ours):
+    """Many fights in one log: the feet of every foe, fight by fight."""
+    def theirs(o):
+        if o.get("k") == "mesh" and "scr" in o and ("BattleEnemy" in o.get("path", "") or "EnemyParty" in o.get("path", "")) and o["path"].endswith("CharaObject/Mesh"):
+            x, y, w, h = bat(o)
+            return o["id"], (round(x + w / 2), round(y + h), o.get("tex", ""))
+        return None
+
+    def mine(o):
+        if o.get("k") == "body" and o["side"] == "foe":
+            x, y, w, h = o["scr"]
+            return o["slot"], (round(x + w / 2), y + h, o["name"])
+        return None
+    a, b = fights(orig, theirs), fights(ours, mine)
+    if len(a) < 2:
+        return
+    n, off = 0, []
+    for i, (p, q) in enumerate(zip(a, b)):
+        left, done = list(q.values()), set()
+        for r in sorted(p.values()):
+            if len(p) > len(q) and any(abs(r[0] - v[0]) + abs(r[1] - v[1]) <= 2 for v in done):
+                continue    # two in one place: only one of them shows (Chadarnook)
+            done.add(r[:2])
+            n += 1
+            near = min(left, key=lambda v: abs(v[0] - r[0]) + abs(v[1] - r[1]), default=None)
+            if near and abs(near[0] - r[0]) <= 2 and abs(near[1] - r[1]) <= 2:
+                left.remove(near)
+            else:
+                off.append(f"fight {i + 1}: {r[2]} at {r[0]},{r[1]}" + (f", ours nearest {near[2]} at {near[0]},{near[1]}" if near else ""))
+        off += [f"fight {i + 1}: only in ours {v[2]} at {v[0]},{v[1]}" for v in left]
+    report("feet", not off and len(a) == len(b), f"{len(a)} fights in the original, {len(b)} in ours, {n} monsters; off: {'; '.join(off) or 'none'}")
+
+
 def battle_checks(orig, ours):
     _kept.top = battle_top(orig)
     ofirst, ufirst = {}, {}
@@ -563,6 +615,7 @@ def compare(orig, ours, pairs=()):
     if battle:
         battle_checks(orig, ours)
         rests(orig, ours)
+        feet(orig, ours)
     else:
         first_alpha(orig, ours)
         armors(orig, ours)

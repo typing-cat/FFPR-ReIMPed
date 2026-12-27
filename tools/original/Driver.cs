@@ -36,7 +36,7 @@
 //   hooks               how often the game asked each input hook so far (which way a screen reads keys)
 //   newgame [MAP POINT]  a new game from the title, no save touched, starting there
 //                        without the opening scenes
-//   party, strong, gil, item, goto, gotocell, battle, get, flags, guards: see State.cs
+//   party, strong, gil, item, goto, gotocell, battle, endbattle, foes, get, flags, guards: see State.cs
 //                       (put the game at any point of the story)
 //   cell X Y [Z]        put the party on a cell of the map (FieldEntity.Init, as a landing does);
 //                       Z the level (349 bottom, 249 ground, 149 upper; default: where it is)
@@ -369,7 +369,7 @@ namespace AnimLogger
                 case "layers": _layers = a(1) == "listener" ? 1 : a(1) == "system" ? 2 : 3; Out("layers " + _layers); break;
                 case "echo": Out(rest(1)); break;
                 case "quit": Out("quitting"); Application.Quit(); break;
-                case "startat": case "party": case "slot": case "op": case "syscall": case "static": case "owned": case "foehp": case "colosseum": case "bird": case "birdlog": case "strong": case "gil": case "item": case "goto": case "gotocell": case "vehicle": case "encounters":
+                case "startat": case "party": case "slot": case "op": case "syscall": case "static": case "owned": case "foehp": case "endbattle": case "foes": case "colosseum": case "bird": case "birdlog": case "strong": case "gil": case "item": case "goto": case "gotocell": case "vehicle": case "encounters":
                 case "battle": case "get": case "flags": case "guards": case "presets":
                     Out(AnimLogger.State.Run(w[0].ToLowerInvariant(), w, rest));
                     _until = Time.unscaledTime + 0.3f;

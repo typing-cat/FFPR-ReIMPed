@@ -276,9 +276,10 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - V, IV, III and II use our old rows of monsters and heroes. The originals use places of
   their own, already recorded (cases `first-battle`): measure the grid as was done for VI.
 - I: party and monsters stand about 6 to 10 dots off the original's places (case `ff1/first-battle`).
-- VI: on top of each other or off the screen, to compare with the original:
-  parties 272, 438, 441, 443, 457, 460, 471, 485, 3220. Bosses made of parts
-  may overlap on purpose.
+- VI, 2026-12-27: one monster of each of the 320 pictures in use stands where the original puts it, to the dot (cases
+  `feet-1` to `-6`: six to a fight, in formations made for the test). So do 22 real formations, with those that overlap or
+  reach off the screen (`formations-1` to `-3`): the original's do too.
+- VI, open: how monsters come in (`in_type_id`; all but 2 and 6 slide in like the rest).
 
 **6 Monster scripts**
 - V, IV, III: moves that turn a monster into another or call one (function 20)

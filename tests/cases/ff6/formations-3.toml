@@ -1,0 +1,43 @@
+system = "battle layout"
+about  = "Real formations: those whose monsters overlap or reach off the screen, and every pattern of places with a third column, part 3 of 3"
+at     = [21, 1]
+party  = "1:60 2:60 3:60 4:60"
+checks = ["feet"]
+steps  = """
+log on
+battle 290
+until battle 20
+wait 3
+endbattle
+until free 30
+battle 402
+until battle 20
+wait 3
+endbattle
+until free 30
+battle 436
+until battle 20
+wait 3
+endbattle
+until free 30
+battle 439
+until battle 20
+wait 3
+endbattle
+until free 30
+# 463 without its story, which waits for a key
+foes 26 360 0 -20 0 0 0 360 0 0 0 0 0 0 0 0 0 0 0 0 0 0 291 20 -5 0 0 0
+battle 26
+until battle 20
+wait 3
+endbattle
+until free 30
+# 465 without its story, which waits for a key
+foes 26 354 30 -15 355 35 -20 0 0 0 0 0 0 292 15 -13 295 35 -10 0 0 0 0 0 0 353 25 -10
+battle 26
+until battle 20
+wait 3
+endbattle
+until free 30
+log off
+"""
