@@ -574,6 +574,17 @@ pub fn paint(scene: &Scene, dst: &mut Img, apart: Option<&mut Vec<u32>>) {
     };
     crate::crew::all(&run);
 }
+/// Adds a scene to a square sheet `size` dots wide, whose middle is
+/// the scene's and which shows `half` units each way.
+pub fn film(scene: &mut Scene, px: &mut [u32], size: usize, half: f32) {
+    let (k, mid) = (size as f32 / 2.0 / half, size as f32 / 2.0);
+    for v in &mut scene.v {
+        (v.x, v.y) = ((v.x - crate::fx::MIDDLE.0) * k + mid, (v.y - crate::fx::MIDDLE.1) * k + mid);
+    }
+    if !scene.batches.is_empty() {
+        crate::water::strips(px, size, |y0, part| rows(scene, part, size, y0, 0.0));
+    }
+}
 /// Paints a scene in which some pieces are veils larger than the view, hardly
 /// there and without any edge (FFVI's falling snow: 250 of them): those are
 /// painted at a quarter of the size and enlarged smoothly.

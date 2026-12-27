@@ -386,6 +386,8 @@ pub struct Solid {
     uv: Vec<[f32; 2]>,
     /// How solid each point is.
     a: Vec<f32>,
+    /// Which bone each point hangs on, if it has any.
+    bone: Vec<usize>,
     i: Vec<[u32; 3]>,
 }
 struct Ribbon {
@@ -443,6 +445,8 @@ struct Node {
     is_sub: bool,
     draw: Option<Draw>,
     solid: Option<(Arc<Solid>, usize, i32)>,
+    /// The nodes that are the bones of `solid`.
+    bones: Vec<usize>,
     ribbon: Option<Ribbon>,
     place: Option<Place>,
     clip: Option<Clip>,
@@ -580,7 +584,9 @@ fn solid(v: &Value) -> Solid {
     uv.resize(p.len(), [0.0; 2]);
     let mut nn = three("n");
     nn.resize(p.len(), [0.0, 0.0, 1.0]);
-    Solid { a: vec![1.0; p.len()], v: p, n: nn, uv, i }
+    let mut a: Vec<f32> = list(&v["a"]).iter().map(f).collect();
+    a.resize(p.len(), 1.0);
+    Solid { a, bone: list(&v["bone"]).iter().map(|b| n(b) as usize).collect(), v: p, n: nn, uv, i }
 }
 /// The mist's shape (EF_Plane_07_NY), four by four points: in the original's
 /// pictures it thins out to nothing over its outer ring, though its file no
@@ -615,9 +621,10 @@ fn standard(name: &str) -> Solid {
             }
         }
         let n = v.iter().map(|p| unit(*p)).collect();
-        return Solid { a: vec![1.0; v.len()], v, n, uv, i };
+        return Solid { a: vec![1.0; v.len()], bone: vec![], v, n, uv, i };
     }
     Solid {
+        bone: vec![],
         v: vec![[-0.5, -0.5, 0.0], [0.5, -0.5, 0.0], [-0.5, 0.5, 0.0], [0.5, 0.5, 0.0]],
         n: vec![[0.0, 0.0, -1.0]; 4],
         uv: vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]],
@@ -853,6 +860,7 @@ impl Store {
                     meshes: list(&d["meshes"]).iter().filter_map(|m| m.as_str()).map(&mut shape_of).collect(),
                 }),
                 solid: mesh.zip(x.get("solid").filter(|s| n(&s["on"]) == 1)).and_then(|(m, s)| Some((m, mats(&s["mats"]).first().copied()??, n(&s["order"])))),
+                bones: list(&x["bones"]).iter().map(|b| n(b) as usize).collect(),
                 ribbon: x.get("ribbon").filter(|r| n(&r["on"]) == 1).map(|r| Ribbon {
                     mat: mats(&r["mats"]).first().copied().flatten(),
                     order: n(&r["order"]),
@@ -1162,6 +1170,24 @@ impl Show {
         let mut s = Show { fx, casts: vec![], front_next: false, t: 0.0, dice: Dice(seed | 1), next: 1, targets: vec![], from: 0, spots: (Spot::default(), vec![], 0), length: 0.0, seen, wide };
         s.place(0, 0, 0.0, false, [0.0; 3], [1.0; 3], None);
         s
+    }
+    /// A part of a larger scene that moves and switches it (FFVI's opera).
+    pub fn staged(fx: Arc<Effect>, seed: u32) -> Show {
+        let mut s = Show { fx, casts: vec![], front_next: false, t: 0.0, dice: Dice(seed | 1), next: 1, targets: vec![], from: 0, spots: (Spot::default(), vec![], 0), length: 0.0, seen: None, wide: 320.0 };
+        s.place(0, 0, 0.0, false, [0.0; 3], [1.0; 3], None);
+        s
+    }
+    /// Puts one of its nodes where that scene has it; `glow` is what its
+    /// material adds to how solid it is.
+    pub fn put(&mut self, node: usize, on: bool, (pos, rot, scale): (V3, Q, V3), glow: Option<f32>) {
+        let Some(s) = self.casts[0].nodes.get_mut(node) else { return };
+        (s.on, s.pos, s.rot, s.scale) = (on, pos, rot, scale);
+        if let Some(g) = glow {
+            s.over = vec![("_AEmission".to_string(), g)];
+        }
+    }
+    pub fn nodes(&self) -> usize {
+        self.fx.nodes.len()
     }
     /// How long a map effect plays once before it is over (played out
     /// unseen at 60 steps a second, at most five seconds).
@@ -2034,9 +2060,12 @@ impl Show {
                 if let Some((m, mat, order)) = &x.solid {
                     let from = out.tris.len();
                     let b = out.v.len() as u32;
-                    for (p, uv) in m.v.iter().zip(&m.uv) {
+                    for (k, (p, uv)) in m.v.iter().zip(&m.uv).enumerate() {
+                        // (a point hangs on its bone, if the shape has bones)
+                        let hung = m.bone.get(k).and_then(|b| x.bones.get(*b)).and_then(|b| c.nodes.get(b.checked_sub(c.root)?));
+                        let (s, a) = hung.map_or((s, 1.0), |b| (b, m.a[k]));
                         let w = add(s.wp, turn(s.wq, each(s.ws, *p)));
-                        out.v.push(V { x: MIDDLE.0 + w[0], y: MIDDLE.1 - w[1], u: uv[0], v: uv[1], c: [1.0; 4] });
+                        out.v.push(V { x: MIDDLE.0 + w[0], y: MIDDLE.1 - w[1], u: uv[0], v: uv[1], c: [1.0, 1.0, 1.0, a] });
                     }
                     out.tris.extend(m.i.iter().map(|t| t.map(|k| k + b)));
                     self.batch(out, s, Some(*mat), *order, s.wp[2], from, false);

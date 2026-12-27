@@ -5,6 +5,7 @@
 use crate::game::Game;
 use crate::gfx::{self, Img};
 use crate::platform as pad;
+use crate::six_films::{Films, Pose};
 use crate::six_light::{self as light, Dot, Matter, Place, NAMES, PLAIN_RELIEF};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -121,10 +122,15 @@ struct Node {
     matter: Matter,
     /// A plain sheet: how black, and whether it is a round shadow.
     dark: Option<(f32, bool)>,
+    /// A sheet that shows what a small camera films, and what the animation
+    /// adds to how solid such a thing is.
+    film: Option<usize>,
+    glow: Option<f32>,
 }
 struct Part {
     nodes: Vec<Node>,
     tracks: Vec<Track>,
+    films: Films,
 }
 type M = [[f32; 4]; 3];
 
@@ -162,6 +168,8 @@ impl Part {
                     flip: [flat["flip"][0].as_bool().unwrap_or(false), flat["flip"][1].as_bool().unwrap_or(false)],
                     matter: if flat.is_object() { Matter::read(&n["matter"]) } else { Matter { queue: f(&sheet["of"]["queue"]) as i32, ..Matter::default() } },
                     dark: (kind.contains("shadow") || kind.contains("white")).then(|| (f(&sheet["of"]["ae"]), kind.contains("shadow"))),
+                    film: sheet["film"].as_u64().map(|k| k as usize),
+                    glow: None,
                 }
             })
             .collect();
@@ -178,7 +186,7 @@ impl Part {
                 },
             })
             .collect();
-        Some(Part { nodes, tracks })
+        Some(Part { nodes, tracks, films: Films::load(dir, id, &v["films"]) })
     }
     /// Everything at that second.
     fn at(&self, t: f32) -> Vec<Node> {
@@ -213,6 +221,7 @@ impl Part {
                 "b" => n.col[2] = v(0),
                 "a" => n.col[3] = v(0),
                 "ae" => {
+                    n.glow = Some(v(0));
                     if let Some(d) = n.dark.as_mut() {
                         d.0 = v(0);
                     }
@@ -364,7 +373,7 @@ impl Stage {
     }
     /// Draws a part as it stands at that second into `dst`, a picture of the
     /// original's 16:9.
-    fn draw(&mut self, part: &Part, id: i32, t: f32, dst: &mut Img) {
+    fn draw(&mut self, part: &mut Part, id: i32, t: f32, dst: &mut Img) {
         self.tidy();
         dst.px.fill(0xff00_0000);
         let nodes = part.at(t);
@@ -393,10 +402,14 @@ impl Stage {
         }
         let Some((cam, half)) = cam else { return };
         let mut list: Vec<usize> = (0..nodes.len())
-            .filter(|&k| on[k] && (nodes[k].flat && nodes[k].shown && nodes[k].pic.is_some() || nodes[k].dark.is_some()))
+            .filter(|&k| on[k] && (nodes[k].flat && nodes[k].shown && nodes[k].pic.is_some() || nodes[k].dark.is_some() || nodes[k].film.is_some()))
             // (the first act's hall has things behind the camera)
             .filter(|&k| id < 104 || ms[k][2][3] > cam[2] + 0.3)
             .collect();
+        let hung: Vec<usize> = list.iter().filter_map(|&k| nodes[k].film).collect();
+        if !self.early && !hung.is_empty() {
+            part.films.play(t, &hung, |k| Pose { on: if nodes[k].up.is_some_and(|u| on[u]) { nodes[k].on } else { on[k] }, place: (nodes[k].pos, nodes[k].rot, nodes[k].scale), glow: nodes[k].glow });
+        }
         // First what stands (up to queue 2500), nearest first within its
         // layer, then what is laid over it, farthest first.
         list.sort_by(|&a, &b| {
@@ -416,6 +429,16 @@ impl Stage {
             if let Some((ae, round)) = n.dark {
                 let (a, b) = (to(m, -0.5, 0.5), to(m, 0.5, -0.5));
                 darken(dst, &depth, m[2][3], a, b, (1.0 + ae).clamp(0.0, 1.0), round);
+                continue;
+            }
+            if let Some(film) = n.film {
+                // (a plate ten units wide that lies flat until it is turned up)
+                let at = |x: f32, z: f32| {
+                    let p = [0, 1].map(|r| m[r][0] * x + m[r][2] * z + m[r][3]);
+                    ((p[0] - cam[0]) * k + mid.0, mid.1 - (p[1] - cam[1]) * k)
+                };
+                let (a, b, c) = (at(5.0, -5.0), at(-5.0, -5.0), at(5.0, 5.0));
+                part.films.hang(film, dst, &depth, m[2][3], [a, (b.0 - a.0, b.1 - a.1), (c.0 - a.0, c.1 - a.1)]);
                 continue;
             }
             let name = n.pic.as_deref().unwrap();
@@ -657,12 +680,12 @@ impl Game {
         let mut rest = 0;
         let mut before: Option<Vec<u32>> = None;
         for &id in parts {
-            let Some(part) = Part::load(&st.dir, id) else { continue };
+            let Some(mut part) = Part::load(&st.dir, id) else { continue };
             let secs = SECS.iter().find(|s| s.0 == id).map_or(0.0, |s| s.1);
             // The big pictures cut to size before it starts, not while it runs.
             st.early = true;
             for k in 0..=(secs as i32) {
-                st.draw(&part, id, k as f32, &mut shot);
+                st.draw(&mut part, id, k as f32, &mut shot);
             }
             st.early = false;
             let (mut t, mut clock) = (0.0f32, 0.0f32);
@@ -700,7 +723,7 @@ impl Game {
                 let anew = rest < 0;
                 if anew {
                     let began = std::time::Instant::now();
-                    st.draw(&part, id, t, &mut shot);
+                    st.draw(&mut part, id, t, &mut shot);
                     rest = if sure { 0 } else { (began.elapsed().as_millis() as i32 / 14).min(3) };
                 }
                 if let Some(b) = before.as_ref().filter(|b| anew && t < 0.5 && b.len() == shot.px.len()) {

@@ -345,8 +345,8 @@ fn extras(x: &mut Ex) -> Result<(), String> {
 pub fn opera_ready(out: &Path) -> bool {
     std::fs::read_to_string(out.join("opera/done.txt")).is_ok_and(|s| s.trim() == OPERA)
 }
-/// 2: with the prompts' signs and the fades.
-const OPERA: &str = "3";
+/// 2: with the prompts' signs and the fades; 4: with flames, beams and dust.
+const OPERA: &str = "4";
 pub fn run_opera(game: &Path, gamedata: &Path) -> Result<(), String> {
     let dir = bundle_dir(game).ok_or_else(|| format!("{} doesn't look like an installed Pixel Remaster game", game.display()))?;
     let n = crate::games::which(game).ok_or_else(|| format!("{}: can't tell which game this is", game.display()))?;
@@ -357,11 +357,23 @@ pub fn run_opera(game: &Path, gamedata: &Path) -> Result<(), String> {
 }
 fn opera(x: &mut Ex) -> Result<(), String> {
     use crate::extract_opera::{Opera, BUNDLES, PARTS};
-    let mut all = Opera::new(BUNDLES.iter().map(|b| x.open(b)).collect::<Result<_, _>>()?);
+    let art = x.open("effects_textures")?;
+    let mut all = Opera::new(BUNDLES.iter().map(|b| x.open(b)).collect::<Result<_, _>>()?, fxs::pictures(&art)?);
     for (id, name) in PARTS {
-        let t = all.part(name).map_err(|e| format!("opera {name}: {e}"))?;
+        let (t, effects) = all.part(id, name).map_err(|e| format!("opera {name}: {e}"))?;
         x.save(&format!("opera/{id}.json"), t.as_bytes())?;
+        for (n, t) in effects {
+            x.save(&format!("opera/effect/{n}.json"), t.as_bytes())?;
+        }
     }
+    let mut modes = String::new();
+    for (n, id) in all.effect_pictures() {
+        let o = art.get(*id).ok_or_else(|| format!("opera effect picture {n} is missing"))?;
+        write_png(&x.out.join(format!("opera/effect/{n}.png")), &art.texture(o)?)?;
+        modes += &format!("{n},{}\n", fxs::picture_mode(&art, o)?);
+        x.credit("effects_textures", n);
+    }
+    x.save("opera/effect/pictures.csv", modes.as_bytes())?;
     all.signs();
     let mut rows = serde_json::Map::new();
     for (file, row, dots) in all.pictures() {
