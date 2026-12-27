@@ -1,0 +1,63 @@
+system = "battle layout"
+about  = "One monster of every picture, six to a fight: where their feet stand, part 4 of 6"
+at     = [21, 1]
+party  = "1:60 2:60 3:60 4:60"
+checks = ["feet"]
+steps  = """
+log on
+foes 26 171 20 0 172 20 0 173 20 0 174 -20 0 175 -20 0 176 -20 0
+battle 26
+until battle 20
+wait 3
+endbattle
+until free 30
+foes 26 178 20 0 179 20 0 180 20 0 181 -20 0 182 -20 0 184 -20 0
+battle 26
+until battle 20
+wait 3
+endbattle
+until free 30
+foes 26 185 20 0 186 20 0 187 20 0 189 -20 0 190 -20 0 191 -20 0
+battle 26
+until battle 20
+wait 3
+endbattle
+until free 30
+foes 26 192 20 0 193 20 0 194 20 0 195 -20 0 196 -20 0 197 -20 0
+battle 26
+until battle 20
+wait 3
+endbattle
+until free 30
+foes 26 198 20 0 199 20 0 200 20 0 201 -20 0 202 -20 0 203 -20 0
+battle 26
+until battle 20
+wait 3
+endbattle
+until free 30
+foes 26 204 20 0 205 20 0 206 20 0 207 -20 0 209 -20 0 210 -20 0
+battle 26
+until battle 20
+wait 3
+endbattle
+until free 30
+foes 26 211 20 0 212 20 0 213 20 0 214 -20 0 215 -20 0 216 -20 0
+battle 26
+until battle 20
+wait 3
+endbattle
+until free 30
+foes 26 217 20 0 219 20 0 220 20 0 221 -20 0 222 -20 0 224 -20 0
+battle 26
+until battle 20
+wait 3
+endbattle
+until free 30
+foes 26 225 20 0 226 20 0 227 20 0 228 -20 0 229 -20 0 230 -20 0
+battle 26
+until battle 20
+wait 3
+endbattle
+until free 30
+log off
+"""

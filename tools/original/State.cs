@@ -91,6 +91,8 @@ namespace AnimLogger
                 case "static": return Static(w.Length > 1 ? w[1] : "");
                 case "owned": return Everyone();
                 case "foehp": return FoeHp(num(1, 1));
+                case "endbattle": return EndBattle();
+                case "foes": return Foes(num(1, 0), w);
                 case "colosseum": return Colosseum(rest(1));
                 case "bird": return Bird(rest(1));
                 case "birdlog": return BirdLog(rest(1));
@@ -450,6 +452,37 @@ namespace AnimLogger
         }
 
         // The foes at N HP at most, to reach a boss's next stage.
+        // Who is in a formation from now on, in this run's memory only:
+        // foes PARTY MONSTER X Y ... It opens without a surprise.
+        static string Foes(int id, string[] w)
+        {
+            var p = Last.Data.Master.MasterManager.Instance.GetData<Last.Data.Master.MonsterParty>(id);
+            if (p == null) return "foes: no monster_party " + id;
+            var t = typeof(Last.Data.Master.MonsterParty);
+            void Put(string name, int v) => t.GetProperty(name).SetValue(p, v);
+            for (int k = 1; k <= 6; k++) Put("BattlePattern" + k, k == 1 ? 1 : 0);
+            for (int k = 0; k < 9; k++)
+            {
+                int at(int j) => 2 + 3 * k + j < w.Length ? int.Parse(w[2 + 3 * k + j]) : 0;
+                Put("Monster" + (k + 1), at(0));
+                Put("Monster" + (k + 1) + "XPosition", at(1));
+                Put("Monster" + (k + 1) + "YPosition", at(2));
+                Put("Monster" + (k + 1) + "Group", 1);
+            }
+            return "foes of " + id + " changed";
+        }
+
+        // Ends the fight as if the party had fled (the engine's own test button).
+        static string EndBattle()
+        {
+            var b = Last.Battle.BattlePlugManager.instance;
+            if (b == null || !b.isBattle) return "endbattle: no fight";
+            var j = b.BattleEndJugment;
+            j.resultType = Last.Battle.BattleEndJugment.ResultType.Escape;
+            j.Force();
+            return "endbattle";
+        }
+
         static string FoeHp(int n)
         {
             var b = Last.Battle.BattlePlugManager.instance;

@@ -28,6 +28,13 @@ impl Table {
         }
         t
     }
+    /// Changes a number, for the test tours.
+    pub fn put(&mut self, id: i32, col: &str, v: i32) {
+        if let (Some(&r), Some(&c)) = (self.rows.get(&id), self.cols.get(col)) {
+            self.num[r][c] = v;
+            self.txt[r][c] = v.to_string();
+        }
+    }
     pub fn has(&self, id: i32) -> bool {
         self.rows.contains_key(&id)
     }
@@ -56,7 +63,7 @@ pub struct Data {
     pub game: u8,
     /// How this game differs from the others.
     pub ways: &'static crate::ways::Ways,
-    tables: HashMap<String, Table>,
+    pub tables: HashMap<String, Table>,
     msg: HashMap<String, String>,
     /// The FFI number of a menu word -> this game's own key for it.
     words: HashMap<i32, String>,

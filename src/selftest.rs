@@ -586,6 +586,24 @@ impl Tour {
             "foehp" => {
                 g.probe.insert("set_foe_hp", n(1));
             }
+            // The fight is over, as if the party had fled.
+            "endbattle" => {
+                g.probe.insert("end_fight", 1);
+            }
+            // `foes PARTY MONSTER X Y ...`: who is in that formation from now on
+            // (X and Y as in `monster_party`); it opens without a surprise.
+            "foes" => {
+                let Some(t) = g.d.tables.get_mut("monster_party") else { return true };
+                (2..=6).for_each(|k| t.put(n(1), &format!("battle_pattern{k}"), 0));
+                t.put(n(1), "battle_pattern1", 1);
+                for k in 0..9 {
+                    let at = 2 + 3 * k;
+                    t.put(n(1), &format!("monster{}", k + 1), n(at));
+                    t.put(n(1), &format!("monster{}_x_position", k + 1), n(at + 1));
+                    t.put(n(1), &format!("monster{}_y_position", k + 1), n(at + 2));
+                    t.put(n(1), &format!("monster{}_group", k + 1), 1);
+                }
+            }
             // Every blow fells a monster from now on, to get on with a scene.
             "frail" => {
                 g.probe.insert("frail", 1);

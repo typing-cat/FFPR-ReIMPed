@@ -343,7 +343,7 @@ impl Battle {
             if !self.six_game {
                 self.clock += dt;
             }
-            if self.time_did(g, gone, dt) {
+            if self.time_did(g, gone, dt) || g.probe.remove("end_fight").is_some() {
                 return Outcome::Fled;
             }
             if at.since_tick >= 6.0 {
