@@ -655,6 +655,33 @@ def blows(orig, ours):
     return [("blows", "FAIL" if any(r[0] for r in res) else "PASS", "\n                     ".join(("! " if r[0] else "  ") + r[1] for r in sorted(res, key=lambda r: r[1])))]
 
 
+def owned(path, games):
+    """What each hero knows, by character number, at the first and the last `owned`."""
+    said = []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for l in f:
+            if games == "orig" and (m := re.search(r"\bowned (\d+:.*)", l)):
+                said.append({c: {w for w in k.split() if w.isdigit()} for c, k in re.findall(r"(\d+):\d+ [^,]*? knows([^,]*)", m[1])})
+            elif games == "ours" and (m := re.match(r"owned (\d+) lv\d+ \[([\d, ]*)\]", l)):
+                if not said or m[1] in said[-1]:
+                    said.append({})
+                said[-1][m[1]] = set(re.findall(r"\d+", m[2]))
+    return said
+
+
+def learns(orig, ours):
+    """What each hero has learnt between the first and the last `owned` of a case."""
+    a, b = owned(orig, "orig"), owned(ours, "ours")
+    if min(len(a), len(b)) < 2:
+        return []
+    new = lambda v, c: sorted(v[-1][c] - v[0].get(c, set()), key=int)
+    # the original files a Lore under everybody; only Strago (8) can use it
+    here = [c for c in b[-1] if c in a[-1]]
+    shared = set.intersection(*(set(new(a, c)) for c in here)) if "8" in here else set()
+    both = [(c, [x for x in new(a, c) if c == "8" or x not in shared], new(b, c)) for c in here]
+    return [("learns", "PASS" if all(x == y for _, x, y in both) else "FAIL", "; ".join(f"hero {c}: {' '.join(x) or 'nothing'} / {' '.join(y) or 'nothing'}" for c, x, y in both))]
+
+
 def compare(orig, ours, pairs=()):
     """All checks on two logs (and pairs of pictures: name, original, ours):
     a list of (check, PASS|FAIL|SKIP, the numbers)."""

@@ -372,10 +372,6 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - V: monsters 184 and 185 are born with condition 14, which bars most moves: watch a fight with each (formations 345, 346).
 
 **9 The games' own**
-- VI: Strago learns no Lore in fights. The original (`BattleActExectionSerial.CheckAndSetLearningAbility`,
-  `StatusUpProvider.ExecutionLearning`): a move of type 504 is used while he is there to see it, and he knows it after the fight;
-  `exchange_learning_ability` in `misc.json` says which Lore a monster's own version teaches (1350: 160, 1219 and 1356: 152, 1351: 148 …).
-  Not while he has condition type 5, 11, 9, 7, 17, 34, 12, 630 or 410.
 - VI: the original gets off a chocobo with Cancel (its stable says so); ours with OK.
 - VI (Blitz's buttons, Slot's reels, dances on their ground, the Coliseum hero's choices and the monsters' "one of three" moves are in since 2026-12-26, read from the code; not yet beside the original; all 1071 formations
   fought in ours, two too long for the time limit, one of them (469, the Fiend) the same as before the change):

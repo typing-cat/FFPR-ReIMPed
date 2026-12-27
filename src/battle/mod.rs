@@ -19,6 +19,7 @@ mod setup;
 mod six_asked;
 mod six_hits;
 mod six_jump;
+mod six_lore;
 mod six_moves;
 mod six_orders;
 mod six_places;
@@ -508,6 +509,8 @@ pub struct Battle {
     formation: i32,
     /// FFVI: heroes who have called their esper this fight (once each).
     summoned: Vec<usize>,
+    /// FFVI: the Lores Strago has watched in this fight.
+    lores: Vec<i32>,
     /// What each member was told to do this round, for the party window.
     said: Vec<String>,
     /// "2 HITS" beside whoever was struck.

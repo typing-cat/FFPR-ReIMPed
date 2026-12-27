@@ -331,7 +331,7 @@ impl Battle {
         false
     }
     /// Mog learns the dance of the ground a fight was won on, as it is at the
-    /// end (who has fallen doesn't: estimated).
+    /// end (who has fallen doesn't: case `learn-fallen-mog`).
     pub(super) fn dance_learnt(&self, g: &mut Game, h: usize) -> Option<i32> {
         let ab = self.dance_here(g)?;
         let t = g.d.t("learning");
