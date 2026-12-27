@@ -102,7 +102,9 @@ unless a rule here says otherwise.
   row); the ground is hazed from the horizon down by `bird_view_fogtex_…`
   (3.5 picture rows per screen row). `SysCall` `暗雲スカイボックス` switches to
   the `_dark` set (FFI's storm clouds), `通常スカイボックス` back. The sea there
-  is the world sea's own pattern without its sun and swell; past 4 dots of map
+  is the world sea's own pattern without its sun and swell (VI's tilted worlds have
+  both: the sun stands at `ocean_subsolar_point` of the flat 16:9 picture filmed
+  first, 270 dots of map high on foot, 360 from the ship); past 4 dots of map
   per screen dot every tile shows its average colour.
 - **In that view** only the party, the scene's flyers (`birdview_puppet`
   entities, such as the Red Wings' five airships in a V) and the buildings
