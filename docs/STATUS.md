@@ -248,13 +248,15 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
 - VI: both worlds show from the tilted camera on foot, as in the original (cases `ff6/world-balance`,
   `ff6/world-ruin`). The ground's scale on foot is the
   original's since 2026-12-27, and the sea darkens away from the sun as there.
-  Still different: the minimap's colours, signs and arrow.
+  So are the small and the large map (all six games: the originals' pictures and signs, `src/worldmap.rs`).
 - Fixed 2026-12-25, all games: every world but the first was handled as a town (no
   world encounters, vehicles, sea or minimap). `Data::is_world` now tells them by
   name. What a vehicle may cross, where it lands and its tune come from its own row.
 - VI: getting off the chocobo sends it home, as on the SNES (estimated). Esper
   Terra and the letter bird fly without a figure in the scenes from the air.
 - V: the meteor scene's sky has narrow blue bands at its sides (256 wide, not stretched).
+- I: the world's small picture is always the one with the bridge; the ones without it and with the canal open
+  (`gps.csv` rows 2 and 3) are never chosen, as no scene names them. How the original picks is to be read.
 - I: Cornelia Castle stands off the middle of the town's road on the world map.
 - I to V: some maps name a set-up script, or whole maps, that have no file here (VI is explained above). Check
   that the original has none either, and that ours carries on without.

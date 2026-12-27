@@ -81,4 +81,4 @@ Left = tools and right = items in Figaro Castle is taken from what each group se
 
 - `treasure_box` has 271 rows.
 - Shop signs come from `shop_sign` (71).
-- The world map's places come from `gps` and `gps_point` (10 and 100). ChangeGpsData moves them; ours doesn't do that yet.
+- The world map's places come from `gps` and `gps_point` (10 and 100). ChangeGpsData chooses the row (Figaro Castle's places).

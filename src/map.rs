@@ -276,18 +276,6 @@ enum Pick {
     Open,
     Cover,
 }
-/// A map in small, and which tiles it covers.
-pub struct Small {
-    pub img: Img,
-    part: (i32, i32, i32, i32),
-}
-impl Small {
-    /// Where a tile lies on the picture when it is shown `w` by `h` large.
-    pub fn spot(&self, x: i32, y: i32, w: i32, h: i32) -> (i32, i32) {
-        let (px, py, pw, ph) = self.part;
-        (((x - px) * 2 + 1) * w / (pw * 2), ((y - py) * 2 + 1) * h / (ph * 2))
-    }
-}
 /// A picture behind or over the whole map (FarBGLayer, NearBGLayer): skies and
 /// hills; clouds, their shadows, rain, the dark round a lamp.
 pub struct Pane {
@@ -1106,24 +1094,6 @@ impl Map {
         let mut o = Img::new(side, side);
         sea.draw_even(&mut o, 0, 0, time, rough);
         Some(o)
-    }
-    /// The world in small, pale on dark blue.  `size` is the longest side.
-    pub fn small(&self, size: i32) -> Small {
-        let long = self.w.max(self.h);
-        let (w, h) = ((self.w * size / long).max(1), (self.h * size / long).max(1));
-        let mut o = Img::new(w, h);
-        for y in 0..h {
-            for x in 0..w {
-                o.px[(y * w + x) as usize] = match self.terrain_at(x * self.w / w, y * self.h / h) {
-                    16 | 18 | 10..=12 => 0xb4081c50,
-                    7 => 0xc8587ca4,
-                    5 | 6 | 8 | 9 | 19 => 0xc8a0b4dc,
-                    13..=15 => 0xc87c9cb4,
-                    _ => 0xc86c8cc0,
-                };
-            }
-        }
-        Small { img: o, part: (0, 0, self.w, self.h) }
     }
 }
 

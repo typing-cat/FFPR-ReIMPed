@@ -221,7 +221,7 @@ fn ink(k: f32) -> u32 {
     0xff000000 | f(0) << 16 | f(1) << 8 | f(2)
 }
 /// The arrow points down in its picture; 0 up, 1 right, 2 down, 3 left.
-fn turned(s: &Img, dir: u8) -> Img {
+pub fn turned(s: &Img, dir: u8) -> Img {
     let mut o = s.clone();
     let n = s.w;
     for y in 0..n {

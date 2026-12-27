@@ -856,8 +856,7 @@ pub struct State {
     #[serde(default)]
     pub hangs: Option<(i32, f32, f32, f32, f32)>,
     pub airship_hidden: bool,
-    /// FFVI: which world-map record the map screen uses (ChangeGpsData:
-    /// gps.csv ids; 4 and 5 are world1 with Figaro Castle's other places).
+    /// The world's picture a scene chose (ChangeGpsData: a row of gps.csv).
     pub gps: i32,
     pub canoe: bool,
     /// Event people present on the current map.
@@ -1075,6 +1074,13 @@ impl State {
     /// The name a character goes by now (party, reserve or their usual name).
     pub fn name_of(&self, d: &Data, cid: i32) -> String {
         self.party.iter().chain(&self.reserve).find(|c| c.cid == cid).map_or_else(|| Char::default_name(d, cid), |c| c.name.clone())
+    }
+    /// The vehicles left standing on a map: their `ride`, and where.
+    pub fn waiting(&self, map: i32) -> Vec<(i32, (i32, i32))> {
+        let here = |w: i32| w == 0 || w == map;
+        let airship = self.airship.filter(|_| !self.airship_hidden && here(self.airship_map));
+        let chocobo = self.chocobo.filter(|_| here(self.chocobo_map));
+        [(4, self.ship), (3, airship), (5, chocobo)].into_iter().filter_map(|(r, p)| Some((r, p?))).collect()
     }
     pub fn flag(&self, cat: u8, i: i32) -> bool {
         self.flags.contains(&(cat, i))

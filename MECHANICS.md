@@ -517,7 +517,13 @@ Compared with the reference screenshots of the original (`reference/`).
   dark brown (60, 36, 25) and pale paper (shader Last/MinimapSepiaShader). It
   lies on the game's own paper and frame under a ragged edge
   (`UI_Common_MiniMap*`), and stays centred on the party up to the map's edges.
-- Its signs come from the map's own list (`minimap_icon_type`): 6 items,
+- The worlds in small are pictures of their own: `gps_overlay_N` in the corner (400 of 1920 across; its alpha
+  counts as alpha^(1/2.2), measured), `gps_screen_N` on the large map, both 800 wide. The row of `gps.csv` is the
+  one `ChangeGpsData` chose or the map's first. Places are `gps_point` rows of its group with `display_flag` 1;
+  `gps_point_extension_data_list` (misc file) keeps some away until `start_flag` is set and from `end_flag` on.
+  Yellow: `map_flag` is set (the place was seen), grey: not yet; blue: vehicles left standing; red: the party.
+  Flags count 256 to a list from ScenarioFlag1 (`MapUIManager.LoadGpsAsset`, `GetFlag`, `MapUtility.EnableRangeFlag`).
+- The town map's signs come from the map's own list (`minimap_icon_type`): 6 items,
   7 weapons, 8 armour, 9 white magic, 10 black magic, 11 inn, 3 way out,
   2 stairs, 4 other (0x180381ba0, 0x180398250). The red arrow is the party. On
   this screen everything is half the original's size.

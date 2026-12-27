@@ -423,8 +423,6 @@ pub struct Field {
     pub rough: bool,
     pub storm: f32,
     pub storm_to: f32,
-    /// The small map, made when a map is entered.
-    pub small: Option<crate::map::Small>,
     pub chart: Option<crate::minimap::Chart>,
     /// The view from the air (ChangeView 1), with the map's sky.
     pub bird: bool,

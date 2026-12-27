@@ -1747,6 +1747,7 @@ impl Game {
         let (Some(paper), signs) = (Paper::large(&d), Signs::load(&d)) else { return };
         let chart = Chart::whole(m);
         let Some((at, dir)) = self.f.men.first().map(|e| ((e.x * 16.0 + 8.0, e.y * 16.0 + 8.0), e.dir)) else { return };
+        self.screen = "worldmap";
         self.hi.clear(0xff000000);
         chart.show(&mut self.hi, &paper, &signs, m, ((W - 600) / 2, (crate::game::H - 400) / 2), at, Some(dir));
         loop {
@@ -1760,45 +1761,17 @@ impl Game {
     /// The whole world at a glance, with the party's place.
     pub fn world_view(&mut self) {
         let Some(m) = self.f.map.clone() else { return };
-        self.screen = "worldmap";
         if !m.world {
             return self.paper_view(&m);
         }
-        // A picture drawn from the map's own ground types, one dot per tile.
-        let small = m.small(224);
-        let img = {
-            let mut img = gfx::Img::new(256, 256);
-            for y in 0..256 {
-                for x in 0..256 {
-                    let c = match m.terrain_at(x, y) {
-                        16 | 18 => 0xff2848a0,
-                        10..=12 => 0xff4878d0,
-                        7 => 0xff206028,
-                        5 | 6 => 0xff806040,
-                        8 | 9 | 19 => 0xff9a9a9a,
-                        13..=15 => 0xffd8c070,
-                        1 | 20 | 21 | 2 | 3 => 0xffe0d8c0,
-                        _ => 0xff40a040,
-                    };
-                    img.px[(y * 256 + x) as usize] = c;
-                }
-            }
-            img
-        };
-        let k = 448;
-        let long = img.w.max(img.h);
-        let (vw, vh) = (img.w * k / long, img.h * k / long);
-        let (vx, vy) = ((W - vw) / 2, (crate::game::H - vh) / 2);
+        let row = crate::worldmap::row(&self.d, &self.s, m.id);
+        let Some(world) = crate::worldmap::World::whole(&self.d, &self.dirs.data.join("effect"), row, 448) else { return };
+        self.screen = "worldmap";
+        let at = ((W - world.side()) / 2, (crate::game::H - world.side()) / 2);
         let dir = self.f.men.first().map_or(2, |e| e.dir);
         loop {
             self.hi.clear(0xff000000);
-            self.hi.stretch(&img, 0, 0, img.w, img.h, vx, vy, vw, vh, gfx::O);
-            if (self.time * 4.0) as i32 % 3 != 0 {
-                let (x, y) = small.spot(self.s.at.x, self.s.at.y, vw, vh);
-                let (x, y) = (vx + x, vy + y);
-                self.hi.tri(x, y, 9, dir, 0xff400808);
-                self.hi.tri(x, y, 7, dir, 0xffff3030);
-            }
+            world.show(&mut self.hi, &self.d, &self.s, at, Some(dir).filter(|_| (self.time * 4.0) as i32 % 3 != 0));
             self.end_frame();
             if self.hit(pad::BACK) || self.hit(pad::MAP) || self.hit(pad::OK) {
                 self.screen = "field";

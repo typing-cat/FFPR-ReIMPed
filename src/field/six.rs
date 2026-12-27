@@ -222,11 +222,8 @@ impl Game {
             v.push((lens.depth(dx, dy), man, e));
         }
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let here = |w: i32| w == 0 || w == m.id;
-        let airship = self.s.airship.filter(|_| !self.s.airship_hidden && here(self.s.airship_map));
-        let chocobo = self.s.chocobo.filter(|_| here(self.s.chocobo_map));
-        for (ride, p) in [(4, self.s.ship), (3, airship), (5, chocobo)] {
-            if let (Some((x, y)), true) = (p, self.s.ride != ride) {
+        for (ride, (x, y)) in self.s.waiting(m.id) {
+            if self.s.ride != ride {
                 let (dx, dy) = spot(x as f32, y as f32);
                 if let Some((sx, sy, _)) = lens.project(dx, dy + stand, 0.0, lo.w) {
                     let mut e = Ent::blank(0);
