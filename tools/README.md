@@ -63,6 +63,7 @@ words of a case mean the same in both games:
 | `equip MEMBER SLOT CONTENT` | puts a thing on someone (original only; the order list doesn't change with it). Ours: `relic ARMOR` for the leader |
 | | The first `act` of a fight gets lost in the original: begin with a throwaway one (`act 11 h3 h3`) before `log on`. Things for a fight: `item` before `battle` |
 | | To compare chances and damage: `act … TIMES` and `checks = ["blows"]`, which compares how often it works, HP, MP and conditions over all repeats (`many-blows`, `many-dodges`, `many-foes`, `many-states`). End with a throwaway `act`: it prints the last one's line |
+| | To compare what a fight teaches: `owned` before and after it, and `checks = ["learns"]` (`learn-lore`) |
 | `still` | the foes let their turns go by, until `still 0` (ours: FFVI only) |
 | `endbattle` | the fight is over, as if the party had fled |
 | `row HERO front` or `back` | the row someone stands in |

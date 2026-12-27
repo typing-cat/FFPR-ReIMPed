@@ -971,6 +971,7 @@ impl Battle {
     /// another, a Blitz gone wrong, Possess. True when that was all.
     pub(super) fn six_cast(&mut self, g: &mut Game, i: usize, ab: i32, aimed: usize) -> bool {
         let target = aimed & !ALL;
+        self.six_watched(g, ab);
         if ab == 16 {
             // Leap: off into the foes; the battle script does the rest.
             self.play(g, i, 1025, None);

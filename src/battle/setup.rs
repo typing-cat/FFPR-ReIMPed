@@ -296,6 +296,7 @@ impl Battle {
             screen: "battle",
             formation: party,
             summoned: Vec::new(),
+            lores: Vec::new(),
             clock: 0.0,
             cast_at: Vec::new(),
             trance: 0.0,

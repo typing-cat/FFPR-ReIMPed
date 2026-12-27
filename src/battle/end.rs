@@ -75,7 +75,7 @@ impl Battle {
             }
             self.results(g, &head, &lines);
         }
-        if ap > 0 {
+        if ap > 0 || !learnt.is_empty() {
             let head = format!("{}  {ap}", crate::data::strip(g.d.msg("MSG_SYSTEM_103")));
             let lines = if learnt.is_empty() { vec![String::new()] } else { learnt };
             self.results(g, &head, &lines);
@@ -138,11 +138,13 @@ impl Battle {
             }
         }
         if g.d.ways.battle == Rules::Six && !g.alone {
+            let mut new: Vec<(usize, i32)> = self.lores_learnt(g).into_iter().flat_map(|(h, l)| l.into_iter().map(move |ab| (h, ab))).collect();
             for &h in up {
-                if let Some(ab) = self.dance_learnt(g, h) {
-                    let name = g.d.plain_name(g.d.content_of_ability(ab));
-                    learnt.push(g.d.msg("MSG_SYSTEM_048").replace("(CHA_N)", &g.s.party[h].name).replace("(MAGC_N)", &name));
-                }
+                new.extend(self.dance_learnt(g, h).map(|ab| (h, ab)));
+            }
+            for (h, ab) in new {
+                let name = g.d.plain_name(g.d.content_of_ability(ab));
+                learnt.push(g.d.msg("MSG_SYSTEM_048").replace("(CHA_N)", &g.s.party[h].name).replace("(MAGC_N)", &name));
             }
         }
         learnt
