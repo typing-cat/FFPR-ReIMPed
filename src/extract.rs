@@ -553,10 +553,20 @@ fn small_pictures(x: &mut Ex, bad: &mut Vec<String>) {
             bad.push(format!("{b}: {e}"));
         }
     }
+    // The worlds in small (gps.csv).
+    for w in 1..=5 {
+        let bundle = format!("world{w}");
+        let to = |p: &str, _: &str| base(p).starts_with("gps_").then(|| format!("effect/{bundle}_{}", base(p)));
+        if x.names.contains_key(&bundle) {
+            if let Err(e) = x.textures(&bundle, &to) {
+                bad.push(format!("{bundle} in small: {e}"));
+            }
+        }
+    }
     let signs = |x: &mut Ex| -> Result<(), String> {
         let b = x.open("map_ui")?;
         let mut cache = HashMap::new();
-        for s in b.sprites()?.iter().filter(|s| s.name.contains("MiniMapIcon") || s.name == "UI_Common_WorldMapIcon01") {
+        for s in b.sprites()?.iter().filter(|s| s.name.contains("MiniMapIcon") || s.name.contains("WorldMapIcon")) {
             write_png(&x.out.join(format!("effect/{}.png", s.name.to_lowercase())), &b.sprite_image(s, &mut cache)?)?;
             x.credit("map_ui", &s.name);
         }
@@ -602,12 +612,16 @@ fn small_pictures(x: &mut Ex, bad: &mut Vec<String>) {
 fn begin<'a>(n: u8, dir: &'a Path, gamedata: &Path, out: &'a Path) -> Result<Ex<'a>, String> {
     let names = bundle_names(dir)?;
     let shared = crate::games::shared_dir(gamedata);
-    // Shared files from an older version of the extractor are made again.
-    if std::fs::read_to_string(shared.join("format.txt")).map_or(true, |s| s.trim() != FORMAT) {
+    // Shared files from an older version of the extractor are made again. The
+    // mark is only written when it is new, and in one step: a second copy of
+    // the program that found it half written would clear the folder.
+    let mark = shared.join("format.txt");
+    if std::fs::read_to_string(&mark).map_or(true, |s| s.trim() != FORMAT) {
         let _ = std::fs::remove_dir_all(&shared);
+        std::fs::create_dir_all(&shared).map_err(|e| format!("{}: {e}", shared.display()))?;
+        let new = shared.join(format!("format.{}", std::process::id()));
+        std::fs::write(&new, FORMAT).and_then(|_| std::fs::rename(&new, &mark)).map_err(|e| e.to_string())?;
     }
-    std::fs::create_dir_all(&shared).map_err(|e| format!("{}: {e}", shared.display()))?;
-    std::fs::write(shared.join("format.txt"), FORMAT).map_err(|e| e.to_string())?;
     let done = std::fs::read_to_string(shared.join("bundles.txt")).unwrap_or_default().lines().map(str::to_string).collect();
     Ok(Ex { dir, out, shared, done, n, names, credits: BTreeMap::new(), warn: vec![] })
 }

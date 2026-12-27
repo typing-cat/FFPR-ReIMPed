@@ -28,6 +28,7 @@ mod jobs;
 mod map;
 mod menu;
 mod minimap;
+mod worldmap;
 mod platform;
 mod rng;
 mod robot;

@@ -471,15 +471,15 @@ impl Game {
             if !m.world {
                 self.paper_map(&m);
             } else {
-                let s = self.f.small.get_or_insert_with(|| m.small(132));
-                let (x, y) = (gw() - 18 - s.img.w, 18);
-                self.hi.blit(&s.img, x, y);
-                let (px, py) = s.spot(self.s.at.x, self.s.at.y, s.img.w, s.img.h);
-                let (px, py) = (x + px, y + py);
                 // Aboard FFVI's airship it points where that heads.
                 let dir = if self.s.ride == 3 && self.six_view() { [0u8, 3, 2, 1][(self.f.fly.heading / 90.0).round() as usize % 4] } else { self.f.men[0].dir };
-                self.hi.tri(px, py, 6, dir, 0xff400808);
-                self.hi.tri(px, py, 5, dir, 0xffff2020);
+                let row = crate::worldmap::row(&self.d, &self.s, m.id);
+                if self.world.as_ref().is_none_or(|w| w.as_ref().is_some_and(|w| w.row != row)) {
+                    self.world = Some(crate::worldmap::World::corner(&self.d, &self.dirs.data.join("effect"), row));
+                }
+                if let Some(w) = self.world.as_ref().unwrap() {
+                    w.show(&mut self.hi, &self.d, &self.s, (gw() - 18 - w.side(), 18), Some(dir));
+                }
             }
         }
         let t = self.d.msg("MSG_SYSTEM_CS_0_036").to_string();
@@ -555,11 +555,8 @@ impl Game {
         }
         if layer == 2 && m.world {
             // The ship and the airship wait where they were left.
-            let here = |w: i32| w == 0 || w == m.id;
-            let airship = self.s.airship.filter(|_| !self.s.airship_hidden && here(self.s.airship_map));
-            let chocobo = self.s.chocobo.filter(|_| here(self.s.chocobo_map));
-            for (ride, p) in [(4, self.s.ship), (3, airship), (5, chocobo)] {
-                if let (Some((sx, sy)), true) = (p, self.s.ride != ride) {
+            for (ride, (sx, sy)) in self.s.waiting(m.id) {
+                if self.s.ride != ride {
                     let mut e = Ent::blank(0);
                     (e.x, e.y, e.dir) = (sx as f32, sy as f32, 3);
                     let (w, h) = (m.w * 16, m.h * 16);

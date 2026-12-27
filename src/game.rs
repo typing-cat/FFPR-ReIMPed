@@ -86,6 +86,8 @@ pub struct Game {
     /// Numbers the menu just showed, for the self-test.
     /// The small map's paper and signs, once they are needed.
     pub paper: Option<(crate::minimap::Paper, crate::minimap::Signs)>,
+    /// The world in the corner (`None` inside: its pictures are missing).
+    pub world: Option<Option<crate::worldmap::World>>,
     /// The signs over people and things: talk, get on, get off, "!", the
     /// other get on, "!" switched off.
     pub signs: Vec<Option<crate::gfx::Img>>,
@@ -176,7 +178,7 @@ impl Game {
             screen: "start",
             in_menu: false,
             shut_menu: 0,
-            paper: None,
+            paper: None, world: None,
             signs,
             shown: Vec::new(),
             probe: Default::default(),
