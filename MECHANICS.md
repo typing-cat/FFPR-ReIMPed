@@ -1372,7 +1372,8 @@ Read from FFVI's program (`External.*`), whose engine all six share.
   right up, right down, left down, left up that is one nearer. Round people of move type 0 and 1 and exits; not
   round the hero: there the walker stops and waits (recorded, 21 s). One picture passes between two tiles.
   Where the hero changes levels (object kind 4) they do too, as one more step.
-  A scene's `Route` without a way stops the original's scene with an error; ours goes straight on.
+  A scene's `Route` without a way stops the original's scene with an error; ours goes straight on. The camera
+  goes in the same order (up, right, down, left; read, not recorded).
 - Leaning on somebody (`FieldNonPlayerController.HitPlayer`, `CrossOverEntity`; case `push-aside`): only people with
   `pushed` who walk about (move types 2 and 3, or on a route). After 0.35 s without a break they step aside at their
   own pace: to the side of the hero's way before along it, inside their area or line before outside, chance among

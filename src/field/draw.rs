@@ -56,6 +56,10 @@ impl Game {
                 }
             }
         }
+        self.f.mini_on &= self.f.event;
+        if self.f.mini_on && self.f.fade.1 <= 0.0 {
+            self.mini_map();
+        }
         if self.screen == "walk" && !self.f.event && !self.f.no_ui && self.f.fade.1 <= 0.0 {
             self.hud();
         }
@@ -464,8 +468,8 @@ impl Game {
         let at = (e.x * 16.0 + 8.0, e.y * 16.0 + 8.0);
         c.show(&mut self.hi, paper, signs, m, (gw() - 18 - paper.side(), 18), at, Some(e.dir));
     }
-    /// The small map and the hint in the corner, while walking about.
-    fn hud(&mut self) {
+    /// The small map of the place in the corner.
+    fn mini_map(&mut self) {
         if self.settings.minimap && self.s.ride != 0 {
             let m = self.map();
             if !m.world {
@@ -482,6 +486,10 @@ impl Game {
                 }
             }
         }
+    }
+    /// The small map and the hint in the corner, while walking about.
+    fn hud(&mut self) {
+        self.mini_map();
         let t = self.d.msg("MSG_SYSTEM_CS_0_036").to_string();
         let x = gw() - 20 - gfx::text_w(&t);
         // In flight the way down stands below it (FFVI: "Disembark").

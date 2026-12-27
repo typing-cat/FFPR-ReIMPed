@@ -240,8 +240,6 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
   before, ours went straight through houses). Leaning on a walker works as recorded (case `push-aside`); before, they
   went straight on, never came back, and nobody changed places. Open: whether the walkers of types 2 and 3 do it in
   the same way on the screen (read in the code only).
-  Open too: a scene can send the camera with `Route` (about 180 times); ours goes sideways first, then up or down,
-  while the original seems to search a way for it as well.
 - VI, its list (`tools/runall.py 6 maps`, 2026-12-27): 649 rows, 551 without a finding. The other 98 are explained:
   96 name a set-up script that has no file and isn't in the original's `script` table either; 602 and 603
   have no files, and no exit or scene leads there.
@@ -252,8 +250,7 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
 - Fixed 2026-12-25, all games: every world but the first was handled as a town (no
   world encounters, vehicles, sea or minimap). `Data::is_world` now tells them by
   name. What a vehicle may cross, where it lands and its tune come from its own row.
-- VI: getting off the chocobo sends it home, as on the SNES (estimated). Esper
-  Terra and the letter bird fly without a figure in the scenes from the air.
+- VI: getting off the chocobo sends it home, as on the SNES (estimated).
 - V: the meteor scene's sky has narrow blue bands at its sides (256 wide, not stretched).
 - I: the world's small picture is always the one with the bridge; the ones without it and with the canal open
   (`gps.csv` rows 2 and 3) are never chosen, as no scene names them. How the original picks is to be read.
