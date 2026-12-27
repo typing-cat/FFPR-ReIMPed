@@ -33,6 +33,9 @@ def arms(path):
     names = set()
     for m in re.finditer(r'((?:"[^"\n]+"\s*\|\s*)*"[^"\n]+")\s*(?:if [^\n]*?)?=>', src):
         names.update(re.findall(r'"([^"\n]+)"', m.group(1)))
+    # ("Act" | "LoopAct", Ev::Turn) => …
+    for m in re.finditer(r'\(((?:"[^"\n]+"\s*\|\s*)*"[^"\n]+"), [^\n]*?\) =>', src):
+        names.update(re.findall(r'"([^"\n]+)"', m.group(1)))
     # names kept in arrays (SIDE_OPS, SIDE_CALLS ...) and matches!(..)
     for m in re.finditer(r'&\[(&?"[^\]]+)\]', src):
         names.update(re.findall(r'"([^"\n]+)"', m.group(1)))
@@ -104,7 +107,7 @@ def mnemonics(files):
 
 
 def apply_numbers():
-    nums = {52}      # Steal, a command of its own: Battle::steal
+    nums = {15, 52}      # Defend and Steal, commands of their own
     for path, name in (("src/battle/blows.rs", "fn apply("), ("src/battle/six_moves.rs", "fn six_effect("), ("src/battle/six_moves.rs", "fn six_once(")):
         src = open(os.path.join(APP, path), encoding="utf-8").read()
         a = src.index(name)
@@ -112,6 +115,11 @@ def apply_numbers():
         for m in re.finditer(r'^\s*((?:\d+\s*\|\s*)*\d+)\s*(?:if [^\n]*?)?=>', body, re.M):
             nums.update(int(x) for x in re.findall(r"\d+", m.group(1)))
     return nums
+
+
+# FFVI's other commands of their own: Row and Skip 18, Jump's fall 41
+# (Battle::six_goes_on), Throw 51, Mimic 59.
+OWN_FUNCTIONS = {6: {18, 41, 51, 59}}
 
 
 def functions(game):
@@ -184,7 +192,7 @@ def main():
         g3 = section(out, f"Monster AI ({len(ai)} files)", u, w, battle_ok, settled=done) if ai else 0
         fu = functions(n)
         fw = {k: {"ability/item"} for k in fu}
-        g4 = section(out, "Battle functions (function_group ids used by abilities and items)", fu, fw, fn_ok)
+        g4 = section(out, "Battle functions (function_group ids used by abilities and items)", fu, fw, fn_ok | OWN_FUNCTIONS.get(n, set()))
         summary.append(f"FF{n}: scene {g1} (+{g1s} SysCalls), battle scripts {g2} (+{g2s} SysCalls), AI {g3}, functions {g4} not handled")
     out.append("## Summary\n")
     out.extend(f"- {s}" for s in summary)

@@ -12,6 +12,11 @@ static COND_SHIFT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::
 pub fn set_condition_numbers(game: u8) {
     COND_SHIFT.store(if game == 1 { 0 } else { 1 }, std::sync::atomic::Ordering::Relaxed);
 }
+/// The most gil one can own (`MAX_GIL`).
+static MOST_GIL: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(999_999);
+pub fn set_most_gil(n: i32) {
+    MOST_GIL.store(n, std::sync::atomic::Ordering::Relaxed);
+}
 fn cond_no(ff1: i32) -> i32 {
     ff1 + COND_SHIFT.load(std::sync::atomic::Ordering::Relaxed)
 }
@@ -475,7 +480,7 @@ impl Char {
         if d.ways.no_levels {
             return 0;
         }
-        self.exp = (self.exp + n).min(9_999_999);
+        self.exp = (self.exp + n).min(d.constant("MAX_EXP", 9_999_999));
         let mut up = 0;
         loop {
             let need = self.exp_at(d, self.lv + 1);
@@ -525,9 +530,8 @@ impl Char {
         self.learn_by_level(d);
     }
     /// FFVI's magicite bonus at a level-up, for the esper held.  The
-    /// original keeps the table in its code (`MagicStoneData.GetBonusBaseValue`);
-    /// these are the SNES game's, which the remaster's texts (MSG_MAG_INF_138
-    /// to 167) match in kind.
+    /// original keeps the table in its code (`MagicStoneData`, applied by
+    /// `StatusUpProvider.Execution`).
     fn esper_bonus(&mut self, old_h: i32, old_m: i32) {
         let Some(b) = esper_bonus(self.esper) else { return };
         let (gh, gm) = (self.mhp - old_h, self.mmp - old_m);
@@ -643,6 +647,8 @@ pub mod relic {
     pub const GROWTH_EGG: i32 = 131;
     pub const TINTINNABULUM: i32 = 132;
     pub const SPRINT_SHOES: i32 = 133;
+    /// Doubles the gil a fight gives (`PassiveContentProvider.GetGil`).
+    pub const CAT_EAR_HOOD: i32 = 43;
     /// `wear_function_group` function 62 values.
     pub const GAUNTLET: i32 = 251;
     pub const GENJI_GLOVE: i32 = 252;
@@ -662,6 +668,13 @@ impl Char {
             return 0;
         }
         self.gear[4..].iter().filter(|&&g| d.kind(g) == Kind::Armor(armor)).count()
+    }
+    /// FFVI's Tintinnabulum: a quarter of the wearer's stamina, in HP, with
+    /// each step (`Tamanosuzu.CheckUseItem`).
+    pub fn walks_well(&mut self, d: &Data) {
+        if self.wears(d, relic::TINTINNABULUM) > 0 && self.alive() {
+            self.hp = (self.hp + self.vit / 4).min(self.mhp);
+        }
     }
     /// FFVI: whether this piece of armour is on, in any place.
     pub fn has_on(&self, d: &Data, armor: i32) -> bool {
@@ -1091,7 +1104,7 @@ impl State {
     /// Adds things (or gil); false when nothing more fits.
     pub fn give(&mut self, content: i32, n: i32) -> bool {
         if content == 1 {
-            self.gil = (self.gil + n).min(999_999);
+            self.gil = (self.gil + n).min(MOST_GIL.load(std::sync::atomic::Ordering::Relaxed));
             return true;
         }
         match self.items.iter_mut().find(|i| i.0 == content) {
@@ -1185,8 +1198,8 @@ pub enum Bonus {
     Mag(i32),
 }
 
-/// FFVI: each esper's level-up bonus, by its number (1 Ramuh … 27 Raiden).
-/// From the SNES game (estimated for the remaster; see `esper_bonus` above).
+/// FFVI: each esper's level-up bonus, by its number (1 Ramuh … 27 Raiden;
+/// `MagicStoneData..ctor`). Those not here give none.
 pub fn esper_bonus(esper: i32) -> Option<Bonus> {
     use Bonus::*;
     Some(match esper {
@@ -1200,16 +1213,14 @@ pub fn esper_bonus(esper: i32) -> Option<Bonus> {
         12 => Str(2),  // Bismarck
         13 => Sta(2),  // Golem
         14 => Mag(2),  // Zona Seeker
-        15 => Mp(10),  // Seraph
         16 => Spd(1),  // Quetzalli
-        17 => Mp(10),  // Fenrir
+        17 => Mp(30),  // Fenrir
         18 => Mag(2),  // Valigarmanda
         19 => Hp(30),  // Midgardsormr
         20 => Sta(2),  // Lakshmi
-        22 => Mp(30),  // Phoenix
-        23 => Spd(1),  // Odin
+        21 => Str(2),  // Alexander
+        23 => Spd(2),  // Odin
         24 => Hp(50),  // Bahamut
-        25 => Str(2),  // Ragnarok
         26 => Mp(50),  // Crusader
         27 => Spd(2),  // Raiden
         _ => return None,

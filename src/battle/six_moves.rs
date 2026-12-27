@@ -859,16 +859,16 @@ impl Battle {
             "FixedDamage" => 1000 * power.max(1),
             // Traveler: steps ÷ 32.
             "WALK_COUNT" => g.s.steps / power.max(1),
-            // Gil Toss: level × 30 gil thrown, twice that in harm, shared.
+            // Gil Toss: level × 30 gil thrown, or all there is, and twice
+            // that in harm, shared (`HitCalcGilThrow`).
             "GIL_THROW" => {
-                let cost = self.units[i].lv.max(1) * 30 / foes;
-                if self.units[i].hero.is_some() {
-                    if g.s.gil < cost {
-                        return false;
-                    }
-                    g.s.gil -= cost;
+                let spent = self.hurled.unwrap_or_else(|| self.hurl_gil(g, i));
+                self.hurled = Some(spent);
+                if spent <= 0 {
+                    self.six_miss(g, t);
+                    return true;
                 }
-                cost * 2
+                (spent * 2 / self.aims).max(1)
             }
             // The target's level × 80, shared by all it hits, and its
             // element is asked about.
@@ -931,18 +931,33 @@ impl Battle {
         };
         n > 0 && self.units[t].lv.max(1) % n == 0
     }
-    /// FFVI's desperation attacks: a hero below 1/8 of their HP who
-    /// attacks may, 1 time in 16 and once a battle, use their own (Riot
-    /// Blade … the 228-239 in the character's ability group; SNES rule,
-    /// estimated).
+    /// The gil thrown, taken from who throws it.
+    fn hurl_gil(&mut self, g: &mut Game, i: usize) -> i32 {
+        let u = &self.units[i];
+        let own = if u.hero.is_some() { g.s.gil } else { g.d.i("monster", u.monster, "gill") - u.thrown };
+        let spent = (u.lv.max(1) * 30).min(own);
+        if u.hero.is_some() {
+            g.s.gil -= spent;
+        } else {
+            self.units[i].thrown += spent;
+        }
+        spent
+    }
+    /// FFVI's last-gasp attacks: who has 1/8 of their HP or less and
+    /// attacks may, 1 time in 16, use their own (Riot Blade … the 228-239 in
+    /// the character's ability group), but not before 25.6 s have gone since
+    /// the fight began or since the last one
+    /// (`BattleProgressATBFF6.CheckAndChangeDyingSpecialAbility`).
     pub(super) fn desperation(&mut self, g: &mut Game, i: usize, act: Act) -> Act {
+        const RESTED: f32 = 25.6;
+        const BARS: [i32; 8] = [34, 604, 13, 14, 33, 12, 630, 501];
         match (act, self.units[i].hero) {
-            (Act::Attack(t), Some(h)) if g.d.ways.battle == Rules::Six && !self.desperate && self.mech.is_none() && self.units[i].hp * 8 < self.units[i].mhp && self.units[t].hero.is_none() && g.rng.range(0, 15) == 0 => {
+            (Act::Attack(t), Some(h)) if g.d.ways.battle == Rules::Six && self.units[i].rested >= RESTED && self.mech.is_none() && self.units[i].hp * 8 <= self.units[i].mhp && self.units[t].hero.is_none() && !six_states::has_any(&g.d, &self.units[i], &BARS) && g.rng.range(0, 15) == 0 => {
                 let grp = g.d.i("character_status", g.s.party[h].cid, "ability_random_group_id");
                 let t2 = g.d.t("ability_random_group");
                 match t2.ids.iter().map(|&r| t2.i(r, "ability_id")).find(|&a| t2.ids.iter().any(|&r| t2.i(r, "group_id") == grp && t2.i(r, "ability_id") == a) && (228..=239).contains(&a)) {
                     Some(ab) => {
-                        self.desperate = true;
+                        self.units[i].rested = 0.0;
                         Act::Cast { ab, target: t, level: -1 }
                     }
                     None => act,

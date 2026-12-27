@@ -29,12 +29,12 @@ impl Game {
             return Flow::Go;
         }
         // FFVI's Molulu's Charm keeps random battles away; the Ward Bangle
-        // halves how often they come (SNES rule, estimated).
+        // makes them half as rare again (`SpcialFlagData.GetEncountValue`).
         let wears = |r: i32| self.s.party.iter().any(|c| c.wears(&self.d, r) > 0);
         if wears(crate::rules::relic::MOLULUS_CHARM) {
             return Flow::Go;
         }
-        let sub = if wears(crate::rules::relic::WARD_BANGLE) { sub / 2 } else { sub };
+        let sub = if wears(crate::rules::relic::WARD_BANGLE) { sub * 2 / 3 } else { sub };
         self.f.walked += sub;
         if self.f.walked < self.f.need {
             return Flow::Go;

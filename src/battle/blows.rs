@@ -175,6 +175,7 @@ impl Battle {
             (own, fx, fg, v) = (ab, a("battle_effect_asset_id"), a("battle_function_group_id"), a("standard_value"));
         }
         self.shared = g.d.ways.battle == Rules::Six && targets.len() > 1;
+        (self.aims, self.hurled) = (targets.len().max(1) as i32, None);
         let (seen, seed) = (if tool { targets.clone() } else { self.six_shown(g, i, &targets, own, fg, v) }, g.rng.0);
         if !seen.is_empty() {
             self.effect(g, fx, i, &seen);
@@ -454,6 +455,7 @@ impl Battle {
         let fg = g.d.i("ability", ab, "battle_function_group_id");
         let power = g.d.i("ability", ab, "standard_value");
         self.shared = targets.len() > 1 && (g.d.ways.battle == Rules::Six || g.d.ways.battle != Rules::One && matches!(range, 6 | 14 | 20 | 21));
+        (self.aims, self.hurled) = (targets.len().max(1) as i32, None);
         let vis = self.six_shown(g, i, &targets, ab, fg, power);
         // A foe's spell on heroes: they stand hurt until the numbers show.
         let reel: Vec<usize> = if self.six_game && !mine { targets.iter().copied().filter(|&t| self.units[t].hero.is_some() && self.units[t].up()).collect() } else { vec![] };

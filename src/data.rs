@@ -182,6 +182,7 @@ impl Data {
         let j = d.t("job");
         d.ja_jobs = j.ids.iter().filter_map(|&id| ja.get(j.s(id, "mes_id_name")).filter(|n| !n.is_empty()).map(|n| (id, n.clone()))).collect();
         d.name_tags = tags;
+        crate::rules::set_most_gil(d.constant("MAX_GIL", 999_999));
         Ok(d)
     }
     pub fn t(&self, name: &str) -> &Table {

@@ -19,7 +19,7 @@ const RAISES: i32 = 290;
 /// spares: petrified, imp, zombie, Reraise …).
 const KEPT: [i32; 12] = [11, 13, 15, 31, 52, 53, 59, 67, 78, 84, 99, 108];
 
-fn has_any(d: &Data, u: &Unit, types: &[i32]) -> bool {
+pub(super) fn has_any(d: &Data, u: &Unit, types: &[i32]) -> bool {
     u.cond.iter().any(|c| types.contains(&d.i("condition", c.0, "condition_type")))
 }
 /// Who can't get out of the way, and whom magic finds because no blow does.

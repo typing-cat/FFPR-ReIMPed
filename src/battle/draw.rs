@@ -623,6 +623,12 @@ impl Battle {
                 u.lost = false;
             }
         }
+        // `herohp N`: the party is down to N.
+        if let Some(n) = g.probe.remove("set_hero_hp") {
+            for u in self.units.iter_mut().filter(|u| u.hero.is_some() && u.hp > 0) {
+                u.hp = n.clamp(1, u.mhp);
+            }
+        }
         // `foehp N`: the foes are down to N, to reach a boss's next stage.
         if let Some(n) = g.probe.remove("set_foe_hp") {
             let one = g.probe.remove("set_foe_one").unwrap_or(0) as usize;

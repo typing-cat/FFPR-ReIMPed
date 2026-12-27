@@ -26,7 +26,8 @@ impl Battle {
             let paid = |(k, &m): (usize, &i32)| beaten[..k].iter().filter(|&&o| o == m).count() < six_states::paid_for(&g.d, self.formation, m);
             beaten.iter().enumerate().filter(|&(k, m)| paid((k, m))).map(|(_, &m)| g.d.i("monster", m, "exp")).sum()
         };
-        let gil = if self.flags.contains(&NO_GIL) { 0 } else { boost(beaten.iter().map(|&m| g.d.i("monster", m, "gill")).sum(), g.settings.gil) };
+        let doubled = g.s.party.iter().any(|c| c.has_on(&g.d, crate::rules::relic::CAT_EAR_HOOD));
+        let gil = if self.flags.contains(&NO_GIL) { 0 } else { boost(beaten.iter().map(|&m| g.d.i("monster", m, "gill")).sum::<i32>() * if doubled { 2 } else { 1 }, g.settings.gil) };
         for (k, &m) in beaten.iter().enumerate() {
             if six_states::counts_once(&g.d, m) && beaten[..k].contains(&m) {
                 continue;
@@ -89,11 +90,18 @@ impl Battle {
     /// What the beaten leave behind, by name; goes into the bag.
     fn finds(&mut self, g: &mut Game, beaten: &[i32]) -> Vec<(String, i32)> {
         let mut found = Vec::new();
+        let weights: Vec<i32> = (1..=8).map(|n| g.d.constant(&format!("MONSTER_DROP_RATE_{n}"), 0)).collect();
         let mut finds: Vec<(i32, i32)> = std::mem::take(&mut self.prizes).into_iter().map(|c| (c, 1)).collect();
         for &m in beaten {
-            let (rate, c) = (g.d.i("monster", m, "drop_rate"), g.d.i("monster", m, "drop_content_id1"));
-            if c > 0 && rate > 0 && g.rng.range(1, 100) <= rate {
-                finds.push((c, g.d.i("monster", m, "drop_content_id1_value").max(1)));
+            // Whether it has something on it, then which of up to eight
+            // (`BattleItemDropPlug.Lot`).
+            let rate = g.d.i("monster", m, "drop_rate");
+            if rate > 0 && g.rng.range(1, 100) <= rate {
+                let n = 1 + g.rng.weighted(&weights);
+                let c = g.d.i("monster", m, &format!("drop_content_id{n}"));
+                if c > 0 {
+                    finds.push((c, g.d.i("monster", m, &format!("drop_content_id{n}_value")).max(1)));
+                }
             }
         }
         for (c, n) in finds {

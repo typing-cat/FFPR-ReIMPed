@@ -595,6 +595,10 @@ impl Tour {
                 // (a second number: only the first, second … still standing)
                 g.probe.insert("set_foe_one", n(2));
             }
+            // The party is down to N HP each, once.
+            "herohp" => {
+                g.probe.insert("set_hero_hp", n(1));
+            }
             // The fight is over, as if the party had fled.
             // `act MOVE WHO AT`: h1 to h4, f1 to f9, `heroes`, `foes`.
             "act" => {

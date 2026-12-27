@@ -342,7 +342,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   Sap, poison, Doom, Reflect, Image, Invisible, Berserk, Zombie and Confuse do what they should, last
   as long as they should and undo each other. Each was tried in a fight of ours; of the original
   only the running gauges were watched. Reraise is in. Since 2026-12-26 also the five speeds, Active and
-  Wait, the odds and places of back, pincer and side attacks, and foes' MP. Open: whether the menu changes for an imp (the field doesn't: only `SetKappaCharacter` in the menu knows it), Runic's own list of blades (ours: swords, knightswords, katanas, `estimated`), an imp monster's sure critical, foes using Rippler, and the
+  Wait, the odds and places of back, pincer and side attacks, and foes' MP. Open: whether the menu changes for an imp (the field doesn't: only `SetKappaCharacter` in the menu knows it), an imp monster's sure critical, foes using Rippler, and the
   same rules for V.
 - Fixed 2026-12-25, all games: spells and items can be aimed at either side, at one or at a
   whole side, as their range says (MECHANICS.md, Aiming). Until then a cure reached no foe,
@@ -356,7 +356,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   own, as in the original (MECHANICS.md); ours left them at level 1.
 - Fixed 2026-12-25, II, IV, V, VI: a spell of an element that monster or armour takes in heals,
   and one it is immune to does nothing. Blows with an element (weapons) don't ask yet.
-- 79 values in `mechanics.json` are `estimated`. Most are VI's and V's.
+- 59 values in `mechanics.json` are `estimated` (2026-12-27: 22 of VI's were read in the original and corrected). Most are V's.
 - Fixed 2026-12-26, VI: the opera kept every picture it had cut to size, up to 12 GB; now it stays near 200 MB. Slow
   zooms are drawn from halved copies (89 to 27 ms a frame on the busy laptop, 12 without a zoom),
   and a slow machine leaves out pictures while the music goes on. Not yet tried on the H700.

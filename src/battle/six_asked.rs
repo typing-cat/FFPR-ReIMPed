@@ -50,6 +50,7 @@ impl Battle {
                 // Leap: on the Veldt, and not by the last one there.
                 24 => g.on_veldt() && g.s.party.len() > 1,
                 7 | 31 => (c.known.iter().any(|&a| g.d.i("ability", a, "ability_group_id") == 1) || self.summon_of(g, k) > 0) && !me.has(SILENCE()),
+                12 if !self.six_bushido(g, k) => false,
                 12 | 15 | 17 | 22 => c.known.iter().any(|&a| g.d.i("ability", a, "ability_group_id") == group),
                 13 => !self.throwables(g).is_empty(),
                 14 => !self.tools(g).is_empty(),

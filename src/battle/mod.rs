@@ -84,6 +84,10 @@ pub struct Unit {
     zombie: bool,
     /// Banished: out of sight, and nothing raises them.
     lost: bool,
+    /// FFVI: seconds since the fight began, or since their last-gasp attack.
+    rested: f32,
+    /// FFVI: the gil a monster has thrown away (it still leaves all of it).
+    thrown: i32,
     ghost: bool,
     pub hero: Option<usize>,
     pub monster: i32,
@@ -505,6 +509,9 @@ pub struct Battle {
     /// "2 HITS" beside whoever was struck.
     /// The spell being cast reaches more than one.
     shared: bool,
+    /// FFVI: whom the move in hand is for, and the gil thrown with it.
+    aims: i32,
+    hurled: Option<i32>,
     struck: Option<(usize, i32)>,
     pub round: i32,
     speed: f32,
@@ -518,8 +525,6 @@ pub struct Battle {
     atb: Vec<f32>,
     /// Seconds of fighting so far (FFVI's IsTimerJump).
     clock: f32,
-    /// FFVI: a desperation attack has been used this battle.
-    desperate: bool,
     /// FFVI: when each fighter's given order may be carried out.
     cast_at: Vec<f32>,
     /// FFVI: what is left of the Trance, in seconds; the rings that cast

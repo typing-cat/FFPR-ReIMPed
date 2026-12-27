@@ -47,19 +47,15 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 
 ### Monster AI (49 files)
 
-6 of 7 kinds handled; 1 not named in the code.
+7 of 7 kinds handled; 0 not named in the code.
 
-| not handled | uses | files | e.g. |
-|---|---|---|---|
-| SyncAI | 49 | 49 | sc_ai_001_goblin.json, sc_ai_006_winterwolf.json, sc_ai_008_firelizard.json |
 
 ### Battle functions (function_group ids used by abilities and items)
 
-10 of 12 kinds handled; 2 not named in the code.
+11 of 12 kinds handled; 1 not named in the code.
 
 | not handled | uses | files | e.g. |
 |---|---|---|---|
-| 15 | 1 | 1 | ability/item |
 | 18 | 1 | 1 | ability/item |
 
 ## FFII
@@ -147,19 +143,15 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 
 ### Monster AI (64 files)
 
-6 of 7 kinds handled; 1 not named in the code.
+7 of 7 kinds handled; 0 not named in the code.
 
-| not handled | uses | files | e.g. |
-|---|---|---|---|
-| SyncAI | 64 | 64 | sc_ai_001_legeater.json, sc_ai_015_ogremage.json, sc_ai_022_skull.json |
 
 ### Battle functions (function_group ids used by abilities and items)
 
-15 of 18 kinds handled; 3 not named in the code.
+16 of 18 kinds handled; 2 not named in the code.
 
 | not handled | uses | files | e.g. |
 |---|---|---|---|
-| 15 | 1 | 1 | ability/item |
 | 18 | 1 | 1 | ability/item |
 | 49 | 77 | 1 | ability/item |
 
@@ -228,22 +220,17 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 
 ### Monster AI (227 files)
 
-11 of 12 kinds handled; 1 not named in the code.
+12 of 12 kinds handled; 0 not named in the code.
 
-| not handled | uses | files | e.g. |
-|---|---|---|---|
-| SyncAI | 227 | 227 | sc_ai_001_goblin.json, sc_ai_002_carbuncle.json, sc_ai_003_eyefang.json |
 
 ### Battle functions (function_group ids used by abilities and items)
 
-18 of 26 kinds handled; 8 not named in the code.
+20 of 26 kinds handled; 6 not named in the code.
 
 | not handled | uses | files | e.g. |
 |---|---|---|---|
-| 15 | 1 | 1 | ability/item |
 | 18 | 1 | 1 | ability/item |
 | 36 | 1 | 1 | ability/item |
-| 41 | 1 | 1 | ability/item |
 | 44 | 1 | 1 | ability/item |
 | 51 | 1 | 1 | ability/item |
 | 55 | 1 | 1 | ability/item |
@@ -333,11 +320,10 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 
 ### Monster AI (257 files)
 
-28 of 35 kinds handled; 7 not named in the code.
+29 of 35 kinds handled; 6 not named in the code.
 
 | not handled | uses | files | e.g. |
 |---|---|---|---|
-| SyncAI | 262 | 257 | sc_ai_001_dummy.json, sc_ai_001_goblin.json, sc_ai_002_basilisk.json |
 | CounterActAttributeAndForAiTypeId | 43 | 22 | sc_ai_033_li'lmurderer.json, sc_ai_035_spirit.json, sc_ai_047_soul.json |
 | SpeackerSideRight | 9 | 9 | sc_ai_172_darkelf.json, sc_ai_177_golbez.json, sc_ai_186_kingofeblan.json |
 | ForceExit | 4 | 4 | sc_ai_172_darkelf.json, sc_ai_203_dragoon.json, sc_ai_205_monk.json |
@@ -347,11 +333,10 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 
 ### Battle functions (function_group ids used by abilities and items)
 
-21 of 37 kinds handled; 16 not named in the code.
+23 of 37 kinds handled; 14 not named in the code.
 
 | not handled | uses | files | e.g. |
 |---|---|---|---|
-| 15 | 1 | 1 | ability/item |
 | 18 | 3 | 1 | ability/item |
 | 26 | 6 | 1 | ability/item |
 | 29 | 2 | 1 | ability/item |
@@ -359,7 +344,6 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 | 36 | 7 | 1 | ability/item |
 | 37 | 11 | 1 | ability/item |
 | 40 | 1 | 1 | ability/item |
-| 41 | 4 | 1 | ability/item |
 | 42 | 3 | 1 | ability/item |
 | 44 | 2 | 1 | ability/item |
 | 45 | 78 | 1 | ability/item |
@@ -454,11 +438,10 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 
 ### Monster AI (383 files)
 
-43 of 50 kinds handled; 7 not named in the code.
+44 of 50 kinds handled; 6 not named in the code.
 
 | not handled | uses | files | e.g. |
 |---|---|---|---|
-| SyncAI | 385 | 383 | sc_ai_000_dummy.json, sc_ai_001_goblin.json, sc_ai_002_basilisk.json |
 | SpeackerSideRight | 7 | 7 | sc_ai_040_ramuh.json, sc_ai_217_gilgamesh.json, sc_ai_357_exdeath.json |
 | SysCallBattleAI | 6 | 5 | sc_ai_013_sucker.json, sc_ai_014_octokraken.json, sc_ai_071_lamia.json |
 | ActForConditionTargetV2FinalAttack | 2 | 2 | sc_ai_123_hellraiser.json, sc_ai_308_purobolos.json |
@@ -468,17 +451,15 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 
 ### Battle functions (function_group ids used by abilities and items)
 
-15 of 31 kinds handled; 16 not named in the code.
+17 of 31 kinds handled; 14 not named in the code.
 
 | not handled | uses | files | e.g. |
 |---|---|---|---|
-| 15 | 1 | 1 | ability/item |
 | 18 | 3 | 1 | ability/item |
 | 26 | 5 | 1 | ability/item |
 | 29 | 4 | 1 | ability/item |
 | 35 | 4 | 1 | ability/item |
 | 37 | 23 | 1 | ability/item |
-| 41 | 3 | 1 | ability/item |
 | 45 | 67 | 1 | ability/item |
 | 51 | 2 | 1 | ability/item |
 | 53 | 3 | 1 | ability/item |
@@ -518,21 +499,14 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 
 ### Battle functions (function_group ids used by abilities and items)
 
-31 of 36 kinds handled; 5 not named in the code.
+36 of 36 kinds handled; 0 not named in the code.
 
-| not handled | uses | files | e.g. |
-|---|---|---|---|
-| 15 | 1 | 1 | ability/item |
-| 18 | 3 | 1 | ability/item |
-| 41 | 3 | 1 | ability/item |
-| 51 | 1 | 1 | ability/item |
-| 59 | 1 | 1 | ability/item |
 
 ## Summary
 
-- FF1: scene 0 (+11 SysCalls), battle scripts 1 (+3 SysCalls), AI 1, functions 2 not handled
-- FF2: scene 0 (+37 SysCalls), battle scripts 3 (+15 SysCalls), AI 1, functions 3 not handled
-- FF3: scene 1 (+26 SysCalls), battle scripts 2 (+4 SysCalls), AI 1, functions 8 not handled
-- FF4: scene 2 (+65 SysCalls), battle scripts 4 (+5 SysCalls), AI 7, functions 16 not handled
-- FF5: scene 1 (+11 SysCalls), battle scripts 9 (+33 SysCalls), AI 7, functions 16 not handled
-- FF6: scene 0 (+0 SysCalls), battle scripts 0 (+0 SysCalls), AI 0, functions 5 not handled
+- FF1: scene 0 (+11 SysCalls), battle scripts 1 (+3 SysCalls), AI 0, functions 1 not handled
+- FF2: scene 0 (+37 SysCalls), battle scripts 3 (+15 SysCalls), AI 0, functions 2 not handled
+- FF3: scene 1 (+26 SysCalls), battle scripts 2 (+4 SysCalls), AI 0, functions 6 not handled
+- FF4: scene 2 (+65 SysCalls), battle scripts 4 (+5 SysCalls), AI 6, functions 14 not handled
+- FF5: scene 1 (+11 SysCalls), battle scripts 9 (+33 SysCalls), AI 6, functions 14 not handled
+- FF6: scene 0 (+0 SysCalls), battle scripts 0 (+0 SysCalls), AI 0, functions 0 not handled
