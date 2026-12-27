@@ -183,10 +183,8 @@ impl Game {
         let north = crate::flight::AFOOT * (1.0 - up);
         let at = self.f.cam.unwrap_or(man);
         let mut at = (at.0 * 16.0 + 8.0 + ahead.0 * out, at.1 * 16.0 + 8.0 + ahead.1 * out - north);
-        if self.f.shake.0 > 0.0 {
-            let k = (self.time * 40.0).sin() * self.f.shake.0;
-            if self.f.shake.1 > 0.0 { at.0 += k } else { at.1 += k }
-        }
+        at.0 += self.shake.at.0 as f32;
+        at.1 += self.shake.at.1 as f32;
         let regions = self.f.regions(self.time);
         let open = |x: i32, y: i32| m.norm(x, y).map_or(-1, |p| regions.ms(p));
         lens.paint(&mut lo, m, self.f.sky.as_deref(), at, ms, self.time, self.f.rough, &open);

@@ -48,6 +48,7 @@ impl Game {
     pub fn title(&mut self) -> Start {
         self.screen = "title";
         self.f = Default::default();
+        self.shake = Default::default();
         // FFI's title tune; the other games' title tunes aren't known yet, so
         // they stay quiet rather than play a wrong one.
         if self.d.ways.title_tune {

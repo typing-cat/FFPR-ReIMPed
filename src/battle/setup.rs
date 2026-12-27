@@ -145,6 +145,7 @@ impl Game {
             Some(code) => b.run_event(self, &code).unwrap_or_else(|| b.run(self, no_escape, scripted)),
             None => b.run(self, no_escape, scripted),
         };
+        self.shake.after_fight();
         // Back to the party's own records, but for a story fight that leaves
         // no trace and whoever only came for the fight.
         let own = self.s.party.len() - b.story.guests.len();
@@ -191,6 +192,7 @@ impl Game {
         out
     }
     fn game_over(&mut self, b: &mut Battle) {
+        self.shake = Default::default();
         match self.d.bgm_constant("BGM_BATTLE_LOSE") {
             0 => self.mixer().lock().unwrap().stop_music(0.5),
             n => self.music(n),

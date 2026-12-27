@@ -8,6 +8,7 @@ mod enter;
 mod meet;
 mod people;
 mod ride;
+pub mod shake;
 mod six;
 pub mod wash;
 mod touch;
@@ -321,7 +322,6 @@ pub struct Field {
     pub fade_to: (f32, f32),
     pub wash: wash::Wash,
     pub flash: (u32, f32),
-    pub shake: (f32, f32),
     pub open: HashSet<i32>,
     pub region_of: HashMap<(i32, i32), i32>,
     /// Areas whose pictures run from last to first: shut is the last one.
@@ -563,7 +563,7 @@ impl Game {
         // there is out of sight again (FFVI's party leaving the cliff: their
         // heads would stay in our taller view's lowest rows).
         if self.f.event {
-            let (_, cy) = self.camera();
+            let cy = self.camera().1 - self.shake.at.1;
             let h = self.lo.h as f32;
             let spare = (h - 180.0) / 2.0;
             for e in self.f.men.iter_mut().filter(|e| !e.offstage && e.mv.is_none() && e.alpha > 0.0) {
@@ -574,7 +574,7 @@ impl Game {
             }
         }
         if self.f.men.iter().any(|e| e.offstage) {
-            let (_, cy) = self.camera();
+            let cy = self.camera().1 - self.shake.at.1;
             let h = self.lo.h as f32;
             let spare = (h - 180.0) / 2.0;
             for e in self.f.men.iter_mut().filter(|e| e.offstage) {

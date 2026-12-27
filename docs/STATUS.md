@@ -227,7 +227,7 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
 | `MoveTo`: a tile, with layer and speed | 892 | read in the code, as ours: straight along one way, through everything |
 | `PlayAnim`: times played (-1 for ever, 0, 1 to 10), speed, picture row (434 names) | 2241 | yes for people (case `anim-speeds`; the pace of all runs within 0.02 s); open: map effects' speed |
 | `Hide`/`Show`: seconds to fade, delay (-0.2 too) | 4976 | read in the code: ours the same since 2026-12-26 (where a fade starts) |
-| `Shake` | 450 | open |
+| `Shake` | 450 | yes: size, pace, how long it lasts (cases `shake`, `scene-moves`) |
 | `Lerp`: glides and hops | not counted | one hop (case `jump-rocks`) |
 | `AssignMoveRoute` | 213 | open |
 

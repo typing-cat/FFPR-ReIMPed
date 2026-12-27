@@ -58,7 +58,7 @@ const CAPITAL_SECS: f32 = 26.4;
 pub const ENV_SE: i32 = -7000;
 
 fn shake(g: &mut Game, op: &Op) {
-    g.f.shake = if op.i[0] != 0 { (2.0 + op.i[2] as f32 * 1.5, op.i[1] as f32) } else { (0.0, 0.0) };
+    g.shake.order(&op.i, op.r[0]);
 }
 
 /// Where a script stands while it runs.
@@ -122,7 +122,6 @@ impl Game {
         self.f.bird = false;
         self.f.cam = None;
         self.f.cam_mv = None;
-        self.f.shake = (0.0, 0.0);
         self.f.brisk = 1.0;
         if self.f.msg_left <= 0.0 {
             self.f.open_msg = None;
@@ -374,6 +373,8 @@ impl Game {
     fn skip_scene(&mut self) -> End {
         self.skipping = false;
         let Some((map, at, script)) = self.skip_to.take() else { return End::Done };
+        // (estimated: the order that ends it may be in the part skipped)
+        self.shake.stop();
         self.f.jobs.clear();
         self.f.open_msg = None;
         self.f.staff = None;

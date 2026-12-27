@@ -82,16 +82,7 @@ impl Game {
             let (l, t, w, h) = m.range;
             (cx, cy) = (stop(cx, l, w * 16 - self.lo.w), stop(cy, t, h * 16 - self.lo.h));
         }
-        if self.f.shake.0 > 0.0 {
-            let a = self.f.shake.0;
-            let k = (self.time * 40.0).sin() * a;
-            if self.f.shake.1 > 0.0 {
-                cx += k as i32;
-            } else {
-                cy += k as i32;
-            }
-        }
-        (cx, cy)
+        (cx + self.shake.at.0, cy + self.shake.at.1)
     }
     /// Keeps the effects that are in view going.
     pub(super) fn play_effects(&mut self) {
