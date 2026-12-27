@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
 /// Bumped whenever what is written here changes.
-pub const FORMAT: &str = "12";
+pub const FORMAT: &str = "13";
 
 const OBJECT: i32 = 1;
 const CAMERA: i32 = 20;
@@ -670,7 +670,7 @@ impl One<'_> {
 pub fn effect(b: &Bundle, pics: &mut Pictures, shapes: &mut BTreeMap<String, i64>) -> Result<String, String> {
     let mut recs = HashMap::new();
     for o in &b.objs {
-        if [OBJECT, CAMERA, PLACE, MATERIAL, MESH_DRAW, MESH_OF, CLIP, CONTROL, ANIMATOR, RIBBON, SCRIPTED, SCRIPT, SYSTEM, SYSTEM_DRAW, SPRITE_DRAW, SPRITE, SHADER].contains(&o.class) {
+        if KINDS.contains(&o.class) {
             recs.insert(o.id, (o.class, b.record(o)?));
         }
     }
