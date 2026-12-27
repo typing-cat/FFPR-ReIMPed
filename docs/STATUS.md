@@ -307,7 +307,9 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - All games, 2026-12-27: the squares that wipe the field away as a fight opens have the field's colours, mirrored left to
   right as in the original (case `opening-squares`). On the world map the opening blinks white, and in VI it rushes at the party's
   place on the tilted ground, with nobody shown (case `opening-world`).
-- VI: the sea behind a fight (the raft's) moves in the original, in ours it is one flat blue.
+- All games, 2026-12-27: battlefields move (MECHANICS.md, *Moving battlefields*; cases `fields-1`, `fields-2`): VI's river and
+  raft, train roof, mine cart, clouds, falls, dream maze; V's water, torches and ships; IV's 22. In V and IV not compared yet.
+  Not built: the last battlefields of IV (23) and V (31), solid scenes with their own camera. Their cost on the H700 (system 12) is unmeasured.
 - VI: the magicite's black vortex lies behind the esper in the original, over it in ours.
 - VI, 2026-12-27: missed targets get no effect, the party makes room for a summon, things thrown fly, Jump goes up and
   comes down later (MECHANICS.md, *What plays when*; cases `fx-1` to `fx-7`). Which effects missed targets get in the

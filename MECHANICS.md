@@ -257,6 +257,15 @@ unless a rule here says otherwise.
   90/5/5. Which side is "higher" is **estimated** as the party's average
   level against the enemies' average level.
 
+## Moving battlefields
+Each field is a prefab (`bg_ffN_NN`) with one picture and, in some, more (`src/battle/ground.rs`; read in VI, the same files in IV and V):
+- Waves: `BackgroundAnimController.rasterStatus`, through the whole field with everything on it, as in the effects (`RasterAnimation`).
+- A picture that runs past: `_UVScrollX`, `_UVScrollY` / 20 picture lengths a second, wrapped round. `_UVSCROLLFLIPY_ON` has no program
+  in the shader and does nothing.
+- Further pictures (raft, train roof, mine cart) and particles, by their order, in front of the first.
+- `GRADIENT_TEX_ON` (the dream maze): brightness + seconds / 20 x `_GradientTexSpeed` picks a colour from the strip `_GradientTex`,
+  mixed with `_GradientBlackColor` by `_GradientTexBlend`.
+
 ## How a fight begins
 Which opening plays comes from `encount_effect.csv`; the timing and pictures
 come from the game's own `encount_*` effect files. All play sound 13 while the

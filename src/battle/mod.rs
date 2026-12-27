@@ -12,6 +12,7 @@ mod end;
 mod fall;
 mod five;
 mod foes;
+mod ground;
 mod orders;
 mod room;
 mod setup;
@@ -398,6 +399,8 @@ pub struct Battle {
     /// When a death sound last began, so that foes falling together sound once.
     death_at: (f32, i32),
     backdrop: Option<Img>,
+    /// What moves on it, if anything does.
+    field: Option<ground::Ground>,
     /// The field's name and which of its pictures is up.
     painted: (String, i32),
     /// The ground fought on (`battle_background_asset`): now, and at first.

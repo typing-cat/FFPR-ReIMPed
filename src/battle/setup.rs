@@ -244,6 +244,7 @@ impl Battle {
         Battle {
             units,
             backdrop,
+            field: ground::Ground::of(&mut g.fx.lock().unwrap(), &name),
             painted: (name, 0),
             ground: (bg, bg),
             danced: vec![],
