@@ -22,6 +22,7 @@ mod fx_paint;
 mod game;
 mod games;
 mod gfx;
+mod glow;
 mod hca;
 mod jobs;
 mod map;

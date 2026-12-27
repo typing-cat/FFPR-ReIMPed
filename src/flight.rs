@@ -366,7 +366,7 @@ impl Lens {
                 if (tx, ty) != (last.0, last.1) {
                     last = (tx, ty, m.stack(tx, ty, ms, open));
                 }
-                let c = m.dot(&last.2, wx, wy, false).unwrap_or_else(|| sea.map_or(nothing, |s| s.px[(wy.rem_euclid(SEA) * SEA + wx.rem_euclid(SEA)) as usize]));
+                let c = m.dot(&last.2, wx, wy, false, ms, || sea.map_or(nothing, |s| s.px[(wy.rem_euclid(SEA) * SEA + wx.rem_euclid(SEA)) as usize]));
                 let fog = haze[i];
                 let fa = fog >> 24;
                 *p = if fa > 0 { crate::bird::blend(c, fog, fa + (fa >> 7)) } else { c };
