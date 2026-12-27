@@ -264,7 +264,7 @@ fn own_anim(g: &mut Game, who: i32, name: &str, code: &Code) {
     for a in &code.anims {
         if a["name"].as_str().map(|s| s.trim()) == Some(name) {
             if let Some((n, a)) = s.parse_anim(a) {
-                let mut c = crate::map::Sheet { img: s.img.clone(), rects: s.rects.clone(), anims: Default::default() };
+                let mut c = crate::map::Sheet { img: s.img.clone(), rects: s.rects.clone(), anims: Default::default(), lights: s.lights };
                 c.anims.insert(n, a);
                 for (k, v) in &s.anims {
                     c.anims.insert(k.clone(), v.copy());

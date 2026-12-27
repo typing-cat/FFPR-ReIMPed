@@ -3,7 +3,7 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 4 (maps):** its list first. Systems 1 to 3 are closed.
+**Now: FFVI, system 5 (battle layout):** its list first. Systems 1 to 4 are closed.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
 
 ## Systems
@@ -15,7 +15,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 1 | Scene scripts | **closed 2026-12-26** | open | open | open | open | open |
 | 2 | Story progress | **closed 2026-12-26** | open | open | open | open | open |
 | 3 | Field sprites | **closed 2026-12-27** | open | open | open | open | open |
-| 4 | Maps | open | open | open | open | open | open |
+| 4 | Maps | **closed 2026-12-27** | open | open | open | open | open |
 | 5 | Battle layout | open; places, entrances and strikes measured | open | open | open | open | open |
 | 6 | Monster scripts | open | open | open | open | open | open |
 | 7 | Battle effects | open; Magitek beam measured | open | open | open | open | open |
@@ -107,7 +107,8 @@ battle's fighters, the place-name box and the map's mark inside the ship (10), t
 
 Layers over and under the map are drawn since 2026-12-25. Still open there:
 - the cost of filmed layers on the H700 isn't measured.
-- the place-name box (system 10); the boarding signs over vehicles on the world maps aren't drawn
+- the place-name box (system 10): on arrival the original shows a wide band, "Phoenix Cave – B1"; ours a small box
+  with the floor alone, and on some maps nothing. The boarding signs over vehicles on the world maps aren't drawn
   (the original puts the vehicle's own sign over the hero standing on it; not photographed).
 - VI: getting off a chocobo is compared (case `chocobo-off`): the rider hops down to the bird's left.
 
@@ -235,6 +236,16 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
   games (MECHANICS.md; recorded in III, IV, V and VI: 113 people as the original). Someone a scene has moved stands still until it ends (read in the code, not recorded).
 
 **4 Maps**
+
+**System 4 is closed for VI (2026-12-27).** One map of each of its areas was compared with the original in
+pictures (cases `ff6/places-1` to `places-3`, 73 maps), besides the cases on worlds, water, changing tiles, walkers, things
+that happen once (`doors`) and brown or blue maps (`memories`). Our picture is 60 rows taller, so it sits elsewhere on
+small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with it, in all six games:
+- Upper tiles, and the people on them, no longer vanish while the party is on the bottom level. Only FFI has such
+  roofs (its scripts open them); in V whole caves had lost their walls' edges.
+- In brown memories tiles cover people again, and set pieces, chests and flames are brown too (`affected`).
+- Shafts of light add their light instead of covering what is behind them (`shader_type` 1; seen in VI, from the data in I and V).
+
 - Since 2026-12-27, all six games: whoever walks a route, or is sent somewhere by a scene's `Route`, finds the way
   round walls and people as the original does (all nine walkers in Narshe take its very tiles, case `map-routes`;
   before, ours went straight through houses). Leaning on a walker works as recorded (case `push-aside`); before, they
@@ -251,6 +262,9 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
   world encounters, vehicles, sea or minimap). `Data::is_world` now tells them by
   name. What a vehicle may cross, where it lands and its tune come from its own row.
 - VI: getting off the chocobo sends it home, as on the SNES (estimated).
+- V: near pictures (mist, maps 232 and 233) now also show in the brown scenes, in their own colour (estimated).
+- III: map 24 has a dark square with a light in it left of the entrance; not looked into.
+- V: the red of burning Karnak (`sc_map_20071_after_*`) is washed away at the scene's end in ours; to be compared.
 - V: the meteor scene's sky has narrow blue bands at its sides (256 wide, not stretched).
 - I: the world's small picture is always the one with the bridge; the ones without it and with the canal open
   (`gps.csv` rows 2 and 3) are never chosen, as no scene names them. How the original picks is to be read.

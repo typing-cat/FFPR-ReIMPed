@@ -22,8 +22,29 @@ pub struct Opt {
     pub add: bool,
     /// mix towards a colour: (rgb, 0..=256)
     pub tint: (u32, u32),
+    /// The colour of the map it stands on, if it takes that on.
+    pub tone: Tone,
 }
-pub const O: Opt = Opt { flip: false, alpha: 256, add: false, tint: (0, 0) };
+pub const O: Opt = Opt { flip: false, alpha: 256, add: false, tint: (0, 0), tone: Tone { brown: 0, wash: None } };
+
+/// How a map's colours are changed: brown memories, then a wash of colour.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub struct Tone {
+    /// 0..=255
+    pub brown: u32,
+    pub wash: Option<crate::field::wash::Wash>,
+}
+impl Tone {
+    pub fn none(&self) -> bool {
+        self.brown == 0 && self.wash.is_none()
+    }
+    /// A dot in the map's colours; its alpha stays.
+    pub fn of(&self, c: u32) -> u32 {
+        let p = if self.brown > 0 { mix(c, brown_dot(c), self.brown + (self.brown >> 7)) } else { c };
+        let p = self.wash.map_or(p, |w| w.dot(p));
+        c & 0xff000000 | p & 0xffffff
+    }
+}
 
 #[inline]
 pub fn mix(d: u32, s: u32, a: u32) -> u32 {
@@ -158,7 +179,8 @@ impl Img {
         if x0 >= x1 {
             return;
         }
-        let plain = o.alpha >= 256 && !o.add && o.tint.1 == 0;
+        let toned = !o.tone.none();
+        let plain = o.alpha >= 256 && !o.add && o.tint.1 == 0 && !toned;
         for yy in y0..y1 {
             let d = &mut self.px[(yy * self.w + x0) as usize..(yy * self.w + x1) as usize];
             let r = ((sy + yy - y) * s.w + sx) as usize;
@@ -174,6 +196,7 @@ impl Img {
                     *p = c;
                     continue;
                 }
+                let c = if toned { o.tone.of(c) } else { c };
                 let c = if o.tint.1 > 0 { mix(c, o.tint.0, o.tint.1) } else { c };
                 let a = (a + (a >> 7)) * o.alpha >> 8;
                 *p = if o.add { add(*p, c, a) } else { mix(*p, c, a) };
@@ -200,6 +223,7 @@ impl Img {
         }
         let x = if w == self.w { x } else { x + self.ox };
         let (dx, dy) = ((sw << 16) / w, (sh << 16) / h);
+        let toned = !o.tone.none();
         for yy in y.max(0)..(y + h).min(self.h) {
             let r = (sy + ((yy - y) * dy >> 16)) * s.w + sx;
             for xx in x.max(0)..(x + w).min(self.w) {
@@ -209,6 +233,7 @@ impl Img {
                 if a == 0 {
                     continue;
                 }
+                let c = if toned { o.tone.of(c) } else { c };
                 let c = if o.tint.1 > 0 { mix(c, o.tint.0, o.tint.1) } else { c };
                 let a = (a + (a >> 7)) * o.alpha >> 8;
                 let p = &mut self.px[(yy * self.w + xx) as usize];
@@ -723,11 +748,20 @@ pub fn mix_in(img: &mut Img, with: &[u32], k: f32) {
     }
 }
 
+/// A dot moved as far as from one colour to another.
+pub fn shift(p: u32, from: u32, to: u32) -> u32 {
+    let c = |at: u32| ((p >> at & 255) + (to >> at & 255)).saturating_sub(from >> at & 255).min(255) << at;
+    0xff000000 | c(16) | c(8) | c(0)
+}
+
 /// Sepia as FFIV's memory scenes show it (ScreenEffect 1), read off the
 /// original's screenshots: a colour's brightness L (0-255) becomes
 /// 0.795 L + 45.3, which then takes the tint the original shows at that
 /// brightness (dark brown through tan to pale yellow).
 pub fn sepia(img: &mut Img) {
+    img.px.iter_mut().for_each(|p| *p = brown_dot(*p));
+}
+fn brown_dot(p: u32) -> u32 {
     static LUT: std::sync::OnceLock<[u32; 256]> = std::sync::OnceLock::new();
     let lut = LUT.get_or_init(|| {
         // brightness after toning, and the colour shown there
@@ -749,8 +783,5 @@ pub fn sepia(img: &mut Img) {
             0xff000000 | c(0) << 16 | c(1) << 8 | c(2)
         })
     });
-    for p in img.px.iter_mut() {
-        let l = ((*p >> 16 & 255) * 77 + (*p >> 8 & 255) * 150 + (*p & 255) * 29) >> 8;
-        *p = lut[l as usize];
-    }
+    lut[(((p >> 16 & 255) * 77 + (p >> 8 & 255) * 150 + (p & 255) * 29) >> 8) as usize]
 }

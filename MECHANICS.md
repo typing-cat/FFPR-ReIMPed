@@ -614,6 +614,8 @@ Compared with the reference screenshots of the original (`reference/`).
   passage), its tiles show the second picture. Its cover is then drawn
   under the party, so they are seen walking through. This look is inferred
   from the tile pictures and has not been checked against the original.
+- Roofs are FFI's alone: its scripts lift the upper layers while the party is on the
+  bottom one (`MapEntryRoofControl`). In the other games nothing is lifted (FFVI map 587).
 - The cover of a closed passage stays drawn even where the roofs are
   lifted (party on the bottom layer). Otherwise the room's wall would show
   a hole.
@@ -648,10 +650,12 @@ opening. Captures are kept outside the build.
 
   This is inferred from the scripts and the original's screenshots. It
   matches FFVI's opening, which moves on by itself with no window.
-- **Colour wash (`ColorFade`)** tints the map only. People, monsters and
-  fires on it keep their own colours. In FFII's burning village (map 14)
+- **Who takes on the map's colours** (sepia, `ColorFade`): the tiles, and what the data
+  marks `affected`: nearly all set pieces, a few people. Chests do too, though the data says nothing
+  of them. Everyone else keeps their own. Compared in FFVI (case `memories`). Effects marked so turn
+  brown in sepia, but a colour wash leaves them alone: in FFII's burning village (map 14)
   the fires stay bright on the darkened, then red, village.
-  It goes from the colour and strength it has now to the new ones, evenly, in the *square* of
+  The colour wash goes from the colour and strength it has now to the new ones, evenly, in the *square* of
   the script's seconds (`ColorFilterEntity.StateUpdateColorFade` adds dt / seconds and divides by the
   seconds again; the same code in all six games; measured in FFVI, case `naming`: 0.7 takes 0.49 s).
   With seconds over 0 the script waits for it, under 0 it goes on. In FFIV's sepia memory the

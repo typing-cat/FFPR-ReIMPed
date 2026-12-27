@@ -1,0 +1,102 @@
+system = "maps"
+about  = "One map of every area, part 2 of 3: roofs, layers, effects, water, who stands where"
+at     = [374, 1]
+party  = "5:7 2:7"
+checks = []
+open   = ["picture"]   # walkers, water and flames are at another moment
+steps  = """
+wait 2
+goto 374 1
+wait 2.5
+shot m374
+goto 375 1
+wait 2.5
+shot m375
+goto 376 1
+wait 2.5
+shot m376
+goto 377 1
+wait 2.5
+shot m377
+goto 382 1
+wait 2.5
+shot m382
+goto 383 1
+wait 2.5
+shot m383
+goto 397 1
+wait 2.5
+shot m397
+goto 404 1
+wait 2.5
+shot m404
+goto 408 1
+wait 2.5
+shot m408
+goto 417 1
+wait 2.5
+shot m417
+goto 430 1
+wait 2.5
+shot m430
+goto 631 1
+wait 2.5
+shot m631
+goto 434 1
+wait 2.5
+shot m434
+goto 445 1
+wait 2.5
+shot m445
+goto 463 1
+wait 2.5
+shot m463
+goto 472 1
+wait 2.5
+shot m472
+goto 477 1
+wait 2.5
+shot m477
+goto 489 1
+wait 2.5
+shot m489
+goto 495 1
+wait 2.5
+shot m495
+goto 499 1
+wait 2.5
+shot m499
+goto 506 1
+wait 2.5
+shot m506
+goto 509 1
+wait 2.5
+shot m509
+goto 516 1
+wait 2.5
+shot m516
+goto 520 1
+wait 2.5
+shot m520
+goto 527 1
+wait 2.5
+shot m527
+goto 528 1
+wait 2.5
+shot m528
+goto 531 1
+wait 2.5
+shot m531
+goto 541 1
+wait 2.5
+shot m541
+goto 542 1
+wait 2.5
+shot m542
+goto 372 1
+wait 2.5
+shot m372
+goto 624 1
+wait 2.5
+shot m624
+"""
