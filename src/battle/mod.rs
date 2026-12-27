@@ -137,15 +137,16 @@ pub struct Unit {
     pub robbed: bool,
     /// FFVI: its battle script's own numbers (VariableAssign, ValueCalc).
     pub ai_vars: [i32; 16],
-    /// FFVI: for each table of its script, which of its lines comes next.
-    pub ai_rot: Vec<(usize, usize)>,
+    /// Its script's turns: which of a table's moves comes next, the number
+    /// of the table last begun, and the moves counted since.
+    pub ai_turn: i32,
+    pub ai_table: i32,
+    pub ai_line: i32,
     /// FFVI: whether it has had a turn yet (FirstAttackAct).
     pub ai_acted: bool,
-    /// FFVI: when its timed moves were last made (IsTimerJump counts from
-    /// here; TimerAttackAct starts it again), its mode (ModeSet,
-    /// ModeCount), how long its lines' words stay up (ExecMsg, seconds) and
-    /// the words it says after its next move (AttackAfterMes).
-    pub ai_timer: f32,
+    /// FFVI: its mode (ModeSet, ModeCount), how long its lines' words stay
+    /// up (ExecMsg, seconds) and the words it says after its next move
+    /// (AttackAfterMes).
     pub ai_mode: i32,
     pub ai_msg_secs: f32,
     pub ai_after: Vec<String>,
@@ -520,6 +521,10 @@ pub struct Battle {
     six_game: bool,
     /// Seconds of the fight not yet dealt with (`six_pass`).
     passed: f32,
+    /// FFVI: the one clock all monsters' timed script lines go by
+    /// (`script_due`), and whether it stands still.
+    script_clock: f32,
+    script_clock_held: bool,
     warded: Vec<i32>,
     /// FFVI: heroes fighting by themselves (Rage, Dance) and the ability
     /// group their moves come from.
@@ -553,6 +558,8 @@ impl Default for Struck {
 
 #[derive(Clone, Copy, Debug)]
 enum Ev {
+    /// Before the gauges run (`foes_begin`).
+    Start,
     Turn,
     Hit(Struck),
     Death,

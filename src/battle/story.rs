@@ -17,7 +17,7 @@ const CALLS: &[&str] = &[
     "ガウバトルモード設定", "とびこむで離脱", "敵パーティをガウに", "ガウ登場アニメ", "バトル加入：ガウ", "ガウ初回予約", "メンバー加入：ガウ", "血塗られた盾", "シャドウ離脱抽選", "バトルでシャドウ離脱",
     "ゴエティア敵チェック", "プリン敵チェック", "チェイサー消滅チェック", "オピニンクス時間計測開始", "オピニンクス敵チェック",
     "オルトロスバトル終了時処理", "オルトロス移動チェック", "オルトロス移動アクションOut", "オルトロス移動アクションIn", "オルトロス移動後処理",
-    "イフリート・シヴァ移動チェック", "イフリート・シヴァ出現アクション", "No128戦復活可能チェック", "インフェルノ敵チェック", "エアフォース生存チェック", "ヒドゥン敵チェック",
+    "イフリート・シヴァ移動チェック", "イフリート・シヴァ出現アクション", "No128戦復活可能チェック", "インフェルノ敵チェック", "エアフォース生存チェック", "ヒドゥン敵チェック", "夢の三兄弟バトル",
     "プレゼンター死亡チェック", "プレゼンター頭非表示チェック", "プレゼンター頭表示チェック", "ResetATBGaugeAllEnemy", "チャダルヌーク切り替え処理", "魔神のカウンター処理", "ネラパ死の宣告",
     "デスゲイズHP設定", "デスゲイズHP保存", "狂信者の塔状態異常付与", "とりつくで離脱", "しょくしゅバトル", "フンババブレスで離脱", "ソウルセイバーチェック", "敵バトル行動：ヒューリー",
     "キングベヒーモス乱入", "魔列車逃走アニメーション開始",
@@ -33,8 +33,6 @@ const QUIET: &[&str] = &[
     "トンベリ移動初期処理", "トンベリ移動チェック", "インフェルノ敵初期処理",
     // Places are kept by the foes themselves here.
     "ソウルセイバー座標保存",
-    // The three stop for half a minute when everyone wears Reflect: not done.
-    "夢の三兄弟バトル",
 ];
 /// Who a script brings into the fight, by the word in its SysCall.
 const GUESTS: &[(&str, i32)] = &[("マッシュ", 6), ("ティナ", 1), ("リルム", 9), ("ガストラ", 34), ("ケフカ", 33)];
@@ -119,6 +117,9 @@ pub struct Story {
     pub started: bool,
     /// BattleEndEnabled off: the last foe's fall doesn't end the fight.
     goes_on: bool,
+    /// Someone ran away and will be back: with nobody else left the fight
+    /// waits (condition type 625 is no `game_over_target`).
+    awaited: bool,
     /// The top row of a tall backdrop on the original's screen (216 rows),
     /// and whether it trembles.
     pub view: Option<f32>,
@@ -219,7 +220,7 @@ impl Battle {
     }
     /// The script holds back the end of the fight.
     pub(super) fn story_goes_on(&self) -> bool {
-        self.story.goes_on && self.side_on()
+        (self.story.goes_on || self.story.awaited) && self.side_on()
     }
     fn side_on(&self) -> bool {
         self.side_pc < self.side.len()
@@ -227,7 +228,7 @@ impl Battle {
     /// One side is down, or the script has ended the fight: what comes of it.
     /// `None` when the fight goes on after all.
     pub(super) fn side_over(&mut self, g: &mut Game) -> Option<Outcome> {
-        let down = |b: &Battle| b.heroes_up().is_empty() || b.foes_up().is_empty();
+        let down = |b: &Battle| b.heroes_up().is_empty() || b.foes_up().is_empty() && !b.story.awaited;
         if self.side_on() && down(self) && !self.story.told && self.story.forced == 0 {
             // First the scene that waits for this moment, then the end.
             self.story.told = true;
@@ -861,6 +862,7 @@ impl Battle {
             }
             "エアフォース生存チェック" => self.air_force(),
             "ヒドゥン敵チェック" => self.hidon(),
+            "夢の三兄弟バトル" => self.dream_brothers(g),
             "プレゼンター頭非表示チェック" => self.presenter_hides(),
             "プレゼンター頭表示チェック" => self.presenter_shows(),
             "プレゼンター死亡チェック" => self.presenter_falls(),
@@ -1165,6 +1167,48 @@ impl Battle {
             if laser && self.units[k].ai_vars[9] != 1 {
                 self.units[k].ai_vars[9] = 1;
             }
+        }
+    }
+    /// Curlax, Laragorn and Moebius (`CurlaxsBattle`). They count the blows
+    /// they take together (3); at four each is ready for the Delta Attack (5),
+    /// and whoever does it starts the count again for all. Once in the fight
+    /// Laragorn runs away for half a minute, after the fourth blow (2) since a
+    /// brother fell, and returns with all HP.
+    fn dream_brothers(&mut self, g: &mut Game) {
+        let all: Vec<usize> = self.foes().filter(|&k| self.units[k].up()).collect();
+        let ready = all.iter().filter(|&&k| self.units[k].ai_vars[5] == 1).count();
+        let most = all.iter().map(|&k| self.units[k].ai_vars[3]).max().unwrap_or(0);
+        for &k in &all {
+            let v = &mut self.units[k].ai_vars;
+            if most < 4 {
+                if ready == 0 {
+                    v[3] = most;
+                }
+            } else if ready == 0 {
+                v[5] = 1;
+            } else if ready < all.len() {
+                (v[3], v[5]) = (0, 0);
+            }
+        }
+        let Some(k) = self.kind(289).first().copied().filter(|&k| self.units[k].up() && self.units[k].ai_vars[10] != 1) else { return };
+        let away = self.units[k].has(UNSEEN);
+        if !away && self.units[k].ai_vars[2] >= 4 {
+            self.banner = g.d.msg("E0901_01_529_b_01").to_string();
+            self.wait(g, 1.5);
+            self.banner.clear();
+            self.units[k].ai_vars[2] = 0;
+            self.dive(k, UNSEEN, true);
+            self.story.awaited = true;
+        }
+        if self.held_for(289, self.units[k].has(UNSEEN)) >= 30.0 {
+            self.dive(k, UNSEEN, false);
+            self.held_for(289, false);
+            self.story.awaited = false;
+            self.banner = g.d.msg("E0901_01_529_b_02").to_string();
+            self.wait(g, 1.5);
+            self.banner.clear();
+            let u = &mut self.units[k];
+            (u.hp, u.ai_vars[10]) = (u.mhp, 1);
         }
     }
     /// Eighty seconds after the last Erebus Hidon may call them again.

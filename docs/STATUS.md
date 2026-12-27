@@ -3,7 +3,7 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 6 (monster scripts).** Systems 1 to 5 are closed.
+**Now: FFVI, system 7 (battle effects).** Systems 1 to 6 are closed.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
 
 ## Systems
@@ -17,7 +17,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 3 | Field sprites | **closed 2026-12-27** | open | open | open | open | open |
 | 4 | Maps | **closed 2026-12-27** | open | open | open | open | open |
 | 5 | Battle layout | **closed 2026-12-27** | open | open | open | open | open |
-| 6 | Monster scripts | open | open | open | open | open | open |
+| 6 | Monster scripts | **closed 2026-12-27** | open | open | open | open | open |
 | 7 | Battle effects | open; Magitek beam measured | open | open | open | open | open |
 | 8 | Battle rules | open | open | open | open | open | open |
 | 9 | The game's own | open | open | not begun | not begun | not begun | open |
@@ -216,6 +216,8 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
   Figaro Castle couldn't be entered where it resurfaces, and an unlocked door kept its lock.
 
 **3 Field sprites**
+- VI, 2026-12-27: the case `shake` fails: in `sc_e_0036_2` the picture jumps 3 dots to each side in ours, 2 in the original (up and
+  down it fits). It passed when the system was closed; one of the camera changes of system 4 is likely.
 
 VI's list (2026-12-26; how often its scenes use each way of showing a figure):
 
@@ -284,6 +286,14 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   33, 50 to 54, 334, 376) are brought by effects of their own, still to be read; they slide.
 
 **6 Monster scripts**
+- **VI, closed 2026-12-27.** The reader follows the original's code (MECHANICS.md, *How the monsters' scripts run*). `tools/aicover.py`
+  counts which moves of the 413 scripts have been reached in fights: all but 65 lines or tables. Of those, some can't be reached in
+  the original either; the rest are lines of the same kind as others that were seen (another element, a party of
+  low level, an item thrown at Gau or the yeti). Every boss was brought through its stages: the last ones by hand
+  (both cranes, Number 024, the Air Force's countdown, Vargas to Sabin's blow, Ultros to Relm's arrival, Long
+  Arm's and Visage's last words, the dream brothers' Delta Attack and Laragorn's flight).
+- IV: `CounterActAttributeAndForAiTypeId` (22 scripts) isn't handled; V: `ActForConditionTargetV2FinalAttack`. The reader's new rules hold
+  there too and aren't checked against those games.
 - V, IV, III: moves that turn a monster into another or call one (function 20)
   do nothing. VI's work since 2026-12-25.
 - VI: every line the monsters' scripts use is read (2026-12-25); FFV's list: `SWEEP.md`.
@@ -340,6 +350,8 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   zooms are drawn from halved copies (89 to 27 ms a frame on the busy laptop, 12 without a zoom),
   and a slow machine leaves out pictures while the music goes on. Not yet tried on the H700.
 - Fixed 2026-12-26, VI: hats, belts and orbs raise maximum HP or MP, in the menu too (until then only the Muscle Belt, in fights).
+- VI: with nobody giving orders the original's Blue Dragon acts every 13 s, ours every 20 s: our time stands still in the list for as long as a
+  hero had to wait while moves were shown (`owed`, MECHANICS.md).
 - VI: random start of the time gauges, Steal's chances, casting time and
   Control's odds aren't measured.
 

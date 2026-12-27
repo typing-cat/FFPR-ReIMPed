@@ -175,7 +175,10 @@ impl Battle {
     /// Blizzard Orb), at the original's odds. In the armour its three beams.
     pub(super) fn six_umaro(&mut self, g: &mut Game, i: usize) -> Act {
         let foes = self.foes_open();
-        let foe = if foes.is_empty() { i } else { foes[g.rng.range(0, foes.len() as i32 - 1) as usize] };
+        if foes.is_empty() {
+            return Act::Nothing;
+        }
+        let foe = foes[g.rng.range(0, foes.len() as i32 - 1) as usize];
         let gear = self.units[i].hero.map_or([0; 6], |h| g.s.party[h].gear);
         let odds = match (self.mech.is_some(), gear.contains(&297), gear.contains(&296)) {
             (true, ..) => vec![(218, 1), (219, 1), (220, 1)],
