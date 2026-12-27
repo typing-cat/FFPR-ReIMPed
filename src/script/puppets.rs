@@ -444,7 +444,8 @@ fn play_anim(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
     let i = &op.i;
     let r = &op.r;
     let play = op.name == "PlayAnim";
-    own_anim(g, who, &op.s[0], code);
+    let asked = op.s[0].trim();
+    own_anim(g, who, asked, code);
     let Some(e) = g.f.ent(who) else { return };
     let kind = e.obj.kind();
     if kind == 1 || kind == 7 {
@@ -473,10 +474,19 @@ fn play_anim(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
         p.wait = if play { 0.2 } else { 0.0 };
         return;
     }
-    let name = if op.s[0].is_empty() && !e.fx.is_empty() { "fx" } else { op.s[0].as_str() };
+    let name = if asked.is_empty() && !e.fx.is_empty() { "fx" } else { asked };
     let repeat = if play { i[1] } else { 0 };
-    face_or_play(e, name, if play { repeat.max(-1) } else { 0 }, if play { r[0] } else { 0.0 });
-    if !play && e.forced && e.anim == name.trim() {
+    // Its number is a speed: a run lasts the animation's own time divided by
+    // it, 0 and less being the usual pace (`Puppet.PlayAnim`, case `anim-speeds`).
+    let own = e.sheet.as_ref().and_then(|s| s.anims.get(name)).map(|a| if r[0] > 0.0 { a.cycle / r[0] } else { a.cycle });
+    face_or_play(e, name, if play { repeat.max(-1) } else { 0 }, if play { own.unwrap_or(r[0]) } else { 0.0 });
+    if let Some(secs) = own.filter(|_| play && repeat >= 0) {
+        // A walk too plays its runs, on the spot (`face_or_play` only turns).
+        // A run is over on the picture after its time is up: 16 laughs took
+        // 0.24 s longer than their own time.
+        e.set_anim(name, repeat, secs + 1.0 / 60.0);
+    }
+    if !play && e.forced && e.anim == name {
         // Cued: held so far into it, 1 or below 0 being the last picture
         // (`FieldSpriteEntity.CueAnimation`, `SpriteAnimBase.GetSpriteIndex`).
         e.cue = Some(if r[0] < 0.0 { 1.0 } else { r[0] });
@@ -496,7 +506,8 @@ fn play_anim(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
     }
     if play && repeat >= 0 {
         e.repeat = repeat.max(1);
-        p.wait = e.anim_secs() * repeat.max(1) as f32;
+        // (an animation the sheet doesn't have holds nothing up: estimated)
+        p.wait = if own.is_some() || !e.fx.is_empty() { e.anim_secs() * repeat.max(1) as f32 } else { 0.0 };
     }
 }
 
