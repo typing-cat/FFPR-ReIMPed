@@ -267,7 +267,7 @@ field's music fades in 0.2 s.
   keeps its size until 0.62 s. The battle scene shrinks from 3 times to normal
   size between 0.7 and 0.95 s; music starts at 0.82 s.
 - **Everywhere else** (`encount_dungeon`, 1.33 s): the view turns 23.3° and
-  grows to 2.4 times while rows of falling white dots wipe it away from top to
+  grows to 2.4 times while rows of falling squares, each in the colour the field has at the mirrored place, wipe it away from top to
   bottom, leaving black that clears between 0.73 and 1.2 s. The battle scene
   shrinks from 1.5 times to normal; music starts at 0.73 s.
 - **Bosses started by the script instruction `EncountBoss`**

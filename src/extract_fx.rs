@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
 /// Bumped whenever what is written here changes.
-pub const FORMAT: &str = "19";
+pub const FORMAT: &str = "20";
 /// A kind of our own among the reactions: the blades a leap comes down with.
 const BLADES: i64 = 100;
 
@@ -140,6 +140,7 @@ fn system(v: &Val, meshes: &mut Meshes) -> Value {
             "arc": [num(a.at("value").f()), a.at("mode").i(), num(a.at("spread").f()), curve(a.at("speed"))],
         });
         if m.at("type").i() == 6 {
+            s["tint"] = json!(m.at("m_TextureColorAffectsParticles").i());
             s["mesh"] = json!(meshes.name(m.at("m_Mesh")));
             s["on"] = json!(m.at("placementMode").i());
             s["off"] = num(m.at("m_MeshNormalOffset").f());

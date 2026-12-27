@@ -304,9 +304,8 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   its number, dot by dot, a great one in ten seconds (MECHANICS.md, *How a beaten foe goes*). Compared: Chainsaw, Flash,
   a soldier's and a boss's end in VI. Open: V's last boss, foes that slide off (V, one in VI), the
   cost of the long crumbling on the H700; reaction kinds 27 (Zpos: 14 effects of V, 2 of VI) and 45 (ConditionEffectView: 2 of VI) aren't built.
-- All games: the squares that wipe the field away as a fight opens (`encount_dungeon`) are white in ours. In the original
-  each has the colour of the field's picture where it is born (`EncountAnimation.SetTexture` gives the picture to the
-  particles' shape, whose `m_TextureColorAffectsParticles` is on).
+- All games, 2026-12-27: the squares that wipe the field away as a fight opens have the field's colours, mirrored left to
+  right as in the original (case `opening-squares`).
 - VI: the sea behind a fight (the raft's) moves in the original, in ours it is one flat blue.
 - VI: the magicite's black vortex lies behind the esper in the original, over it in ours.
 - VI, 2026-12-27: missed targets get no effect, the party makes room for a summon, things thrown fly, Jump goes up and

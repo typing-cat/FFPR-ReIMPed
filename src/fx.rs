@@ -279,6 +279,8 @@ struct Shape {
     arc_speed: Curve,
     mesh: Option<Arc<Solid>>,
     on: i32,
+    /// Each dot takes the colour of the picture seen where it is born.
+    tint: bool,
 }
 struct Tiles {
     x: i32,
@@ -720,6 +722,7 @@ fn system(v: &Value, shape_of: &mut dyn FnMut(&str) -> Arc<Solid>) -> System {
             arc_speed: curve(&s["arc"][3]),
             mesh: s["mesh"].as_str().map(&mut *shape_of),
             on: n(&s["on"]),
+            tint: n(&s["tint"]) != 0,
         }),
         sizes: curves(&v["sizes"]),
         rots: curves(&v["rots"]),
@@ -1442,7 +1445,7 @@ impl Show {
                     }
                     let runs = (st / 0.05).ceil().max(1.0);
                     for _ in 0..runs as i32 {
-                        run_system(&fx, c.root, &mut c.nodes, i, st / runs, &mut self.dice, &mut self.next);
+                        run_system(&fx, c.root, &mut c.nodes, i, st / runs, &mut self.dice, &mut self.next, self.seen.as_ref().map(|s| &*s.0));
                     }
                     let s = &c.nodes[i].sys;
                     let live = s.src.iter().any(|q| !q.done) || !s.dots.is_empty() || !s.left.is_empty();
@@ -1742,7 +1745,8 @@ impl State {
 }
 
 /// Where a new dot appears and which way it heads.
-fn birth(s: &Shape, d: &mut Dice, part: f32, spread: f32) -> (V3, V3) {
+/// Where a dot is born, which way it goes, and the place in the shape's picture.
+fn birth(s: &Shape, d: &mut Dice, part: f32, spread: f32) -> (V3, V3, [f32; 2]) {
     use std::f32::consts::TAU;
     let hole = 1.0 - s.thick;
     let ang = match s.arc_mode {
@@ -1761,6 +1765,7 @@ fn birth(s: &Shape, d: &mut Dice, part: f32, spread: f32) -> (V3, V3) {
         [r * cs, r * sn, z]
     };
     let disc = |d: &mut Dice| (hole * hole + (1.0 - hole * hole) * d.f()).sqrt();
+    let mut uv = [0.0; 2];
     let (mut p, mut w): (V3, V3) = match s.kind {
         0 | 1 | 2 | 3 => {
             let mut v = ball(d);
@@ -1796,9 +1801,12 @@ fn birth(s: &Shape, d: &mut Dice, part: f32, spread: f32) -> (V3, V3) {
                         (a, b) = (1.0 - a, 1.0 - b);
                     }
                     let [p, q, r] = t.map(|i| m.v[i as usize]);
+                    let c = t.map(|i| m.uv[i as usize]);
+                    uv = std::array::from_fn(|k| c[0][k] + (c[1][k] - c[0][k]) * a + (c[2][k] - c[0][k]) * b);
                     (add(p, add(mul(sub(q, p), a), mul(sub(r, p), b))), m.n[t[0] as usize])
                 } else {
                     let k = d.next() as usize % m.v.len();
+                    uv = m.uv[k];
                     (m.v[k], m.n[k])
                 }
             }
@@ -1835,7 +1843,7 @@ fn birth(s: &Shape, d: &mut Dice, part: f32, spread: f32) -> (V3, V3) {
     if size_of(z) > 1e-6 {
         w = z;
     }
-    (p, unit(turn(s.rot, w)))
+    (p, unit(turn(s.rot, w)), uv)
 }
 
 /// Smooth noise between -1 and 1.
@@ -1848,7 +1856,7 @@ fn wobble(p: V3, salt: u32) -> f32 {
     l(l(row(0, 0), row(1, 0), s[1]), l(row(0, 1), row(1, 1), s[1]), s[2])
 }
 
-fn run_system(fx: &Effect, root: usize, nodes: &mut [State], me: usize, dt: f32, dice: &mut Dice, next: &mut u32) {
+fn run_system(fx: &Effect, root: usize, nodes: &mut [State], me: usize, dt: f32, dice: &mut Dice, next: &mut u32, seen: Option<&Tex>) {
     let x = &fx.nodes[root + me];
     let Some(p) = &x.ps else { return };
     let mut sys = std::mem::take(&mut nodes[me].sys);
@@ -1898,7 +1906,7 @@ fn run_system(fx: &Effect, root: usize, nodes: &mut [State], me: usize, dt: f32,
             break;
         }
         *next += 1;
-        let o = new_dot(p, &nodes[me], &sys.src[si], scale, (part, late, spread), *next, dice);
+        let o = new_dot(p, &nodes[me], &sys.src[si], scale, (part, late, spread), *next, dice, seen);
         for &(node, _, takes, chance) in p.subs.iter().filter(|s| s.1 == 0) {
             if dice.f() <= chance {
                 born.push((node, o.pos, o.vel, if takes & 1 != 0 { o.col } else { [1.0; 4] }, if takes & 2 != 0 { o.size[0] } else { 1.0 }, o.id, true));
@@ -2133,12 +2141,13 @@ fn due(fx: &Effect, root: usize, nodes: &[State], p: &System, sys: &mut Sys, mov
     made
 }
 /// A new dot of source `s`, as the system's shape and curves have it.
-fn new_dot(p: &System, node: &State, s: &Source, scale: V3, (part, late, spread): (f32, f32, f32), id: u32, dice: &mut Dice) -> Dot {
+fn new_dot(p: &System, node: &State, s: &Source, scale: V3, (part, late, spread): (f32, f32, f32), id: u32, dice: &mut Dice, seen: Option<&Tex>) -> Dot {
     let q = node.wq;
-    let (mut pos, dir) = match &p.shape {
+    let (mut pos, dir, uv) = match &p.shape {
         Some(k) => birth(k, dice, part, spread),
-        None => ([0.0; 3], [0.0, 0.0, 1.0]),
+        None => ([0.0; 3], [0.0, 0.0, 1.0], [0.0; 2]),
     };
+    let tint = seen.filter(|_| p.shape.as_ref().is_some_and(|k| k.tint)).map_or([1.0; 4], |t| t.dot(uv[0], uv[1]));
     let about = cross(dir, [0.0, 0.0, 1.0]);
     let about = if size_of(about) > 0.1 { unit(about) } else { [0.0, 1.0, 0.0] };
     let base = p.shape.as_ref().filter(|k| k.align).map(|_| facing(dir));
@@ -2180,7 +2189,7 @@ fn new_dot(p: &System, node: &State, s: &Source, scale: V3, (part, late, spread)
         size: mul(size, s.size),
         rot,
         way,
-        col: times4(p.col.at(part, dice.f()), s.col),
+        col: times4(times4(p.col.at(part, dice.f()), s.col), tint),
         base,
         spin: about,
         trail: if trail_life > 0.0 { vec![(pos, late)] } else { vec![] },
