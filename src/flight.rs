@@ -5,14 +5,17 @@
 //! lays that picture on eleven strips, each bent a degree or more further
 //! down, which a second camera looks at.  All numbers here were written down
 //! from the running game (driver orders `bird` and `birdlog`, 2026-12-25).
-//! Its units are half map dots; here everything is in map dots.
+//! Its units are half map dots; here everything is in map dots of the view
+//! from the air. On foot the ground is laid wider (`WIDE_AFOOT`).
 use crate::bird::Sky;
 use crate::gfx::Img;
 use crate::map::Map;
 
-/// The camera's distance from its point; with 60 degrees of view that shows
-/// 180 rows of map dot for dot.
+/// The camera's distance from its point.
 const DISTANCE: f32 = 155.885;
+/// How much wider the ground is laid on foot: 1280 units show 467.2 dots of the
+/// map (2.74 each); from the air 1560 show 780, whatever the height.
+const WIDE_AFOOT: f32 = 1280.0 / (480.0 * 0.9734) / 2.0;
 /// Looking down on foot, and from the ship.
 const PITCH_WALK: f32 = 70.0;
 const PITCH_AIR: f32 = 35.0;
@@ -21,10 +24,9 @@ const FOV: (f32, f32) = (35.0, 60.0);
 /// Length and slope (degrees) of the strips ahead of the camera's point;
 /// behind it the ground is level.
 const STRIPS: [(f32, f32); 10] = [(45.0, 1.0), (45.0, 2.0), (22.5, 3.0), (22.5, 4.0), (11.25, 5.0), (11.25, 6.0), (5.625, 7.0), (5.625, 8.0), (5.625, 9.0), (5.625, 10.0)];
-/// On foot the camera's point lies half a tile ahead of the party's tile, and
-/// the feet stand so far behind that point.
+/// On foot the camera's point lies half a tile ahead of the party's tile (map
+/// dots); the feet stand on the tile's lower edge, 43.8 units behind the point.
 pub const AFOOT: f32 = 8.0;
-pub const FEET: f32 = 21.9;
 /// The ship's spot on the ground lies so far behind the camera's point, and
 /// the ship hangs above it by the first number, and so much more high up.
 pub const BEHIND: f32 = 16.0;
@@ -161,7 +163,7 @@ impl Flight {
         let up = self.up * self.up * (3.0 - 2.0 * self.up);
         let mix = |a: f32, b: f32| a + (b - a) * up;
         let (pitch, fov) = (mix(PITCH_WALK, PITCH_AIR) + self.look, mix(FOV.1, FOV.0 + (FOV.1 - FOV.0) * self.alt));
-        Lens::new(pitch + (OVERHEAD - pitch) * self.tip, fov + (FOV.1 - fov) * self.tip, self.rise, self.bank, self.heading * up)
+        Lens::new(pitch + (OVERHEAD - pitch) * self.tip, fov + (FOV.1 - fov) * self.tip, self.rise, self.bank, self.heading * up, mix(WIDE_AFOOT, 1.0))
     }
     /// How high the ship hangs, in map dots.
     pub fn hangs(&self) -> f32 {
@@ -211,16 +213,18 @@ pub struct Lens {
     /// For each row, two above the picture first: how far ahead the ground
     /// lies and how many map dots one dot across spans.
     rows: Vec<Option<(f32, f32)>>,
+    /// How much wider than its figures the ground is laid.
+    pub wide: f32,
 }
 /// Rows above and below the picture that a leaning camera also needs.
 const SPARE: i32 = 24;
 const ROWS: i32 = 240;
 
 impl Lens {
-    fn new(pitch: f32, fov: f32, rise: f32, bank: f32, heading: f32) -> Lens {
+    fn new(pitch: f32, fov: f32, rise: f32, bank: f32, heading: f32, wide: f32) -> Lens {
         let (sin, cos) = pitch.to_radians().sin_cos();
-        let mut l = Lens { sin, cos, y: DISTANCE * sin + rise, z: -DISTANCE * cos, focal: 90.0 / (fov.to_radians() / 2.0).tan(), haze: { let k = ((pitch - PITCH_AIR) / (PITCH_WALK - PITCH_AIR)).clamp(0.0, 1.0); (0.5 + (60.0 - fov) * 0.0056 - 0.1667 * k, (1.0 / 360.0) * (1.0 - k) + (0.9734 / 270.0) * k) }, on: pitch > 62.0, roll: bank.to_radians().sin_cos(), head: heading.to_radians().sin_cos(), rows: Vec::new() };
-        l.rows = (-SPARE..ROWS + SPARE).map(|r| l.meet((ROWS / 2) as f32 - (r as f32 + 0.5))).collect();
+        let mut l = Lens { sin, cos, y: DISTANCE * sin + rise, z: -DISTANCE * cos, focal: 90.0 / (fov.to_radians() / 2.0).tan(), haze: { let k = ((pitch - PITCH_AIR) / (PITCH_WALK - PITCH_AIR)).clamp(0.0, 1.0); (0.5 + (60.0 - fov) * 0.0056 - 0.1667 * k, (1.0 / 360.0) * (1.0 - k) + (0.9734 / 270.0) * k) }, on: pitch > 62.0, roll: bank.to_radians().sin_cos(), head: heading.to_radians().sin_cos(), rows: Vec::new(), wide };
+        l.rows = (-SPARE..ROWS + SPARE).map(|r| l.meet((ROWS / 2) as f32 - (r as f32 + 0.5)).map(|(u, k)| (u / wide, k / wide))).collect();
         l
     }
     /// Where the ray through a row (counted up from the middle) meets the ground.
@@ -291,14 +295,14 @@ impl Lens {
     /// dots, raised by `lift` along the picture; and its size there.
     pub fn project(&self, dx: f32, dy: f32, lift: f32, w: i32) -> Option<(f32, f32, f32)> {
         let (u, side) = self.turned(dx, dy);
-        if u > if self.on { 260.0 } else { 180.0 } {
+        if u * self.wide > if self.on { 260.0 } else { 180.0 } {
             return None;
         }
         self.place(u, side, lift, w)
     }
     /// The same for a spot so far ahead and to the right.
     pub fn place(&self, u: f32, side: f32, lift: f32, w: i32) -> Option<(f32, f32, f32)> {
-        let (y, z) = Self::ground(u);
+        let (y, z) = Self::ground(u * self.wide);
         let (ry, rz) = (y - self.y, z - self.z);
         let depth = -ry * self.sin + rz * self.cos;
         if depth < 8.0 {
@@ -306,7 +310,7 @@ impl Lens {
         }
         let up = ry * self.cos + rz * self.sin + lift;
         let k = self.focal / depth;
-        let (px, py) = (side * k, up * k);
+        let (px, py) = (side * self.wide * k, up * k);
         // The camera leans, so the picture leans the other way.
         let (s, c) = self.roll;
         let (qx, qy) = (px * c + py * s, -px * s + py * c);
