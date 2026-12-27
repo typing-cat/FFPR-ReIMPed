@@ -20,6 +20,7 @@ const ANIMATOR: i32 = 95;
 const RIBBON: i32 = 96;
 const SCRIPTED: i32 = 114;
 const SCRIPT: i32 = 115;
+const SKINNED: i32 = 137;
 const SYSTEM: i32 = 198;
 const SYSTEM_DRAW: i32 = 199;
 const TEXTURE: i32 = 28;
@@ -227,15 +228,27 @@ fn mesh(v: &Val) -> Result<Value, String> {
     let n = d.at("m_VertexCount").i() as usize;
     let raw = d.at("m_DataSize").bytes();
     let ch = d.at("m_Channels").list();
-    let size = |c: &Val| (c.at("dimension").i() & 15) as usize * if c.at("format").i() == 1 { 2 } else { 4 };
-    let stride = ch.iter().filter(|c| c.at("dimension").i() & 15 > 0).map(|c| c.at("offset").i() as usize + size(c)).max().unwrap_or(0).div_ceil(4) * 4;
+    // (halves take two bytes, shares of 255 one, the rest four)
+    let size = |c: &Val| (c.at("dimension").i() & 15) as usize * [4, 2, 1].get(c.at("format").i() as usize).copied().unwrap_or(4);
+    // Its points can lie in several runs, one after the other.
+    let mut runs: Vec<(usize, usize)> = vec![];
+    for k in 0..=ch.iter().map(|c| c.at("stream").i()).max().unwrap_or(0) {
+        let from = runs.last().map_or(0, |r: &(usize, usize)| (r.0 + n * r.1).div_ceil(16) * 16);
+        let each = ch.iter().filter(|c| c.at("stream").i() == k && c.at("dimension").i() & 15 > 0).map(|c| c.at("offset").i() as usize + size(c)).max().unwrap_or(0);
+        runs.push((from, each.div_ceil(4) * 4));
+    }
+    let place = |c: &Val, i: usize| {
+        let (from, each) = runs[c.at("stream").i() as usize];
+        from + i * each + c.at("offset").i() as usize
+    };
+    let full = runs.last().map_or(0, |r| r.0 + n * r.1);
     let grab = |k: usize, want: usize| -> Vec<Value> {
         let Some(c) = ch.get(k).filter(|c| c.at("dimension").i() & 15 >= want as i64) else { return vec![] };
-        let (off, half) = (c.at("offset").i() as usize, c.at("format").i() == 1);
+        let half = c.at("format").i() == 1;
         let mut o = vec![];
         for i in 0..n {
             for j in 0..want {
-                let p = i * stride + off;
+                let p = place(c, i);
                 let f = if half {
                     raw.get(p + j * 2..p + j * 2 + 2).map_or(0.0, |b| from_half(u16::from_le_bytes([b[0], b[1]])))
                 } else {
@@ -252,10 +265,33 @@ fn mesh(v: &Val) -> Result<Value, String> {
     } else {
         ix.chunks_exact(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect()
     };
-    if n == 0 || raw.len() < n * stride || tri.iter().any(|&i| i as usize >= n) {
+    if n == 0 || raw.len() < full || tri.iter().any(|&i| i as usize >= n) {
         return Err(format!("{}: shape layout not understood", v.at("m_Name").s()));
     }
-    Ok(json!({"v": grab(0, 3), "n": grab(1, 3), "uv": grab(4, 2), "i": tri}))
+    let mut all = json!({"v": grab(0, 3), "n": grab(1, 3), "uv": grab(4, 2), "i": tri});
+    // One that hangs on bones, a point on each: the points as the bone sees
+    // them, whose they are, and how solid.
+    let binds = v.at("m_BindPose").list();
+    if let (false, Some(bone)) = (binds.is_empty(), ch.get(13).filter(|c| c.at("dimension").i() & 15 == 1)) {
+        let (at, tint) = (&ch[0], &ch[3]);
+        let float = |p: usize| raw.get(p..p + 4).map_or(0.0, |b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+        let (mut points, mut bones, mut solid) = (vec![], vec![], vec![]);
+        for i in 0..n {
+            let k = raw.get(place(bone, i)).copied().unwrap_or(0) as usize;
+            let b = binds.get(k).ok_or("a bone too many")?;
+            let q = [0, 4, 8].map(|o| float(place(at, i) + o));
+            for row in 0..3 {
+                let e = |c: usize| b.at(&format!("e{row}{c}")).f();
+                points.push(num(e(0) * q[0] + e(1) * q[1] + e(2) * q[2] + e(3)));
+            }
+            bones.push(k);
+            solid.push(num(if size(tint) == 4 { raw[place(tint, i) + 3] as f32 / 255.0 } else { 1.0 }));
+        }
+        all["v"] = json!(points);
+        all["bone"] = json!(bones);
+        all["a"] = json!(solid);
+    }
+    Ok(all)
 }
 fn from_half(h: u16) -> f32 {
     let (s, e, m) = (h >> 15, (h >> 10 & 31) as i32, (h & 1023) as f32);
@@ -366,6 +402,8 @@ struct One<'a> {
     /// The part that shows the picture of the field, when a fight opens.
     /// The parts that show the field: the picture itself and its black sheet.
     shot: Vec<i64>,
+    /// Which parts are the bones of one.
+    bones: Vec<(usize, Vec<i64>)>,
 }
 
 impl One<'_> {
@@ -467,6 +505,12 @@ impl One<'_> {
                 MESH_DRAW => {
                     let mats: Vec<Value> = v.at("m_Materials").list().iter().map(|m| self.material(m)).collect();
                     self.nodes[me]["solid"] = json!({"on": v.at("m_Enabled").i(), "mats": mats, "order": v.at("m_SortingOrder").i()});
+                }
+                SKINNED => {
+                    let mats: Vec<Value> = v.at("m_Materials").list().iter().map(|m| self.material(m)).collect();
+                    self.nodes[me]["solid"] = json!({"on": v.at("m_Enabled").i(), "mats": mats, "order": v.at("m_SortingOrder").i()});
+                    self.nodes[me]["mesh"] = json!(self.meshes.name(v.at("m_Mesh")));
+                    self.bones.push((me, v.at("m_Bones").list().iter().map(|b| b.link().0).collect()));
                 }
                 SPRITE_DRAW => self.flat(me, id, &v),
                 MESH_OF => self.nodes[me]["mesh"] = json!(self.meshes.name(v.at("m_Mesh"))),
@@ -632,7 +676,18 @@ pub fn effect(b: &Bundle, pics: &mut Pictures, shapes: &mut BTreeMap<String, i64
     }
     let root = recs.iter().find(|(_, r)| r.0 == OBJECT && matches!(r.1.at("m_Name").s(), "EffectPrefab" | "EncountPrefab")).map(|r| *r.0).ok_or("no effect inside")?;
     let shot = recs.values().filter(|r| r.0 == SCRIPTED).flat_map(|r| ["screenshotRenderer", "blackfilterRenderer"].map(|n| r.1.at(n).link().0)).filter(|l| *l != 0).collect();
-    let mut x = One { shot, recs, nodes: vec![], index: HashMap::new(), mats: vec![], mat_no: HashMap::new(), pics, meshes: Meshes::default(), flying: vec![], made: vec![], cells: vec![], cell_no: HashMap::new() };
+    let own = |id: i64| b.get(id).is_some_and(|o| o.class == MESH).then(|| shape(b, id));
+    tree(recs, root, shot, pics, shapes, &own)
+}
+/// One part of a scene that isn't a file of its own (FFVI's opera), out of
+/// the records given; `own` reads the shapes that come with it.
+pub fn part(recs: Recs, root: i64, pics: &mut Pictures, own: Own) -> Result<String, String> {
+    tree(recs, root, vec![], pics, &mut BTreeMap::new(), own)
+}
+pub type Recs = HashMap<i64, (i32, Val)>;
+type Own<'a> = &'a dyn Fn(i64) -> Option<Result<Value, String>>;
+fn tree(recs: Recs, root: i64, shot: Vec<i64>, pics: &mut Pictures, shapes: &mut BTreeMap<String, i64>, own: Own) -> Result<String, String> {
+    let mut x = One { shot, bones: vec![], recs, nodes: vec![], index: HashMap::new(), mats: vec![], mat_no: HashMap::new(), pics, meshes: Meshes::default(), flying: vec![], made: vec![], cells: vec![], cell_no: HashMap::new() };
     x.walk(root, -1, "", &mut vec![]);
     for (n, id) in std::mem::take(&mut x.flying) {
         let at = x.nodes.len();
@@ -660,6 +715,9 @@ pub fn effect(b: &Bundle, pics: &mut Pictures, shapes: &mut BTreeMap<String, i64
         }
     }
     // Links between parts become places in the list.
+    for (me, l) in std::mem::take(&mut x.bones) {
+        x.nodes[me]["bones"] = json!(l.iter().map(|id| x.index.get(id).copied()).collect::<Option<Vec<_>>>().ok_or("a bone is missing")?);
+    }
     for (id, o) in &x.recs {
         let (SYSTEM, Some(&me)) = (o.0, x.index.get(id)) else { continue };
         let m = o.1.at("SubModule");
@@ -675,14 +733,23 @@ pub fn effect(b: &Bundle, pics: &mut Pictures, shapes: &mut BTreeMap<String, i64
         x.nodes[me]["ps"]["subs"] = json!(l);
     }
     // A few carry their shapes with them; the rest come from the common ones.
-    let (own, common): (BTreeMap<String, i64>, BTreeMap<String, i64>) = std::mem::take(&mut x.meshes.want).into_iter().partition(|(_, id)| b.get(*id).is_some_and(|o| o.class == MESH));
-    shapes.extend(common);
+    let mut mine = Map::new();
+    for (n, id) in std::mem::take(&mut x.meshes.want) {
+        match own(id) {
+            Some(s) => {
+                mine.insert(n, s?);
+            }
+            None => {
+                shapes.insert(n, id);
+            }
+        }
+    }
     let mut all = json!({"nodes": x.nodes, "mats": x.mats});
     if !x.cells.is_empty() {
         all["cells"] = json!(x.cells);
     }
-    if !own.is_empty() {
-        all["shapes"] = own.iter().map(|(n, id)| Ok((n.clone(), shape(b, *id)?))).collect::<Result<Map<String, Value>, String>>()?.into();
+    if !mine.is_empty() {
+        all["shapes"] = mine.into();
     }
     serde_json::to_string(&all).map_err(|e| e.to_string())
 }
@@ -724,4 +791,10 @@ pub fn picture_mode(b: &Bundle, o: &Obj) -> Result<String, String> {
 pub fn shape(b: &Bundle, id: i64) -> Result<Value, String> {
     let o = b.get(id).filter(|o| o.class == MESH).ok_or("shape missing")?;
     mesh(&b.record(o)?)
+}
+/// The kinds of records a part is made of.
+pub const KINDS: [i32; 18] = [OBJECT, CAMERA, PLACE, MATERIAL, MESH_DRAW, MESH_OF, CLIP, CONTROL, ANIMATOR, RIBBON, SCRIPTED, SCRIPT, SYSTEM, SYSTEM_DRAW, SPRITE_DRAW, SPRITE, SHADER, SKINNED];
+/// A shape out of its record.
+pub fn shape_of(v: &Val) -> Result<Value, String> {
+    mesh(v)
 }

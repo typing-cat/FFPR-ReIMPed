@@ -12,7 +12,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 
 | # | System | VI | V | IV | III | II | I |
 |---|---|---|---|---|---|---|---|
-| 1 | Scene scripts | open; every scene ends, nothing unhandled; 2 blockers below | open | open | open | open | open |
+| 1 | Scene scripts | open; every scene ends, nothing unhandled; 1 blocker below | open | open | open | open | open |
 | 2 | Story progress | **closed 2026-12-26** | open | open | open | open | open |
 | 3 | Field sprites | open; armor and walking measured | open | open | open | open | open |
 | 4 | Maps | open | open | open | open | open | open |
@@ -99,7 +99,6 @@ By system. A finding goes here, not into the fix of something else.
 **What still blocks system 1 for VI.** The list runs clean; these kinds of things shown have
 no measured rule yet, each to be recorded once in the original:
 1. The pace of the foes in split-party fights (`estimated`).
-2. The opera: the torches' flames, the spotlights' beams and dust, the stars.
 
 They belong to other systems: the capital's searchlights (7), the screen that orders the last
 battle's fighters, the place-name box and the map's mark inside the ship (10), the cost of filmed layers (12).
@@ -151,7 +150,9 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
 - VI: the opera is performed (`six_opera.rs`; its stage is imported by `extract_opera.rs`): the four
   acts with their camera, cast, songs, texts and questions, a mistake and its end. Set beside the original
   (`tests/cases/ff6/opera*.toml`). The light is the original's
-  (`six_light.rs`). Still missing: the torches' flames, the beams and dust of the spotlights, the stars.
+  (`six_light.rs`); its flames, beams, dust and shooting star too (`six_films.rs`), 2026-12-26.
+  The owner watched the star in both games and found it fine (no recording of the original).
+  The effects cost 3.7 ms a picture on the PC (9.5 to 13.2 in the second act); not tried on the handheld.
 - VI: Mog's puppet swap in the opera and where split parties are placed are
   fixed code in the original. See `ff6/AUDIT.md`.
 

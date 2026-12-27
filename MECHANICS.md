@@ -1480,6 +1480,13 @@ Measured against the originals on FFVI maps 22-609, FFV 129-629, FFIII 15-60; co
 - Light (`six_light.rs`, from the shaders): stage fronts are lit by up to two lamps (the brighter counts), with slopes and
   shade from two more pictures; backs flicker with their shade; figures take one lamp. The sprite's own colour doesn't count
   for them. Dots of colour 251, 41, 255 in the audience are lit from behind (`_RimLightRate`).
+- Flames, beams, dust and the shooting star (`six_films.rs`) are effects like a battle's, each filmed by a camera
+  of its own that sees 16, 28, 32 or 256 units each way onto a sheet of 32, 64 or 512 dots. Plates in the stage show
+  the sheet, sometimes several times (one flame hangs in four places), laid on with one minus its cover
+  (queue 2001 the flames, before the figures; 3002 the rest). A beam is a cone hung on two bones, the lamp and
+  the floor; the stage's animation moves them and fades it (`_AEmission`). The star shoots 60.17 s into part 206,
+  between the song's last line and the Chancellor (from its animation; seen in the original by the owner,
+  2026-12-26). The night sky's twinkling stars (`EF_FF6_nightsky_01`) are in the files but never switched on.
 - Song texts: `<WAITnn>` waits nn (hexadecimal) quarter seconds, `<AUTO_P>` clears the page.
 - Three mistakes are forgiven (flags 160, 162, 163); the fourth ends it (`sc_e_0328_1`).
 

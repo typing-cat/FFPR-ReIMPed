@@ -1,7 +1,9 @@
 //! FFVI's opera: fourteen flat scenes, each a tree of pictures with one
 //! animation and a camera, in three bundles that refer to one another. Kept as
 //! `opera/<part>.json` (the tree and its curves) and `opera/<picture>.png`,
-//! cut to what is drawn.
+//! cut to what is drawn. The flames, beams and dust are effects like those of
+//! a battle, each filmed by a small camera of its own: `opera/effect/`.
+use crate::extract_fx::{self as fx, Pictures};
 use crate::unity::{self, Bundle, Val};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -31,6 +33,8 @@ const MATERIAL: i32 = 21;
 const MESH_DRAW: i32 = 23;
 const CLIP: i32 = 74;
 const ANIMATOR: i32 = 95;
+const MESH: i32 = 43;
+const SKINNED: i32 = 137;
 const GROUP: i32 = 210;
 const SPRITE_DRAW: i32 = 212;
 const DIRECTOR: i32 = 320;
@@ -101,10 +105,18 @@ pub struct Opera {
     reliefs: BTreeMap<String, unity::Image>,
     /// The pairs of the nodes of the part being read.
     of_node: HashMap<usize, usize>,
+    /// Of that part: every node's object, the cameras that film for a sheet
+    /// (node, sheet, how far they see) and the nodes that show such a sheet.
+    objects: Vec<i64>,
+    films: Vec<(usize, i64, f32)>,
+    shown: Vec<(usize, i64)>,
+    /// The pictures of the effects.
+    fx_pics: Pictures,
 }
 impl Opera {
-    pub fn new(list: Vec<Bundle>) -> Opera {
-        Opera { sheets: list.iter().map(|_| HashMap::new()).collect(), books: Books::new(list), pics: BTreeMap::new(), names: HashMap::new(), maps: vec![], whole: HashMap::new(), reliefs: BTreeMap::new(), of_node: HashMap::new() }
+    /// `fx_pics`: the pictures all effects share.
+    pub fn new(list: Vec<Bundle>, fx_pics: Pictures) -> Opera {
+        Opera { objects: vec![], films: vec![], shown: vec![], fx_pics, sheets: list.iter().map(|_| HashMap::new()).collect(), books: Books::new(list), pics: BTreeMap::new(), names: HashMap::new(), maps: vec![], whole: HashMap::new(), reliefs: BTreeMap::new(), of_node: HashMap::new() }
     }
     /// The file name of a picture, cut out and kept for later.
     fn pic(&mut self, id: i64) -> Option<String> {
@@ -228,6 +240,7 @@ impl Opera {
         // (the lettering on it is ours to write)
         let Some((_, place)) = parts.iter().find(|p| p.0 == PLACE) else { return };
         paths.insert(crc(&path), me);
+        self.objects.push(object);
         let mut n = Map::new();
         n.insert("up".into(), json!(up));
         n.insert("on".into(), json!(up < 0 || o.at("m_IsActive").yes()));
@@ -240,6 +253,7 @@ impl Opera {
                 CAMERA if v.at("m_TargetTexture").link().0 == 0 => {
                     n.insert("half".into(), num(v.at("orthographic size").f()));
                 }
+                CAMERA => self.films.push((me, v.at("m_TargetTexture").link().0, v.at("orthographic size").f())),
                 GROUP if v.at("m_Enabled").yes() => {
                     n.insert("group".into(), order);
                 }
@@ -258,6 +272,7 @@ impl Opera {
                 MESH_DRAW if v.at("m_Enabled").yes() => {
                     let s = v.at("m_Materials").list().first().map_or(Value::Null, |m| self.sheet(m));
                     n.insert("sheet".into(), json!({"order": order, "of": s}));
+                    self.shown.extend(v.at("m_Materials").list().first().and_then(|m| self.texture_of(m.link().0)).map(|t| (me, t)));
                 }
                 ANIMATOR | DIRECTOR if up < 0 => {
                     let l = if *class == ANIMATOR { v.at("m_Controller") } else { v.at("m_PlayableAsset") };
@@ -351,7 +366,7 @@ impl Opera {
                 (212, a) if a == crc("m_Color.g") => "g",
                 (212, a) if a == crc("m_Color.b") => "b",
                 (212, a) if a == crc("m_Color.a") => "a",
-                (23, a) if a & LOW == crc("_AEmission") & LOW => "ae",
+                (23 | 137, a) if a & LOW == crc("_AEmission") & LOW => "ae",
                 (_, a) => match crate::six_light::NAMES.iter().find(|n| crc(n) & LOW == a & LOW) {
                     Some(n) => n,
                     None => continue,
@@ -362,15 +377,75 @@ impl Opera {
         }
         out
     }
-    /// One scene as text.
-    pub fn part(&mut self, prefab: &str) -> Result<String, String> {
+    /// The main picture of a material.
+    fn texture_of(&self, material: i64) -> Option<i64> {
+        let (_, m) = self.books.rec(material).filter(|r| r.0 == MATERIAL)?;
+        let p = m.at("m_SavedProperties").at("m_TexEnvs").list().iter().find(|t| t.at("first").s() == "_MainTex")?.at("second").at("m_Texture").link().0;
+        Some(p)
+    }
+    /// Everything an object and those below it are made of.
+    fn gather(&self, id: i64, out: &mut fx::Recs) {
+        let Some((class, v)) = self.books.rec(id).filter(|r| fx::KINDS.contains(&r.0) && !out.contains_key(&id)) else { return };
+        let one = |k: &str| vec![v.at(k).link().0];
+        let all = |k: &str| v.at(k).list().iter().map(|l| l.link().0).collect::<Vec<_>>();
+        let next = match class {
+            OBJECT => v.at("m_Component").list().iter().map(|c| c.at("component").link().0).collect(),
+            PLACE => [all("m_Children").iter().filter_map(|c| Some(self.books.rec(*c)?.1.at("m_GameObject").link().0)).collect(), all("m_Children")].concat(),
+            ANIMATOR => one("m_Controller"),
+            _ => [all("m_Materials"), all("m_AnimationClips")].concat(),
+        };
+        out.insert(id, (class, v));
+        for id in next {
+            self.gather(id, out);
+        }
+    }
+    /// The films of the part just read: what stands before each camera is an
+    /// effect, saved as `<part>_<node>`.
+    fn filmed(&mut self, id: i32, nodes: &mut [Value], tracks: &[Value]) -> Result<(Vec<Value>, Vec<(String, String)>), String> {
+        let (mut films, mut files) = (vec![], vec![]);
+        // One that is never switched on shows nothing; the shooting star is
+        // switched on by the animation.
+        let ever: Vec<bool> = (0..nodes.len()).map(|k| nodes[k]["on"] == true || tracks.iter().any(|t| t["node"] == k && t["what"] == "on")).collect();
+        for (cam, sheet, half) in std::mem::take(&mut self.films) {
+            let beside: Vec<usize> = (0..nodes.len()).filter(|&k| k != cam && nodes[k]["up"] == nodes[cam]["up"] && ever[k]).collect();
+            let mut of = vec![];
+            for k in beside {
+                let mut recs = HashMap::new();
+                self.gather(self.objects[k], &mut recs);
+                if !recs.values().any(|r| matches!(r.0, SKINNED | 198)) {
+                    continue;
+                }
+                let books = &self.books;
+                let own = |id: i64| books.rec(id).filter(|r| r.0 == MESH).map(|r| fx::shape_of(&r.1));
+                files.push((format!("{id}_{k}"), fx::part(recs, self.objects[k], &mut self.fx_pics, &own)?));
+                of.push(k);
+            }
+            for &(node, _) in self.shown.iter().filter(|s| s.1 == sheet && !of.is_empty()) {
+                nodes[node]["sheet"]["film"] = json!(films.len());
+            }
+            if !of.is_empty() {
+                films.push(json!({"cam": cam, "half": num(half), "size": self.books.rec(sheet).map_or(512, |t| t.1.at("m_Width").i()), "of": of}));
+            }
+        }
+        Ok((films, files))
+    }
+    /// The effects' pictures: name and record.
+    pub fn effect_pictures(&self) -> impl Iterator<Item = (&String, &i64)> {
+        self.fx_pics.used.iter()
+    }
+    /// One scene as text, and the effects in it.
+    pub fn part(&mut self, id: i32, prefab: &str) -> Result<(String, Vec<(String, String)>), String> {
         let root = self.books.root(prefab).ok_or("not there")?;
         let (mut nodes, mut paths, mut clips) = (vec![], HashMap::new(), vec![]);
         self.of_node.clear();
+        self.objects.clear();
+        self.films.clear();
+        self.shown.clear();
         self.walk(root, -1, "", &mut nodes, &mut paths, &mut clips);
         let clip = self.clip_of(&clips).ok_or("no animation")?;
         let tracks = self.tracks(&clip, &paths);
-        Ok(json!({"end": num(clip.at("m_MuscleClip").at("m_StopTime").f()), "nodes": nodes, "tracks": tracks}).to_string())
+        let (films, files) = self.filmed(id, &mut nodes, &tracks)?;
+        Ok((json!({"end": num(clip.at("m_MuscleClip").at("m_StopTime").f()), "nodes": nodes, "tracks": tracks, "films": films}).to_string(), files))
     }
     /// The signs of the three prompts.
     pub fn signs(&mut self) {
