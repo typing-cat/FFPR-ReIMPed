@@ -1,0 +1,17 @@
+system = "battle effects"
+about = "How a fight opens on the world map: the view draws back beyond its edges, then rushes in"
+at = [1, 1]
+party = "1:20"
+checks = ["foes"]
+open = ["picture"]
+steps = """
+log on
+wait 1
+original: burst /tmp/claude-1000/s/561412025443/scratchpad/burst/w
+battle 5
+until battle 40
+wait 1
+original: burst off
+until command 40
+log off
+"""

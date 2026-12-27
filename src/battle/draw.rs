@@ -305,11 +305,11 @@ impl Battle {
                 }
             }
         }
-        let (size, clear) = self.back;
+        let (size, clear, behind) = self.back;
         if size > 1.0 || clear < 1.0 {
             let all = lo.clone();
             let (w, h) = ((all.w as f32 / size) as i32, (all.h as f32 / size) as i32);
-            lo.clear(0xff000000);
+            lo.clear(behind);
             if clear > 0.0 {
                 lo.stretch(&all, (all.w - w) / 2, (all.h - h) / 2, w, h, 0, 0, all.w, all.h, Opt { alpha: (clear.min(1.0) * 256.0) as u32, ..O });
             }

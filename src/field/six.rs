@@ -175,7 +175,7 @@ impl Game {
         let ms = (self.time * 1000.0) as u32;
         self.reveal_passage(m);
         let mut lo = std::mem::replace(&mut self.lo, gfx::Img::new(0, 0));
-        let lens = self.f.fly.lens();
+        let lens = self.f.fly.lens().sized(lo.h);
         let up = self.f.fly.up;
         let man = self.f.men.first().map_or((0.0, 0.0), |e| (e.x, e.y));
         let ahead = self.f.fly.ahead();

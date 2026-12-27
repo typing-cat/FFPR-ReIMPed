@@ -221,6 +221,8 @@ pub struct Lens {
     /// Map dots from top to bottom of the flat picture the original films first
     /// (it is 16:9): the sun on the sea has its place in that.
     film: f32,
+    /// How many rows the picture has.
+    tall: i32,
 }
 /// Rows above and below the picture that a leaning camera also needs.
 const SPARE: i32 = 24;
@@ -229,9 +231,16 @@ const ROWS: i32 = 240;
 impl Lens {
     fn new(pitch: f32, fov: f32, rise: f32, bank: f32, heading: f32, wide: f32) -> Lens {
         let (sin, cos) = pitch.to_radians().sin_cos();
-        let mut l = Lens { sin, cos, y: DISTANCE * sin + rise, z: -DISTANCE * cos, focal: 90.0 / (fov.to_radians() / 2.0).tan(), haze: { let k = ((pitch - PITCH_AIR) / (PITCH_WALK - PITCH_AIR)).clamp(0.0, 1.0); (0.5 + (60.0 - fov) * 0.0056 - 0.1667 * k, (1.0 / 360.0) * (1.0 - k) + (0.9734 / 270.0) * k) }, on: pitch > 62.0, roll: bank.to_radians().sin_cos(), head: heading.to_radians().sin_cos(), rows: Vec::new(), wide, film: 0.0 };
-        l.rows = (-SPARE..ROWS + SPARE).map(|r| l.meet((ROWS / 2) as f32 - (r as f32 + 0.5)).map(|(u, k)| (u / wide, k / wide))).collect();
-        l
+        let l = Lens { sin, cos, y: DISTANCE * sin + rise, z: -DISTANCE * cos, focal: 90.0 / (fov.to_radians() / 2.0).tan(), haze: { let k = ((pitch - PITCH_AIR) / (PITCH_WALK - PITCH_AIR)).clamp(0.0, 1.0); (0.5 + (60.0 - fov) * 0.0056 - 0.1667 * k, (1.0 / 360.0) * (1.0 - k) + (0.9734 / 270.0) * k) }, on: pitch > 62.0, roll: bank.to_radians().sin_cos(), head: heading.to_radians().sin_cos(), rows: Vec::new(), wide, film: 0.0, tall: 0 };
+        l.sized(ROWS)
+    }
+    /// The same view on a picture of so many rows: more is seen above and below.
+    pub fn sized(mut self, tall: i32) -> Lens {
+        if self.tall != tall {
+            self.tall = tall;
+            self.rows = (-SPARE..tall + SPARE).map(|r| self.meet((tall / 2) as f32 - (r as f32 + 0.5)).map(|(u, k)| (u / self.wide, k / self.wide))).collect();
+        }
+        self
     }
     /// Where the ray through a row (counted up from the middle) meets the ground.
     fn meet(&self, up: f32) -> Option<(f32, f32)> {
@@ -290,7 +299,7 @@ impl Lens {
     }
     /// The first row (of the level picture) that shows ground.
     pub fn horizon(&self) -> i32 {
-        self.rows.iter().position(|r| r.is_some()).map_or(ROWS, |r| r as i32 - SPARE)
+        self.rows.iter().position(|r| r.is_some()).map_or(self.tall, |r| r as i32 - SPARE)
     }
     /// An offset on the map (x right, y down) as ahead and to the right.
     fn turned(&self, dx: f32, dy: f32) -> (f32, f32) {
@@ -320,7 +329,7 @@ impl Lens {
         // The camera leans, so the picture leans the other way.
         let (s, c) = self.roll;
         let (qx, qy) = (px * c + py * s, -px * s + py * c);
-        Some((w as f32 / 2.0 + qx, (ROWS / 2) as f32 - qy, k))
+        Some((w as f32 / 2.0 + qx, (self.tall / 2) as f32 - qy, k))
     }
     fn fog(&self, sky: &Sky, u: f32) -> u32 {
         let (near, ahead) = sky.thick.unwrap_or(self.haze);

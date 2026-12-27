@@ -327,7 +327,7 @@ impl Battle {
             round: 0,
             speed: 1.0,
             veil: None,
-            back: (1.0, 1.0),
+            back: (1.0, 1.0, 0),
             atb: Vec::new(),
         }
     }
@@ -463,6 +463,8 @@ impl Battle {
         if let Some(film) = film.filter(|_| g.f.map.is_some()) {
             // Out in the world the picture first draws back beyond the edges.
             let far = if world && !boss { 1.5 } else { 1.0 };
+            // The world blinks white (case `opening-world`; same file in all games).
+            let behind = if world && !boss { WHITE } else { 0xff000000 };
             let field = g.field_shot((g.lo.w as f32 * far) as i32, (240.0 * far) as i32, !world || boss);
             let mut s = fx::Show::opening(film, &field, g.frame as u32 * 31 + 5);
             let end = s.secs();
@@ -473,7 +475,7 @@ impl Battle {
                     played = true;
                 }
                 let covered = s.cover() >= 1.0;
-                self.back = (s.told("back.size").unwrap_or(1.0).max(1.0), s.told("back.cover").unwrap_or(if covered { 0.0 } else { 1.0 }).clamp(0.0, 1.0));
+                self.back = (s.told("back.size").unwrap_or(1.0).max(1.0), s.told("back.cover").unwrap_or(if covered { 0.0 } else { 1.0 }).clamp(0.0, 1.0), behind);
                 // (some are seen as soon as the ground is)
                 for (u, _) in self.units.iter_mut().zip(&ways).filter(|(_, w)| **w == Some(come::Way::There)) {
                     u.away = self.back.1 <= 0.0;
@@ -487,13 +489,14 @@ impl Battle {
                         }
                     }
                 }
-                self.veil = Some((s, world && !boss));
+                // (FFVI's tilted world shows nobody on it: case `opening-world`)
+                self.veil = Some((s, world && !boss && !g.six_view()));
                 self.draw(g);
                 g.end_frame();
                 let Some((back, _)) = self.veil.take() else { break };
                 s = back;
             }
-            self.back = (1.0, 1.0);
+            self.back = (1.0, 1.0, 0);
         }
         if !played {
             g.music(bgm);
