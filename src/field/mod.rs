@@ -234,6 +234,9 @@ impl Ent {
         d.0 += (d.1 - d.0).clamp(-d.2 * dt, d.2 * dt);
         if self.alpha_wait > 0.0 {
             self.alpha_wait -= dt;
+            if self.alpha_wait <= 0.0 {
+                self.start_fade();
+            }
         } else if self.alpha != self.alpha_to {
             let d = (self.alpha_to - self.alpha).clamp(-self.alpha_step * dt, self.alpha_step * dt);
             self.alpha += d;
@@ -256,6 +259,14 @@ impl Ent {
                 self.dist = self.dist.round();
                 self.mv = None;
             }
+        }
+    }
+    /// A fade in starts from nothing and a fade out from a full picture, however
+    /// far another one had come (`FieldEntity.Show`, `Hide`); who is hidden
+    /// already stays so.
+    pub fn start_fade(&mut self) {
+        if self.alpha_step < 1000.0 && (self.alpha_to > 0.0 || self.alpha > 0.0) {
+            self.alpha = 1.0 - self.alpha_to;
         }
     }
     pub fn set_anim(&mut self, name: &str, repeat: i32, cycle: f32) {

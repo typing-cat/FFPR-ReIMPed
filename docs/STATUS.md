@@ -224,9 +224,9 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
 | People who walk by themselves | - | pace yes (Jidoor) |
 | `CueAnim`: a held part of a picture row (1, 0, 0.5 … 58 values) | 5371 | the held part yes; the change over time open |
 | `Move`: direction, tiles, speed number (-1 to 6, 8), with a picture row or without | 6014 | seconds a tile yes for -1, 0, 1, 2, 3 and 6 (case `scene-moves`: as ours, within the log's 0.07 s); 4, 5 and 8 read in the code, as ours (`GetFieldSpriteMoveSecondsPerCell`) |
-| `MoveTo`: a tile, with layer and speed | 892 | open |
+| `MoveTo`: a tile, with layer and speed | 892 | read in the code, as ours: straight along one way, through everything |
 | `PlayAnim`: times played (-1 for ever, 0, 1 to 10), speed, picture row (434 names) | 2241 | yes for people (case `anim-speeds`; the pace of all runs within 0.02 s); open: map effects' speed |
-| `Hide`/`Show`: seconds to fade, delay (-0.2 too) | 4976 | read in the code, not measured |
+| `Hide`/`Show`: seconds to fade, delay (-0.2 too) | 4976 | read in the code: ours the same since 2026-12-26 (where a fade starts) |
 | `Shake` | 450 | open |
 | `Lerp`: glides and hops | not counted | one hop (case `jump-rocks`) |
 | `AssignMoveRoute` | 213 | open |
