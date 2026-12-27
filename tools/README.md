@@ -56,6 +56,7 @@ words of a case mean the same in both games:
 | Word | |
 |---|---|
 | `party 2:7 1:5` · `item CONTENT N` · `gil N` · `strong` | who, at which level; the bag; 9999 HP |
+| `herohp N` | ours only: the party is down to N HP each |
 | `foehp N` | in a fight: the foes at N HP at most, for a boss's next stage; ours only: `N%`, and `N K` for the Kth standing foe alone |
 | `foes PARTY MONSTER X Y …` | who is in that formation from now on, in this run only; it opens plainly |
 | `act ABILITY WHO AT` | someone in the fight does that move at once: `h1` to `h4` the heroes, `f1` to `f9` the foes, `heroes` and `foes` a whole side (ours: FFVI only) |

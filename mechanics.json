@@ -1521,16 +1521,16 @@
   {
    "name": "FFVI ATB pace by battle speed",
    "group": "battle (FFVI)",
-   "value": "1, 1.5 or 2",
+   "value": "0.5, 0.75, 1, 1.5, 2",
    "unit": "x",
-   "estimated": true
+   "source": "the five speeds of the settings, MECHANICS.md, Time in FFVI's fights"
   },
   {
    "name": "FFVI ATB start (normal fight)",
    "group": "battle (FFVI)",
-   "value": "0-0.6",
+   "value": "0.5-0.8",
    "unit": "gauge",
-   "estimated": true
+   "source": "game_constant_int ACCUMULATION_ATB_NORMAL"
   },
   {
    "name": "FFVI end of round",
@@ -1579,32 +1579,28 @@
    "group": "battle (FFVI)",
    "value": 1,
    "unit": "",
-   "source": "SNES rule",
-   "estimated": true
+   "source": "BattlePlugManager.IsUsedMagicStoneAbilityInBattle: each magicite once a fight"
   },
   {
    "name": "FFVI magicite level-up bonus",
    "group": "battle (FFVI)",
-   "value": "SNES list (Ramuh Stamina +1 ...)",
+   "value": "rules.rs esper_bonus",
    "unit": "",
-   "source": "the remaster's is native code (MagicStoneData.GetBonusBaseValue)",
-   "estimated": true
+   "source": "MagicStoneData..ctor, StatusUpProvider.Execution"
   },
   {
    "name": "FFVI Throw damage",
    "group": "battle (FFVI)",
-   "value": 1.5,
-   "unit": "x weapon attack",
-   "source": "SNES-like",
-   "estimated": true
+   "value": 2,
+   "unit": "x",
+   "source": "CalcExecuteFF6.ThrowExecution"
   },
   {
    "name": "FFVI Jump damage",
    "group": "battle (FFVI)",
-   "value": 1.5,
+   "value": "1.5, with a spear 2",
    "unit": "x",
-   "source": "SNES-like",
-   "estimated": true
+   "source": "CalcExecuteCorrection.GetJumpAbilityDamageRate"
   },
   {
    "name": "FFVI 1000 Needles (FixedDamage)",
@@ -1616,10 +1612,9 @@
   {
    "name": "FFVI Gil Toss (GIL_THROW)",
    "group": "battle (FFVI)",
-   "value": "level x 30 per foe, damage x 2",
+   "value": "level x 30 thrown, or all there is; twice that, shared",
    "unit": "gil",
-   "source": "SNES rule for the routine the table names",
-   "estimated": true
+   "source": "UniqueUpdateParameterProvider.HitCalcGilThrow"
   },
   {
    "name": "FFVI Traveler (WALK_COUNT)",
@@ -1661,34 +1656,30 @@
   {
    "name": "FFVI casting time per ability_wait unit",
    "group": "battle (FFVI)",
-   "value": 0.1,
-   "unit": "s",
-   "source": "ability.ability_wait (Attack 3, spells 5, Bushido 7-17)",
-   "estimated": true
+   "value": "20 / ((agility / 2 + 20) x 2 with Haste, half with Slow)",
+   "unit": "",
+   "source": "BattleProgressATBFF6.GetChantingTime"
   },
   {
    "name": "FFVI opening weights (normal, back, surrounded, side, first strike)",
    "group": "battle (FFVI)",
-   "value": "240, 8, 8, 8, 16",
+   "value": "68, 13, 3, 3, 13",
    "unit": "weight",
-   "source": "monster_party.battle_pattern1-6 allow them; weights as the SNES game's",
-   "estimated": true
+   "source": "game_constant_int LOW_/HIGH_ rows (all alike)"
   },
   {
    "name": "FFVI Gale Hairpin first-strike weight",
    "group": "battle (FFVI)",
-   "value": 32,
+   "value": 13,
    "unit": "weight",
-   "source": "doubles the first-strike weight (SNES rule)",
-   "estimated": true
+   "source": "moved from normal to first strike; PassiveContentProvider.GetPreeMptiveWeight"
   },
   {
    "name": "FFVI desperation attack chance",
    "group": "battle (FFVI)",
    "value": "1/16",
    "unit": "per Attack",
-   "source": "below 1/8 HP, once a battle; abilities 228-239 from ability_random_group",
-   "estimated": true
+   "source": "at 1/8 HP or less, 25.6 s after the fight's start or the last one; BattleProgressATBFF6.CheckAndChangeDyingSpecialAbility"
   },
   {
    "name": "FFVI back row damage",
@@ -1702,80 +1693,70 @@
    "group": "battle (FFVI)",
    "value": 25,
    "unit": "%",
-   "source": "each worn adds 25 % (SNES rule)",
-   "estimated": true
+   "source": "each worn; CalcExecuteCorrection.GetAccessoryMagicCorrectionValue"
   },
   {
    "name": "FFVI Gigas Glove / Hero's Ring physical bonus",
    "group": "battle (FFVI)",
    "value": 25,
    "unit": "%",
-   "source": "each worn adds 25 % (SNES rule)",
-   "estimated": true
+   "source": "once; CalcExecuteCorrection.GetAccessoryPhysicalCorrectionValue"
   },
   {
    "name": "FFVI Hyper Wrist vigor",
    "group": "battle (FFVI)",
    "value": 1.5,
    "unit": "x",
-   "source": "SNES rule",
-   "estimated": true
+   "source": "PassiveAbilityData.GetPowerValue"
   },
   {
    "name": "FFVI Gauntlet two-handed power",
    "group": "battle (FFVI)",
-   "value": 1.5,
-   "unit": "x",
-   "source": "one weapon, the other hand empty",
-   "estimated": true
+   "value": 2,
+   "unit": "x weapon attack",
+   "source": "EquipmentAbilityData.GetTwoHandedMagnification; one weapon, the other hand empty"
   },
   {
    "name": "FFVI Master's Scroll blows",
    "group": "battle (FFVI)",
    "value": "4 at half power",
    "unit": "",
-   "source": "SNES rule",
-   "estimated": true
+   "source": "CalcExecuteCorrection.GetAccessoryPhysicalCorrectionValue"
   },
   {
    "name": "FFVI Ward Bangle encounters",
    "group": "battle (FFVI)",
-   "value": 0.5,
-   "unit": "x",
-   "source": "halves the encounter rate",
-   "estimated": true
+   "value": "steps count / 1.5",
+   "unit": "",
+   "source": "SpcialFlagData.GetEncountValue"
   },
   {
    "name": "FFVI Tintinnabulum healing",
    "group": "battle (FFVI)",
-   "value": "1/32 max HP",
-   "unit": "per step",
-   "source": "SNES rule",
-   "estimated": true
+   "value": "stamina / 4",
+   "unit": "HP per step",
+   "source": "Tamanosuzu.CheckUseItem"
   },
   {
    "name": "FFVI Thief's Bracer steal chance",
    "group": "battle (FFVI)",
    "value": 2,
    "unit": "x",
-   "source": "SNES rule",
-   "estimated": true
+   "source": "CalcExecuteFF6.StealExecution"
   },
   {
    "name": "FFVI Growth Egg experience",
    "group": "battle (FFVI)",
    "value": 2,
    "unit": "x",
-   "source": "wearer's share",
-   "estimated": true
+   "source": "PassiveContentProvider.GetExp"
   },
   {
    "name": "FFVI Control success",
    "group": "battle (FFVI)",
-   "value": 70,
+   "value": "100 - (target's level - own) x 5, doubled by the Hypno Crown",
    "unit": "%",
-   "source": "non-boss monsters; one move in ours",
-   "estimated": true
+   "source": "MECHANICS.md, FFVI's moves"
   },
   {
    "name": "FFVI Bushido gauge level time",
@@ -1788,10 +1769,9 @@
   {
    "name": "FFVI Slot reel symbol time",
    "group": "battle (FFVI)",
-   "value": 0.09,
+   "value": 0.071,
    "unit": "s",
-   "source": "per symbol",
-   "estimated": true
+   "source": "BattleSlotController"
   },
   {
    "name": "FFVI layer scroll speeds",

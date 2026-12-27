@@ -826,21 +826,24 @@ See `docs/ff6/BATTLE.md`.
 - **Magic AP** is `monster_party.get_value`. Each spell an esper teaches moves `learning.value2` × AP percent toward 100, and is known at 100. Checked: 1 AP with Ramuh gives Thunder 10 %, Thundara 2 %, Poison 5 %.
 - **Summons**: once per hero per battle (SNES rule, estimated). They are named by the content's `mes_id_battle`. The level-up bonus follows the SNES list (estimated).
 - **Monster scripts** run as a jump program (docs/ff6/BATTLE.md). 696 is "do nothing". Several Act lines in a table take turns (*How the monsters' scripts run*).
-- **Throw and Jump** hit at 1.5 × (estimated). 1000 Needles is 1000 × power. Traveler is steps ÷ power. Gil Toss costs level × 30 per foe and does twice that (estimated).
+- 1000 Needles is 1000 × power. Traveler is steps ÷ power. **Gil Toss** throws level × 30 gil once, or all there is, and does twice that, shared by those it hits; with none it misses. Monsters throw their own (`UniqueUpdateParameterProvider.HitCalcGilThrow`). Throw and Jump: "FFVI's blows".
 
 
 ## FFVI: parties, relics, rows, openings and scenes (2026-12-24, third pass)
 
 - **Parties.** パーティ編成：２/３パーティ forms two or three parties (MSG_SYSTEM_326–328). Each slot keeps its members and where it was left. X or the scripts' ChangePartySlot and OrganizePartySlot switch between them.
-- **Relics.** There are two relic places. The amounts follow the SNES rules (estimated): Earring and Hero's Ring +25 % magic, Gigas Glove and Hero's Ring +25 % physical, Hyper Wrist vigor × 1.5, Gauntlet × 1.5, Master's Scroll four blows at half, Thief's Bracer steal × 2, Ward Bangle half the encounters, Molulu's Charm none, Tintinnabulum 1/32 max HP a step, Growth Egg × 2 experience, Dragon Horn 2–4 falls, Sprint Shoes run speed, MP half or 1. Maximum HP rises by 1/8 (Green Beret), 1/4 (Red Cap) or 1/2 (Muscle Belt), MP likewise (Priest's Miter, Minerva Bustier, Crystal Orb): from the items' own texts; how several add up is estimated. The auto-statuses come from `wear_condition_group_id`.
+- **Relics.** There are two relic places. Read from the code 2026-12-27: Earring and Hero's Ring +25 % magic each, Gigas Glove or Hero's Ring +25 % physical once,
+  Hyper Wrist vigor × 1.5, the Gauntlet twice the weapon's attack with the other hand empty, Genji Glove × 0.75 a hand, Master's Scroll four blows at half, Thief's Bracer steal × 2,
+  Growth Egg × 2 experience for its wearer, the Cat-ear Hood (armour 43) × 2 gil for the party, Molulu's Charm no encounters, the Ward Bangle counts each step's worth ÷ 1.5,
+  Tintinnabulum a quarter of the wearer's stamina in HP a step (`Tamanosuzu.CheckUseItem`). Dragon Horn 2–4 falls, Sprint Shoes run speed, MP half or 1.
+  Maximum HP rises by 1/8 (Green Beret), 1/4 (Red Cap) or 1/2 (Muscle Belt), MP likewise (Priest's Miter, Minerva Bustier, Crystal Orb): from the items' own texts; how several add up is estimated. The auto-statuses come from `wear_condition_group_id`.
 - **Rows.** The back row halves the damage of blows, given and taken, unless the weapon reaches (`weapon.back_flag`).
-- **Openings.** `monster_party.battle_pattern1-6` allow normal, back, surrounded, side and first strike; a formation that allows one always opens with it. The weights are 240/8/8/8/16 (estimated); the Alarm Earring removes back and surrounded, and the Gale Hairpin doubles first strike.
-- **Casting time.** `ability_wait` × 0.1 s (estimated).
-- **Desperation attacks.** 1 in 16 when Attacking below 1/8 HP, once a battle.
+- **Openings.** `monster_party.battle_pattern1-6` allow normal, back, surrounded, side and first strike; a formation that allows one always opens with it. The weights: "Time in FFVI's fights". The Alarm Earring removes back attacks and pincers, and the Gale Hairpin moves 13 from normal to first strike.
+- **Last-gasp attacks.** Who attacks with 1/8 of their HP or less: 1 in 16, once 25.6 s have gone since the fight began or since their last one; not with condition types 34, 604, 13, 14, 33, 12, 630 or 501. Moves 228 to 238 by character, 239 for Gogo; Gau and Umaro have none (`BattleProgressATBFF6.CheckAndChangeDyingSpecialAbility`).
 - **Known on joining,** at any level (the original's own list, cases `own-*`): Strago's Aqua Breath, Revenge Blast and Stone;
   Gau's Rages Zaghrem, Angel Whisper, Wererat, Belmodar, Silver Lobo, Hornet, Cartagra, Exocite and Magitek Armor. Mog knows
   no dance. Items is grey while the bag holds none.
-- **Commands.** Control 70 % on non-bosses. The rate is estimated. Bushido is a plain list; what is chosen then charges ("How FFVI's heroes move"). Blitz, Slot, Dance: "FFVI's orders".
+- **Commands.** Bushido is a plain list; what is chosen then charges ("How FFVI's heroes move"). Blitz, Slot, Dance: "FFVI's orders".
 - **Scenes.** The dizzy sway, the ride times and the staff roll's pace are estimated (see mechanics.json).
 
 
@@ -1243,7 +1246,7 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
   13 (weights among those allowed; the sixth is never drawn). Levels don't matter.
   A single foe: no pincer. A single hero: no side attack (but party 470).
   Alarm Earring: no back attack or pincer (but parties 176, 177, 438, 441, 3129, 3130).
-  Gale Hairpin: 13 from normal to first strike (`estimated`). A scene's fight opens as usual
+  Gale Hairpin: 13 from normal to first strike. A scene's fight opens as usual
   if it may (`estimated`).
 - Places, from the middle, y up, hero i from 0; the back row stands 11 further out:
   normal (82 + 10i, 16 − 19i); back attack the same mirrored, rows swapped; pincer x 0, the
@@ -1699,3 +1702,21 @@ Recorded frame by frame 2026-12-26: a plain kill in I, III, IV, V and VI and a b
 - A confused monster looks the other way, but for `not_turned_monster` (`ConfusionMonsterProcessingProvider`).
 - `equipment_recovery_conditions`: what a piece of equipment cures as it is put on, in the menu only
   (`EquipUtility.RecoveryConditionsFromEquipment`).
+
+## What a beaten monster leaves (all six games; `BattleItemDropPlug.Lot`, read 2026-12-27)
+
+- `monster.drop_rate` in 100: whether it leaves anything. Then one of `drop_content_id1` to `8`, by the weights
+  `MONSTER_DROP_RATE_1` to `_8` of `game_constant_int`: II 20/20/20/10/10/10/5/5, III 20/18/16/13/10/8/6/3, IV 43/31/19/7,
+  V 7/93 (the rare one first; an empty place leaves nothing), VI 88/12. I has one thing.
+- The most gil: `MAX_GIL` (I 999,999, the others 9,999,999). The most experience: `MAX_EXP` (VI 15,000,000, the others 9,999,999).
+
+## FFVI's magicite at a level-up (`MagicStoneData`, `StatusUpProvider.Execution`, read 2026-12-27)
+
+Per cent of what the level itself brings: HP 10 Siren, Catoblepas, 30 Midgardsormr, 50 Bahamut; MP 10 Phantom, 30 Fenrir, 50 Crusader.
+Points: strength 1 Ifrit, 2 Bismarck, Alexander; stamina 1 Ramuh, 2 Golem, Lakshmi; speed 1 Quetzalli, 2 Odin, Raiden;
+magic 1 Cait Sith, Maduin, 2 Zona Seeker, Valigarmanda. The others give none.
+
+## Which blades Runic and Bushido ask for (VI; `BlockMagicSwordData`, `KillingSwordData`, read 2026-12-27)
+
+By content number. Runic: 94 to 144 but 122 (swords, knightswords, katanas, daggers and spears, not the Ultima Weapon), and 154 (Magus Rod).
+Bushido: 101, 102, 104 to 121 and 137 to 144.

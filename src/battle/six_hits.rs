@@ -49,6 +49,7 @@ impl Battle {
         self.coming = targets.iter().enumerate().filter(|(k, t)| !targets[..*k].contains(t)).map(|(_, &t)| (t, self.units[t].cond.clone())).collect();
         self.banner = banner;
         (self.units, self.atb, g.s, self.story.blown, self.prizes, self.dog, self.pops) = (units, atb, state, blown, prizes, dog, pops);
+        self.hurled = None;
         g.rng.0 = seed;
         seen
     }

@@ -129,6 +129,9 @@ impl Battle {
         }
         let dt = g.dt * gauge_pace(g);
         self.passed += dt;
+        for u in self.units.iter_mut().filter(|u| u.hero.is_some()) {
+            u.rested += g.dt * self.speed;
+        }
         self.clock += dt;
         if !self.script_clock_held {
             self.script_clock += dt;

@@ -64,11 +64,7 @@ impl Game {
                     c.hp -= 1;
                     hurt = true;
                 }
-                // FFVI's Tintinnabulum: a little HP back with each step
-                // (estimated: 1/32 of the maximum).
-                if c.wears(&self.d, crate::rules::relic::TINTINNABULUM) > 0 && c.alive() {
-                    c.hp = (c.hp + (c.mhp / 32).max(1)).min(c.mhp);
-                }
+                c.walks_well(&self.d);
             }
             if hurt && self.s.steps % 4 == 0 {
                 self.f.flash = (0xff60c060, 0.25);

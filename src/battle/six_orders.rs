@@ -102,11 +102,15 @@ fn button(g: &mut Game, b: u32, x: i32, y: i32, c: u32) {
 }
 
 impl Battle {
-    /// Runic asks for a blade that takes magic in: the original has a list
-    /// (`IsValidBlockMagicSword`) that isn't in our data; swords,
-    /// knightswords and katanas are `estimated`.
+    /// Runic asks for a blade that takes magic in, by content number: swords,
+    /// daggers and spears but the Ultima Weapon, and the Magus Rod
+    /// (`BlockMagicSwordData`).
     pub(super) fn six_runes(&self, g: &Game, hero: usize) -> bool {
-        g.s.party[hero].gear.iter().any(|&c| matches!(g.d.kind(c), Kind::Weapon(w) if matches!(g.d.i("weapon", w, "category_type"), 1 | 3 | 4)))
+        g.s.party[hero].gear.iter().any(|c| matches!(c, 94..=121 | 123..=144 | 154))
+    }
+    /// Bushido's blades (`KillingSwordData`).
+    pub(super) fn six_bushido(&self, g: &Game, hero: usize) -> bool {
+        g.s.party[hero].gear.iter().any(|c| matches!(c, 101 | 102 | 104..=121 | 137..=144))
     }
     /// Blitz: the buttons of the technique picked, pressed in turn, then OK.
     /// A wrong one starts over; OK too early spoils it.  Where a diagonal is
