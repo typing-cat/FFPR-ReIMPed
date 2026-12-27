@@ -644,6 +644,8 @@ impl Tour {
                     println!("ent {} asset {} kind {} at {},{} layer {} alpha {} over {} sheet {} anim {:?}", e.id, e.obj.i("asset_id"), e.obj.kind(), e.x, e.y, e.layer, e.alpha, e.over, e.sheet.is_some(), e.anim);
                 }
             }
+            // The people of a scene's own list take their places.
+            "entities" => g.set_events(a(1)),
             "ride" => g.s.ride = n(1),
             // The airship (its number in the original's table) stands there.
             "ship" => (g.s.airship_kind, g.s.airship_map, g.s.airship, g.s.airship_hidden) = (n(1) as _, n(2), Some((n(3), n(4))), false),

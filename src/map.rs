@@ -29,6 +29,11 @@ impl Anim {
         let frames = self.frames.iter().map(|f| Frame { rect: f.rect, ox: f.ox, oy: f.oy, flip: f.flip, alpha: f.alpha, name: f.name.clone() }).collect();
         Anim { frames, cycle: self.cycle, mode: self.mode, next: self.next.clone() }
     }
+    /// More than two different pictures: not a step and a rest.
+    pub fn many(&self) -> bool {
+        let f = &self.frames;
+        (0..f.len()).filter(|&k| !f[..k].iter().any(|b| b.rect == f[k].rect && b.flip == f[k].flip)).count() > 2
+    }
     pub fn frame(&self, t: f32, repeat: i32) -> &Frame {
         let n = self.frames.len();
         let per = (self.cycle / n as f32).max(0.001);

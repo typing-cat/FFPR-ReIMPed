@@ -38,6 +38,7 @@ Steps mean the same in both games:
   goto MAP POINT    gotocell MAP X Y [DIR]    script NAME    battle PARTY [BG]
   party 2:7 1:5     item CONTENT N   gil N   strong (9999 HP)   foehp N
   flag S1:41 0|1    log on|off                shot NAME
+  entities EVENTFILE (the people of that list of the map take their places)
   original: ...     ours: ...                 a raw driver command / tour order for one side
 """
 import glob
@@ -126,7 +127,7 @@ class Case:
                 out.append(("rec on" if on else "rec off") if o else (f"log {self.dir}/ours.jsonl" if on else "log off"))
             elif op == "shot":
                 out.append(f"shot {self.dir}/{'orig' if o else 'ours'}-{a[0]}.png")
-            elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong", "foehp"):
+            elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong", "foehp", "entities"):
                 out.append(s)
             else:
                 sys.exit(f"{self.name}: unknown step {s!r}")

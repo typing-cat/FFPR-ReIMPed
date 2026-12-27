@@ -76,8 +76,6 @@ pub struct Ways {
     pub bird_feet: f32,
     /// Only a figure's lowest quarter stands behind things.
     pub low_body: bool,
-    /// Whoever has a walk on the spot steps while standing.
-    pub steps_on_spot: bool,
     /// The signs over people keep their own height.
     pub high_signs: bool,
     /// The water's shader darkens the ground under it first.
@@ -139,7 +137,6 @@ const COMMON: Ways = Ways {
     feet: 4.0,
     bird_feet: 4.0,
     low_body: false,
-    steps_on_spot: false,
     high_signs: false,
     dims_water: false,
     title_tune: false,
@@ -230,7 +227,6 @@ static WAYS: [Ways; 6] = [
         feet: 8.0,
         bird_feet: 18.0,
         low_body: true,
-        steps_on_spot: true,
         high_signs: true,
         dims_water: true,
         summon_names: true,

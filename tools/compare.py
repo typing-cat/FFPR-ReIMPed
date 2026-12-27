@@ -289,6 +289,39 @@ def people(orig, ours):
     report("people", not left and not missing, f"original {len(a)}, ours {len(b)}; missing in ours {missing}, only in ours {left} (tiles from the hero)")
 
 
+def stepping(orig, ours):
+    """Who steps in place and who stands still, of those near the hero who stay on their tile."""
+    def who(path, pick, hero, up):
+        me, seen = None, {}
+        for t, st in frames(path):
+            for o in st.values():
+                if not pick(o) or not visible(o):
+                    continue
+                x, y = o["pos"][0] / 16, o["pos"][1] / 16 * up
+                if hero(o):
+                    me = (x, y)
+                else:
+                    seen.setdefault(o["id"], []).append((t, x, y, name(o)))
+        out = {}
+        for l in seen.values() if me else ():
+            # (a step shifts a figure by a dot in some of the games)
+            if l[-1][0] - l[0][0] < 1 or any(max(abs(p[1] - l[0][1]), abs(p[2] - l[0][2])) > 0.2 for p in l):
+                continue
+            at = (l[0][1] - me[0], l[0][2] - me[1])
+            if abs(at[0]) <= 9 and abs(at[1]) <= 4.2:
+                out[round(at[0], 1), round(at[1], 1)] = sum(a[3] != b[3] for a, b in zip(l, l[1:])) / (l[-1][0] - l[0][0]) > 1
+        return out
+
+    a = who(orig, lambda o: o_figure(o) and "Field" in o["path"], lambda o: "FieldPlayer" in o["path"], -1)
+    b = who(ours, u_figure, lambda o: o["path"].startswith("player/"), 1)
+    pairs = [(p, s, [z for q, z in b.items() if max(abs(p[0] - q[0]), abs(p[1] - q[1])) < 0.6]) for p, s in a.items()]
+    pairs = [(p, s, z[0]) for p, s, z in pairs if len(z) == 1]
+    if not pairs:
+        return report("stepping", None, "nobody stands near the hero in both")
+    bad = [(p, "steps" if s else "stands") for p, s, z in pairs if s != z]
+    report("stepping", not bad, f"{len(pairs)} figures in both, {sum(s for _, s, _ in pairs)} step in place in the original; otherwise in ours: {bad} (tiles from the hero, the original)")
+
+
 def cells(png, w, h):
     """A picture as rows of colours, one for every 4x4 dots of the field."""
     raw = subprocess.run(["magick", png, "-scale", f"{w}x{h}!", "-depth", "8", "rgb:-"], stdout=subprocess.PIPE, check=True).stdout
@@ -510,6 +543,7 @@ def compare(orig, ours, pairs=()):
         walk_checks(orig, ours)
         rider(orig, ours)
         people(orig, ours)
+        stepping(orig, ours)
     pictures(pairs, battle)
     return _kept.results
 

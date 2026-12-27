@@ -1,0 +1,16 @@
+system = "field sprites"
+about  = "Thirteen people of move type 1: do they step in place?"
+at     = [588, 1]
+party  = "7:20 2:20"
+checks = ["people", "stepping"]
+open   = ["picture"]
+steps  = """
+gotocell 588 14 18
+wait 3
+entities ev_e_0249
+wait 3
+log on
+wait 3
+shot room
+log off
+"""
