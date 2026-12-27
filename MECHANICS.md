@@ -1327,6 +1327,12 @@ Read from FFVI's program (`External.*`), whose engine all six share.
   twice. The fifth number, the way into the fight (`encount_effect`), isn't used yet.
 - `ChangeScript`: 1 plays another script and comes back, 0 plays it instead.
 - `Calc`: sets, adds, takes away; the right side is a number or a variable.
+- `Shake`: on, kind (0 across, 1 down, 2 both), strength 0 or 1, again; factor on the time (`External.Misc.Shake`,
+  `Shaker`; recorded for four of the six, cases `ff6/shake`, `ff6/scene-moves`). Dots at most, weak and strong:
+  across (2, 0) and (4, 1), down (0, 2) and (1, 4), both (2, 2) and (4, 4). Every 1/30 s (strong 1/60 s) the
+  picture jumps to a chance place on the other side of the middle, in whole dots. It goes on past the scene and over a
+  change of map until an order ends it; a fight ends it too, but with `again` it starts anew after that.
+  Skipping a scene ends it in ours (`estimated`).
 - `Hide`/`Show`: seconds to fade, seconds before it begins; what follows doesn't wait.
   A timed fade is even and starts from nothing (`Show`) or from the full picture (`Hide`), however far
   another had come; who is hidden already stays so (`FieldEntity.Show`, `Hide`, `Fade`).

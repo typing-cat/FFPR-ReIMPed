@@ -491,6 +491,7 @@ impl Game {
         self.run_script(&name, map)
     }
     fn resume(&mut self) -> Flow {
+        self.shake = Default::default();
         let at = self.s.at;
         let m = std::rc::Rc::new(map::Map::load(&self.d, at.map).unwrap_or_else(|e| panic!("{e}")));
         self.f.fade = (0xff000000, 1.0);

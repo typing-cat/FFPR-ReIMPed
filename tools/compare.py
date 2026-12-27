@@ -42,6 +42,7 @@ import re
 import subprocess
 import sys
 import threading
+from collections import Counter
 from compression import zstd
 
 
@@ -322,6 +323,31 @@ def stepping(orig, ours):
     report("stepping", not bad, f"{len(pairs)} figures in both, {sum(s for _, s, _ in pairs)} step in place in the original; otherwise in ours: {bad} (tiles from the hero, the original)")
 
 
+def shaking(orig, ours):
+    """How far the picture jumps about, for a log in which the view otherwise stays."""
+    def reach(places):
+        # around each place where it rests: a log may go on to the next map
+        most = [0, 0]
+        for rest, n in Counter(tuple(p[:2]) for p in places).most_common(8):
+            near = [p for p in places if max(abs(p[0] - rest[0]), abs(p[1] - rest[1])) <= 4] if n > 9 else [rest]
+            for k in (0, 1):
+                most[k] = max(most[k], max(p[k] for p in near) - min(p[k] for p in near))
+        return most
+
+    with read(orig) as f:
+        a = [json.loads(l)["pos"] for l in f if '"k":"cam"' in l and "/CameraFieldMain" in l]
+    b = []
+    for _, st in frames(ours):
+        # what stands where, less where it shows
+        o = min((o for o in st.values() if o.get("path", "").startswith(("npc/", "player/")) and "scr" in o), key=lambda o: o["id"], default=None)
+        if o:
+            b.append((o["pos"][0] - o["scr"][0], o["pos"][1] - o["scr"][1]))
+    if not a or not b:
+        return report("shaking", None, "no view in one log")
+    a, b = reach(a), reach(b)
+    report("shaking", all(abs(x - y) <= 1 for x, y in zip(a, b)) and max(a) > 0, f"the view covers {a[0]:g}x{a[1]:g} dots in the original, {b[0]:g}x{b[1]:g} in ours")
+
+
 def cells(png, w, h):
     """A picture as rows of colours, one for every 4x4 dots of the field."""
     raw = subprocess.run(["magick", png, "-scale", f"{w}x{h}!", "-depth", "8", "rgb:-"], stdout=subprocess.PIPE, check=True).stdout
@@ -544,6 +570,7 @@ def compare(orig, ours, pairs=()):
         rider(orig, ours)
         people(orig, ours)
         stepping(orig, ours)
+        shaking(orig, ours)
     pictures(pairs, battle)
     return _kept.results
 

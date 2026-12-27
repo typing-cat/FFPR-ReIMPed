@@ -38,6 +38,8 @@ pub struct Game {
     pub p: Platform,
     pub s: State,
     pub f: Field,
+    /// Not part of the map: it goes on over a change of map.
+    pub shake: crate::field::shake::Shake,
     pub rng: Rng,
     pub sheets: Sheets,
     pub sounds: Sounds,
@@ -179,6 +181,7 @@ impl Game {
             shown: Vec::new(),
             probe: Default::default(),
             jump: None,
+            shake: Default::default(),
             loading: None,
             begin: None,
             skip_to: None,
@@ -237,6 +240,7 @@ impl Game {
             c.fit_worn(&self.d);
         }
         self.time += self.dt;
+        self.shake.run(self.dt);
         self.s.secs += self.dt as f64;
         if let Some(mut dr) = self.driver.take() {
             let go_on = dr.frame(self);
