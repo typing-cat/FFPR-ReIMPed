@@ -137,8 +137,9 @@ impl Battle {
         Some(Outcome::Won)
     }
     /// The hero a foe goes for, the front ones more often.
-    fn whom(&self, g: &mut Game, heroes: &[usize]) -> usize {
-        let w: Vec<i32> = heroes.iter().map(|&h| [100, 50, 25, 25][self.units[h].hero.unwrap().min(3)]).collect();
+    pub(super) fn whom(&self, g: &mut Game, heroes: &[usize]) -> usize {
+        let odds = |h: usize| g.d.constant(&format!("ENEMY_TARGET_RATE_{}", h + 1), 1).max(1);
+        let w: Vec<i32> = heroes.iter().map(|&h| odds(self.units[h].hero.unwrap())).collect();
         heroes[g.rng.weighted(&w)]
     }
     /// What a foe does this time.
@@ -676,7 +677,7 @@ impl Battle {
                 }
             }
             ab => {
-                if self.units[i].has(SILENCE()) && g.d.i("ability", ab, "condition_group_id") == 4 {
+                if !self.six_game && six_states::barred(&g.d, &self.units[i], ab) {
                     return Some(Act::Attack(target));
                 }
                 let target = match g.d.i("ability", ab, "battle_renge_id") {
@@ -687,8 +688,32 @@ impl Battle {
             }
         })
     }
+    /// What the told move before this one left of everybody, as the
+    /// original's driver says it: many of a kind are counted from these lines
+    /// (`compare.py`, `blows`).
+    fn say_left(&self, g: &mut Game, v: i32) {
+        if let Some(told) = g.probe.insert("told", v) {
+            let name = |k: i32| match k {
+                0 => "heroes".to_string(),
+                10 => "foes".to_string(),
+                1..=9 => format!("h{k}"),
+                _ => format!("f{}", k - 10),
+            };
+            let mut line = format!("left {} {} {}", told / 10_000, name(told / 100 % 100), name(told % 100));
+            for (side, all) in [('h', self.heroes().collect::<Vec<_>>()), ('f', self.foes().collect())] {
+                for (k, &i) in all.iter().enumerate() {
+                    let u = &self.units[i];
+                    let (mp, mmp) = u.hero.map_or((u.mp, g.d.i("monster", u.monster, "mp")), |h| (g.s.party[h].mp, g.s.party[h].mmp));
+                    let ids: Vec<String> = u.cond.iter().map(|c| c.0.to_string()).collect();
+                    line += &format!(" {side}{} {}/{} {mp}/{mmp} [{}]", k + 1, u.hp, u.mhp, ids.join(","));
+                }
+            }
+            println!("{line}");
+        }
+    }
     /// `act MOVE WHO AT` in a tour: someone does that move at once.
     pub(super) fn act_told(&mut self, g: &mut Game, v: i32) -> Option<Outcome> {
+        self.say_left(g, v);
         // everyone well again, so that one move doesn't spoil the next
         for u in &mut self.units {
             if u.lost {
@@ -696,6 +721,10 @@ impl Battle {
             }
             u.hp = u.mhp;
             u.cond.clear();
+            u.clock = Default::default();
+            if u.hero.is_none() {
+                u.mp = g.d.i("monster", u.monster, "mp");
+            }
         }
         g.s.party.iter_mut().for_each(|c| c.mp = c.mmp);
         let (heroes, foes): (Vec<usize>, Vec<usize>) = (self.heroes().collect(), self.foes().collect());

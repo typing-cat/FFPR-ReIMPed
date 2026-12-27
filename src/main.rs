@@ -282,8 +282,9 @@ fn main() {
         }
         g.begin = a.at;
         if let Some(t) = &tour {
-            // The same tour plays the same way every time.
-            g.rng = rng::Rng::new(20_261_225);
+            // The same tour plays the same way every time (`FF1_SEED`: another).
+            let dice = std::env::var("FF1_SEED").ok().and_then(|v| v.parse::<u64>().ok()).map_or(0, |v| v << 32);
+            g.rng = rng::Rng::new(20_261_225 ^ dice);
             g.driver = Some(Box::new(selftest::Tour::new(t)));
         }
         if let Some(n) = story {

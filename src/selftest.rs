@@ -269,8 +269,10 @@ pub struct Tour {
 }
 impl Tour {
     pub fn new(text: &str) -> Tour {
-        let orders = text.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|v| !v.is_empty()).collect();
-        Tour { robot: None, orders, wait: 0, hold: (0, 0), trace: false, left: 30_000 }
+        let orders: std::collections::VecDeque<Vec<String>> = text.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|v| !v.is_empty()).collect();
+        // (counting many of a kind takes longer than a tour may)
+        let told = orders.iter().filter(|o| o[0] == "act").count() as u64;
+        Tour { robot: None, orders, wait: 0, hold: (0, 0), trace: false, left: 30_000 + told * 300 }
     }
     fn button(n: &str) -> u32 {
         match n {

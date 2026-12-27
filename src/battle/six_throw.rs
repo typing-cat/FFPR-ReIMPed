@@ -39,7 +39,7 @@ impl Battle {
             // A thrown blade: a sure blow with its battle power,
             // twice as hard as wielding it.
             let mut a = self.units[i].clone();
-            (a.six.bp, a.six.arm, a.six.bp2, a.six.four, a.six.sure, a.six.raw) = (g.d.i("weapon", w, "attack"), w, 0, false, true, true);
+            (a.six.bp, a.six.own, a.six.arm, a.six.bp2, a.six.four, a.six.sure, a.six.raw, a.six.grip) = (g.d.i("weapon", w, "attack"), 0, w, 0, false, true, true, false);
             self.step_out(g, i, true);
             self.banner = g.d.plain_name(content);
             self.pause(g, 0.3);
@@ -53,7 +53,7 @@ impl Battle {
             self.fly(g, fx, i, t);
             self.banner.clear();
             let h = physical(&g.d, &mut g.rng, &a, &self.units[t]);
-            self.six_struck(g, t, h.hits > 0);
+            self.six_struck(g, t, &h);
             self.land(g, t, h.hits, h.dmg * 2);
             self.step_out(g, i, false);
         } else {

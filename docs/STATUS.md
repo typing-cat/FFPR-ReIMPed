@@ -3,7 +3,7 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 8 (battle rules).** Systems 1 to 7 are closed.
+**Now: FFVI, system 9 (the game's own).** Systems 1 to 8 are closed.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
 **After FFVI's last system, before FFV: update the skill** (`GUIDE.md`, *Updating the skill*). Not begun.
 
@@ -20,7 +20,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 5 | Battle layout | **closed 2026-12-27** | open | open | open | open | open |
 | 6 | Monster scripts | **closed 2026-12-27** | open | open | open | open | open |
 | 7 | Battle effects | **closed 2026-12-27** | open | open | open | open | open |
-| 8 | Battle rules | open | open | open | open | open | open |
+| 8 | Battle rules | **closed 2026-12-27** | open | open | open | open | open |
 | 9 | The game's own | open | open | not begun | not begun | not begun | open |
 | 10 | Menus | open | open | open | open | open | open |
 | 11 | Sound | open | open | open | open | open | open |
@@ -322,16 +322,19 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   themselves drops back to their place (348). Not built: 693's effect on those it misses (one move of four foes).
 
 **8 Battle rules**
+- VI, 2026-12-27: moves done 24 times each in both games (cases `many-blows`, `many-states`, `many-foes`, `many-dodges`, `many-misses`; `sidebyside.py`, `act … TIMES`).
+  Found and fixed by it: heroes fought without their own attack, defence and magic defence, and magic defence of armour counted as evasion of
+  magic; Poison's condition was rolled a second time; bare hands lacked 10 attack; nobody thawed. Blows at evasion 30 land 76 % of 900 in ours,
+  79 % of 180 in the original. A move that a state bars comes to nothing; monsters pick among the heroes by their own game's odds, not FFI's.
 - VI, 2026-12-26: Tools, Blitz and Bushido strike with their own power, no longer the weapon's
-  (Chainsaw 1929; the original 1774, within its spread; ours was 415). Open: an imp's always critical blow (778), a
-  random hero in place of a fallen target.
+  (Chainsaw 1929; the original 1774, within its spread; ours was 415).
 - VI, 2026-12-25: magic follows the original's code step by step (MECHANICS.md, FFVI's moves).
   New: Shell, sure hits, moves that ignore defence or aren't halved, half against one's own,
   Rasp's MP, Takedown, Stone. So do blows (each hand, Protect, Berserk, elements, species, dice,
   MP blades), the odds of Steal, Sketch and Control, the weapons' added spells and felling blows,
   Ragnarok and Tapir. Until then no weapon cast its spell, and Steal's common and rare things were
   swapped. Libra tells what the original does (III to VI). None of
-  it is compared with the original on screen yet.
+  it was compared with the original then; blows, spells, hit rates and conditions have been counted since (above), Steal, Sketch and Control not.
 - VI, new 2026-12-25 (system 9; MECHANICS.md, "FFVI's heroes with ways of their own"): Umaro fights
   by himself and throws people, Trance can be chosen, runs out and looks right, Interceptor, the
   Black Belt, the rings that cast Shell and Protect, imps, Ultima Weapon and Valiant Knife. Open:
@@ -342,7 +345,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   Sap, poison, Doom, Reflect, Image, Invisible, Berserk, Zombie and Confuse do what they should, last
   as long as they should and undo each other. Each was tried in a fight of ours; of the original
   only the running gauges were watched. Reraise is in. Since 2026-12-26 also the five speeds, Active and
-  Wait, the odds and places of back, pincer and side attacks, and foes' MP. Open: whether the menu changes for an imp (the field doesn't: only `SetKappaCharacter` in the menu knows it), an imp monster's sure critical, foes using Rippler, and the
+  Wait, the odds and places of back, pincer and side attacks, and foes' MP. Open: whether the menu changes for an imp (the field doesn't: only `SetKappaCharacter` in the menu knows it), and the
   same rules for V.
 - Fixed 2026-12-25, all games: spells and items can be aimed at either side, at one or at a
   whole side, as their range says (MECHANICS.md, Aiming). Until then a cure reached no foe,
@@ -356,22 +359,29 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   own, as in the original (MECHANICS.md); ours left them at level 1.
 - Fixed 2026-12-25, II, IV, V, VI: a spell of an element that monster or armour takes in heals,
   and one it is immune to does nothing. Blows with an element (weapons) don't ask yet.
-- 59 values in `mechanics.json` are `estimated` (2026-12-27: 22 of VI's were read in the original and corrected). Most are V's.
+- 49 values in `mechanics.json` are `estimated` (2026-12-27). FFVI has two of its own left, both with a reason: the dizzy sway and the staff roll. The rest are V's and the shared engine's.
 - Fixed 2026-12-26, VI: the opera kept every picture it had cut to size, up to 12 GB; now it stays near 200 MB. Slow
   zooms are drawn from halved copies (89 to 27 ms a frame on the busy laptop, 12 without a zoom),
   and a slow machine leaves out pictures while the music goes on. Not yet tried on the H700.
 - Fixed 2026-12-26, VI: hats, belts and orbs raise maximum HP or MP, in the menu too (until then only the Muscle Belt, in fights).
-- VI: with nobody giving orders the original's Blue Dragon acts every 13 s, ours every 20 s: our time stands still in the list for as long as a
-  hero had to wait while moves were shown (`owed`, MECHANICS.md).
-- VI: random start of the time gauges, Steal's chances, casting time and
-  Control's odds aren't measured.
+- VI, on purpose: with nobody giving orders the original's Blue Dragon acts every 13 s, ours every 20 s. The original takes orders while a move
+  is shown and ours can't, so our time stands still on the list for as long as the hero had to wait (`owed`, MECHANICS.md).
+- VI: the start of the gauges, Steal's and Control's odds and the charging times are read from the original's code, not measured.
+
+- VI: the Gauntlet no longer doubles techniques and throws (the throw read from the code, the techniques `estimated`).
+- V: monsters 184 and 185 are born with condition 14, which bars most moves: watch a fight with each (formations 345, 346).
 
 **9 The games' own**
 - VI: Strago learns no Lore in fights. The original (`BattleActExectionSerial.CheckAndSetLearningAbility`,
   `StatusUpProvider.ExecutionLearning`): a move of type 504 is used while he is there to see it, and he knows it after the fight;
   `exchange_learning_ability` in `misc.json` says which Lore a monster's own version teaches (1350: 160, 1219 and 1356: 152, 1351: 148 …).
+  Not while he has condition type 5, 11, 9, 7, 17, 34, 12, 630 or 410.
 - VI: the original gets off a chocobo with Cancel (its stable says so); ours with OK.
 - VI (Blitz's buttons, Slot's reels, dances on their ground, the Coliseum hero's choices and the monsters' "one of three" moves are in since 2026-12-26, read from the code; not yet beside the original; all 1071 formations
   fought in ours, two too long for the time limit, one of them (469, the Fiend) the same as before the change):
   weapons that cast or change a blow. Gear teaches magic since 2026-12-26. Details: `ff6/AUDIT.md`.
 - IV active time, III jobs, II growth by use and keywords: not begun.
+
+**10 Menus and screens**
+- VI: the status, equipment and shop screens still work out attack, defence and evasion by FFI's sums (`Char::stats`). The original's are
+  the hero's own plus the gear's (MECHANICS.md, *FFVI's blows*); fights do so since 2026-12-27.

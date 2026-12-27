@@ -519,13 +519,16 @@ impl Battle {
         let heroes = || if mine { self.heroes().filter(|&k| !self.units[k].gone && !self.aloft(k)).collect() } else { self.heroes_open() };
         let foes = || if mine { self.foes_open() } else { self.foes_up() };
         let side = |h: bool| -> Vec<usize> { if h { heroes() } else { foes() } };
-        // One of them; if that one is down by now, a foe takes the place.
-        let one = |t: usize| {
+        // One of them; if that one is down by now, the first foe or any hero
+        // takes the place.
+        let one = |t: usize, rng: &mut crate::rng::Rng| {
             let u = &self.units[t];
             if (u.up() && !u.hidden || u.hero.is_some() == mine) && !self.aloft(t) {
                 vec![t]
             } else {
-                side(u.hero.is_some()).first().copied().into_iter().collect()
+                let of = side(u.hero.is_some());
+                let k = if u.hero.is_some() && of.len() > 1 { rng.range(0, of.len() as i32 - 1) as usize } else { 0 };
+                of.get(k).copied().into_iter().collect()
             }
         };
         match range {
@@ -543,7 +546,7 @@ impl Battle {
                 if v.is_empty() { v } else { vec![v[rng.range(0, v.len() as i32 - 1) as usize]] }
             }
             _ if all => side(self.units[t].hero.is_some()),
-            3 | 6 | 7 | 14 | 20 | 21 => one(t),
+            3 | 6 | 7 | 14 | 20 | 21 => one(t, rng),
             _ => vec![t],
         }
     }

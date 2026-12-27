@@ -34,7 +34,7 @@ hangs for three minutes or when nothing new happens, and says where. Maps aren't
 It looks into scenes for the one that sets a new flag, and `src/compass.rs` tells it which doors lead
 towards maps with such scenes.
 
-- `FF1_TRACE=1` also prints each choice; `FF1_SEED=n` chooses otherwise;
+- `FF1_TRACE=1` also prints each choice; `FF1_SEED=n` chooses otherwise (for a tour: other dice);
 - `FF1_PATIENCE=n` how many tries without a new flag before it gives up (400).
 - to start it later in the story, let a tour hand over to it (`FF1_TOUR=file`): `upto 90` (FFVI's
   story flags 0 to 90), `setflag`, `party`, `ship KIND MAP X Y`, `goto`, then `story FRAMES`;
@@ -59,9 +59,10 @@ words of a case mean the same in both games:
 | `herohp N` | ours only: the party is down to N HP each |
 | `foehp N` | in a fight: the foes at N HP at most, for a boss's next stage; ours only: `N%`, and `N K` for the Kth standing foe alone |
 | `foes PARTY MONSTER X Y …` | who is in that formation from now on, in this run only; it opens plainly |
-| `act ABILITY WHO AT` | someone in the fight does that move at once: `h1` to `h4` the heroes, `f1` to `f9` the foes, `heroes` and `foes` a whole side (ours: FFVI only) |
+| `act ABILITY WHO AT` | someone in the fight does that move at once: `h1` to `h4` the heroes, `f1` to `f9` the foes, `heroes` and `foes` a whole side (ours: FFVI only). A number after it repeats the move; everyone is made well before each, and a line `left …` says what the one before did |
 | `equip MEMBER SLOT CONTENT` | puts a thing on someone (original only; the order list doesn't change with it). Ours: `relic ARMOR` for the leader |
 | | The first `act` of a fight gets lost in the original: begin with a throwaway one (`act 11 h3 h3`) before `log on`. Things for a fight: `item` before `battle` |
+| | To compare chances and damage: `act … TIMES` and `checks = ["blows"]`, which compares how often it works, HP, MP and conditions over all repeats (`many-blows`, `many-dodges`, `many-foes`, `many-states`). End with a throwaway `act`: it prints the last one's line |
 | `still` | the foes let their turns go by, until `still 0` (ours: FFVI only) |
 | `endbattle` | the fight is over, as if the party had fled |
 | `row HERO front` or `back` | the row someone stands in |

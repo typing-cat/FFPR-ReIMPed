@@ -605,6 +605,56 @@ def battle_checks(orig, ours):
         report("on-target", None, "no Slime on a machine in one log")
 
 
+def left(path):
+    """What each told move left (`left ABILITY WHO AT h1 HP/MAX MP/MAX [conditions] …`): by move, a list of
+    (harm to the target, MP it lost, conditions it got)."""
+    out = {}
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for l in f:
+            m = re.search(r"\bleft (\d+ \w+) (\w+) (.*)", l)
+            if not m:
+                continue
+            for who, hp, top, mp, mtop, ids in re.findall(r"(\w\d) (-?\d+)/(\d+) (-?\d+)/(\d+) \[([\d,]*)\]", m[3]):
+                if who == m[2] or {"h": "heroes", "f": "foes"}[who[0]] == m[2]:
+                    out.setdefault(f"{m[1]} {m[2]}", []).append((int(top) - int(hp), int(mtop) - int(mp), frozenset(filter(None, ids.split(",")))))
+    return out
+
+
+def blows(orig, ours):
+    """The same move many times in both: how often it does anything, how hard, and which conditions it leaves.
+    Three standard errors (and one in a hundred) are allowed; a kind done fewer than 8 times isn't judged."""
+    a, b = left(orig), left(ours)
+    res = []
+    for k in a.keys() & b.keys():
+        x, y = a[k], b[k]
+        if min(len(x), len(y)) < 8:
+            continue
+        def rate(v, f):
+            return sum(map(f, v)) / len(v)
+        def far(p, q):
+            m = (p * len(x) + q * len(y)) / (len(x) + len(y))
+            return abs(p - q) > 3 * (m * (1 - m) * (1 / len(x) + 1 / len(y))) ** 0.5 + 0.01
+        bad, words = False, []
+        touched = [rate(v, lambda e: e[0] != 0 or e[1] != 0 or bool(e[2])) for v in (x, y)]
+        bad |= far(*touched)
+        words.append(f"works {touched[0]:.0%} / {touched[1]:.0%}")
+        for i, unit in ((0, "HP"), (1, "MP")):
+            h, u = [e[i] for e in x if e[i]], [e[i] for e in y if e[i]]
+            if min(len(h), len(u)) >= 4:
+                mh, mu = sum(h) / len(h), sum(u) / len(u)
+                se = (sum((v - mh) ** 2 for v in h) / len(h) ** 2 + sum((v - mu) ** 2 for v in u) / len(u) ** 2) ** 0.5
+                bad |= abs(mh - mu) > 3 * se + abs(mh) * 0.01 + 1
+                words.append(f"{unit} {mh:.0f} ({min(h)} to {max(h)}) / {mu:.0f} ({min(u)} to {max(u)})")
+        for c in sorted(set().union(*(e[2] for e in x + y))):
+            p, q = (rate(v, lambda e: c in e[2]) for v in (x, y))
+            bad |= far(p, q)
+            words.append(f"condition {c} {p:.0%} / {q:.0%}")
+        res.append((bad, f"{k}, {len(x)} / {len(y)} times: " + ", ".join(words)))
+    if not res:
+        return []
+    return [("blows", "FAIL" if any(r[0] for r in res) else "PASS", "\n                     ".join(("! " if r[0] else "  ") + r[1] for r in sorted(res, key=lambda r: r[1])))]
+
+
 def compare(orig, ours, pairs=()):
     """All checks on two logs (and pairs of pictures: name, original, ours):
     a list of (check, PASS|FAIL|SKIP, the numbers)."""

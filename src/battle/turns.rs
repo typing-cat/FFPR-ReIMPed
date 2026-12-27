@@ -719,6 +719,9 @@ impl Battle {
         if self.six_game && self.dance_step(g, i, act) {
             return None;
         }
+        if self.six_game && self.order_barred(g, i, act) {
+            return None;
+        }
         match act {
             Act::Nothing | Act::Defend => {}
             Act::Tool { content, target } => self.use_thing(g, i, content, target, false),
@@ -787,6 +790,9 @@ impl Battle {
     }
     /// Pays for a spell (MP, or a charge) and casts it.
     fn pay_and_cast(&mut self, g: &mut Game, i: usize, ab: i32, target: usize, level: i32) -> Option<Outcome> {
+        if self.six_barred(g, i, ab, target) {
+            return None;
+        }
         let Some(ab) = self.foe_pays(g, i, ab) else { return None };
         // The later games pay with MP (`ability.use_value`).
         if let (Some(h), true) = (self.units[i].hero, level == MP_CAST) {
@@ -928,12 +934,17 @@ impl Battle {
             self.units[i].pose = "Default_00";
         }
     }
-    /// A fallen target hands over to the next one on its side.
-    pub(super) fn stands_in(&self, t: usize) -> Option<usize> {
+    /// A fallen target hands over to another on its side: the first foe, any
+    /// hero (`TargetFunction.TargetAttackChangeByUnableFight`).
+    pub(super) fn stands_in(&self, g: &mut Game, t: usize) -> Option<usize> {
         if self.units[t].up() && !self.units[t].hidden && !self.aloft(t) {
             return Some(t);
         }
-        if self.units[t].hero.is_some() { self.heroes_open() } else { self.foes_open() }.first().copied()
+        if self.units[t].hero.is_none() {
+            return self.foes_open().first().copied();
+        }
+        let heroes = self.heroes_open();
+        (!heroes.is_empty()).then(|| self.whom(g, &heroes))
     }
     /// Waits `secs` seconds as the original takes them at the usual battle
     /// speed (shorter or longer with the "Battle Speed" setting).

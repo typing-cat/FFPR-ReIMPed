@@ -143,7 +143,7 @@ impl Battle {
         self.banner.clear();
         if rows.is_empty() {
             let h = physical(&g.d, &mut g.rng, &self.units[i], &self.units[target]);
-            self.six_struck(g, target, h.hits > 0);
+            self.six_struck(g, target, &h);
             self.land(g, target, h.hits, h.dmg);
         } else {
             let w: Vec<i32> = rows.iter().map(|r| r.1).collect();

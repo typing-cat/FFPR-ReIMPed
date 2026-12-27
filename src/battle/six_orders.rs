@@ -373,6 +373,7 @@ impl Battle {
                 self.drew_blow = true;
                 self.act(g, i, Act::Attack(t & !ALL), false);
             }
+            _ if self.six_barred(g, i, pick, t) => {}
             _ => {
                 if let Some(pick) = self.foe_pays(g, i, pick) {
                     self.cast(g, i, pick, t, None);

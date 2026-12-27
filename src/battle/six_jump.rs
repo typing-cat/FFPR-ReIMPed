@@ -134,7 +134,7 @@ impl Battle {
                 self.apply(g, i, t, ab, fg, power);
             } else {
                 let h = physical(&g.d, &mut g.rng, &a, &self.units[t]);
-                self.six_struck(g, t, h.hits > 0);
+                self.six_struck(g, t, &h);
                 self.strike_shows(g, t, h.hits.max(1), h.dmg);
             }
             if let Some(rest) = rest {

@@ -37,10 +37,11 @@ pub(super) fn own_power(d: &Data, by: &mut Unit, ab: i32, power: i32) {
     six.front = six.arm > 0 && d.i("weapon", six.arm, "back_flag") == 1 || machine || move_i(d, ab, "type_id") == 602 || matches!(ab, 124 | 127 | 130 | 1383..=1388);
     if six.arm == 0 {
         // (bare hands have odds of 3)
-        six.bp = power;
+        (six.bp, six.own) = (power, 0);
         return;
     }
-    (six.bp, six.odds_of, six.arm) = (power, six.arm, 0);
+    // (its own power: the Gauntlet's two hands don't count)
+    (six.bp, six.own, six.odds_of, six.arm, six.grip) = (power, 0, six.arm, 0, false);
 }
 
 /// Whether magic or a status takes hold (`CalcExecuteFF6.MagicExecution`,
@@ -370,7 +371,7 @@ impl Battle {
     /// 1.4 s later one of the two moves its group gives
     /// (`release_ability_random_group_id`), by their rates, where one stands.
     pub(super) fn six_draw(&mut self, g: &mut Game, i: usize, target: usize) {
-        let Some(target) = self.stands_in(target) else { return };
+        let Some(target) = self.stands_in(g, target) else { return };
         self.step_out(g, i, true);
         self.units[i].pose = "Default_00";
         self.drawn = (Some(i), self.units[target].sprite);
@@ -402,7 +403,7 @@ impl Battle {
             if self.mech.is_none() {
                 self.six_strike(g, i, to, &h);
             }
-            self.six_struck(g, to, h.hits > 0);
+            self.six_struck(g, to, &h);
             self.land(g, to, h.hits, h.dmg);
             self.wait(g, POP_SECS);
         } else {
