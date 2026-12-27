@@ -314,13 +314,15 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code, route: bool) {
             }
             if way.is_empty() && !route {
                 // The view, or no way (the original's scene stops there with an
-                // error): straight on, sideways first.
+                // error): straight on, in the order of the search where nothing
+                // stands in the way: up, right, down, left.
                 let (x, y) = pos_of(g, who);
-                if (x - i[0] as f32).abs() > 0.01 {
-                    p.moving = start_move(g, who, i[0] as f32 - x, 0.0, speed(i[3]), "");
+                let (dx, dy) = (i[0] as f32 - x, i[1] as f32 - y);
+                let (across, along) = (dx.abs() > 0.01, dy.abs() > 0.01);
+                let first = if across && (!along || dy > 0.0 && dx > 0.0) { (dx, 0.0) } else if along { (0.0, dy) } else { (dx, 0.0) };
+                p.moving = start_move(g, who, first.0, first.1, speed(i[3]), "");
+                if across && along {
                     p.pc -= 1;
-                } else {
-                    p.moving = start_move(g, who, 0.0, i[1] as f32 - y, speed(i[3]), "");
                 }
             } else {
                 let event = g.f.event;

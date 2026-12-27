@@ -47,8 +47,8 @@ impl Game {
                 self.f.cam = Some((cx, cy));
             }
             "カメラターゲット変更：プレイヤー" => self.f.cam = None,
-            "UI非表示" => self.f.no_ui = true,
-            "ミニマップ表示" => self.f.no_ui = false,
+            "UI非表示" => (self.f.no_ui, self.f.mini_on) = (true, false),
+            "ミニマップ表示" => (self.f.no_ui, self.f.mini_on) = (false, true),
             "セピア中めまい開始" | "セピア中めまい再生中" => self.f.dizzy = true,
             "セピア中めまい終了" => self.f.dizzy = false,
             "タイルカラー変更：白色" => {

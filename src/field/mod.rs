@@ -481,6 +481,8 @@ pub struct Field {
     pub fight_windows: bool,
     /// The corner map and hint hidden during a scene (UI非表示).
     pub no_ui: bool,
+    /// A scene shows the small map while it runs (ミニマップ表示).
+    pub mini_on: bool,
     /// The picture sways row by row (セピア中めまい: Terra's dizzy spell).
     pub dizzy: bool,
     /// The command ScreenEffect's four kinds, each 0 to 1: now, going to, by
