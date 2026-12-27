@@ -247,8 +247,10 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
   have no files, and no exit or scene leads there.
 - VI: both worlds show from the tilted camera on foot, as in the original (cases `ff6/world-balance`,
   `ff6/world-ruin`). The ground's scale on foot is the
-  original's since 2026-12-27. Still different: no white surf along the coasts, the minimap's cut-out
-  and brightness.
+  original's since 2026-12-27. Still different: the sea is lighter than the
+  original's towards the lower edge, the minimap's cut-out and brightness.
+- VI: Kefka's Tower (map 542) has violet beams of light falling over it, ours has none; falling water
+  has no white splash at its foot (map 345). Both seen in case `ff6/tile-colours`.
 - Fixed 2026-12-25, all games: every world but the first was handled as a town (no
   world encounters, vehicles, sea or minimap). `Data::is_world` now tells them by
   name. What a vehicle may cross, where it lands and its tune come from its own row.

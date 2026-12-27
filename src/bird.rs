@@ -375,11 +375,10 @@ pub fn paint(dst: &mut Img, v: &View, m: &Map, sky: Option<&Sky>, at: (f32, f32)
             if tx != last.0 {
                 last = (tx, m.stack(tx, wy >> 4, ms, open));
             }
-            let c = match m.dot(&last.1, wx, wy, coarse) {
-                Some(c) => c,
-                None if coarse => sea_mean,
-                None => sea.map_or(sea_mean, |s| s.px[(wy.rem_euclid(SEA) * SEA + wx.rem_euclid(SEA)) as usize]),
-            };
+            let c = m.dot(&last.1, wx, wy, coarse, ms, || match sea {
+                Some(s) if !coarse => s.px[(wy.rem_euclid(SEA) * SEA + wx.rem_euclid(SEA)) as usize],
+                _ => sea_mean,
+            });
             *p = if fa > 0 { blend(c, fog, fa + (fa >> 7)) } else { c };
         }
     };

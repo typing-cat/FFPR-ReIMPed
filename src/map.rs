@@ -1,5 +1,6 @@
 //! Maps (tiles, walls, terrain, things placed on them) and sprite sheets.
 use crate::data::Data;
+use crate::glow::Glow;
 use crate::gfx::{Img, Opt, O};
 use crate::water::{Look, Pool, Sea, Wet};
 use serde_json::Value;
@@ -225,6 +226,7 @@ pub struct Map {
     /// One of the worlds, walked in small (`Data::is_world`).
     pub world: bool,
     sheet: Img,
+    glow: Option<Glow>,
     cols: i32,
     cover: Vec<Cover>,
     /// bottom, ground, upper, ceiling; tile number + 1.
@@ -491,9 +493,11 @@ impl Map {
         let t = read(&dir.join("tilemap.json")).ok_or(format!("map {id}: {} is missing", dir.display()))?;
         let ts = &t["tilesets"][0];
         let sheet = dir.parent().unwrap().join(ts["image"].as_str().unwrap_or("").to_lowercase());
-        let mut sheet = Img::load(&sheet).ok_or(format!("{} is missing", sheet.display()))?;
+        let file = sheet;
+        let mut sheet = Img::load(&file).ok_or(format!("{} is missing", file.display()))?;
         // The tile sheets are stored bottom row first; turn them the right way up.
         sheet.flip_v();
+        let glow = Glow::load(&file, &sheet);
         let (w, h) = (t["width"].as_i64().unwrap_or(1) as i32, t["height"].as_i64().unwrap_or(1) as i32);
         let cols = sheet.w / 16;
         let rows = sheet.h / 16;
@@ -529,14 +533,17 @@ impl Map {
             passage_tiles: Default::default(),
             reveal: Default::default(),
             sheet,
+            glow,
         };
         for i in 0..cols * rows {
             let (sx, sy) = m.tile_at(i as u16);
-            let mut solid = 0;
+            let (mut solid, mut seen, mut full) = (0, 0, 0);
             let mut sum = [0u32; 3];
             for y in 0..16 {
                 for x in 0..16 {
                     let p = m.sheet.px[((sy + y) * m.sheet.w + sx + x) as usize];
+                    seen += i32::from(p >> 24 > 0);
+                    full += i32::from(p >> 24 >= 240);
                     if p >> 24 > 127 {
                         solid += 1;
                         for (k, v) in sum.iter_mut().enumerate() {
@@ -547,9 +554,9 @@ impl Map {
             }
             let n = (solid as u32).max(1);
             m.means.push(((solid as u32 * 255 / 256) << 24) | (sum[0] / n) << 16 | (sum[1] / n) << 8 | sum[2] / n);
-            m.cover.push(match solid {
-                0 => Cover::Clear,
-                256 => Cover::Solid,
+            m.cover.push(match (seen, full) {
+                (0, _) => Cover::Clear,
+                (_, 256) => Cover::Solid,
                 _ => Cover::Mixed,
             });
         }
@@ -630,6 +637,10 @@ impl Map {
             "tilelayer" => {
                 if let Some(i) = ["BottomLayer", "GroundLayer", "UpperLayer", "CeilLayer"].iter().position(|x| *x == name) {
                     self.layers[i] = data16(l);
+                    let own = l["properties"].as_array().into_iter().flatten().find(|q| q["name"] == "pal_anim_speed");
+                    if let (Some(g), Some(v)) = (&mut self.glow, own.and_then(|q| q["value"].as_f64())) {
+                        g.speed[i] = v as f32;
+                    }
                 } else if let Some(i) = ["BottomWater", "GroundWater", "UpperWater"].iter().position(|x| *x == name) {
                     self.water[i] = data16(l);
                 }
@@ -880,7 +891,7 @@ impl Map {
     pub fn draw_layer(&self, dst: &mut Img, n: usize, camx: i32, camy: i32, ms: u32, open: &dyn Fn(i32, i32) -> i32) {
         let l = &self.layers[n];
         if !l.is_empty() {
-            self.draw_tiles(dst, l, camx, camy, ms, open, if n >= 2 { Pick::Shut } else { Pick::All });
+            self.draw_tiles(dst, l, n, camx, camy, ms, open, if n >= 2 { Pick::Shut } else { Pick::All });
         }
         if n < 3 && !self.water[n].is_empty() {
             self.draw_water(dst, n, camx, camy, ms, open);
@@ -907,7 +918,7 @@ impl Map {
     /// under them, so they are seen going through.
     pub fn draw_passages(&self, dst: &mut Img, n: usize, camx: i32, camy: i32, ms: u32, open: bool) {
         if !self.passage_tiles.is_empty() && !self.layers[n].is_empty() {
-            self.draw_tiles(dst, &self.layers[n], camx, camy, ms, &|_, _| -1, if open { Pick::Open } else { Pick::Cover });
+            self.draw_tiles(dst, &self.layers[n], n, camx, camy, ms, &|_, _| -1, if open { Pick::Open } else { Pick::Cover });
         }
     }
     /// Whether a place's tile covers the hidden passage the party is in.
@@ -954,7 +965,7 @@ impl Map {
         Some(t)
     }
     #[allow(clippy::too_many_arguments)]
-    fn draw_tiles(&self, dst: &mut Img, l: &[u16], camx: i32, camy: i32, ms: u32, open: &dyn Fn(i32, i32) -> i32, pick: Pick) {
+    fn draw_tiles(&self, dst: &mut Img, l: &[u16], n: usize, camx: i32, camy: i32, ms: u32, open: &dyn Fn(i32, i32) -> i32, pick: Pick) {
         for ty in camy.div_euclid(16)..=(camy + dst.h - 1).div_euclid(16) {
             for tx in camx.div_euclid(16)..=(camx + dst.w - 1).div_euclid(16) {
                 let Some(i) = self.idx(tx, ty) else { continue };
@@ -969,11 +980,14 @@ impl Map {
                 }
                 let Some(t) = self.shown(l[i], ms, tx, ty, open) else { continue };
                 let c = self.cover.get(t as usize).copied().unwrap_or(Cover::Clear);
+                let (dx, dy) = (tx * 16 - camx, ty * 16 - camy);
+                if let Some(g) = &self.glow {
+                    g.draw(dst, t, dx, dy, n, ms);
+                }
                 if c == Cover::Clear {
                     continue;
                 }
                 let (sx, sy) = self.tile_at(t);
-                let (dx, dy) = (tx * 16 - camx, ty * 16 - camy);
                 if c == Cover::Solid {
                     let (x0, x1) = (dx.max(0), (dx + 16).min(dst.w));
                     for y in dy.max(0)..(dy + 16).min(dst.h) {
@@ -1002,6 +1016,8 @@ impl Map {
         let (Some(pool), Some(looks)) = (&self.pool, &self.looks) else { return };
         let (own, up) = self.tuned.read().unwrap()[n].clone();
         let look = own.unwrap_or_else(|| looks[usize::from(n > 0)].clone());
+        let turns = self.glow.as_ref().map(|g| g.now(n, ms));
+        let now = |p: u32| turns.as_ref().map_or(p, |t| t(p));
         let mut wet = Vec::new();
         // Water moved up or down lies over other ground than its own.
         if up != 0 {
@@ -1018,7 +1034,7 @@ impl Map {
                     wet.push(Wet { x: tx * 16 - camx, y: ty * 16 - camy, mask: (0, 0), ground: self.tile_at(g) });
                 }
             }
-            pool.draw(dst, &self.sheet, &look, &wet, Some(&masks), (camx, camy), ms as f32 / 1000.0);
+            pool.draw(dst, &self.sheet, &now, &look, &wet, Some(&masks), (camx, camy), ms as f32 / 1000.0);
             return;
         }
         for ty in camy.div_euclid(16)..=(camy + dst.h - 1).div_euclid(16) {
@@ -1030,7 +1046,7 @@ impl Map {
             }
         }
         if !wet.is_empty() {
-            pool.draw(dst, &self.sheet, &look, &wet, None, (camx, camy), ms as f32 / 1000.0);
+            pool.draw(dst, &self.sheet, &now, &look, &wet, None, (camx, camy), ms as f32 / 1000.0);
         }
     }
     /// The tiles one place of the map shows, top layer first (the view from
@@ -1041,16 +1057,20 @@ impl Map {
         let mut n = 0;
         for l in self.layers[..3].iter().rev() {
             let Some(t) = l.get(i).and_then(|&t| self.shown(t, ms, tx, ty, open)) else { continue };
-            if self.cover.get(t as usize).is_some_and(|c| *c != Cover::Clear) {
+            if self.cover.get(t as usize).is_some_and(|c| *c != Cover::Clear) || self.glow.as_ref().is_some_and(|g| g.has(t)) {
                 o[n] = t;
                 n += 1;
             }
         }
         o
     }
-    /// The colour a place's tiles show at a dot; nothing where all is clear.
+    /// The colour a place's tiles show at a dot, over the colour `under` them.
     /// `coarse` takes each tile's average colour, for ground far off.
-    pub fn dot(&self, stack: &[u16; 3], wx: i32, wy: i32, coarse: bool) -> Option<u32> {
+    pub fn dot(&self, stack: &[u16; 3], wx: i32, wy: i32, coarse: bool, ms: u32, under: impl Fn() -> u32) -> u32 {
+        // Half clear dots found on the way down, the topmost first.
+        let mut thin = [0; 3];
+        let mut n = 0;
+        let mut ground = None;
         for &t in stack.iter().take_while(|&&t| t != u16::MAX) {
             let p = if coarse {
                 self.means[t as usize]
@@ -1058,11 +1078,22 @@ impl Map {
                 let (sx, sy) = self.tile_at(t);
                 self.sheet.px[((sy + (wy & 15)) * self.sheet.w + sx + (wx & 15)) as usize]
             };
-            if p >> 24 >= 128 {
-                return Some(p | 0xff000000);
+            let p = match (&self.glow, p >> 24) {
+                // On the worlds only the lowest layer has such dots.
+                (Some(g), 0) if !coarse => g.dot(p, 0, ms),
+                _ => p,
+            };
+            // (252 and the like only tell heads to show over a tile)
+            if p >> 24 >= if coarse { 128 } else { 240 } {
+                ground = Some(p | 0xff000000);
+                break;
+            }
+            if p >> 24 > 0 && !coarse {
+                thin[n] = p;
+                n += 1;
             }
         }
-        None
+        thin[..n].iter().rev().fold(ground.unwrap_or_else(under), |d, &p| crate::glow::lay(p, d))
     }
     /// A square of sea that can be laid again and again, for the view from the
     /// air; only the world map has one.

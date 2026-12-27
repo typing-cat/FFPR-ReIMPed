@@ -347,8 +347,10 @@ impl Pool {
             pattern: get("water_condensing_pattern.png")?.px.iter().map(|p| std::array::from_fn(|i| ch(*p, i))).collect(),
         })
     }
-    /// Draws the water of one layer.  `wet` lists its tiles in view.
-    pub fn draw(&self, dst: &mut Img, sheet: &Img, l: &Look, wet: &[Wet], apart: Option<&[(i32, i32, (i32, i32))]>, cam: (i32, i32), time: f32) {
+    /// Draws the water of one layer.  `wet` lists its tiles in view, `now` gives
+    /// a dot of the sheet its colour of the moment (glow.rs).
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw(&self, dst: &mut Img, sheet: &Img, now: &(dyn Fn(u32) -> u32 + Sync), l: &Look, wet: &[Wet], apart: Option<&[(i32, i32, (i32, i32))]>, cam: (i32, i32), time: f32) {
         let (w, h) = (dst.w, dst.h);
         // What the water's tiles say about every dot: whether there is water
         // (alpha), how open to the sky it is (blue), where it falls (green)
@@ -368,7 +370,7 @@ impl Pool {
         for &(tx, ty, at) in masks {
             for (y, sy) in span(ty, h) {
                 for (x, sx) in span(tx, w) {
-                    let p = sheet.px[((at.1 + sy) * sheet.w + at.0 + sx) as usize];
+                    let p = now(sheet.px[((at.1 + sy) * sheet.w + at.0 + sx) as usize]);
                     if p >> 24 > 0 {
                         mask[(y * w + x) as usize] = p;
                         dry |= p >> 16 & 255 > 0;
@@ -407,7 +409,7 @@ impl Pool {
                 let wy = -(y + cam.1) - 1;
                 for (x, sx) in span(t.x, w) {
                     let sign = mask[(y * w + x) as usize];
-                    let bed = sheet.px[((t.ground.1 + sy) * sheet.w + t.ground.0 + sx) as usize];
+                    let bed = now(sheet.px[((t.ground.1 + sy) * sheet.w + t.ground.0 + sx) as usize]);
                     if sign >> 24 == 0 || sign >> 16 & 255 > 0 || bed >> 24 < 255 {
                         continue;
                     }
