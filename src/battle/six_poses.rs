@@ -7,6 +7,21 @@ use crate::gfx::Img;
 const WALK_IN: f32 = 0.47;
 const WALK: [&str; 4] = ["WalkL_00", "WalkL_01", "WalkL_02", "WalkL_01"];
 const STEP: f32 = 0.1;
+/// The effect that brings a foe in (`PlayInbattleEffect` names them): the
+/// first Ultros out of the water, the later one and the Skull Dragon out of the
+/// ground, Opinicus Fish out of the falls. On the stage three more of the later
+/// Ultros wait out of sight; only the one in the fifth place comes.
+pub(super) fn arrival(d: &Data, monster: i32, place: i32) -> come::Way {
+    match monster {
+        _ if d.ways.battle != Rules::Six => come::Way::Slide,
+        301 => come::Way::Effect(1037),
+        302 if place == 4 => come::Way::Effect(1193),
+        302 => come::Way::Unseen,
+        338 => come::Way::Effect(1164),
+        341 | 342 => come::Way::Effect(1036),
+        _ => come::Way::Slide,
+    }
+}
 /// Each hero's own entrance, an effect that moves and poses them
 /// (`battle_effect_asset`); Terra and Leo walk in.
 fn entrance(cid: i32, opening: u8, turned: bool) -> Option<i32> {
@@ -144,33 +159,16 @@ impl Battle {
         // (in the armour everyone rides in)
         if self.mech.is_some() || !u.up() { None } else { entrance(cid, self.opening, u.turn) }
     }
-    /// The heroes with an entrance of their own make it, all at once.
-    pub(super) fn six_enter(&mut self, g: &mut Game) {
-        let who: Vec<(usize, i32)> = self.heroes().filter_map(|i| self.six_own_way(g, i).map(|e| (i, e))).collect();
-        if who.is_empty() {
-            return;
-        }
-        let home: Vec<(i32, i32)> = self.units.iter().map(|u| (u.x, u.y)).collect();
-        for &(i, e) in &who {
-            self.play(g, i, e, None);
-        }
-        // (none lasts two seconds)
-        let mut t = 0.0;
-        while t < 4.0 && self.plays_on(&who) {
-            self.draw(g);
-            g.end_frame();
-            t += g.dt;
-            // Whoever is done stands as usual.
-            for w in &who {
-                if !self.plays_on(&[*w]) {
-                    let u = &mut self.units[w.0];
-                    ((u.x, u.y), u.pose, u.flip) = (home[w.0], "Default_00", false);
+    /// Whoever an effect brought in and is done stands in their place.
+    pub(super) fn arrived(&mut self, who: &[(usize, i32)], home: &[(i32, i32)], all: bool) {
+        for w in who {
+            if all || !self.plays_on(&[*w]) {
+                let u = &mut self.units[w.0];
+                (u.x, u.y) = home[w.0];
+                if u.hero.is_some() {
+                    (u.pose, u.flip) = ("Default_00", false);
                 }
             }
-        }
-        for (i, _) in who {
-            let u = &mut self.units[i];
-            ((u.x, u.y), u.pose, u.flip) = (home[i], "Default_00", false);
         }
     }
     /// How a hero stands who isn't doing anything.

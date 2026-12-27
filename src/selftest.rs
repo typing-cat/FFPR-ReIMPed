@@ -590,6 +590,13 @@ impl Tour {
             "endbattle" => {
                 g.probe.insert("end_fight", 1);
             }
+            // `row HERO front|back`.
+            "row" => {
+                let cid = n(1);
+                if let Some(c) = g.s.party.iter_mut().find(|c| c.cid == cid) {
+                    c.back = o.last().is_some_and(|w| w == "back");
+                }
+            }
             // `foes PARTY MONSTER X Y ...`: who is in that formation from now on
             // (X and Y as in `monster_party`); it opens without a surprise.
             "foes" => {

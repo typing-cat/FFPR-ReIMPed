@@ -56,6 +56,9 @@ words of a case mean the same in both games:
 |---|---|
 | `party 2:7 1:5` · `item CONTENT N` · `gil N` · `strong` | who, at which level; the bag; 9999 HP |
 | `foehp N` | in a fight: the foes at N HP at most, for a boss's next stage |
+| `foes PARTY MONSTER X Y …` | who is in that formation from now on, in this run only; it opens plainly |
+| `endbattle` | the fight is over, as if the party had fled |
+| `row HERO front` or `back` | the row someone stands in |
 | `frail` | ours only: one blow kills a foe |
 | `owned` | prints the known abilities of each in the party |
 | `opening N` | ours only, FFVI: the next fights open so (2 back, 3 pincer, 4 side, 5 first strike; 0 by the dice) |

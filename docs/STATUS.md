@@ -3,7 +3,7 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 5 (battle layout):** its list first. Systems 1 to 4 are closed.
+**Now: FFVI, system 6 (monster scripts).** Systems 1 to 5 are closed.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
 
 ## Systems
@@ -16,7 +16,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 2 | Story progress | **closed 2026-12-26** | open | open | open | open | open |
 | 3 | Field sprites | **closed 2026-12-27** | open | open | open | open | open |
 | 4 | Maps | **closed 2026-12-27** | open | open | open | open | open |
-| 5 | Battle layout | open; places, entrances and strikes measured | open | open | open | open | open |
+| 5 | Battle layout | **closed 2026-12-27** | open | open | open | open | open |
 | 6 | Monster scripts | open | open | open | open | open | open |
 | 7 | Battle effects | open; Magitek beam measured | open | open | open | open | open |
 | 8 | Battle rules | open | open | open | open | open | open |
@@ -279,7 +279,9 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - VI, 2026-12-27: one monster of each of the 320 pictures in use stands where the original puts it, to the dot (cases
   `feet-1` to `-6`: six to a fight, in formations made for the test). So do 22 real formations, with those that overlap or
   reach off the screen (`formations-1` to `-3`): the original's do too.
-- VI, open: how monsters come in (`in_type_id`; all but 2 and 6 slide in like the rest).
+- VI, 2026-12-27: the party in both rows stands to the dot in all four kinds of opening (cases `rows-front`, `-back`, `-pincer`, `-side`).
+- VI, 2026-12-27: monsters come in as in the original, by `in_type_id` (cases `ways-in-1` to `-3`). FFV's 7 (monsters
+  33, 50 to 54, 334, 376) are brought by effects of their own, still to be read; they slide.
 
 **6 Monster scripts**
 - V, IV, III: moves that turn a monster into another or call one (function 20)
@@ -293,6 +295,10 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   its number, dot by dot, a great one in ten seconds (MECHANICS.md, *How a beaten foe goes*). Compared: Chainsaw, Flash,
   a soldier's and a boss's end in VI. Open: V's last boss, foes that slide off (V, one in VI), the
   cost of the long crumbling on the H700; reaction kinds not drawn yet (3, 4, 5, 8, 9, 10, 18, 22, 26, 37, 41 to 43 in part).
+- All games: the squares that wipe the field away as a fight opens (`encount_dungeon`) are white in ours. In the original
+  each has the colour of the field's picture where it is born (`EncountAnimation.SetTexture` gives the picture to the
+  particles' shape, whose `m_TextureColorAffectsParticles` is on).
+- VI: the sea behind a fight (the raft's) moves in the original, in ours it is one flat blue.
 - VI: the magicite's black vortex lies behind the esper in the original, over it in ours.
 
 **8 Battle rules**

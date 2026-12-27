@@ -93,6 +93,7 @@ namespace AnimLogger
                 case "foehp": return FoeHp(num(1, 1));
                 case "endbattle": return EndBattle();
                 case "foes": return Foes(num(1, 0), w);
+                case "row": return Row(num(1, 0), w[^1] == "back");
                 case "colosseum": return Colosseum(rest(1));
                 case "bird": return Bird(rest(1));
                 case "birdlog": return BirdLog(rest(1));
@@ -452,6 +453,25 @@ namespace AnimLogger
         }
 
         // The foes at N HP at most, to reach a boss's next stage.
+        // Puts someone of the party in the front or the back row.
+        static string Row(int cid, bool back)
+        {
+            var um = UserDataManager.Instance();
+            var said = new StringBuilder("rows now");
+            cid = Owned(um, cid)?.Id ?? cid;    // the rows go by this number
+            for (int round = 0; round < 2; round++)
+            {
+                var l = um.GetCorpsListClone();
+                for (int i = 0; i < l.Count; i++)
+                {
+                    if (round == 0 && l[i].CharacterId == cid)
+                        new CorpsClient().SetId(i, back ? Last.Defaine.User.CorpsId.Back : Last.Defaine.User.CorpsId.Front);
+                    if (round == 1) said.Append(" " + l[i].CharacterId + ":" + l[i].Id);
+                }
+            }
+            return said.ToString();
+        }
+
         // Who is in a formation from now on, in this run's memory only:
         // foes PARTY MONSTER X Y ... It opens without a surprise.
         static string Foes(int id, string[] w)

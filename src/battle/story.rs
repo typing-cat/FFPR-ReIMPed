@@ -361,8 +361,11 @@ impl Battle {
             let over = p.show.as_mut().is_some_and(|s| !s.step(dt));
             if let Some(s) = &p.show {
                 for i in 0..self.units.len() {
-                    if let Some(c) = s.leaves(i) {
+                    let c = s.leaves(i);
+                    if c.is_some() || s.frees(i) {
                         self.story.worn.retain(|w| w.0 != i);
+                    }
+                    if let Some(c) = c {
                         self.story.worn.push((i, c));
                     }
                 }

@@ -349,14 +349,20 @@ impl Battle {
         let x = u.x - p.w / 2 + u.shift as i32 + going.as_ref().map_or(0, |k| k.aside as i32);
         let down = going.as_ref().map_or(0, |k| k.down as i32);
         // Nothing under one that hangs in the air (Kefka at the last).
-        if u.rises.is_none() && !u.ends && !story::last_kefka(g.d.game, u) {
+        let grows = u.coming.filter(|c| c.0.grows());
+        let above = above + u.coming.map_or(0, |(way, t)| way.away(t).1 as i32);
+        if grows.is_none_or(|c| c.0 != come::Way::Boss) && !u.ends && !story::last_kefka(g.d.game, u) {
             let (sh, foot) = &self.shadows[sprite];
-            let thin = going.as_ref().map(|k| {
-                let mut im = sh.clone();
-                fall::crumble(&mut im, &self.dots, k.left);
-                im
-            });
-            lo.part(thin.as_ref().unwrap_or(sh), 0, 0, sh.w, sh.h, x + SHADOW_SHIFT, u.y - p.h + foot, Opt { flip: u.turn, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O });
+            let thin = match (grows, going.as_ref()) {
+                (Some((way, t)), _) => Some(self.growth.show(sh, way, t, &self.dots)),
+                (_, Some(k)) => {
+                    let mut im = sh.clone();
+                    fall::crumble(&mut im, &self.dots, k.left);
+                    Some(im)
+                }
+                _ => None,
+            };
+            lo.part(thin.as_ref().unwrap_or(sh), 0, 0, sh.w, sh.h, x + SHADOW_SHIFT, u.y - p.h + foot - u.coming.map_or(0, |(way, t)| way.away(t).1 as i32), Opt { flip: u.turn, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O });
         }
         if u.glow > 0.0 {
             u.glow -= g.dt * self.speed / 1.5;
@@ -371,11 +377,9 @@ impl Battle {
         } else {
             dye
         };
-        if let Some(t) = u.rises {
-            // Out of the dark, the taller the slower.
-            let k = (0.15 + 0.85 * t * 128.0 / p.h.max(1) as f32).min(1.0);
-            let dark = p.dyed(0, 0, p.w, p.h, &fx::Dye { mul: [k, k, k, 1.0], ..fx::PLAIN });
-            lo.part(&dark, 0, 0, p.w, p.h, x, u.y - p.h, Opt { flip: u.turn, alpha: (t.min(1.0) * 256.0) as u32, ..O });
+        if let Some((way, t)) = grows {
+            lo.part(&self.growth.show(p, way, t, &self.dots), 0, 0, p.w, p.h, x, u.y - p.h, Opt { flip: u.turn, ..O });
+            crate::trace::body("foe", i, if u.guises.is_empty() { &u.name } else { u.pose }, (x, u.y - p.h, p.w, p.h), t.min(1.0), false);
             return;
         }
         let mut dyed = dye.or(melt.as_ref().map(|_| fx::PLAIN)).map(|d| p.dyed(0, 0, p.w, p.h, &d));

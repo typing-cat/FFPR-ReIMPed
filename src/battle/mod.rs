@@ -5,6 +5,7 @@
 //! carries out, `sums` counts, `draw` shows, `end` hands out the winnings.
 //! `five` is FFV's own; `six_*` and `story` (its battle scripts) FFVI's.
 mod blows;
+mod come;
 mod draw;
 mod end;
 mod fall;
@@ -126,9 +127,9 @@ pub struct Unit {
     pub glow: f32,
     pub fade: f32,
     pub armed: bool,
-    /// Not on the field yet, and seconds since a boss began to appear.
+    /// Not on the field yet; how a foe is coming, and for how many seconds.
     pub away: bool,
-    pub rises: Option<f32>,
+    pub coming: Option<(come::Way, f32)>,
     /// FFVI's own numbers (its formulas, `six_physical` and `six_magic`):
     /// vigor, battle power, magic power, magic defence, evasion and hit rate.
     pub six: Six,
@@ -418,6 +419,7 @@ pub struct Battle {
     shadows: Vec<(Img, i32)>,
     /// Which dots of a falling foe go first.
     dots: fall::Dots,
+    growth: come::Growth,
     sheets: Vec<Option<Rc<Sheet>>>,
     /// FFVI: the party fights from its Magitek armour (the field's armour,
     /// `Save::armor`): the machine's own battle picture, the rider over it,

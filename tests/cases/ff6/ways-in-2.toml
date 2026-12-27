@@ -1,0 +1,88 @@
+system = "battle layout"
+about  = "How monsters come in when they do not slide in from the side (in_type_id)"
+at     = [21, 1]
+party  = "1:60 2:60 3:60 4:60"
+checks = []
+open   = ["picture"]
+steps  = """
+log on
+battle 474
+until battle 20
+shot p474-0
+wait 0.25
+shot p474-1
+wait 0.25
+shot p474-2
+wait 0.25
+shot p474-3
+wait 0.25
+shot p474-4
+wait 0.25
+shot p474-5
+wait 0.25
+shot p474-6
+wait 0.25
+shot p474-7
+wait 0.25
+endbattle
+until free 30
+battle 371
+until battle 20
+shot p371-0
+wait 0.25
+shot p371-1
+wait 0.25
+shot p371-2
+wait 0.25
+shot p371-3
+wait 0.25
+shot p371-4
+wait 0.25
+shot p371-5
+wait 0.25
+shot p371-6
+wait 0.25
+shot p371-7
+wait 0.25
+endbattle
+until free 30
+battle 80
+until battle 20
+shot p80-0
+wait 0.25
+shot p80-1
+wait 0.25
+shot p80-2
+wait 0.25
+shot p80-3
+wait 0.25
+shot p80-4
+wait 0.25
+shot p80-5
+wait 0.25
+shot p80-6
+wait 0.25
+shot p80-7
+wait 0.25
+endbattle
+until free 30
+battle 475
+until battle 20
+shot p475-0
+wait 0.25
+shot p475-1
+wait 0.25
+shot p475-2
+wait 0.25
+shot p475-3
+wait 0.25
+shot p475-4
+wait 0.25
+shot p475-5
+wait 0.25
+shot p475-6
+wait 0.25
+shot p475-7
+wait 0.25
+log off
+"""
