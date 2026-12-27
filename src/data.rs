@@ -262,6 +262,10 @@ impl Data {
         let t = self.t("content");
         t.ids.iter().copied().find(|&i| t.i(i, "type_id") == 4 && t.i(i, "type_value") == ability).unwrap_or(0)
     }
+    pub fn content_of_item(&self, item: i32) -> i32 {
+        let t = self.t("content");
+        t.ids.iter().copied().find(|&i| t.i(i, "type_id") == 1 && t.i(i, "type_value") == item).unwrap_or(0)
+    }
     pub fn ability_name(&self, ability: i32) -> String {
         let c = self.content_of_ability(ability);
         // FFVI names a summon's attack in battle (Ramuh: "Judgment Bolt").

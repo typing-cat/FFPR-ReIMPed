@@ -347,9 +347,10 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   whole side, as their range says (MECHANICS.md, Aiming). Until then a cure reached no foe,
   and in II to V range 6 spells (Cure among them) only offered foes. Healing harms the
   undead in VI since 2026-12-25; open for the others, and how II to V share a spread spell's damage.
-- `misc.json` (the original's `serial_misc_assets.json`) holds rules we don't use yet:
-  `ignore_magic_avoidance_ability`, `not_counter_ability_id`, `equipment_recovery_conditions`,
-  `special_physics_ability_list`, `condition_release_excepition_act`, `monster_party_max_exp`.
+- Fixed 2026-12-27, VI: Banish and Snare did nothing but leave a mark; now they take their target out (MECHANICS.md, FFVI's lists).
+- `misc.json` (the original's `serial_misc_assets.json`): its exception lists are read and used since 2026-12-27 (MECHANICS.md,
+  "FFVI's lists of exceptions"). Not built: `no_wait_final_attack_monster` (how long a last word holds things up),
+  `target_forcibly_ability` (356, 696 and 735 may aim at whoever can't be aimed at), `force_exec_ability_list`.
 - Fixed 2026-12-25, VI: new members join at the party's average level plus a bonus of their
   own, as in the original (MECHANICS.md); ours left them at level 1.
 - Fixed 2026-12-25, II, IV, V, VI: a spell of an element that monster or armour takes in heals,
@@ -365,6 +366,9 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   Control's odds aren't measured.
 
 **9 The games' own**
+- VI: Strago learns no Lore in fights. The original (`BattleActExectionSerial.CheckAndSetLearningAbility`,
+  `StatusUpProvider.ExecutionLearning`): a move of type 504 is used while he is there to see it, and he knows it after the fight;
+  `exchange_learning_ability` in `misc.json` says which Lore a monster's own version teaches (1350: 160, 1219 and 1356: 152, 1351: 148 …).
 - VI: the original gets off a chocobo with Cancel (its stable says so); ours with OK.
 - VI (Blitz's buttons, Slot's reels, dances on their ground, the Coliseum hero's choices and the monsters' "one of three" moves are in since 2026-12-26, read from the code; not yet beside the original; all 1071 formations
   fought in ours, two too long for the time limit, one of them (469, the Fiend) the same as before the change):

@@ -1681,3 +1681,21 @@ Recorded frame by frame 2026-12-26: a plain kill in I, III, IV, V and VI and a b
   (`EntityMeshRenderer.SetDisovleTex`): one dot of it to one of the figure, middle on middle. A dot
   is gone once its brightness is at least what is left (1 to 0, evenly). The shadow goes the same way.
 - The fight's end waits for the last foe to be gone (`WaitBattleEndEnemyDisappear`).
+
+## FFVI's lists of exceptions (`MiscAssetDesc`, `misc.json`; read 2026-12-27)
+
+- `not_counter_ability_id`: moves nobody answers (`CounterModule.SetCounter`).
+- Banished (condition type 659: Banish, Snare …) counts as fallen, with its experience and its thing, and is out of sight at once
+  (`DejongConditionFunction.Start`, `CharacterParameterBase.IsUnableFight`). Nothing raises a banished hero in the fight but the
+  Reraise they had; afterwards they are merely fallen (`changeConditionDejongToUnableFight`).
+  The banished say no last words, unless Snare did it (`dejong_tolerance_finalattack_ability`: 184, 1534) or it is
+  monster 317 or 279 (`CounterModule.SetFinalAttack`; that these two rows need a target without Reraise isn't built).
+- Blows wake, clear the mind and use up an image: moves of the kinds with `chanting.for_ai_type_id` 1 (3, 4, 14, 16, 18, 20, 28, 601,
+  602, 614, 632, 633), and those `condition_release_excepition_act` names by content number (Chainsaw, Drill, Auto Crossbow; Mug,
+  Throw, Umaro's 200 and 201). Not 125, 136 and 138; of the monsters' special blows (type 3, system 5) only
+  `special_physics_ability_list` (`CountUpBattleConditionFunctionsForPhysical`).
+- `monster_party_max_exp`: in some formations only so many of one monster give experience (`BattleAddExpPlug.GetExp`).
+  `one_defeat_count_monster_in_battle` (302) counts as one beaten, however many there were.
+- A confused monster looks the other way, but for `not_turned_monster` (`ConfusionMonsterProcessingProvider`).
+- `equipment_recovery_conditions`: what a piece of equipment cures as it is put on, in the menu only
+  (`EquipUtility.RecoveryConditionsFromEquipment`).

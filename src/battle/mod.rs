@@ -82,6 +82,8 @@ pub struct Unit {
     clock: six_time::Clock,
     still: bool,
     zombie: bool,
+    /// Banished: out of sight, and nothing raises them.
+    lost: bool,
     ghost: bool,
     pub hero: Option<usize>,
     pub monster: i32,
