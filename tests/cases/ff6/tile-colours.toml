@@ -3,13 +3,13 @@ about  = "Tiles whose colours take turns: the river before the Serpent Trench, t
 at     = [345, 1]
 party  = "5:7 2:7"
 checks = ["people"]
-open   = ["picture"]   # the tower's violet beams; colours are at another moment
+open   = ["picture"]   # colours, water and beams are at another moment
 steps  = """
 wait 3
 log on
 shot gorge
 goto 542 1
-wait 3
+wait 6
 shot lava
 goto 520 1
 wait 3
