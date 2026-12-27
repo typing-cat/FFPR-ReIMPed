@@ -534,6 +534,20 @@ namespace AnimLogger
 
         // vehicle TYPE MAP X Y: leaves a vehicle there, as the scripts' SetVehicle
         // does (types: master/transportation.csv; cells as in the scripts).
+        // What the key for getting off does.
+        internal static string GetOff()
+        {
+            var fc = Field(out _);
+            if (fc == null) return "getoff: no field map";
+            var said = "getoff:";
+            var all = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            foreach (var m in typeof(Last.Map.FieldController).GetMethods(all))
+                if (m.Name == "CanLand" && m.GetParameters().Length == 0) said += " can land " + m.Invoke(fc, null);
+            foreach (var m in typeof(Last.Map.FieldController).GetMethods(all))
+                if (m.Name == "BoardingTransportationAction" && m.GetParameters().Length == 0) return said + ", done " + m.Invoke(fc, null);
+            return said + " this game has no such call";
+        }
+
         static string Vehicle(int type, int map, int x, int y)
         {
             var fc = Field(out _);

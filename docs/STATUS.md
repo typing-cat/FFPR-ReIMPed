@@ -12,7 +12,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 
 | # | System | VI | V | IV | III | II | I |
 |---|---|---|---|---|---|---|---|
-| 1 | Scene scripts | open; every scene ends, nothing unhandled; 3 blockers below | open | open | open | open | open |
+| 1 | Scene scripts | open; every scene ends, nothing unhandled; 2 blockers below | open | open | open | open | open |
 | 2 | Story progress | **closed 2026-12-26** | open | open | open | open | open |
 | 3 | Field sprites | open; armor and walking measured | open | open | open | open | open |
 | 4 | Maps | open | open | open | open | open | open |
@@ -99,8 +99,7 @@ By system. A finding goes here, not into the fix of something else.
 **What still blocks system 1 for VI.** The list runs clean; these kinds of things shown have
 no measured rule yet, each to be recorded once in the original:
 1. The pace of the foes in split-party fights (`estimated`).
-2. Whether the rider stands before or behind the chocobo when getting off.
-3. The opera: the torches' flames, the spotlights' beams and dust, the stars.
+2. The opera: the torches' flames, the spotlights' beams and dust, the stars.
 
 They belong to other systems: the capital's searchlights (7), the screen that orders the last
 battle's fighters, the place-name box and the map's mark inside the ship (10), the cost of filmed layers (12).
@@ -110,8 +109,7 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
 - the cost of filmed layers on the H700 isn't measured.
 - the place-name box (system 10); the boarding signs over vehicles on the world maps aren't drawn
   (the original puts the vehicle's own sign over the hero standing on it; not photographed).
-- VI: getting off a chocobo plays the game's scene (`sc_e_cnlanding`) since 2026-12-25; whether
-  the rider stands before or behind the bird meanwhile isn't compared.
+- VI: getting off a chocobo is compared (case `chocobo-off`): the rider hops down to the bird's left.
 
 - VI, fixed 2026-12-25: the Serpent Trench and the mine cart started their stretch
   over for ever, because area variables were lost on a map change inside the area.
@@ -294,6 +292,7 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
   Control's odds aren't measured.
 
 **9 The games' own**
+- VI: the original gets off a chocobo with Cancel (its stable says so); ours with OK.
 - VI (Blitz's buttons, Slot's reels, dances on their ground, the Coliseum hero's choices and the monsters' "one of three" moves are in since 2026-12-26, read from the code; not yet beside the original; all 1071 formations
   fought in ours, two too long for the time limit, one of them (469, the Fiend) the same as before the change):
   weapons that cast or change a blow. Gear teaches magic since 2026-12-26. Details: `ff6/AUDIT.md`.

@@ -101,8 +101,8 @@ pub struct Ent {
     pub pace: f32,
     pub repeat: i32,
     pub cycle: f32,
-    /// Held on one picture of its animation (CueAnim's number).
-    pub cue: Option<usize>,
+    /// Held so far into its animation (CueAnim's number, 0 to 1).
+    pub cue: Option<f32>,
     pub mv: Option<Mv>,
     pub alpha: f32,
     pub alpha_to: f32,
@@ -265,7 +265,7 @@ impl Ent {
     /// The picture of an animation showing now.
     pub fn pick<'a>(&self, a: &'a crate::map::Anim, t: f32) -> &'a crate::map::Frame {
         match self.cue {
-            Some(k) if self.forced && !a.frames.is_empty() => &a.frames[k.min(a.frames.len() - 1)],
+            Some(part) if self.forced && !a.frames.is_empty() => &a.frames[((a.frames.len() as f32 * part) as usize).min(a.frames.len() - 1)],
             _ => a.frame(t, if self.forced { self.repeat } else { -1 }),
         }
     }

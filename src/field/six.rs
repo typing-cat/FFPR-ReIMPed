@@ -241,7 +241,8 @@ impl Game {
         for (_, man, e) in v {
             let (dx, dy) = spot(e.x, e.y);
             let wide = if m.world && e.obj.w > 1 { (e.obj.w - 1) as f32 * 8.0 } else { 0.0 };
-            let flies = e.obj.i("birdview_puppet") != 0;
+            // (its people stand on the ground while nothing flies: case `chocobo-off`)
+            let flies = e.obj.i("birdview_puppet") != 0 && (self.f.fly.hangs() > 0.0 || e.obj.kind() != 6);
             let foot = if flies { 0.0 } else { stand };
             let Some((sx, sy, k)) = lens.project(dx + wide, dy + foot, 0.0, lo.w) else { continue };
             if sx < -80.0 || sx > lo.w as f32 + 80.0 || sy < -80.0 || sy > lo.h as f32 + 80.0 {
