@@ -9,14 +9,20 @@ use super::*;
 /// WalkB_01, 00, 02, 00 and the guards' WalkL_02, 01, 00, 01).
 fn step_frame<'a>(s: &'a Sheet, key: &str, e: &Ent) -> Option<&'a crate::map::Frame> {
     let a = s.anims.get(key)?;
+    let walking = e.mv.is_some() || e.still < 0.05;
+    // One long walk of many pictures (monsters) runs on from tile to tile by
+    // the clock (case `scene-moves`).
+    let twins = s.anims.contains_key(&format!("{key}-S"));
+    if !twins && a.many() {
+        return if walking { Some(a.frame(e.walk_t, -1)) } else { a.frames.last() };
+    }
     // FFVI's sheets (the ones with "-S" animations) change picture every
     // 0.15 s of walking, whatever the pace (anim logs: the march's machines
     // 7.3 dots a picture at 0.33 s a tile, Biggs's and Wedge's 10 dots at
     // Narshe's gate, the guards' 9); the other games' every half tile.
-    let half = if s.anims.contains_key(&format!("{key}-S")) { (e.walk_t / WALK_PICTURE) as i64 } else { (e.dist * 2.0 + 0.001).floor() as i64 };
+    let half = if twins { (e.walk_t / WALK_PICTURE) as i64 } else { (e.dist * 2.0 + 0.001).floor() as i64 };
     let a = if (half / 2) % 2 == 0 { s.anims.get(&format!("{key}-S")).unwrap_or(a) } else { a };
     let rest = a.frames.last()?;
-    let walking = e.mv.is_some() || e.still < 0.05;
     if !walking || half % 2 == 1 {
         return Some(rest);
     }
@@ -692,17 +698,35 @@ impl Game {
         // the original): a stepping picture for the first half of each tile,
         // the standing one for the other half and while standing; FFVI
         // steps with the other foot on every second tile (its "-S"
-        // animations), starting with that one. The party stands on the
-        // standing picture, and in FFVI everyone (no one with a walking pair
-        // steps in place there); elsewhere those whose data says so (`idling`,
-        // and all of move type 1) step in place.
-        let stands = man || matches!(e.obj.kind(), 6 | 17) && e.obj.i("move_type") != 1 && e.obj.i("idling") == 0;
-        let stepper = !e.forced && (stands || e.mv.is_some() || (self.d.ways.steps_on_spot && s.anims.contains_key("WalkB-S")));
+        // animations), starting with that one. Who steps in place while
+        // standing goes by the move type (`FactoryFieldNonPlayerController`):
+        // 0 never, whatever `idling` says, 1 always, walkers as `idling` says.
+        // Only people have such a controller: a story actor always stands.
+        let stands = e.id < 0
+            || matches!(e.obj.kind(), 6 | 17)
+                && match e.obj.i("move_type") {
+                    0 => true,
+                    1 => false,
+                    _ => e.obj.i("idling") == 0,
+                };
+        let stepper = !e.forced && (stands || e.mv.is_some());
         Some(match stepper.then(|| step_frame(s, key, e)).flatten() {
             Some(f) => f,
             None => {
+                if stepper && !man && e.mv.is_none() {
+                    // (no picture for that way: estimated, the usual one, still)
+                    return a.frames.last();
+                }
                 let t = if man && e.mv.is_none() && !e.forced { 0.0 } else { e.t * speed };
-                e.pick(a, t)
+                // Over and over: an animation that names a next one takes turns
+                // with it (`SwitchNextAnimation`: FFVI's "WalkL" and "WalkL-S",
+                // case `stands-or-steps`).
+                let twin = s.anims.get(a.next.trim()).filter(|_| e.cue.is_none() && (!e.forced || e.repeat < 0));
+                match twin.map(|b| (b, t % (a.cycle + b.cycle))) {
+                    Some((b, t)) if t >= a.cycle => e.pick(b, t - a.cycle),
+                    Some((_, t)) => e.pick(a, t),
+                    None => e.pick(a, t),
+                }
             }
         })
     }

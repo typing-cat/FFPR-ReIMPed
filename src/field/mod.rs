@@ -238,13 +238,17 @@ impl Ent {
             let d = (self.alpha_to - self.alpha).clamp(-self.alpha_step * dt, self.alpha_step * dt);
             self.alpha += d;
         }
+        if self.mv.is_some() && self.still > 0.05 {
+            self.walk_t = 0.0; // (setting off again, a walk starts from its first picture)
+        }
         self.still = if self.mv.is_some() { 0.0 } else { self.still + dt };
         if let Some(m) = &mut self.mv {
             let d = (dt / m.secs).min(m.left);
             self.x += m.dx * d;
             self.y += m.dy * d;
             self.dist += d;
-            self.walk_t += dt;
+            // Slower than 0.48 s a tile the pictures slow down too (`PlayMovingAnim`).
+            self.walk_t += dt / (m.secs / 0.48).max(1.0);
             m.left -= d;
             if m.left <= 0.0001 {
                 self.x = self.x.round();

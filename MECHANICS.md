@@ -187,8 +187,19 @@ unless a rule here says otherwise.
   3.15, 1.575, 6.3, 9.45, 0.1 or 0.2 s, times 0.8 to 1.2 drawn anew each time
   (Jidoor: 1.26 to 1.89 s for number 2). Someone with no way to go tries again
   at once.
-- Type 1 stays put. Outside FFVI those with type 1 or `idling` set step in
-  place, 0.2 s a picture.
+- Who steps in place while standing goes by `move_type` in all six games
+  (`FactoryFieldNonPlayerController`; cases `stands-or-steps` of IV and V): 0
+  never, even if `idling` is set; 1 always; 2 and 3 only if `idling` is set.
+  A type written as text (`"1"`, 148 in FFIII) isn't read and counts as 0 (case
+  `text-numbers`). Only people have such a controller, so a scene's actors stand
+  too. A sheet without a picture for that way shows its usual one, still
+  (`estimated`). 0.2 s a picture; FFVI's sheets name a second walk (`next_anim_name`:
+  `WalkL`, `WalkL-S`), and a loop takes turns between the two: both feet step (case
+  `ff6/stands-or-steps`: 13 people of type 1). A loop ordered by a scene (`PlayAnim` -1) plays all the same.
+- A walk runs on from tile to tile and starts anew after a stop; standing shows
+  its last picture. Up to 0.48 s a tile its pictures keep their own time, slower
+  steps stretch it (`PlayMovingAnim`: times seconds a tile / 0.48). Monsters with
+  four pictures show all four so (case `scene-moves`).
 - A glide (`Lerp`) can hop: 4 h (t - t²) dots up, h its second number, t from
   0 to 1 over its time; the shadow (`shadow_mo`) stays on the ground and shows
   only then. Its third number less 1 is the layer it ends on: someone going up

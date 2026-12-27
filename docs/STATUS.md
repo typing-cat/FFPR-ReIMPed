@@ -231,11 +231,9 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
 | `Lerp`: glides and hops | not counted | one hop (case `jump-rocks`) |
 | `AssignMoveRoute` | 213 | open |
 
-- Found with `scene-moves`: a figure with four `Default` pictures and no walking pair (the monster sheet
-  E009) stands on its last picture and steps only while it moves, about 0.2 s a picture, going on from tile to
-  tile. Ours steps in place all the time (its data says `idling`) and starts again on every tile, showing only
-  two of the four. No figure steps in place in the 39 recordings of VI, but this is the only one of its
-  kind in them: read in the original's code which figures do before changing it (`frame_of`, `src/field/draw.rs`).
+- Who steps in place and who stands still follows the original's move types since 2026-12-26, in all six
+  games (MECHANICS.md; recorded in III, IV, V and VI: 113 people as the original). Open: someone of type 1 whom a scene has moved stands still in the original until the
+  scene ends (read in the code, not recorded); ours steps on at once.
 
 **4 Maps**
 - VI: the original shows both worlds from the tilted camera all the time, the
