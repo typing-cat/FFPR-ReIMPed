@@ -670,7 +670,7 @@ impl Game {
             (self.f.bird, self.f.tilt, self.f.tilt_to) = (false, 0.0, 0.0);
         }
         self.f.flash.1 = (self.f.flash.1 - dt * 4.0).max(0.0);
-        let inside = self.f.show_roof.map_or(self.f.men.first().is_some_and(|m| m.layer == 0), |r| !r);
+        let inside = self.d.ways.roofs && self.f.show_roof.map_or(self.f.men.first().is_some_and(|m| m.layer == 0), |r| !r);
         let to = if inside { 0.0 } else { 1.0 };
         self.f.roof += (to - self.f.roof).clamp(-dt * 6.0, dt * 6.0);
         if let Some(t) = &mut self.f.title {
@@ -689,7 +689,8 @@ impl Game {
     fn placed(&self, lo: &gfx::Img, cx: i32, cy: i32, layer: u8) -> Vec<(&Ent, bool, f32, f32)> {
         let m = self.f.map.as_ref().unwrap();
         // Effects in rooms one can't see into stay below the roof.
-        let hidden = |e: &Ent| e.layer == 0 && self.f.roof >= 1.0;
+        let below = self.f.men.first().is_some_and(|m| m.layer == 0);
+        let hidden = |e: &Ent| e.layer == 0 && self.f.roof >= 1.0 && (self.d.ways.roofs || !below);
         let v: Vec<(&Ent, bool)> = self.f.ents.iter().map(|e| (e, false)).chain(self.f.men.iter().rev().map(|e| (e, true))).filter(|(e, _)| e.alpha > 0.0 && !e.on_screen() && if e.over && !(e.film.is_some() && hidden(e)) { layer == 9 } else { e.layer == layer && layer != 9 }).collect();
         // On the same row, later pieces of one figure go below earlier ones
         // (FFV's wind drake: head over body over shadow).

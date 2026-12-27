@@ -47,6 +47,8 @@ pub struct Sheet {
     pub img: Img,
     pub rects: HashMap<String, (i32, i32, i32, i32)>,
     pub anims: HashMap<String, Anim>,
+    /// It only adds its light (shader_type 1): shafts of light, glints.
+    pub lights: bool,
 }
 
 fn js(v: &Value, k: &str) -> f32 {
@@ -69,9 +71,10 @@ impl Sheet {
                 rects.insert(c[0].to_string(), (n(1), 0, n(2), n(3)));
             }
         }
-        let mut s = Sheet { img, rects, anims: HashMap::new() };
+        let mut s = Sheet { img, rects, anims: HashMap::new(), lights: false };
         if let Ok(t) = std::fs::read_to_string(crate::games::resolve(&dir.join(format!("{name}.json")))) {
             if let Ok(v) = serde_json::from_str::<Value>(&t) {
+                s.lights = v["shader_type"] == 1;
                 for a in v["animation"].as_array().into_iter().flatten() {
                     if let Some((n, a)) = s.parse_anim(a) {
                         s.anims.entry(n).or_insert(a);
@@ -158,6 +161,11 @@ impl Obj {
     }
     pub fn i(&self, k: &str) -> i32 {
         self.num.get(k).copied().unwrap_or(0)
+    }
+    /// Whether it takes on the colours of its map (sepia, `ColorFade`), as
+    /// the data says; chests, of which it says nothing, do.
+    pub fn affected(&self) -> bool {
+        self.i("affected") != 0 || self.kind() == 7
     }
     /// Whether the data says no; saying nothing isn't no.
     pub fn no(&self, k: &str) -> bool {

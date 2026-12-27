@@ -1,0 +1,25 @@
+system = "maps"
+about  = "Who takes on the colour of a brown or a blue map: set pieces, chests and the people marked so do, everyone else and the flames keep theirs"
+at     = [596, 1]
+party  = "5:7 2:7"
+checks = []
+open   = ["picture"]   # flames are at another moment
+steps  = """
+wait 2.5
+shot tower
+original: gotocell 596 30 6 0
+ours: gotocell 596 30 6
+wait 2.5
+shot people
+original: gotocell 528 27 14 0
+ours: gotocell 528 27 14
+wait 2.5
+shot flames
+original: gotocell 531 54 11 0
+ours: gotocell 531 54 11
+wait 2.5
+shot chest
+goto 445 3
+wait 2.5
+shot house
+"""

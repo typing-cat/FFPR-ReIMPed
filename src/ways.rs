@@ -74,6 +74,9 @@ pub struct Ways {
     pub feet: f32,
     /// The same seen from the air.
     pub bird_feet: f32,
+    /// What lies over the bottom level is a roof, lifted while the party is
+    /// under it (only FFI's scripts speak of roofs).
+    pub roofs: bool,
     /// Only a figure's lowest quarter stands behind things.
     pub low_body: bool,
     /// The signs over people keep their own height.
@@ -136,6 +139,7 @@ const COMMON: Ways = Ways {
     looks_up: false,
     feet: 4.0,
     bird_feet: 4.0,
+    roofs: false,
     low_body: false,
     high_signs: false,
     dims_water: false,
@@ -169,6 +173,7 @@ static WAYS: [Ways; 6] = [
         new_party: true,
         ff1_words: true,
         sleep_tune: 84,
+        roofs: true,
         ..COMMON
     },
     Ways {

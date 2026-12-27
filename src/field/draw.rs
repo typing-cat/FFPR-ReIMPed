@@ -328,29 +328,48 @@ impl Game {
         let open = |x: i32, y: i32| m.norm(x, y).map_or(-1, |p| regions.ms(p));
         let wash = self.f.wash;
         let toned = if self.f.sepia { 1.0 } else { self.f.looks[1].0 };
-        if toned > 0.0 {
-            // The map alone, toned, then everyone on it in colour.
-            for n in 0..4 {
-                m.draw_slid(&mut lo, n, cx, cy, ms, &open, &self.f.slides[n]);
+        // Memories are brown, with everyone in them in colour: the map alone
+        // is toned and coloured first.
+        let dye = |lo: &mut gfx::Img| {
+            let plain = lo.px.clone();
+            crate::gfx::sepia(lo);
+            crate::gfx::mix_in(lo, &plain, 1.0 - toned);
+            wash.paint(lo, None);
+        };
+        let brown = (toned > 0.0).then(|| {
+            let mut map = lo.clone();
+            m.draw_slid(&mut map, 0, cx, cy, ms, &open, &self.f.slides[0]);
+            m.draw_passages(&mut map, 2, cx, cy, ms, true);
+            m.draw_passages(&mut map, 3, cx, cy, ms, true);
+            for n in 1..4 {
+                m.draw_slid(&mut map, n, cx, cy, ms, &open, &self.f.slides[n]);
             }
-            if toned < 1.0 {
-                let plain = lo.px.clone();
-                crate::gfx::sepia(&mut lo);
-                crate::gfx::mix_in(&mut lo, &plain, 1.0 - toned);
-            } else {
-                crate::gfx::sepia(&mut lo);
-            }
-            wash.paint(&mut lo, None);
-            for layer in [0, 1, 2, 9] {
-                self.draw_ents(&mut lo, cx, cy, layer);
-            }
-            self.lo = lo;
-            return;
-        }
+            dye(&mut map);
+            map
+        });
         // A colour wash (ColorFade) tints the map only: in FFII's opening the
         // fires and people stay bright on the darkened, then red, village.
         let washed = |lo: &mut gfx::Img, draw: &dyn Fn(&mut gfx::Img)| {
-            if wash.seen() {
+            if let Some(map) = &brown {
+                // A tile's dots change only where someone stands behind it.
+                let before = lo.clone();
+                draw(lo);
+                let (mut at, mut dyed) = (Vec::new(), gfx::Img::new(0, 1));
+                for i in 0..lo.px.len() {
+                    if lo.px[i] == before.px[i] {
+                    } else if before.px[i] == map.px[i] {
+                        lo.px[i] = map.px[i];
+                    } else {
+                        at.push(i);
+                        dyed.px.push(lo.px[i]);
+                    }
+                }
+                if !at.is_empty() {
+                    dyed.w = at.len() as i32;
+                    dye(&mut dyed);
+                    at.iter().zip(&dyed.px).for_each(|(&i, &p)| lo.px[i] = p);
+                }
+            } else if wash.seen() {
                 let before = lo.clone();
                 draw(lo);
                 wash.paint(lo, Some(&before));
@@ -358,10 +377,14 @@ impl Game {
                 draw(lo);
             }
         };
-        m.draw_slid(&mut lo, 0, cx, cy, ms, &open, &self.f.slides[0]);
-        m.draw_passages(&mut lo, 2, cx, cy, ms, true);
-        m.draw_passages(&mut lo, 3, cx, cy, ms, true);
-        wash.paint(&mut lo, None);
+        if let Some(map) = &brown {
+            lo.px.copy_from_slice(&map.px);
+        } else {
+            m.draw_slid(&mut lo, 0, cx, cy, ms, &open, &self.f.slides[0]);
+            m.draw_passages(&mut lo, 2, cx, cy, ms, true);
+            m.draw_passages(&mut lo, 3, cx, cy, ms, true);
+            wash.paint(&mut lo, None);
+        }
         self.draw_ents(&mut lo, cx, cy, 0);
         let mut heads = Vec::new();
         self.heads(&lo, cx, cy, 0, &mut heads);
@@ -399,7 +422,11 @@ impl Game {
         }
         self.draw_ents(&mut lo, cx, cy, 9);
         if self.f.storm > 0.0 {
-            washed(&mut lo, &|l| self.draw_storm(l));
+            if brown.is_some() {
+                self.draw_storm(&mut lo);
+            } else {
+                washed(&mut lo, &|l| self.draw_storm(l));
+            }
         }
         let mid = ((lo.w / 2 - 8) as f32, (lo.h / 2 - 8) as f32);
         for e in self.f.ents.iter().filter(|e| e.on_screen()) {
@@ -612,6 +639,11 @@ impl Game {
         }
         draw_frame(lo, s, a.frame(self.time, -1), x, y - air * RISE, O);
     }
+    /// What the map's colours are changed to now.
+    fn tone(&self) -> gfx::Tone {
+        let brown = if self.f.sepia { 1.0 } else { self.f.looks[1].0 };
+        gfx::Tone { brown: (brown.clamp(0.0, 1.0) * 255.0) as u32, wash: self.f.wash.seen().then_some(self.f.wash) }
+    }
     pub(super) fn draw_ent(&self, lo: &mut gfx::Img, e: &Ent, x: f32, y: f32, o: Opt) {
         let o = if e.dark.0 > 0.0 { Opt { tint: (0xff000000, (e.dark.0 * 256.0) as u32), ..o } } else { o };
         match e.fx {
@@ -650,7 +682,14 @@ impl Game {
                 for (y, r) in spot.px.chunks_mut((x1 - x0) as usize).enumerate() {
                     r.copy_from_slice(&lo.px[rows(y as i32)]);
                 }
+                let bare = (self.tone().brown > 0 && e.obj.affected()).then(|| spot.px.clone());
                 crate::fx_paint::paint(&scene, &mut spot, Some(&mut Vec::new()));
+                // In brown memories flames burn brown too: what an effect
+                // changes is toned. A wash leaves them as they are (FFII).
+                if let Some(bare) = bare {
+                    let tone = gfx::Tone { wash: None, ..self.tone() };
+                    spot.px.iter_mut().zip(bare).filter(|(p, b)| **p != *b).for_each(|(p, b)| *p = gfx::shift(b, tone.of(b), tone.of(*p)));
+                }
                 for (y, r) in spot.px.chunks((x1 - x0) as usize).enumerate() {
                     let at = rows(y as i32);
                     lo.px[at].copy_from_slice(r);
@@ -660,6 +699,7 @@ impl Game {
             _ => {}
         }
         let Some(s) = &e.sheet else { return };
+        let o = Opt { add: s.lights, tone: if e.obj.affected() { self.tone() } else { o.tone }, ..o };
         // In a hop the feet leave their shadow (the original's shadow_mo).
         let up = e.lift();
         if up.abs() >= 1.0 && (e.id < 0 || matches!(e.obj.kind(), 6 | 17)) {

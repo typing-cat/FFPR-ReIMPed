@@ -92,7 +92,7 @@ impl Game {
                 self.f.open.insert(o.i("link_object_id"));
             }
         }
-        self.f.roof = if at.layer == 0 { 0.0 } else { 1.0 };
+        self.f.roof = if self.d.ways.roofs && at.layer == 0 { 0.0 } else { 1.0 };
         let objs = m.objs.clone();
         self.add_ents(&objs);
         let rt: Vec<(i32, i32)> = {
