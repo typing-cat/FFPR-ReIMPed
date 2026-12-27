@@ -16,6 +16,8 @@ const DISTANCE: f32 = 155.885;
 /// How much wider the ground is laid on foot: 1280 units show 467.2 dots of the
 /// map (2.74 each); from the air 1560 show 780, whatever the height.
 const WIDE_AFOOT: f32 = 1280.0 / (480.0 * 0.9734) / 2.0;
+/// See `Lens::film`: on foot, and from the ship (some scenes film 540).
+const FILM: (f32, f32) = (270.0, 360.0);
 /// Looking down on foot, and from the ship.
 const PITCH_WALK: f32 = 70.0;
 const PITCH_AIR: f32 = 35.0;
@@ -163,7 +165,8 @@ impl Flight {
         let up = self.up * self.up * (3.0 - 2.0 * self.up);
         let mix = |a: f32, b: f32| a + (b - a) * up;
         let (pitch, fov) = (mix(PITCH_WALK, PITCH_AIR) + self.look, mix(FOV.1, FOV.0 + (FOV.1 - FOV.0) * self.alt));
-        Lens::new(pitch + (OVERHEAD - pitch) * self.tip, fov + (FOV.1 - fov) * self.tip, self.rise, self.bank, self.heading * up, mix(WIDE_AFOOT, 1.0))
+        let film = mix(FILM.0, FILM.1);
+        Lens { film, ..Lens::new(pitch + (OVERHEAD - pitch) * self.tip, fov + (FOV.1 - fov) * self.tip, self.rise, self.bank, self.heading * up, mix(WIDE_AFOOT, 1.0)) }
     }
     /// How high the ship hangs, in map dots.
     pub fn hangs(&self) -> f32 {
@@ -215,6 +218,9 @@ pub struct Lens {
     rows: Vec<Option<(f32, f32)>>,
     /// How much wider than its figures the ground is laid.
     pub wide: f32,
+    /// Map dots from top to bottom of the flat picture the original films first
+    /// (it is 16:9): the sun on the sea has its place in that.
+    film: f32,
 }
 /// Rows above and below the picture that a leaning camera also needs.
 const SPARE: i32 = 24;
@@ -223,7 +229,7 @@ const ROWS: i32 = 240;
 impl Lens {
     fn new(pitch: f32, fov: f32, rise: f32, bank: f32, heading: f32, wide: f32) -> Lens {
         let (sin, cos) = pitch.to_radians().sin_cos();
-        let mut l = Lens { sin, cos, y: DISTANCE * sin + rise, z: -DISTANCE * cos, focal: 90.0 / (fov.to_radians() / 2.0).tan(), haze: { let k = ((pitch - PITCH_AIR) / (PITCH_WALK - PITCH_AIR)).clamp(0.0, 1.0); (0.5 + (60.0 - fov) * 0.0056 - 0.1667 * k, (1.0 / 360.0) * (1.0 - k) + (0.9734 / 270.0) * k) }, on: pitch > 62.0, roll: bank.to_radians().sin_cos(), head: heading.to_radians().sin_cos(), rows: Vec::new(), wide };
+        let mut l = Lens { sin, cos, y: DISTANCE * sin + rise, z: -DISTANCE * cos, focal: 90.0 / (fov.to_radians() / 2.0).tan(), haze: { let k = ((pitch - PITCH_AIR) / (PITCH_WALK - PITCH_AIR)).clamp(0.0, 1.0); (0.5 + (60.0 - fov) * 0.0056 - 0.1667 * k, (1.0 / 360.0) * (1.0 - k) + (0.9734 / 270.0) * k) }, on: pitch > 62.0, roll: bank.to_radians().sin_cos(), head: heading.to_radians().sin_cos(), rows: Vec::new(), wide, film: 0.0 };
         l.rows = (-SPARE..ROWS + SPARE).map(|r| l.meet((ROWS / 2) as f32 - (r as f32 + 0.5)).map(|(u, k)| (u / wide, k / wide))).collect();
         l
     }
@@ -334,7 +340,9 @@ impl Lens {
     #[allow(clippy::too_many_arguments)]
     pub fn paint(&self, dst: &mut Img, m: &Map, sky: Option<&Sky>, at: (f32, f32), ms: u32, time: f32, rough: bool, open: &(dyn Fn(i32, i32) -> i32 + Sync)) {
         let (w, h) = (dst.w, dst.h);
-        let sea = m.sea_patch(SEA, time, rough);
+        let half = w as f32 / 2.0 + SPARE as f32;
+        let far = self.rows.iter().flatten().map(|(u, k)| u.hypot(k * half)).fold(0.0, f32::max);
+        let sea = m.sea_round(at, far, time, rough);
         let sea = sea.as_ref();
         let (mw, mh) = ((m.w * 16).max(16), (m.h * 16).max(16));
         let nothing = m.backdrop.load(std::sync::atomic::Ordering::Relaxed);
@@ -361,12 +369,13 @@ impl Lens {
                 let side = px * k;
                 let wx = (at.0 + side * hc - u * hs).floor() as i32;
                 let wy = (at.1 - side * hs - u * hc).floor() as i32;
+                let place = (wx, wy);
                 let (wx, wy) = (wx.rem_euclid(mw), wy.rem_euclid(mh));
                 let (tx, ty) = (wx >> 4, wy >> 4);
                 if (tx, ty) != (last.0, last.1) {
                     last = (tx, ty, m.stack(tx, ty, ms, open));
                 }
-                let c = m.dot(&last.2, wx, wy, false, ms, || sea.map_or(nothing, |s| s.px[(wy.rem_euclid(SEA) * SEA + wx.rem_euclid(SEA)) as usize]));
+                let c = m.dot(&last.2, wx, wy, false, ms, || sea.map_or(nothing, |s| s.dot(place.0, place.1, s.sun(0.5 + side / (self.film * 16.0 / 9.0), 0.5 + u / self.film))));
                 let fog = haze[i];
                 let fa = fog >> 24;
                 *p = if fa > 0 { crate::bird::blend(c, fog, fa + (fa >> 7)) } else { c };
@@ -379,8 +388,6 @@ impl Lens {
         });
     }
 }
-/// Size of the laid sea patch; the sea's pattern repeats every 128 dots.
-const SEA: i32 = 256;
 
 #[cfg(test)]
 mod tests {

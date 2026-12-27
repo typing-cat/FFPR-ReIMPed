@@ -118,6 +118,22 @@ impl Sea {
         let n = |a: i32, b: i32| self.noise[(((yi + b) & 127) * 128 + ((xi + a) & 127)) as usize];
         (n(0, 0) * (1.0 - fx) + n(1, 0) * fx) * (1.0 - fy) + (n(0, 1) * (1.0 - fx) + n(1, 1) * fx) * fy
     }
+    /// Rivers have a pattern and a glitter of their own; `wet` tells how much of
+    /// a dot is river.
+    fn river(&self, o: &mut [i32; 3], wet: f32, (x, up): (i32, i32), slow: f32, sun: f32) {
+        let (px, py) = (x as f32 + 0.5, up as f32 + 0.5);
+        let n1 = self.soft(0.25 * (px - 256.0 * slow), 0.25 * (py + 256.0 * slow));
+        let n2 = self.soft(2.0 * (px + 32.0 * slow), 2.0 * (py - 32.0 * slow));
+        let g = (n1 * n2 - 0.25).max(0.0) * 4.0;
+        let sum = self.river[((up & 127) * 128 + (x & 127)) as usize];
+        let foam = g * (sum / 3.0 * g - sum / 6.0) + sum / 6.0;
+        let lit = 4.0 * sun;
+        let c = [0.2266 * 0.19 * lit, 0.2266 * 0.19 * lit + 0.147, 0.582 * 0.19 * lit + 0.392];
+        for i in 0..3 {
+            let r = ((c[i] + foam * lit).clamp(0.0, 1.0) * 255.0) as i32;
+            o[i] += ((r - o[i]) as f32 * wet) as i32;
+        }
+    }
     /// `land` tells which tiles hide the sea altogether, by their place on the
     /// screen's own net of tiles.
     pub fn draw(&self, dst: &mut Img, camx: i32, camy: i32, time: f32, rough: bool, land: &(dyn Fn(i32, i32) -> bool + Sync)) {
@@ -128,6 +144,39 @@ impl Sea {
     /// show where the patches meet.  Its pattern repeats every 128 dots.
     pub fn draw_even(&self, dst: &mut Img, camx: i32, camy: i32, time: f32, rough: bool) {
         self.paint(dst, camx, camy, time, rough, &|_, _| false, true);
+    }
+    /// The sea round a place (map dots) as far as `r`, to be asked dot by dot:
+    /// for a view that turns and tilts.
+    pub fn round(&self, at: (f32, f32), r: f32, time: f32, rough: bool) -> Round<'_> {
+        let (m, gain) = (&self.moods[usize::from(rough)], &self.gain[usize::from(rough)]);
+        let turn = std::f64::consts::TAU;
+        let (gx, gy) = (((at.0 - r) as i32 - 12).div_euclid(STEP), ((5.0 - at.1 - r) as i32 - 12).div_euclid(STEP));
+        let side = (2.0 * r) as usize / STEP as usize + 4;
+        // The swell runs slanting; its sine is put together from one across
+        // and one upwards.
+        let phase = drift(time, m.pace / m.wave, turn);
+        let run = |from: i32, off: i32, k: f32, more: f32| -> Vec<(f32, f32)> { (0..side as i32).map(|i| (((from + i) * STEP + off) as f32 / 4096.0 * k / m.wave + more).sin_cos()).collect() };
+        let (across, upwards) = (run(gx, 4, m.dir.cos(), phase), run(gy, 20, m.dir.sin(), 0.0));
+        let mut net = Vec::with_capacity(side * side);
+        for (j, u) in upwards.iter().enumerate() {
+            for (i, a) in across.iter().enumerate() {
+                let k = self.guide.px[((gy + j as i32 + 2 & 511) * 512 + (gx + i as i32 & 511)) as usize];
+                let wave = 0.5 + 0.5 * (a.0 * u.1 + a.1 * u.0);
+                net.push((wave * (1.0 - (ch(k, 3) - 0.2) * 1.25), ch(k, 1) * ch(k, 3) * m.river));
+            }
+        }
+        let sway = 16.0 * drift(time, m.sway, turn).sin();
+        let shift = drift(time, m.glitter * 128.0, 128.0);
+        let mut pattern = Vec::with_capacity(128 * 128);
+        for up in 0..128 {
+            for x in 0..128 {
+                let (px, py) = (x as f32 + sway + 0.5, up as f32 + sway + 0.5);
+                let n = self.soft(px + shift, py + shift) - 0.5;
+                let (tx, ty) = (low(px - n * m.push.0) & 127, low(py - n * m.push.1) & 127);
+                pattern.push(gain[(ty << 7 | tx) as usize]);
+            }
+        }
+        Round { sea: self, m, pattern, net, gx, gy, side, slow: drift(time, 1.0 / 20.0, 1024.0) }
     }
     #[allow(clippy::too_many_arguments)]
     fn paint(&self, dst: &mut Img, camx: i32, camy: i32, time: f32, rough: bool, land: &(dyn Fn(i32, i32) -> bool + Sync), even: bool) {
@@ -207,20 +256,7 @@ impl Sea {
                     let lum = ((a.0 + (b.0 - a.0) * part + sun).max(0.0) * 256.0) as i32;
                     let mut o = [0, 1, 2].map(|i| (base[i] + (g[i] * lum >> 8) >> 8).clamp(0, 255));
                     if any && (a.1 > 0.0 || b.1 > 0.0) {
-                        // Rivers have a pattern and a glitter of their own.
-                        let wet = a.1 + (b.1 - a.1) * part;
-                        let (px, py) = ((camx + x) as f32 + 0.5, up);
-                        let n1 = self.soft(0.25 * (px - 256.0 * slow), 0.25 * (py + 256.0 * slow));
-                        let n2 = self.soft(2.0 * (px + 32.0 * slow), 2.0 * (py - 32.0 * slow));
-                        let g = (n1 * n2 - 0.25).max(0.0) * 4.0;
-                        let sum = self.river[((top - y & 127) * 128 + (camx + x & 127)) as usize];
-                        let foam = g * (sum / 3.0 * g - sum / 6.0) + sum / 6.0;
-                        let lit = 4.0 * sun;
-                        let c = [0.2266 * 0.19 * lit, 0.2266 * 0.19 * lit + 0.147, 0.582 * 0.19 * lit + 0.392];
-                        for i in 0..3 {
-                            let r = ((c[i] + foam * lit).clamp(0.0, 1.0) * 255.0) as i32;
-                            o[i] += ((r - o[i]) as f32 * wet) as i32;
-                        }
+                        self.river(&mut o, a.1 + (b.1 - a.1) * part, (camx + x, top - y), slow, sun);
                     }
                     row[x as usize] = 0xff000000 | (o[0] as u32) << 16 | (o[1] as u32) << 8 | o[2] as u32;
                 }
@@ -233,6 +269,44 @@ impl Sea {
                 row(y0 + j as i32, r, &mut line);
             }
         });
+    }
+}
+
+/// See `Sea::round`.
+pub struct Round<'a> {
+    sea: &'a Sea,
+    m: &'a Mood,
+    pattern: Vec<[i32; 3]>,
+    /// Light of swell and shallows, and rivers, on every eighth dot.
+    net: Vec<(f32, f32)>,
+    gx: i32,
+    gy: i32,
+    side: usize,
+    slow: f32,
+}
+impl Round<'_> {
+    /// The sun's share at a place of the original's picture (0 to 1, upwards).
+    pub fn sun(&self, x: f32, y: f32) -> f32 {
+        let (x, y) = (x - self.m.sun.0, y - self.m.sun.1);
+        1.0 - (x * x + y * y) / self.m.sun.2
+    }
+    /// The sea's colour at a dot of the map.
+    pub fn dot(&self, wx: i32, wy: i32, sun: f32) -> u32 {
+        let up = 5 - wy;
+        let (cx, cy) = (wx - 12 - self.gx * STEP, up - 12 - self.gy * STEP);
+        let most = self.side as i32 - 2;
+        let (i, j) = (cx.div_euclid(STEP).clamp(0, most) as usize, cy.div_euclid(STEP).clamp(0, most) as usize);
+        let (fx, fy) = ((cx.rem_euclid(STEP) as f32 + 0.5) / STEP as f32, (cy.rem_euclid(STEP) as f32 + 0.5) / STEP as f32);
+        let n = |a: usize, b: usize| self.net[(j + b) * self.side + i + a];
+        let four = [n(0, 0), n(1, 0), n(0, 1), n(1, 1)];
+        let mix = |v: [f32; 4]| (v[0] * (1.0 - fx) + v[1] * fx) * (1.0 - fy) + (v[2] * (1.0 - fx) + v[3] * fx) * fy;
+        let lum = ((mix(four.map(|v| v.0)) + sun).max(0.0) * 256.0) as i32;
+        let g = &self.pattern[((up & 127) << 7 | wx & 127) as usize];
+        let mut o: [i32; 3] = std::array::from_fn(|i| ((self.m.base[i] * 65280.0) as i32 + (g[i] * lum >> 8) >> 8).clamp(0, 255));
+        if four.iter().any(|v| v.1 > 0.0) {
+            self.sea.river(&mut o, mix(four.map(|v| v.1)), (wx, up), self.slow, sun);
+        }
+        0xff000000 | (o[0] as u32) << 16 | (o[1] as u32) << 8 | o[2] as u32
     }
 }
 

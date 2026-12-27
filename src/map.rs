@@ -1095,6 +1095,10 @@ impl Map {
         }
         thin[..n].iter().rev().fold(ground.unwrap_or_else(under), |d, &p| crate::glow::lay(p, d))
     }
+    /// The sea round a place, for FFVI's tilted worlds.
+    pub fn sea_round(&self, at: (f32, f32), r: f32, time: f32, rough: bool) -> Option<crate::water::Round<'_>> {
+        Some(self.sea.as_ref()?.round(at, r, time, rough))
+    }
     /// A square of sea that can be laid again and again, for the view from the
     /// air; only the world map has one.
     pub fn sea_patch(&self, side: i32, time: f32, rough: bool) -> Option<Img> {
