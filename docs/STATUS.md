@@ -3,7 +3,7 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 3 (field sprites):** its list first. Systems 1 and 2 are closed.
+**Now: FFVI, system 4 (maps):** its list first. Systems 1 to 3 are closed.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
 
 ## Systems
@@ -14,7 +14,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 |---|---|---|---|---|---|---|---|
 | 1 | Scene scripts | **closed 2026-12-26** | open | open | open | open | open |
 | 2 | Story progress | **closed 2026-12-26** | open | open | open | open | open |
-| 3 | Field sprites | open; armor and walking measured | open | open | open | open | open |
+| 3 | Field sprites | **closed 2026-12-27** | open | open | open | open | open |
 | 4 | Maps | open | open | open | open | open | open |
 | 5 | Battle layout | open; places, entrances and strikes measured | open | open | open | open | open |
 | 6 | Monster scripts | open | open | open | open | open | open |
@@ -229,12 +229,15 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
 | `Hide`/`Show`: seconds to fade, delay (-0.2 too) | 4976 | read in the code: ours the same since 2026-12-26 (where a fade starts) |
 | `Shake` | 450 | yes: size, pace, how long it lasts (cases `shake`, `scene-moves`) |
 | `Lerp`: glides and hops | not counted | yes: one hop (case `jump-rocks`), the rest read in the code, as ours |
-| `AssignMoveRoute` | 213 | yes: pace of the rounds (case `map-routes`); open: a walker who meets the hero on his way |
+| `AssignMoveRoute` | 213 | yes: pace of the rounds (case `map-routes`) |
 
 - Who steps in place and who stands still follows the original's move types since 2026-12-26, in all six
   games (MECHANICS.md; recorded in III, IV, V and VI: 113 people as the original). Someone a scene has moved stands still until it ends (read in the code, not recorded).
 
 **4 Maps**
+- VI (all six use the same code): someone the hero keeps walking into steps aside to a free tile after a while, or
+  changes places with him (`FieldNonPlayerController.HitPlayer`, `CrossOverEntity`, `hitMoveToWaitSec`; walkers on
+  routes too). Ours leaves them standing in the way. To read, record and build first.
 - VI: the original shows both worlds from the tilted camera all the time, the
   hero at twice the size (cases `ff6/world-balance`, `ff6/world-ruin`). Ours shows
   them flat from above.
