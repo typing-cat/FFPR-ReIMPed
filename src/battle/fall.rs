@@ -26,7 +26,10 @@ pub const DYE: fx::Dye = fx::Dye { mul: [1.0, 0.0, 1.0, 1.0], ..fx::PLAIN };
 const PICTURES: [&str; 2] = ["monster_dithering_tex_128_custom", "monster_dithering_tex_256_custom"];
 pub type Dots = Vec<Img>;
 pub fn dots(d: &Data) -> Dots {
-    PICTURES.iter().filter_map(|n| Img::load(&crate::games::resolve(&d.root.join("effect").join(format!("{n}.png"))))).collect()
+    pictures(d, &PICTURES)
+}
+pub fn pictures(d: &Data, names: &[&str]) -> Dots {
+    names.iter().filter_map(|n| Img::load(&crate::games::resolve(&d.root.join("effect").join(format!("{n}.png"))))).collect()
 }
 /// Takes away the dots that have gone when `left` is left: one dot of the
 /// picture to one of the figure, middle on middle. Brighter ones go first.

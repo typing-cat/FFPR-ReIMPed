@@ -593,7 +593,7 @@ fn small_pictures(x: &mut Ex, bad: &mut Vec<String>) {
         Ok(())
     };
     let shared = x.shared.to_path_buf();
-    let dots = x.textures_in(&shared, "chara_battle", &|p, _| base(p).starts_with("monster_dithering_tex_").then(|| format!("effect/{}", base(p))));
+    let dots = x.textures_in(&shared, "chara_battle", &|p, _| (base(p).starts_with("monster_dithering_tex_") || base(p).starts_with("dither_boss_") || base(p).starts_with("FF6_Dissotex02")).then(|| format!("effect/{}", base(p))));
     if let Err(e) = dots {
         bad.push(format!("dots of a fall: {e}"));
     }

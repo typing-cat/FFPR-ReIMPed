@@ -258,6 +258,7 @@ impl Battle {
             won: None,
             shadows,
             dots: fall::dots(&g.d),
+            growth: come::Growth::new(&g.d),
             pics,
             sheets,
             // The machine's battle picture: the original names none in its
@@ -445,7 +446,7 @@ impl Battle {
         for u in &mut self.units {
             u.away = true;
         }
-        let rises = |d: &Data, u: &Unit| u.hero.is_none() && d.i("monster", u.monster, "in_type_id") == 6;
+        let ways: Vec<Option<come::Way>> = self.units.iter().map(|u| u.hero.is_none().then(|| come::Way::of(&g.d, u.monster, u.place))).collect();
         let world = g.d.is_world(g.s.at.map);
         // When the music starts and when a boss begins to show.
         let (name, starts, shows) = if boss { ("encount_bossec", 1.1333, 1.5667) } else if world { ("encount_screenscale", 0.8167, 9.0) } else { ("encount_dungeon", 0.7333, 9.0) };
@@ -467,11 +468,17 @@ impl Battle {
                 }
                 let covered = s.cover() >= 1.0;
                 self.back = (s.told("back.size").unwrap_or(1.0).max(1.0), s.told("back.cover").unwrap_or(if covered { 0.0 } else { 1.0 }).clamp(0.0, 1.0));
+                // (some are seen as soon as the ground is)
+                for (u, _) in self.units.iter_mut().zip(&ways).filter(|(_, w)| **w == Some(come::Way::There)) {
+                    u.away = self.back.1 <= 0.0;
+                }
                 if s.t >= shows {
                     risen = s.t - shows;
-                    for u in self.units.iter_mut().filter(|u| rises(&g.d, u)) {
-                        u.away = false;
-                        u.rises = Some(risen);
+                    for (u, way) in self.units.iter_mut().zip(&ways) {
+                        if let Some(way) = way.filter(|w| w.grows()) {
+                            u.away = false;
+                            u.coming = Some((way, risen));
+                        }
                     }
                 }
                 self.veil = Some((s, world && !boss));
@@ -486,13 +493,31 @@ impl Battle {
             g.music(bgm);
         }
         let mut t = 0.0;
-        // (FFVI: those with an entrance of their own come after the others)
-        let own: Vec<bool> = self.heroes().map(|i| self.six_game && self.six_own_way(g, i).is_some()).collect();
+        // Foes that an effect of their own brings.
+        let brought: Vec<(usize, i32)> = ways.iter().enumerate().filter_map(|(i, w)| if let Some(come::Way::Effect(e)) = w { Some((i, *e)) } else { None }).collect();
+        for &(i, e) in &brought {
+            self.play(g, i, e, None);
+        }
+        let home: Vec<(i32, i32)> = self.units.iter().map(|u| (u.x, u.y)).collect();
+        // (FFVI: heroes with an entrance of their own make it, all at once, when
+        // the others are in their places; nobody waits for the foes)
+        let own: Vec<(usize, i32)> = if self.six_game { self.heroes().filter_map(|i| self.six_own_way(g, i).map(|e| (i, e))).collect() } else { vec![] };
+        let mut entered = None;
         loop {
-            let (foes, party) = ((t * 1.3 / 0.375_f32).min(1.0), (t * 0.8 / 0.375_f32).min(1.0));
-            let mut busy = party < 1.0;
-            for u in &mut self.units {
-                if let Some(k) = u.hero {
+            let party = (t * 0.8 / 0.375_f32).min(1.0);
+            if party >= 1.0 && entered.is_none() {
+                entered = Some(t);
+                for &(i, e) in &own {
+                    self.play(g, i, e, None);
+                }
+            }
+            // (none lasts two seconds)
+            let mut busy = party < 1.0 || entered.is_some_and(|e| t < e + 4.0) && (self.plays_on(&own) || self.plays_on(&brought));
+            for (i, (u, way)) in self.units.iter_mut().zip(&ways).enumerate() {
+                if u.hero.is_some() {
+                    if own.iter().any(|o| o.0 == i) {
+                        continue;
+                    }
                     // Those who have fallen lie where they are.
                     let from = 160.0 + u.w as f32 * 0.5 - 92.0 + 24.0;
                     u.shift = if u.up() { (1.0 - party) * from * u.way() } else { 0.0 };
@@ -504,18 +529,22 @@ impl Battle {
                         _ if (t / 0.19) as i32 % 2 == 0 => "RightAttack_01",
                         _ => "Default_00",
                     };
-                    if own[k] {
-                        continue;
-                    }
-                } else if rises(&g.d, u) {
-                    let s = risen + t;
-                    u.rises = (s < (u.h as f32 / 128.0).max(1.0)).then_some(s);
-                    busy |= u.rises.is_some();
-                } else {
+                } else if *way == Some(come::Way::Unseen) {
+                    u.fade = 0.0;
+                    u.away = busy;
+                    continue;
+                } else if let Some(way) = *way {
+                    let s = if way.grows() { risen + t } else { t };
+                    u.coming = (s < way.secs()).then_some((way, s));
+                    busy |= u.coming.is_some();
                     // (from the side, the foes are the ones in the middle)
-                    u.shift = if self.opening == six_places::SIDE { 0.0 } else { -(1.0 - foes) * 160.0 * u.way() };
+                    u.shift = if self.opening == six_places::SIDE { 0.0 } else { -way.away(s).0 * u.way() };
                 }
                 u.away = false;
+            }
+            self.arrived(&brought, &home, !busy);
+            if entered.is_some() {
+                self.arrived(&own, &home, !busy);
             }
             self.draw(g);
             g.end_frame();
@@ -523,9 +552,6 @@ impl Battle {
                 break;
             }
             t += g.dt;
-        }
-        if self.six_game {
-            self.six_enter(g);
         }
     }
 }

@@ -280,9 +280,19 @@ field's music fades in 0.2 s.
 - A fight whose formation has no tune of its own (`battle_bgm_asset_id` 0,
   such as the Red Wings' fights in FFIV's opening) keeps the music that is
   playing and ends without the victory fanfare cutting it.
-- Then the enemies slide in from the left by half a screen in 0.29 s and the
-  party from the right in 0.47 s. The twelve monsters with `in_type_id` 6 do
-  not slide: they fade in over 1 s, from dark to full brightness.
+- Then the party comes from the right in 0.47 s, and each foe in its own way, by `monster.in_type_id`
+  (`BattleEnemyAnimatorBase.InBattleMoveSetting`; FFVI compared in the cases `ff6/ways-in-1` to `-3`, the other games
+  have the same numbers and are **estimated** until their turn). Nobody waits for the foes to be there:
+  - 1 stands there from the start (Kefka). FFV's 9, which the list doesn't know, too (**estimated**).
+  - 2 slides in from the left by half a screen in 0.29 s. 4 drops from 105 dots above in the same time
+    (from the code only: FFVI's one such monster, 46, is out of sight then).
+  - 5 comes dot by dot in 1 s, by the picture falling foes go by (Chadarnook).
+  - 6 is built up from the ground in 1 s (`dither_boss_128`, `_256`: darker dots first), its colour from 0.15 to
+    full over its height / 128 s.
+  - 7 is hidden until an effect brings it: FFVI's 301 effect 1037, 302 in the fifth place 1193 (its three doubles stay
+    out of sight), 338 effect 1164, 341 and 342 effect 1036. FFV's aren't read yet and slide.
+  - 8 is built up from the ground in 1 s by `FF6_Dissotex02` (296 to 298).
+- An effect's tint that stays (`keep`) on someone ends when the effect's next tint for the same one begins.
 
 ## Fighting (physical attacks) — CalcExecuteFF1.PhysicalExecution 0x18056f7b0
 - Start from a hit value of 205. A blind attacker: −40 hit and the target's

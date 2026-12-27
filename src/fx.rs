@@ -1403,10 +1403,19 @@ impl Show {
     }
     /// The colour a tint that isn't taken back leaves on someone, once it has begun.
     pub fn leaves(&self, unit: usize) -> Option<[f32; 4]> {
-        let r = self.fx.reacts.iter().filter(|r| r.kind == 3 && r.keep && self.means(r, unit) && self.t >= r.delay).max_by(|a, b| a.delay.total_cmp(&b.delay))?;
+        let r = self.fx.reacts.iter().filter(|r| r.kind == 3 && r.keep && self.means(r, unit) && self.t >= r.delay && !self.passed(r)).max_by(|a, b| a.delay.total_cmp(&b.delay))?;
         let k = ((self.t - r.delay) / r.time.max(1e-3)).min(1.0);
         let (c, fade) = (r.tint.at(k), on_keys(&r.fade, k).clamp(0.0, 1.0));
         Some(c.map(|c| 1.0 + (c - 1.0) * fade))
+    }
+    /// A tint that stayed on them has given way.
+    pub fn frees(&self, unit: usize) -> bool {
+        self.fx.reacts.iter().any(|r| self.means(r, unit) && self.passed(r))
+    }
+    /// A tint that stays gives way to the next one for the same (a foe hidden
+    /// for a moment, then coming into view).
+    fn passed(&self, r: &React) -> bool {
+        r.kind == 3 && r.keep && self.fx.reacts.iter().any(|n| n.kind == 3 && n.who == r.who && !std::ptr::eq(n, r) && n.delay >= r.delay + r.time - 0.001 && self.t >= n.delay)
     }
     fn means(&self, r: &React, unit: usize) -> bool {
         (r.who == 0 && self.targets.contains(&unit)) || (r.who == 3 && unit == self.from)
@@ -1447,7 +1456,7 @@ impl Show {
             if r.again {
                 t = t.rem_euclid(r.time.max(0.01));
             }
-            if t < 0.0 || t >= r.time && !r.keep || !hit(r) {
+            if t < 0.0 || t >= r.time && !r.keep || !hit(r) || self.passed(r) {
                 continue;
             }
             let k = (t / r.time.max(1e-3)).min(1.0);
