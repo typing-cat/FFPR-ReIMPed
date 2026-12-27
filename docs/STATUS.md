@@ -223,13 +223,19 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
 | Walking by hand, armor, chocobo | - | yes (cases `field-people`, `chocobo`, `chocobo-off`) |
 | People who walk by themselves | - | pace yes (Jidoor) |
 | `CueAnim`: a held part of a picture row (1, 0, 0.5 … 58 values) | 5371 | the held part yes; the change over time open |
-| `Move`: direction, tiles, speed number (-1 to 6, 8), with a picture row or without | 6014 | open: seconds a tile for each speed, the pictures on the way |
+| `Move`: direction, tiles, speed number (-1 to 6, 8), with a picture row or without | 6014 | seconds a tile yes for -1, 0, 1, 2, 3 and 6 (case `scene-moves`: as ours, within the log's 0.07 s); open: 4, 5, 8 and the pictures below |
 | `MoveTo`: a tile, with layer and speed | 892 | open |
 | `PlayAnim`: times played (-1 for ever, 0, 1 to 10), speed, picture row (434 names) | 2241 | open: seconds a picture, what stays at the end |
 | `Hide`/`Show`: seconds to fade, delay (-0.2 too) | 4976 | read in the code, not measured |
 | `Shake` | 450 | open |
 | `Lerp`: glides and hops | not counted | one hop (case `jump-rocks`) |
 | `AssignMoveRoute` | 213 | open |
+
+- Found with `scene-moves`: a figure with four `Default` pictures and no walking pair (the monster sheet
+  E009) stands on its last picture and steps only while it moves, about 0.2 s a picture, going on from tile to
+  tile. Ours steps in place all the time (its data says `idling`) and starts again on every tile, showing only
+  two of the four. No figure steps in place in the 39 recordings of VI, but this is the only one of its
+  kind in them: read in the original's code which figures do before changing it (`frame_of`, `src/field/draw.rs`).
 
 **4 Maps**
 - VI: the original shows both worlds from the tilted camera all the time, the
