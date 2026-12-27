@@ -5,6 +5,7 @@ come from the tools, on the date given.
 
 **Now: FFVI, system 8 (battle rules).** Systems 1 to 7 are closed.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
+**After FFVI's last system, before FFV: update the skill** (`GUIDE.md`, *Updating the skill*). Not begun.
 
 ## Systems
 

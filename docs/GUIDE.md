@@ -28,6 +28,9 @@ All six games run on one engine, here and in the original. So:
 remaining systems go on after it. Each later game ends with a short pass, by the
 same rules, over the code that game added.
 
+**The skill is brought up to date once**, when FFVI's last system is closed and
+before FFV is begun: see *Updating the skill*.
+
 ## The four steps, for every system
 
 1. **List.** Everything the game's data holds for the system: scripts, maps,
@@ -116,6 +119,38 @@ game alone does into its own file (`six*.rs`, `five.rs` …), a difference no ta
 names into a setting in `src/ways.rs`. Shared code never asks which game it is,
 and holds no bare condition numbers.
 
+## Updating the skill
+
+**Why:** someone starting on another Pixel Remaster game, with no memory of this
+project, can then use the skill instead of finding out again what we know. The skill is
+`pixel-remaster-reimplementation`. It is updated, never deleted or made anew.
+
+**Steps**, in this order:
+
+1. **Back up and read.** Copy the skill's folder to a place outside the skills folder.
+   Read all of it, and its `TO-ADD.md`. List what is outdated, there twice, missing,
+   or true for one game only.
+2. **Put it in order.** A short `SKILL.md` that says which page answers what; shared
+   pages by topic; one page per game, with only its differences and what hasn't been
+   studied; general scripts without hardcoded paths, each with a line on its use.
+3. **Write the rules.** Work through the list and `TO-ADD.md`, by the rules below.
+4. **Try it.** The checks under *Closed when*.
+5. **Report** to the owner: what changed, what was removed, what is unknown for each
+   game, and where the backup is.
+
+**Rules:**
+
+- Each rule names its source and the games it was checked in. What was read only
+  in FFVI is marked "FFVI only"; a guess is marked `estimated`.
+- Wrong or outdated statements are corrected or removed.
+- Mistakes that cost time are written down too.
+- Link to `MECHANICS.md` instead of copying it.
+- Nothing taken from the games goes into it. The skill isn't published.
+
+**Closed when** every script has run once, all links work, ten rules from different
+pages were checked against code or data, and five questions about FFV were
+answered using only the skill, with any gaps fixed.
+
 ## Finding out how the original does it
 
 Take the first of these that answers the question:
@@ -162,11 +197,12 @@ All tools and the words a case can use: `../tools/README.md`.
 ## A session
 
 1. Read `STATUS.md`. Take the first system not closed of the first game not closed,
-   or the tidying if its turn has come (*Order*); it has its own steps and rules.
+   or the tidying or the skill if its turn has come (*Order*); each has its own steps and rules.
 2. Do its next step. Write counts, not impressions.
 3. After each fix: `sidebyside.py ours`, the self-tests of all six games
    (`ff1 --play N --self-test FILE`), and the step 2 run of this system.
-4. New rules go into `MECHANICS.md`, numbers into `mechanics.json`.
+4. New rules go into `MECHANICS.md`, numbers into `mechanics.json`. What would help
+   with another Pixel Remaster game gets one line in `TO-ADD.md`, in the skill's folder.
 5. Before stopping, update `STATUS.md`: counts, what is open, what comes next.
 
 **Staying on course:**
