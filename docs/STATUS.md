@@ -222,14 +222,14 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
 |---|---|---|
 | Walking by hand, armor, chocobo | - | yes (cases `field-people`, `chocobo`, `chocobo-off`) |
 | People who walk by themselves | - | pace yes (Jidoor) |
-| `CueAnim`: a held part of a picture row (1, 0, 0.5 … 58 values) | 5371 | the held part yes; the change over time open |
+| `CueAnim`: a held part of a picture row (1, 0, 0.5 … 58 values) | 5371 | yes: it is held, and nothing changes by itself (read) |
 | `Move`: direction, tiles, speed number (-1 to 6, 8), with a picture row or without | 6014 | seconds a tile yes for -1, 0, 1, 2, 3 and 6 (case `scene-moves`: as ours, within the log's 0.07 s); 4, 5 and 8 read in the code, as ours (`GetFieldSpriteMoveSecondsPerCell`) |
 | `MoveTo`: a tile, with layer and speed | 892 | read in the code, as ours: straight along one way, through everything |
 | `PlayAnim`: times played (-1 for ever, 0, 1 to 10), speed, picture row (434 names) | 2241 | yes for people (case `anim-speeds`; the pace of all runs within 0.02 s); open: map effects' speed |
 | `Hide`/`Show`: seconds to fade, delay (-0.2 too) | 4976 | read in the code: ours the same since 2026-12-26 (where a fade starts) |
 | `Shake` | 450 | yes: size, pace, how long it lasts (cases `shake`, `scene-moves`) |
-| `Lerp`: glides and hops | not counted | one hop (case `jump-rocks`) |
-| `AssignMoveRoute` | 213 | open |
+| `Lerp`: glides and hops | not counted | yes: one hop (case `jump-rocks`), the rest read in the code, as ours |
+| `AssignMoveRoute` | 213 | yes: pace of the rounds (case `map-routes`); open: a walker who meets the hero on his way |
 
 - Who steps in place and who stands still follows the original's move types since 2026-12-26, in all six
   games (MECHANICS.md; recorded in III, IV, V and VI: 113 people as the original). Open: someone of type 1 whom a scene has moved stands still in the original until the

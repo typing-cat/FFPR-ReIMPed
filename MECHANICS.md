@@ -1351,6 +1351,10 @@ Read from FFVI's program (`External.*`), whose engine all six share.
 - The airships' wheel (FFVI): the first flight sets TreasureFlag4 135 (Blackjack) or 136 (Falcon). Without it the wheel puts
   the ship at 22,93; with it the ship stays where it waits, and from ScenarioFlag2 28 on the wheel offers the Floating Continent,
   for a party of three.
+- A map's route (`AssignMoveRoute`: who, which, 1 = again and again) takes two pictures (1/30 s) for each of
+  its instructions on top of what it lasts: one to carry it out, one to see that it is done
+  (`FieldNonPlayerRouteMoveInstructionController.UpdateController`; recorded for nine walkers, case `map-routes`).
+- `CueAnim` holds its part of the picture row and is over at once: nothing changes by itself afterwards (`Puppet.CueAnim`).
 - A route's flag instructions (types 9 and 10) count the sets from 0: category 2 is ScenarioFlag3.
 - `EncountBoss` i1, i2: the tile the picture closes in on as the fight starts, the boss (`BossEcAnimation.SetCenterPosition`);
   the party stays where it is. (Until 2026-12-26 ours put the party there: nobody got out of Vector past the Guardian.)

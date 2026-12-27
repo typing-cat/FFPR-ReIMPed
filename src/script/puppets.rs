@@ -16,6 +16,8 @@ pub(super) struct Pup {
 pub struct Job {
     pub(super) code: Rc<Code>,
     pub(super) pups: Vec<Pup>,
+    /// A route of the map's, not a scene's lines.
+    pub(super) route: bool,
 }
 
 impl Job {
@@ -60,6 +62,9 @@ impl Job {
                     continue;
                 }
                 p.moving = false;
+                if self.route {
+                    p.wait = 0.9 / 60.0;
+                }
             }
             if p.sound {
                 if g.mixer().lock().unwrap().se_busy(0) && p.wait > -6.0 {
@@ -73,7 +78,9 @@ impl Job {
                 continue;
             }
             let mut guard = 0;
-            while !p.done && p.wait <= 0.0 && !p.moving && !p.sound && guard < 500 {
+            // (one line of a route at a time)
+            let most = if self.route { 1 } else { 500 };
+            while !p.done && p.wait <= 0.0 && !p.moving && !p.sound && guard < most {
                 guard += 1;
                 let Some(op) = code.ops.get(p.pc) else {
                     p.done = true;
@@ -81,6 +88,11 @@ impl Job {
                 };
                 p.pc += 1;
                 puppet_op(g, p, op, &code);
+            }
+            if self.route && !p.done {
+                // One picture to do it, one to see that it is done (`FieldNonPlayerRouteMoveInstructionController.
+                // UpdateController`; case `map-routes`).
+                p.wait = p.wait.max(0.0) + 1.9 / 60.0;
             }
             busy |= !p.done;
         }
@@ -99,6 +111,9 @@ pub fn run_jobs(g: &mut Game) {
             // Round again from the start.
             for p in &mut j.pups {
                 (p.pc, p.done, p.wait) = (0, false, 0.0);
+            }
+            if *again {
+                j.step(g);
             }
             *again
         });

@@ -14,7 +14,7 @@ impl Game {
         self.f.routes.retain(|r| r.0.pups.first().is_none_or(|p| p.who != i[0]));
         if let Some(c) = route_code(self, i[1]) {
             let pups = vec![Pup { who: i[0], pc: 0, wait: 0.0, moving: false, sound: false, done: false }];
-            self.f.routes.push((Job { code: Rc::new(c), pups }, i[2] == 1));
+            self.f.routes.push((Job { code: Rc::new(c), pups, route: true }, i[2] == 1));
         }
     }
     pub(super) fn exec_puppets(&mut self, run: &mut Run, op: &Op) {
@@ -26,7 +26,7 @@ impl Game {
                 self.spawn_actor(p.who);
             }
         }
-        let mut job = Job { code: run.code.clone(), pups };
+        let mut job = Job { code: run.code.clone(), pups, route: false };
         if i[0] != 0 {
             self.f.jobs.push(job);
         } else {
