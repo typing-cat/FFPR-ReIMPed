@@ -36,7 +36,7 @@ impl Battle {
     /// if there is one, else the first. After that the monster has nothing
     /// more, even if the bag was full. Mug strikes first and must hit.
     pub(super) fn steal(&mut self, g: &mut Game, i: usize, t: usize, mug: bool) {
-        let Some(t) = self.stands_in(t) else { return };
+        let Some(t) = self.stands_in(g, t) else { return };
         let leaps = self.six_game && self.mech.is_none();
         if mug {
             self.attack(g, i, t);
@@ -196,7 +196,7 @@ impl Battle {
         }
     }
     pub(super) fn attack(&mut self, g: &mut Game, i: usize, t: usize) {
-        let Some(t) = self.stands_in(t) else { return };
+        let Some(t) = self.stands_in(g, t) else { return };
         self.aim = self.units[t].hero.is_none().then_some(t);
         // FFVI's heroes hop at their foe and back (six_poses.rs).
         let hops = self.six_game && self.mech.is_none() && self.units[i].hero.is_some();
@@ -220,7 +220,7 @@ impl Battle {
             eprintln!("  blow {} on {}: {} x{}{}", self.units[i].name, self.units[t].name, h.dmg, h.hits, if h.crit { " critical" } else { "" });
         }
         self.landed = h.hits > 0;
-        self.six_struck(g, t, h.hits > 0);
+        self.six_struck(g, t, &h);
         if let (Some(p), true) = (self.units[i].hero, h.mp > 0) {
             g.s.party[p].mp = (g.s.party[p].mp - h.mp).max(0);
         }
@@ -579,7 +579,7 @@ impl Battle {
             }
         }
         // (FFVI: some that don't strike wake as blows do)
-        let before = (self.six_game && six_states::as_a_blow(&g.d, ab) && !g.d.functions(fg).iter().any(|f| f[0] == 2)).then(|| (self.units[t].hp, self.units[t].cond.clone(), self.mp_of(g, t)));
+        let before = (self.six_game && !g.d.functions(fg).iter().any(|f| f[0] == 2)).then(|| (self.units[t].hp, self.units[t].cond.clone(), self.mp_of(g, t)));
         for f in g.d.functions(fg) {
             if g.d.ways.battle == Rules::Six {
                 if let Some(did) = self.six_effect(g, i, t, ab, f, power) {
@@ -596,7 +596,11 @@ impl Battle {
                 11 if g.d.ways.battle == Rules::Six && f[1] == UNSEEN => self.effect_show(t),
                 9 if g.d.ways.battle == Rules::Six && f[1] == KO() && self.units[t].up() && self.units[t].undead() && !g.d.s("ability", ab, "process_prog").starts_with("LEVEL") => self.effect_life_to_undead(t),
                 11 | 12 if g.d.ways.battle == Rules::Six && self.units[t].up() && self.units[t].undead() && (f[1] == KO() || f[0] == 12 && g.d.cond_group(f[1]).contains(&KO())) => self.effect_wake_undead(g, t),
-                9 => self.effect_afflict(g, i, t, ab, f),
+                9 => {
+                    // FFVI: a move that harmed has hit; its condition isn't rolled again.
+                    let hit = before.as_ref().is_some_and(|b| self.units[t].hp < b.0) && !self.units[t].safe.contains(&f[1]);
+                    self.effect_afflict(g, i, t, ab, f, hit)
+                }
                 11 => self.effect_wake(t, f),
                 12 => self.effect_heal_group(g, t, f),
                 2 if g.d.ways.battle != Rules::One => self.effect_strike(g, i, t, ab, power),
@@ -616,7 +620,12 @@ impl Battle {
         if let Some((hp, cond, mp)) = before {
             let landed = (hp, mp) != (self.units[t].hp, self.mp_of(g, t)) || cond != self.units[t].cond;
             let held: Vec<i32> = cond.iter().map(|c| c.0).collect();
-            self.six_struck_of(g, t, landed, &held);
+            let fire = move_i(&g.d, ab, "attribute_id") == six_states::FIRE;
+            if six_states::as_a_blow(&g.d, ab) {
+                self.six_struck_of(g, t, (landed, fire), &held);
+            } else if landed && fire {
+                self.six_warmed(g, t);
+            }
         }
         if !done && self.six_game {
             self.miss(g, t);
@@ -758,12 +767,12 @@ impl Battle {
         return Did::Enough;
     }
     /// Puts a condition on.
-    fn effect_afflict(&mut self, g: &mut Game, i: usize, t: usize, ab: i32, f: [i32; 4]) -> Did {
+    fn effect_afflict(&mut self, g: &mut Game, i: usize, t: usize, ab: i32, f: [i32; 4], hit: bool) -> Did {
         let c = f[1];
         // (FFVI's machines and its moves on all foes aren't named
         // harmful by their range: there the sides tell)
         let good = if g.d.ways.battle == Rules::Six { self.units[i].hero.is_some() == self.units[t].hero.is_some() } else { helpful(&g.d, ab) || ab == 0 };
-        if good || afflicts(&g.d, &mut g.rng, &self.units[t], ab, c) {
+        if good || hit || afflicts(&g.d, &mut g.rng, &self.units[t], ab, c) {
             if self.units[t].up() {
                 self.inflict(&g.d, t, c);
                 if !good {
@@ -824,7 +833,9 @@ impl Battle {
             h.hits = 0;
         }
         if six_states::as_a_blow(&g.d, ab) {
-            self.six_struck(g, t, h.hits > 0);
+            self.six_struck(g, t, &h);
+        } else if self.six_game && h.hits > 0 && h.fire {
+            self.six_warmed(g, t);
         }
         if h.hits == 0 {
             self.miss(g, t);

@@ -6,12 +6,14 @@ use super::six_time::{FREEZE_T, SLEEP_T, STOP_T};
 use super::*;
 
 const PETRIFY_T: i32 = 11;
+const CONTROLLED_T: i32 = 515;
 const CONFUSE_T: i32 = 12;
 const IMAGE_T: i32 = 14;
 const ZOMBIE_T: i32 = 34;
 const BERSERK_T: i32 = 410;
 const REFLECT_T: i32 = 413;
 const INVISIBLE_T: i32 = 604;
+pub(super) const FIRE: i32 = 1;
 const RERAISE_T: i32 = 602;
 /// The raise it brings about.
 const RAISES: i32 = 290;
@@ -107,7 +109,51 @@ pub(super) fn paid_for(d: &Data, formation: i32, monster: i32) -> usize {
 pub(super) fn counts_once(d: &Data, monster: i32) -> bool {
     in_rows(d, "one_defeat_count_monster_in_battle", "monster_id", monster)
 }
+/// A state that keeps this one from the move: the move names the states
+/// itself (`ability.condition_group_id`).
+pub(super) fn barred(d: &Data, u: &Unit, ab: i32) -> bool {
+    let by = d.i("ability", ab, "condition_group_id");
+    by > 0 && d.cond_group(by).iter().any(|&c| u.has(c))
+}
 impl Battle {
+    /// FFVI: a barred move comes to nothing (`UnexplodedActFunction`), but a
+    /// monster that is an imp strikes someone at random instead, always hard
+    /// (`FunctionProvider.CreateAlwaysCriticalFightActData`). Not in place of
+    /// what a script does by itself (kinds 34 and 35); while it is controlled
+    /// it strikes its own side, the one it was sent at if it was one.
+    pub(super) fn six_barred(&mut self, g: &mut Game, i: usize, ab: i32, aimed: usize) -> bool {
+        if !self.six_game || !barred(&g.d, &self.units[i], ab) {
+            return false;
+        }
+        if std::env::var_os("FF1_TRACE").is_some() {
+            eprintln!("  {} can't do {ab} now", self.units[i].name);
+        }
+        let of_scripts = matches!(g.d.i("ability", ab, "type_id"), 34 | 35);
+        let sent = has_any(&g.d, &self.units[i], &[CONTROLLED_T]);
+        let at = if sent { self.foes_open() } else { self.heroes_open() };
+        if self.units[i].hero.is_none() && self.units[i].has(IMP) && !of_scripts && !at.is_empty() {
+            let t = if sent && at.contains(&aimed) { aimed } else { at[g.rng.range(0, at.len() as i32 - 1) as usize] };
+            self.units[i].six.hard = true;
+            self.drew_blow = true;
+            self.attack(g, i, t);
+            self.units[i].six.hard = false;
+        }
+        true
+    }
+    /// The same for a hero's orders that aren't moves in ours: the command
+    /// names the states (`command.condition_group_id`).
+    pub(super) fn order_barred(&self, g: &Game, i: usize, act: Act) -> bool {
+        let command = match act {
+            Act::Steal { mug, .. } => 10 + mug as i32,
+            Act::Throw { .. } => 13,
+            Act::Tool { .. } => 14,
+            Act::Sketch(_) => 18,
+            Act::Jump(_) => 30,
+            _ => return false,
+        };
+        let by = g.d.cond_group(g.d.i("command", command, "condition_group_id"));
+        self.units[i].hero.is_some() && by.iter().any(|&c| self.units[i].has(c))
+    }
     /// What the figure's conditions mean for it, kept at hand.
     pub(super) fn six_refresh(&mut self, d: &Data, i: usize) {
         self.units[i].still = self.stands_still(d, i);
@@ -191,19 +237,22 @@ impl Battle {
         }
     }
     /// A blow aimed at someone: an image may go with it, and one that lands
-    /// ends sleep and confusion (`condition.until_type` 16, 8 and 9).
-    pub(super) fn six_struck(&mut self, g: &mut Game, t: usize, landed: bool) {
+    /// ends sleep and confusion (`condition.until_type` 16, 8 and 9). Fire
+    /// thaws who is frozen (15), but for one with Reflect
+    /// (`BattleConditionFunction.UpdateCondtitonRecovery`).
+    pub(super) fn six_struck(&mut self, g: &mut Game, t: usize, h: &Hit) {
         let held: Vec<i32> = self.units[t].cond.iter().map(|c| c.0).collect();
-        self.six_struck_of(g, t, landed, &held);
+        self.six_struck_of(g, t, (h.hits > 0, h.fire), &held);
     }
     /// The same, for the conditions there before the move.
-    pub(super) fn six_struck_of(&mut self, g: &mut Game, t: usize, landed: bool, held: &[i32]) {
+    pub(super) fn six_struck_of(&mut self, g: &mut Game, t: usize, (landed, fire): (bool, bool), held: &[i32]) {
         if !self.six_game {
             return;
         }
         for &c in held {
             let ends = match g.d.i("condition", c, "until_type") {
                 8 | 9 => landed,
+                15 => landed && fire && !has_any(&g.d, &self.units[t], &[REFLECT_T]),
                 16 => g.rng.range(0, 99) < g.d.i("condition", c, "until_value"),
                 _ => false,
             };
@@ -211,6 +260,12 @@ impl Battle {
                 self.six_lift(&g.d, t, c);
             }
         }
+    }
+    /// Fire that doesn't strike as a blow thaws too, and does nothing else
+    /// of that kind (`CountUpBattleConditionFunctionsForMagic`).
+    pub(super) fn six_warmed(&mut self, g: &mut Game, t: usize) {
+        let frozen: Vec<i32> = self.units[t].cond.iter().map(|c| c.0).filter(|&c| g.d.i("condition", c, "until_type") == 15).collect();
+        self.six_struck_of(g, t, (true, true), &frozen);
     }
     /// Magic shows the invisible again (`until_type` 19).
     pub(super) fn six_spelled(&mut self, g: &Game, t: usize, ab: i32) {

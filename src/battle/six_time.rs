@@ -166,7 +166,7 @@ impl Battle {
                 self.units[i].clock = Clock::default();
                 continue;
             }
-            // How long each has been on; 7, 9 and 15 (frozen: estimated)
+            // How long each has been on; 7, 9 and 15 (frozen)
             // end after so many seconds.
             let have: Vec<i32> = self.units[i].cond.iter().map(|c| c.0).collect();
             k.held.retain(|h| have.contains(&h.0));
@@ -211,7 +211,7 @@ impl Battle {
                 if k.vital >= 3.0 {
                     k.vital -= 6.0;
                     let u = &self.units[i];
-                    // Vitality, a monster's level (`estimated`).
+                    // Vitality, a monster's level (`RegenerationConditionFunction.Update`).
                     let base = u.hero.and_then(|h| g.s.party.get(h)).map_or(u.lv, |c| c.vit);
                     let (undead, tranced) = (u.undead(), u.has(TRANCE));
                     let mut roll = || (mhp as f32 / 1000.0 * base as f32 * g.rng.range(90, 110) as f32 / 100.0) as i32;

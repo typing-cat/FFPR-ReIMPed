@@ -194,6 +194,8 @@ pub struct Six {
     pub imp_def: i32,
     pub vig: i32,
     pub bp: i32,
+    /// A hero's own attack, on top of each weapon's.
+    pub own: i32,
     pub mag: i32,
     pub mdef: i32,
     pub eva: i32,
@@ -208,6 +210,8 @@ pub struct Six {
     /// from a jump, in halves (3 = x 1.5, 4 with a spear).
     /// Thrown (`raw`): defence and rows don't count.
     pub plain: bool,
+    /// This blow is a critical one for certain.
+    pub hard: bool,
     pub raw: bool,
     /// A move with a power of its own (`own_power`): the back row doesn't
     /// weaken it, no defence holds it off; its element, and the weapon

@@ -1216,6 +1216,9 @@ move after it, 56 leaves 1 HP, 63 condition only for those who have another, 64 
 
 Whole numbers after each step, each hand by itself:
 
+0. A hero's attack, defence and magic defence are their own (`character_status`) plus the gear's; so are evasion (weapons count too) and magic
+   evasion (`PlayerCharacterParameter.Confirmed…`, `GetArmConfirmedAttack`; measured, case `many-blows`). Moves with a power of their own leave out the hero's attack.
+   Both hands empty: attack + 10, an imp's + 1 (`ParameterProvider.GetOffensivePower`). Not for moves with a power of their own.
 1. Hero: attack + level² × (attack + min(255, 2 × vigor)) / 256 × 1.5; the Gauntlet doubles the
    attack. Foe: level² × (4 × attack + 56..63) / 256.
 2. From the back row half (not weapons that reach, jumps or throws). Plain Attack only: Master's
@@ -1328,13 +1331,17 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
   can't, so time stands still on the list as long as the hero had to wait (own rule).
 - Time goes on while moves are shown (seen in the original too, case `gauges-fill`:
   Locke's gauge fills while Number 024 strikes). It is real time × the battle speed.
+- A move that harms and then lays a condition (Poison) is rolled once: 60 of 60 that harmed also poisoned, and both missed
+  together (counted in the original, 2026-12-27).
 - How long a condition lasts (`condition.until_type`, `until_value`): 7 seconds
   (Stop 30, Reflect 60); 9 seconds or a blow (Sleep 30; the gauge is empty then); 8 a
   blow (Confuse); 16 a chance in % at every blow (Image 25); 19 magic
-  (Invisible); 2 and 3 last; 15 (frozen, 60) seconds, `estimated`.
+  (Invisible); 2 and 3 last; 15 (frozen, 60) seconds, or fire (a spell, a blow, or a
+  technique done with a weapon of fire), unless Reflect lies on them (`ConditionUntilType.ElementHitTime`,
+  `BattleConditionFunction.UpdateCondtitonRecovery`).
 - Poison: 1/16 of the most HP every 16 s (Haste 8, Slow 32), twice to the weak, half
   to the resistant, healing who absorbs it. Regen and Sap: every 6 s, most HP/1000 ×
-  vitality (monsters: level, `estimated`) × 0.9 to 1.1; Regen at most 255, twice in
+  vitality (monsters: level) × 0.9 to 1.1; Regen at most 255, twice in
   Trance, harms the undead; Sap half as much, at most 127. The first comes after half the time.
 - Doom counts from `until_value` (40), one every 2 s (Haste 1.33, Slow 4); at 0 one
   falls (`estimated`). Stop halts all of these.
@@ -1653,7 +1660,9 @@ other way into these.
 ## FFVI: targets that are lost, tools that draw (2026-12-26)
 
 - An order whose foe has fallen goes to the first foe still open; only Control is dropped. A fallen
-  hero gives way to a random one (`TargetAttackChangeByUnableFight`; ours keeps the fallen one yet).
+  hero gives way to a random one, by the odds below (`TargetAttackChangeByUnableFight`; I to V `estimated`).
+- Whom a monster picks: `ENEMY_TARGET_RATE_1` to `_5` (`BattleUtility.RandomPlayerTarget`). Uneven in
+  FFI only (100, 50, 25, 25); the same for everyone in II to VI. Until 2026-12-27 ours used FFI's in all six.
 - Function 46 draws the move from an `ability_random_group`: the Chainsaw's blow (206, 75 %) or the
   mask that fells at once (205, 25 %).
 - `USE_HAMON_TARGET_HEIST_PLAYER` (1257, Blue Dragon): Rippler at a random hero with Haste, else nothing.
@@ -1720,3 +1729,10 @@ magic 1 Cait Sith, Maduin, 2 Zona Seeker, Valigarmanda. The others give none.
 
 By content number. Runic: 94 to 144 but 122 (swords, knightswords, katanas, daggers and spears, not the Ultima Weapon), and 154 (Magus Rod).
 Bushido: 101, 102, 104 to 121 and 137 to 144.
+
+## Moves a state bars (all games' data; FFVI's code read 2026-12-27)
+
+`ability.condition_group_id` (and the command's own) lists the states that keep one from a move: in VI Silence and Imp for magic, Imp alone for
+most commands (`BattleUtility.IsSelectableCommand`). It is asked again when the move is carried out (`FunctionProvider.CreateActFunction`): the move
+then comes to nothing. A monster that is an imp strikes instead (778): someone at random, always critical; its own side while it is controlled. Not in place of moves of type 34 and 35. Moves that others draw (function 46) are asked again.
+What II to V do with a silenced monster's spell is `estimated`: it strikes.

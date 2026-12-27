@@ -543,11 +543,16 @@ namespace AnimLogger
                 var side = s[0] == 'h' ? heroes : foes;
                 return int.TryParse(s.Substring(1), out var k) && k >= 1 && k <= side.Count ? side.GetRange(k - 1, 1) : new();
             }
+            // What the move before this one left, for counting many of a kind
+            // (`left ABILITY WHO AT h1 HP/MAX MP/MAX [conditions] …`).
+            string left = _told == null ? "" : "left " + _told + Left('h', heroes) + Left('f', foes) + "\n";
+            _told = ability + " " + who + " " + at;
             Refresh(b, heroes);
             Refresh(b, foes);
             var by = of(who);
             // (a foe held `still` can't be told to act either)
             if (_still) foreach (var u in foes) Hold(u, by.Count == 0 || u.Pointer != by[0].Pointer);
+            _freed = _still && by.Count > 0 && who[0] == 'f' ? by[0] : null;
             var targets = of(at);
             if (by.Count == 0 || targets.Count == 0) return "act: nobody at " + who + " or " + at;
             var list = new Il2CppSystem.Collections.Generic.List<Last.Data.Master.Ability>();
@@ -567,9 +572,25 @@ namespace AnimLogger
                         : i == 4 ? Enum.Parse(t, "Interrupt") : i == 5 ? Enum.Parse(t, kind) : t == typeof(int) ? 1 : t.IsValueType ? Activator.CreateInstance(t) : null;
                 }
                 b.BattleActExection.SetBattleActData((Last.Battle.BattleActData)c.Invoke(args));
-                return "act " + ability + " by " + who + " at " + at;
+                return left + "act " + ability + " by " + who + " at " + at;
             }
             return "act: this game has no such call";
+        }
+
+        static string _told;
+        static Last.Battle.BattleUnitData _freed;
+        static string Left(char side, System.Collections.Generic.List<Last.Battle.BattleUnitData> all)
+        {
+            var s = new StringBuilder();
+            for (int k = 0; k < all.Count; k++)
+            {
+                var p = all[k]?.BattleUnitDataInfo?.Parameter;
+                if (p == null) continue;
+                var ids = new System.Collections.Generic.List<string>();
+                foreach (var c in p.CurrentConditionList) if (c != null) ids.Add(c.Id.ToString());
+                s.Append($" {side}{k + 1} {p.currentHP}/{p.ConfirmedMaxHp()} {p.currentMP}/{p.ConfirmedMaxMp()} [{string.Join(",", ids)}]");
+            }
+            return s.ToString();
         }
 
         // Nobody acts and nobody waits to: `act` starts then.
@@ -577,7 +598,10 @@ namespace AnimLogger
         {
             var b = Last.Battle.BattlePlugManager.instance;
             if (b == null || !b.isBattle) return true;
-            return b.BattleActExection.InStagingBattleActData == null && b.BattleActExection.IsEmptyActStack();
+            bool calm = b.BattleActExection.InStagingBattleActData == null && b.BattleActExection.IsEmptyActStack();
+            // A foe freed for one move is held again once that has begun.
+            if (!calm && _freed != null) { Hold(_freed, true); _freed = null; }
+            return calm;
         }
 
         // Full HP and MP and no conditions, for both sides.

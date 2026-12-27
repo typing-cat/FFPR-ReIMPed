@@ -1535,9 +1535,9 @@
   {
    "name": "FFVI end of round",
    "group": "battle (FFVI)",
-   "value": 6,
-   "unit": "s",
-   "estimated": true
+   "value": "none: poison, Regen and the rest go by the fight's clock",
+   "unit": "rule",
+   "source": "MECHANICS.md, Time in FFVI's fights"
   },
   {
    "name": "FFVI steal chance",
@@ -1633,18 +1633,16 @@
   {
    "name": "FFVI several Act lines in one AI table",
    "group": "battle (FFVI)",
-   "value": "take turns in order",
-   "unit": "",
-   "source": "Vargas' table: attack, Gale Cut, attack",
-   "estimated": true
+   "value": "the line whose number is the count of the monster's turns; the count starts over after the last",
+   "unit": "rule",
+   "source": "MECHANICS.md, How the monsters' scripts run"
   },
   {
    "name": "FFVI AI received-command kinds",
    "group": "battle (FFVI)",
-   "value": "4 Fight, 9 esper; 1 magic, 2 item (estimated)",
-   "unit": "",
-   "source": "script labels 戦うを受けた時 (Fafnir) and 幻獣 (Behemoth)",
-   "estimated": true
+   "value": "the type_id of the ability that struck (1 white, 2 black magic, 4 Fight, 9 esper, 601 Bushido, 602 Blitz …)",
+   "unit": "rule",
+   "source": "BattleAI.IsReceiveCommand, CounterActReceiveCommand; ability.csv"
   },
   {
    "name": "condition numbers in FFII-FFVI",
@@ -1761,10 +1759,9 @@
   {
    "name": "FFVI Bushido gauge level time",
    "group": "battle (FFVI)",
-   "value": 0.5,
-   "unit": "s",
-   "source": "per technique level",
-   "estimated": true
+   "value": "no gauge: a plain list; the technique then charges 3 to 17 s",
+   "unit": "rule",
+   "source": "MECHANICS.md, How FFVI's heroes move"
   },
   {
    "name": "FFVI Slot reel symbol time",
@@ -1786,7 +1783,8 @@
    "value": "4 px, 3 rad/s",
    "unit": "",
    "source": "セピア中めまい; amount and pace not measured",
-   "estimated": true
+   "estimated": true,
+   "reason": "a shader on the whole picture: the log doesn't show it, and no picture of it was measured"
   },
   {
    "name": "FFVI Cid's health drop",
@@ -1798,10 +1796,9 @@
   {
    "name": "FFVI ride times (mine cart, Serpent Trench, airship destination)",
    "group": "field (FFVI)",
-   "value": "8, 16, 4",
-   "unit": "s",
-   "source": "paths are native; the trench's old Nop'd route sums to about 16.6 s",
-   "estimated": true
+   "value": "as recorded",
+   "unit": "rule",
+   "source": "the original's recorded paths (MECHANICS.md, The Serpent Trench's rides, The mine cart's rides)"
   },
   {
    "name": "FFVI staff roll pace",
@@ -1809,7 +1806,8 @@
    "value": "40 px/s, 22 px a line",
    "unit": "",
    "source": "seven pieces from the end_roll pages",
-   "estimated": true
+   "estimated": true,
+   "reason": "the original's roll wasn't timed"
   },
   {
    "name": "FFV job HP/MP scaling",
@@ -1976,8 +1974,7 @@
    "group": "battle (FFVI)",
    "value": 10,
    "unit": "s",
-   "source": "sc_ai_100_ymir IsTimerJump 10, counted again from each jump",
-   "estimated": true
+   "source": "sc_ai_100_ymir IsTimerJump 10: the fight's one clock starts over at each jump (MECHANICS.md, How the monsters' scripts run)"
   },
   {
    "name": "FFVI layer-4 parts on targets",

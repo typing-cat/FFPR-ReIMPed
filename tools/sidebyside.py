@@ -39,7 +39,8 @@ Steps mean the same in both games:
   party 2:7 1:5     item CONTENT N   gil N   strong (9999 HP)   foehp N
   flag S1:41 0|1    log on|off                shot NAME
   foes PARTY MONSTER X Y ... (who is in that formation in this run)     endbattle (as if fled)     row HERO front|back
-  act ABILITY WHO AT (someone in the fight does a move at once: h1-h4 the heroes, f1-f9 the foes, `heroes`, `foes`)     still [0] (the foes let their turns go by)
+  act ABILITY WHO AT [TIMES] (someone in the fight does a move at once: h1-h4 the heroes, f1-f9 the foes, `heroes`, `foes`;
+      many TIMES with the check "blows": how often it hits and how hard. One more act of any kind has to follow)     still [0] (the foes let their turns go by)
   entities EVENTFILE (the people of that list of the map take their places)
   original: ...     ours: ...                 a raw driver command / tour order for one side
 """
@@ -129,6 +130,8 @@ class Case:
                 out.append(("rec on" if on else "rec off") if o else (f"log {self.dir}/ours.jsonl" if on else "log off"))
             elif op == "shot":
                 out.append(f"shot {self.dir}/{'orig' if o else 'ours'}-{a[0]}.png")
+            elif op == "act" and len(a) == 4:
+                out += [" ".join(w[:4])] * int(a[3])
             elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong", "foehp", "entities", "foes", "endbattle", "act", "still", "row"):
                 out.append(s)
             else:
@@ -144,7 +147,7 @@ class Case:
             return False
 
     def limit(self):
-        return 60 + sum(float(w[-1]) if w[0] in ("wait", "until") and re.fullmatch(r"[\d.]+", w[-1]) else 3 for w in map(str.split, self.setup + self.steps))
+        return 60 + sum(float(w[-1]) if w[0] in ("wait", "until") and re.fullmatch(r"[\d.]+", w[-1]) else 4 * int(w[4]) if w[0] == "act" and len(w) == 5 else 3 for w in map(str.split, self.setup + self.steps))
 
 
 def record(case):
@@ -227,6 +230,7 @@ def judge(case):
     res = []
     if not trouble and os.path.exists(case.orig) and os.path.exists(ours):
         res = compare.compare(case.orig, ours, shots(case))
+        res += compare.blows(*(os.path.join(case.dir, f) for f in ("orig.txt", "ours.txt")))
     sheet(case)
     lines, ok = [f"{case.name}  [{case.system}]  {case.about}"], not trouble
     if trouble:

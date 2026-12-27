@@ -4,7 +4,7 @@ use super::*;
 /// FFVI's blow, step by step from the original's code
 /// (`CalcExecuteFF6.PhysicalExecution`; MECHANICS.md, "FFVI's blows").
 pub(super) fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit {
-    let mut out = Hit { dmg: 0, hits: 0, crit: false, added: false, mp: 0, pips: vec![] };
+    let mut out = Hit::default();
     let is = |u: &Unit, types: &[i32]| u.cond.iter().any(|c| types.contains(&d.i("condition", c.0, "condition_type")));
     let hero = a.hero.is_some();
     let two = a.six.bp2 > 0;
@@ -19,6 +19,7 @@ pub(super) fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Un
         let (bp, arm) = if hand == 0 { (a.six.bp, a.six.arm) } else { (a.six.bp2, a.six.arm2) };
         // To an imp every weapon but its own is worth 1, and that to others.
         let bp = if arm > 0 && !a.six.raw && a.has(IMP) != (arm == IMP_SPEAR) { 1 } else { bp };
+        let bp = bp + a.six.own;
         let bp = if a.six.grip { bp * 2 } else { bp };
         let prog = if arm > 0 { d.s("weapon", arm, "process_prog") } else { "" };
         let reach = arm > 0 && d.i("weapon", arm, "back_flag") == 1;
@@ -98,6 +99,8 @@ pub(super) fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Un
             }
         }
         let el = if arm > 0 { d.i("weapon", arm, "attribute_id") } else { a.six.element };
+        // (a hero's technique has the weapon's element too, for this alone)
+        out.fire |= el == six_states::FIRE || a.six.odds_of > 0 && d.i("weapon", a.six.odds_of, "attribute_id") == six_states::FIRE;
         let sp = if arm > 0 && t.hero.is_none() { d.i("weapon", arm, "effective_species") } else { 0 };
         let mut sign = 1;
         if el > 0 && t.absorb.contains(&el) {
@@ -125,7 +128,7 @@ pub(super) fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Un
             out.mp += cost;
         }
         let odds = if hero { if arm.max(a.six.odds_of) > 0 { d.i("weapon", arm.max(a.six.odds_of), "critical_rate") } else { 3 } } else { d.i("monster", a.monster, "critical_rate") };
-        if deep || !a.six.four && rng.range(0, 99) < odds {
+        if deep || a.six.hard || !a.six.four && rng.range(0, 99) < odds {
             dmg *= 2;
             out.crit = true;
         }
@@ -211,15 +214,18 @@ pub(super) const IMP: i32 = 13;
 const IMP_SPEAR: i32 = 38;
 pub(super) const IMP_ARMOR: [i32; 3] = [16, 46, 71];
 
-/// Battle power and hit rate from the weapon (bare hands: the
-/// member's own), defences and evasion from the armour.
+/// Attack, defences and evasion: the member's own and what the gear adds
+/// (`PlayerCharacterParameter.GetArmConfirmedAttack`, `ConfirmedDefense`).
 pub(super) fn gear(d: &Data, c: &Char, u: &mut Unit) {
-    let mut six = Six { vig: c.str_, mag: c.magic, eva: c.eva, bp: d.i("character_status", c.cid, "attack"), hit: 100, mdef: 0, ..Six::default() };
-    let mut def = 0;
+    let mut six = Six { vig: c.str_, mag: c.magic, eva: c.eva, own: d.i("character_status", c.cid, "attack"), hit: 100, mdef: d.i("character_status", c.cid, "ability_defense"), ..Six::default() };
+    let mut def = d.i("character_status", c.cid, "defense");
+    six.imp_def = def;
+    let mut meva = d.i("character_status", c.cid, "magic_evasion_rate");
     let mut weapons = 0;
     for g in c.gear {
         match d.kind(g) {
             Kind::Weapon(w) => {
+                six.eva += d.i("weapon", w, "evasion_rate");
                 weapons += 1;
                 if weapons == 2 {
                     (six.bp2, six.arm2) = (d.i("weapon", w, "attack"), w);
@@ -236,12 +242,17 @@ pub(super) fn gear(d: &Data, c: &Char, u: &mut Unit) {
                 six.mdef += d.i("armor", a, "ability_defense");
                 six.imp_def += if imps { own } else { own.min(1) };
                 six.eva += d.i("armor", a, "evasion_rate");
+                meva += d.i("armor", a, "ability_evasion_rate");
             }
             _ => {}
         }
     }
-    u.st.def = def;
-    // Relics (rules::relic; the amounts follow the SNES game, estimated).
+    // Both hands empty: 10 more (`ParameterProvider.GetOffensivePower`).
+    if c.gear[..2].iter().all(|&g| !matches!(d.kind(g), Kind::Weapon(_) | Kind::Armor(_))) {
+        six.own += if u.has(IMP) { 1 } else { 10 };
+    }
+    (u.st.def, u.st.meva) = (def.min(255), meva);
+    // Relics (rules::relic; MECHANICS.md, Relics).
     use crate::rules::relic::*;
     let earrings = c.wears(d, EARRING) as i32;
     six.mag_up = earrings * 25 + c.wears(d, HEROS_RING) as i32 * 25;

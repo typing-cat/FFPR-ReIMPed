@@ -1,0 +1,27 @@
+system = "battle rules"
+about = "How hard and how often: blows, techniques and spells, 24 of each"
+at = [21, 1]
+party = "1:40 2:40 3:40 4:40"
+checks = ["blows"]
+steps = """
+strong
+foes 26 225 0 0
+battle 26
+until command 40
+still
+original: speed 4
+act 11 h3 h3
+log on
+wait 0.5
+log off
+act 1 h2 f1 24
+act 1 h3 f1 24
+act 124 h3 f1 24
+act 132 h2 f1 24
+act 40 h1 f1 24
+act 54 h1 f1 24
+act 133 h1 f1 24
+act 56 h1 f1 24
+act 11 h3 h3
+wait 2
+"""
