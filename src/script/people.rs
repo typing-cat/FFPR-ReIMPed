@@ -12,6 +12,10 @@ impl Game {
     pub(super) fn assign_route(&mut self, op: &Op) {
         let i = &op.i;
         self.f.routes.retain(|r| r.0.pups.first().is_none_or(|p| p.who != i[0]));
+        if let Some(e) = self.f.ent(i[0]) {
+            (e.routed, e.home, e.push) = (true, None, 0.0);
+            e.way.clear();
+        }
         if let Some(c) = route_code(self, i[1]) {
             let pups = vec![Pup { who: i[0], pc: 0, wait: 0.0, moving: false, sound: false, done: false }];
             self.f.routes.push((Job { code: Rc::new(c), pups, route: true }, i[2] == 1));

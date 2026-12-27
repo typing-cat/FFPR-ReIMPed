@@ -56,7 +56,7 @@ impl Job {
         for p in self.pups.iter_mut().filter(|p| !p.done) {
             p.wait -= g.dt;
             if p.moving {
-                let still = if p.who == 0 { g.f.jobs_cam_moving } else { g.f.ent(p.who).is_some_and(|e| e.mv.is_some()) };
+                let still = if p.who == 0 { g.f.jobs_cam_moving } else { g.f.ent(p.who).is_some_and(|e| e.mv.is_some() || !e.way.is_empty()) };
                 if still {
                     busy = true;
                     continue;
@@ -65,6 +65,11 @@ impl Job {
                 if self.route {
                     p.wait = 0.9 / 60.0;
                 }
+            }
+            // Who makes way for the hero, or goes back after it, goes on later.
+            if self.route && g.f.ent(p.who).is_some_and(|e| e.push > 0.0 || e.home.is_some()) {
+                busy = true;
+                continue;
             }
             if p.sound {
                 if g.mixer().lock().unwrap().se_busy(0) && p.wait > -6.0 {
@@ -87,7 +92,7 @@ impl Job {
                     break;
                 };
                 p.pc += 1;
-                puppet_op(g, p, op, &code);
+                puppet_op(g, p, op, &code, self.route);
             }
             if self.route && !p.done {
                 // One picture to do it, one to see that it is done (`FieldNonPlayerRouteMoveInstructionController.
@@ -155,7 +160,7 @@ pub(super) fn route_code(g: &Game, id: i32) -> Option<Code> {
         match n("instruction_type") as i32 {
             1 => {
                 op.name = "Route".into();
-                (op.i[0], op.i[1], op.i[3]) = (n("cellx") as i32, n("celly") as i32, n("speed_id") as i32);
+                (op.i[0], op.i[1], op.i[2], op.i[3]) = (n("cellx") as i32, n("celly") as i32, n("layer") as i32, n("speed_id") as i32);
             }
             7 => {
                 op.name = "Lerp".into();
@@ -271,7 +276,7 @@ fn own_anim(g: &mut Game, who: i32, name: &str, code: &Code) {
     }
 }
 
-fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
+fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code, route: bool) {
     let who = p.who;
     let (i, r) = (&op.i, &op.r);
     match op.name.as_str() {
@@ -292,13 +297,38 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
         }
         "MoveTo" => move_to(g, p, op),
         "Route" => {
-            // Straight there: these are only used on open ground.
-            let (x, y) = pos_of(g, who);
-            if (x - i[0] as f32).abs() > 0.01 {
-                p.moving = start_move(g, who, i[0] as f32 - x, 0.0, speed(i[3]), "");
-                p.pc -= 1;
+            let way = g.f.ent(who).filter(|_| who != 0).map(|e| {
+                // (from the end of a step they are still on)
+                let on = e.mv.map_or((0.0, 0.0), |m| (m.dx * m.left, m.dy * m.left));
+                ((e.x + on.0).round() as i32, (e.y + on.1).round() as i32, e.layer)
+            });
+            let way = way.map_or_else(Default::default, |from| {
+                // The level to end on: a route's own, a scene's counted from 1.
+                let end = u8::try_from(if route { i[2] } else { i[2] - 1 }).ok().filter(|&l| l < 3);
+                let way = g.find_way(who, from, (i[0], i[1], end));
+                if way.is_empty() { g.find_way(who, from, (i[0], i[1], None)) } else { way }
+            });
+            if way.is_empty() && who != 0 && std::env::var_os("FF1_TRACE").is_some() && g.f.ent(who).is_some_and(|e| (e.tx(), e.ty()) != (i[0], i[1])) {
+                let from = pos_of(g, who);
+                eprintln!("no way on map {}: {who} from {},{} to {},{}", g.s.at.map, from.0, from.1, i[0], i[1]);
+            }
+            if way.is_empty() && !route {
+                // The view, or no way (the original's scene stops there with an
+                // error): straight on, sideways first.
+                let (x, y) = pos_of(g, who);
+                if (x - i[0] as f32).abs() > 0.01 {
+                    p.moving = start_move(g, who, i[0] as f32 - x, 0.0, speed(i[3]), "");
+                    p.pc -= 1;
+                } else {
+                    p.moving = start_move(g, who, 0.0, i[1] as f32 - y, speed(i[3]), "");
+                }
             } else {
-                p.moving = start_move(g, who, 0.0, i[1] as f32 - y, speed(i[3]), "");
+                let event = g.f.event;
+                if let Some(e) = g.f.ent(who) {
+                    p.moving = !way.is_empty();
+                    e.led |= event;
+                    (e.way, e.way_secs) = (way, speed(i[3]));
+                }
             }
         }
         "Lerp" => glide(g, p, op, code),
@@ -381,6 +411,8 @@ fn place(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
     } else {
         if let Some(e) = g.f.ent(who) {
             (e.x, e.y, e.mv, e.nudge, e.hop) = (x, y, None, (0.0, 0.0), None);
+            e.way.clear();
+            e.home = None;
             if (1..=3).contains(&i[2]) {
                 e.layer = i[2] as u8 - 1;
             }

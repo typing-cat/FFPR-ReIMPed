@@ -189,11 +189,11 @@ impl Game {
     /// faces) and `rise` the up or down half.
     pub(super) fn walk(&mut self, dir: usize, rise: Option<usize>) -> crate::script::Flow {
         use crate::script::Flow;
-        let (dir, rise) = match rise {
+        let (mut dir, mut rise) = match rise {
             None => self.up_stairs(dir).map_or((dir, None), |(s, r)| (s, Some(r))),
             r => (dir, r),
         };
-        let (x, y) = (self.s.at.x + DX[dir], self.s.at.y + DY[dir] + rise.map_or(0, |r| DY[r]));
+        let (mut x, mut y) = (self.s.at.x + DX[dir], self.s.at.y + DY[dir] + rise.map_or(0, |r| DY[r]));
         self.f.men[0].dir = dir as u8;
         self.f.men[0].forced = false;
         self.s.at.dir = dir as u8;
@@ -205,8 +205,19 @@ impl Game {
                 self.f.met = Some((e.obj.i("script_id"), self.s.slot.max(1) as i32 - 1));
                 return Flow::Go;
             }
-            self.push_aside(x, y, dir);
-            return Flow::Go;
+            // Whoever stands on slanting stairs is leaned on along them.
+            let (m, at) = (self.map(), (self.s.at.x, self.s.at.y));
+            let slant = if m.world { None } else { m.stairs(at.0, at.1, dir, self.man().layer) };
+            let to = slant.map_or((x, y), |(s, r)| (at.0 + DX[s], at.1 + DY[r]));
+            let shut = slant.is_none() && (m.step_blocked(at.0, at.1, dir, self.man().layer) || self.edge_shut(at, to, dir));
+            if m.world || shut || !self.push_aside(to.0, to.1, dir) {
+                return Flow::Go;
+            }
+            // They have changed places.
+            (x, y) = to;
+            if let Some((s, r)) = slant {
+                (dir, rise) = (s, Some(r));
+            }
         }
         self.f.on_switch = self.switch_here();
         let secs = self.step_secs();

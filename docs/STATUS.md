@@ -229,15 +229,19 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
 | `Hide`/`Show`: seconds to fade, delay (-0.2 too) | 4976 | read in the code: ours the same since 2026-12-26 (where a fade starts) |
 | `Shake` | 450 | yes: size, pace, how long it lasts (cases `shake`, `scene-moves`) |
 | `Lerp`: glides and hops | not counted | yes: one hop (case `jump-rocks`), the rest read in the code, as ours |
-| `AssignMoveRoute` | 213 | yes: pace of the rounds (case `map-routes`) |
+| `AssignMoveRoute` | 213 | yes: pace and way of the rounds (case `map-routes`) |
 
 - Who steps in place and who stands still follows the original's move types since 2026-12-26, in all six
   games (MECHANICS.md; recorded in III, IV, V and VI: 113 people as the original). Someone a scene has moved stands still until it ends (read in the code, not recorded).
 
 **4 Maps**
-- VI (all six use the same code): someone the hero keeps walking into steps aside to a free tile after a while, or
-  changes places with him (`FieldNonPlayerController.HitPlayer`, `CrossOverEntity`, `hitMoveToWaitSec`; walkers on
-  routes too). Ours leaves them standing in the way. To read, record and build first.
+- Since 2026-12-27, all six games: whoever walks a route, or is sent somewhere by a scene's `Route`, finds the way
+  round walls and people as the original does (all nine walkers in Narshe take its very tiles, case `map-routes`;
+  before, ours went straight through houses). Leaning on a walker works as recorded (case `push-aside`); before, they
+  went straight on, never came back, and nobody changed places. Open: whether the walkers of types 2 and 3 do it in
+  the same way on the screen (read in the code only).
+  Open too: a scene can send the camera with `Route` (about 180 times); ours goes sideways first, then up or down,
+  while the original seems to search a way for it as well.
 - VI: the original shows both worlds from the tilted camera all the time, the
   hero at twice the size (cases `ff6/world-balance`, `ff6/world-ruin`). Ours shows
   them flat from above.
