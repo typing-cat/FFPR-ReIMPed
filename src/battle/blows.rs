@@ -26,27 +26,9 @@ impl Battle {
     }
     /// Plays an effect from `by` onto `at` and waits for it to end.
     pub(super) fn effect(&mut self, g: &mut Game, fx_id: i32, by: usize, at: &[usize]) {
-        g.se(g.d.i("battle_effect_asset", fx_id, "se_asset_id"));
-        let Some(e) = g.effect(fx_id) else { return };
-        let spots: Vec<(usize, fx::Spot)> = at.iter().map(|&i| (i, self.spot(&g.d, i))).collect();
-        let reverse = self.units[by].hero.is_none() != self.units[by].turn;
-        let show = fx::Show::new(e, (by, self.caster_spot(&g.d, by)), &spots, reverse, g.frame as u32 + 1);
-        // FFVI's heroes jump, dash and pose as their moves say.
-        let acts = self.six_game && self.mech.is_none() && self.units[by].hero.is_some();
-        let was = if acts { self.six_begin(by, at, fx_id, g) } else { vec![] };
-        // Some go on with a second sound once they arrive.
-        let mut second = Some(g.d.i("battle_effect_asset", fx_id, "se_asset_id_2")).filter(|s| *s > 0);
-        let arrives = show.arrives();
-        self.show = Some(show);
-        while let Some(t) = self.show.as_ref().map(|s| s.t) {
-            if t >= arrives {
-                if let Some(s) = second.take() {
-                    g.se(s);
-                }
-            }
-            self.pause(g, 0.001);
+        if let Some(rest) = self.effect_part(g, fx_id, by, at) {
+            self.effect_rest(g, rest);
         }
-        self.six_finish(g, was);
     }
     /// FFVI's Steal (`CalcExecuteFF6.StealExecution`, `BattleFunction52FF6`):
     /// (50 + own level - the target's) x 100 / 99, twice that with the
@@ -149,6 +131,11 @@ impl Battle {
     }
     /// A blow's outcome on `t`: a miss, or the damage shown.
     pub(super) fn land(&mut self, g: &mut Game, t: usize, hits: i32, dmg: i32) {
+        self.strike_shows(g, t, hits, dmg);
+        self.wait(g, POP_SECS);
+    }
+    /// A blow's harm and its numbers, without a wait for them.
+    pub(super) fn strike_shows(&mut self, g: &mut Game, t: usize, hits: i32, dmg: i32) {
         if hits == 0 {
             self.miss(g, t);
         } else {
@@ -159,7 +146,6 @@ impl Battle {
                 self.own_death(g, t);
             }
         }
-        self.wait(g, POP_SECS);
     }
     /// An item or machine used on its target(s): all foes for ranges that
     /// reach them all (FFVI's Bioblaster, Auto Crossbow).  `spend` takes one
@@ -188,8 +174,15 @@ impl Battle {
             let a = |col| g.d.i("ability", ab, col);
             (own, fx, fg, v) = (ab, a("battle_effect_asset_id"), a("battle_function_group_id"), a("standard_value"));
         }
-        self.effect(g, fx, i, &targets);
         self.shared = g.d.ways.battle == Rules::Six && targets.len() > 1;
+        let (seen, seed) = (if tool { targets.clone() } else { self.six_shown(g, i, &targets, own, fg, v) }, g.rng.0);
+        if !seen.is_empty() {
+            self.effect(g, fx, i, &seen);
+        }
+        if self.six_game {
+            g.rng.0 = seed;
+        }
+        self.six_unshow();
         for &t in &targets {
             self.apply(g, i, t, own, fg, v);
         }
@@ -369,7 +362,7 @@ impl Battle {
     /// Starts the end a foe has of its own, if it has one.
     pub(super) fn own_death(&mut self, g: &mut Game, t: usize) {
         let own = self.own_end(&g.d, t);
-        if own > 0 && !self.units[t].ends {
+        if own > 0 && !self.units[t].ends && !g.hush {
             // (the others' end begins by itself: `falls`)
             self.units[t].ends = true;
             if !story::last_kefka(g.d.game, &self.units[t]) {
@@ -438,9 +431,15 @@ impl Battle {
             self.units[i].glow = FLASHES as f32 * FLASH_SECS;
             self.wait(g, FLASHES as f32 * FLASH_SECS);
         }
-        // White and black magic gather around the caster first.
-        match g.d.i("ability", ab, "type_id") {
-            k @ (1 | 2) => self.effect(g, k, i, &[i]),
+        // What gathers around a hero first, by the kind of move
+        // (`ActEffectData.Load`: the party's side only).
+        let kind = g.d.i("ability", ab, "type_id");
+        let c = g.d.t("chanting");
+        let aura = c.ids.iter().find(|&&r| mine && c.i(r, "ability_type_id") == kind).map_or(0, |&r| c.i(r, "battle_effect_asset_id"));
+        match kind {
+            _ if aura > 0 => self.effect(g, aura, i, &[i]),
+            // (read for VI only; the other games' foes keep theirs, `estimated`)
+            1 | 2 if !self.six_game => self.effect(g, kind, i, &[i]),
             // (what the reels bring comes at once, the arms still up: do-slot)
             613 if mine && self.six_game => self.wait(g, 0.14),
             _ if mine && self.six_game && self.mech.is_none() => {
@@ -452,30 +451,49 @@ impl Battle {
         if mine && self.units[i].pose != "Default_00" {
             self.units[i].pose = arms[1];
         }
-        let vis: Vec<usize> = targets.clone();
+        let fg = g.d.i("ability", ab, "battle_function_group_id");
+        let power = g.d.i("ability", ab, "standard_value");
+        self.shared = targets.len() > 1 && (g.d.ways.battle == Rules::Six || g.d.ways.battle != Rules::One && matches!(range, 6 | 14 | 20 | 21));
+        let vis = self.six_shown(g, i, &targets, ab, fg, power);
         // A foe's spell on heroes: they stand hurt until the numbers show.
         let reel: Vec<usize> = if self.six_game && !mine { targets.iter().copied().filter(|&t| self.units[t].hero.is_some() && self.units[t].up()).collect() } else { vec![] };
         for &t in &reel {
             self.units[t].pose = "Damage_00";
         }
-        self.effect(g, g.d.i("ability", ab, "battle_effect_asset_id"), i, &vis);
-        let fg = g.d.i("ability", ab, "battle_function_group_id");
-        let power = g.d.i("ability", ab, "standard_value");
+        let room = mine && !vis.is_empty() && self.makes_room(g, ab);
+        if room {
+            self.make_room(g, true);
+        }
+        let seed = g.rng.0;
+        let rest = if vis.is_empty() { None } else { self.effect_part(g, g.d.i("ability", ab, "battle_effect_asset_id"), i, &vis) };
+        if self.six_game {
+            // (as it was worked out)
+            g.rng.0 = seed;
+        }
+        if rest.is_none() {
+            self.make_room(g, false);
+        }
         // The spell's name stays up until the numbers show (anim logs).
-        self.wait(g, DAMAGE_DELAY);
+        if rest.is_none() {
+            self.wait(g, DAMAGE_DELAY);
+        }
         self.banner.clear();
         for t in reel {
             self.units[t].pose = "Default_00";
         }
-        if self.six_game {
+        if self.six_game && rest.is_none() {
             self.units[i].pose = "Default_00";
             self.step_out(g, i, false);
         }
-        self.shared = targets.len() > 1 && (g.d.ways.battle == Rules::Six || g.d.ways.battle != Rules::One && matches!(range, 6 | 14 | 20 | 21));
+        self.six_unshow();
         for &t in &targets {
             self.apply(g, i, t, ab, fg, power);
         }
         self.shared = false;
+        if let Some(rest) = rest {
+            self.effect_rest(g, rest);
+        }
+        self.make_room(g, false);
         self.wait(g, POP_SECS);
         self.units[i].pose = "Default_00";
         self.step_out(g, i, false);
@@ -591,7 +609,9 @@ impl Battle {
                 Did::Enough => return,
             }
         }
-        if !done {
+        if !done && self.six_game {
+            self.miss(g, t);
+        } else if !done {
             self.pop(t, g.d.sys(17).to_string(), GREY);
         }
     }
@@ -766,6 +786,10 @@ impl Battle {
     /// Takes a group of conditions off.
     fn effect_heal_group(&mut self, g: &mut Game, t: usize, f: [i32; 4]) -> Did {
         let l = g.d.cond_group(f[1]);
+        // (FFVI: who stands and has none of them is missed, `RecoveryConditionMultiFunction.Calc`)
+        if self.six_game && self.units[t].up() && !self.units[t].cond.iter().any(|c| l.contains(&c.0)) {
+            return if l.contains(&KO()) { Did::NoMore } else { Did::No };
+        }
         self.units[t].cond.retain(|c| !l.contains(&c.0));
         Did::Yes
     }

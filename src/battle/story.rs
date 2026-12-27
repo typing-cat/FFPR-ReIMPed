@@ -71,6 +71,28 @@ pub struct Play {
     /// mirrored, a scene's isn't (tests/cases/ff6/kefka-espers).
     way: f32,
 }
+/// Phantom Rush (`EffectReactionMoveCharaVortex`): a tenth of a second to the
+/// target's side, then round it on a circle that leans back by 60 degrees.
+/// Its middle is half the target's height above its foot.
+fn whirl(t: f32, spin: f32, from: (f32, f32), foot: (f32, f32), tall: f32) -> (f32, f32) {
+    // (beside it by the width of a hero's picture; a little before it)
+    const BESIDE: f32 = 32.0;
+    const BEFORE: f32 = -10.0;
+    const GO: f32 = 0.1;
+    let side = (foot.0 - BESIDE, foot.1 + UNDER);
+    if t < GO {
+        let k = (t / GO).max(0.0);
+        return (from.0 + (side.0 - from.0) * k, from.1 + (side.1 - from.1) * k);
+    }
+    let d = [-BESIDE, -UNDER - tall * 0.5, BEFORE];
+    let (s, c) = 60f32.to_radians().sin_cos();
+    let axis = [0.0, -s, c];
+    let (sa, ca) = ((t - GO) * spin * std::f32::consts::TAU).sin_cos();
+    let along = axis[1] * d[1] + axis[2] * d[2];
+    let x = d[0] * ca + (axis[1] * d[2] - axis[2] * d[1]) * sa;
+    let y = d[1] * ca + axis[2] * d[0] * sa + axis[1] * along * (1.0 - ca);
+    (foot.0 + x, foot.1 - tall * 0.5 - y)
+}
 impl Play {
     fn busy(&self) -> bool {
         self.show.is_some() || self.done.iter().any(|d| !d)
@@ -398,6 +420,14 @@ impl Battle {
                         self.units[t].hidden = !self.units[t].ends;
                     }
                 }
+                if let (Some(spin), Some(t)) = (d.whirl, p.target) {
+                    let (x, y) = (self.units[p.who].x as f32, self.units[p.who].y as f32);
+                    let from = *p.began[k].get_or_insert((x, y));
+                    let u = &self.units[t];
+                    let at = whirl(p.t - d.delay, spin, from, (u.x as f32, u.y as f32), u.h as f32);
+                    let u = &mut self.units[p.who];
+                    (u.x, u.y) = (at.0.round() as i32, at.1.round() as i32);
+                }
                 if let Some(go) = &d.go {
                     let u = &self.units[p.who];
                     let now = (u.x as f32 - fx::MIDDLE.0, fx::MIDDLE.1 - u.y as f32);
@@ -409,6 +439,7 @@ impl Battle {
                                 let up = match go.spot {
                                     _ if !p.act => 0.0,
                                     5 => u.h as f32 * 0.5 - UNDER,
+                                    6 if six_hits::listed(&g.d, "battle_effect_center_bottom_to_center", u).is_some() => u.h as f32 * 0.5 - UNDER,
                                     _ => -UNDER,
                                 };
                                 (u.x as f32 - fx::MIDDLE.0, fx::MIDDLE.1 - u.y as f32 + up)

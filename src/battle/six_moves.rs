@@ -95,7 +95,7 @@ impl Battle {
         });
         let (mut at, mut any) = (t, false);
         for k in 0..count {
-            let left = if foe { self.foes_open() } else { self.heroes_up() };
+            let left = if foe { self.foes_open() } else { self.heroes_open() };
             if !self.units[i].up() || left.is_empty() {
                 break;
             }
@@ -202,7 +202,7 @@ impl Battle {
     /// harm shows, he hops home, they come back in a bow 32 high, awake.
     pub(super) fn six_throw(&mut self, g: &mut Game, i: usize, t: usize, fg: i32, power: i32) {
         let t = if self.units[t].up() && !self.units[t].hidden { t } else if let Some(&k) = self.foes_open().first() { k } else { return };
-        let up: Vec<usize> = self.heroes_up().into_iter().filter(|&k| !self.units[k].away && !self.units[k].hidden).collect();
+        let up: Vec<usize> = self.heroes_open().into_iter().filter(|&k| !self.units[k].away && !self.units[k].hidden).collect();
         let k = if up.is_empty() { i } else { up[g.rng.range(0, up.len() as i32 - 1) as usize] };
         let at = |b: &Battle, k: usize| (b.units[k].x as f32 + b.units[k].shift, b.units[k].y as f32);
         let (home, seat) = (at(self, i), at(self, k));
@@ -406,7 +406,9 @@ impl Battle {
             self.land(g, to, h.hits, h.dmg);
             self.wait(g, POP_SECS);
         } else {
+            self.sketches = true;
             self.cast(g, i, ab, to, None);
+            self.sketches = false;
         }
         (self.units[i].six, self.units[i].lv, self.units[i].st) = own;
         self.step_out(g, i, false);
@@ -462,6 +464,7 @@ impl Battle {
     }
     fn six_miss(&mut self, g: &Game, t: usize) {
         self.pop(t, g.d.sys(40).to_string(), GREY);
+        self.pops.iter_mut().rev().take(1).for_each(|p| p.miss = true);
     }
     fn mp_of(&self, g: &Game, i: usize) -> i32 {
         self.units[i].hero.map_or(self.units[i].mp, |p| g.s.party[p].mp)
@@ -602,7 +605,7 @@ impl Battle {
             // Humbaba's breath takes one of the party away, as long as more
             // than two stand.
             66 => {
-                let up = self.heroes_up();
+                let up = self.heroes_open();
                 if up.len() > 2 {
                     let k = up[g.rng.range(0, up.len() as i32 - 1) as usize];
                     self.six_leave(k);
@@ -623,6 +626,10 @@ impl Battle {
             }
             // Handled once for the whole move (`six_once`) or elsewhere.
             19 | 20 | 38 | 43 | 46 | 54 | 70 | 71 => true,
+            41 => {
+                self.six_goes_on(g, i, t, f[1]);
+                true
+            }
             _ => return None,
         })
     }

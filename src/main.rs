@@ -18,6 +18,7 @@ mod field;
 mod flight;
 mod flight_paths;
 mod fx;
+mod fx_bend;
 mod fx_paint;
 mod game;
 mod games;

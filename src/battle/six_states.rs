@@ -174,7 +174,7 @@ impl Battle {
             if u.hero.is_some() != mine {
                 return Some(i);
             }
-            let others = if mine { self.foes_open() } else { self.heroes_up() };
+            let others = if mine { self.foes_open() } else { self.heroes_open() };
             (!others.is_empty()).then(|| others[g.rng.range(0, others.len() as i32 - 1) as usize])
         }).collect()
     }
@@ -184,7 +184,7 @@ impl Battle {
     pub(super) fn six_will(&mut self, g: &mut Game, i: usize) -> Option<Act> {
         let me = self.units[i].hero;
         let any = |g: &mut Game, l: Vec<usize>| if l.is_empty() { None } else { Some(l[g.rng.range(0, l.len() as i32 - 1) as usize]) };
-        let (friends, others) = if me.is_some() { (self.heroes_up(), self.foes_open()) } else { (self.foes_open(), self.heroes_up()) };
+        let (friends, others) = if me.is_some() { (self.heroes_open(), self.foes_open()) } else { (self.foes_open(), self.heroes_open()) };
         if self.has_type(&g.d, i, ZOMBIE_T) {
             let all = friends.into_iter().chain(others).filter(|&k| k != i).collect();
             return Some(any(g, all).map_or(Act::Nothing, Act::Attack));

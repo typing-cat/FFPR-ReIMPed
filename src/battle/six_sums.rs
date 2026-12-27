@@ -4,7 +4,7 @@ use super::*;
 /// FFVI's blow, step by step from the original's code
 /// (`CalcExecuteFF6.PhysicalExecution`; MECHANICS.md, "FFVI's blows").
 pub(super) fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit {
-    let mut out = Hit { dmg: 0, hits: 0, crit: false, added: false, mp: 0 };
+    let mut out = Hit { dmg: 0, hits: 0, crit: false, added: false, mp: 0, pips: vec![] };
     let is = |u: &Unit, types: &[i32]| u.cond.iter().any(|c| types.contains(&d.i("condition", c.0, "condition_type")));
     let hero = a.hero.is_some();
     let two = a.six.bp2 > 0;
@@ -35,6 +35,7 @@ pub(super) fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Un
             let dmg = 2 * lv * pips.iter().product::<i32>() * alike;
             out.dmg += if is(a, &[410]) { dmg * 3 / 2 } else { dmg }.min(9999);
             out.hits += 1;
+            out.pips = pips;
             continue;
         }
         let mut dmg = if hero { bp + (lv * lv * (bp + (a.six.vig * 2).min(255)) / 256 * 3 / 2) % 65536 } else { lv * lv * (bp * 4 + rng.range(56, 63)) / 256 };

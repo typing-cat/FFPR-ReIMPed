@@ -30,6 +30,24 @@ impl Tex {
         let (x, y) = (((x * *w as f32) as i32).clamp(0, w - 1), (((1.0 - y) * *h as f32) as i32).clamp(0, h - 1));
         (px[(y * w + x) as usize] >> 8 & 255) as f32 / 255.0
     }
+    pub fn size(&self) -> (i32, i32) {
+        (self.levels[0].0, self.levels[0].1)
+    }
+    /// The dot at a place, from the left and from below; past the edge the
+    /// picture goes on as it is set to.
+    pub fn dot(&self, u: f32, v: f32) -> [f32; 4] {
+        let (w, h, px) = &self.levels[0];
+        let at = |q: f32, n: i32, how: u8| {
+            let k = (q * n as f32).floor() as i32;
+            match how {
+                1 => k.clamp(0, n - 1),
+                2 if k.div_euclid(n) % 2 != 0 => n - 1 - k.rem_euclid(n),
+                _ => k.rem_euclid(n),
+            }
+        };
+        let c = px[(at(v, *h, self.wrap[1]) * w + at(u, *w, self.wrap[0])) as usize];
+        [16, 8, 0, 24].map(|s| (c >> s & 255) as f32 / 255.0)
+    }
     pub fn load(p: &Path, smooth: bool, wrap: [u8; 2], bake: &dyn Fn([u8; 4]) -> [u8; 4]) -> Option<Tex> {
         let mut im = Img::load(p)?;
         im.flip_v();
@@ -144,6 +162,10 @@ pub struct Look {
     noise_off: [f32; 2],
     noise_tile: [f32; 2],
     noise_run: [f32; 2],
+    /// The picture is laid round a middle (`POLAR_ON`).
+    polar: bool,
+    /// Left for right (`_FlipX`).
+    turned: bool,
     by_alpha: bool,
     scroll: bool,
     run: [f32; 2],
@@ -222,6 +244,8 @@ impl Look {
             noise_tile: two("_NTile", 1.0),
             noise_run: two("_NoiseScroll", 0.0),
             by_alpha: has("SCALE_WITH_ALPHA"),
+            polar: has("POLAR"),
+            turned: f("_FlipX", 0.0) > 0.5,
             scroll: has("SCROLL"),
             run: two("_BaseScroll", 0.0),
             off: two("_BaseOffset", 0.0),
@@ -310,6 +334,9 @@ impl Look {
     fn shade<const PLAIN: bool>(&self, tex: &Tex, level: usize, mut u: f32, mut v: f32, c: &[f32; 4]) -> Option<[f32; 4]> {
         let mut veil = 1.0;
         if !PLAIN {
+            if self.turned {
+                u = 1.0 - u;
+            }
             if self.pixel > 0.0 {
                 u = (u * self.pixel).floor() / self.pixel;
                 v = (v * self.pixel).floor() / self.pixel;
@@ -327,6 +354,11 @@ impl Look {
                     return None;
                 }
             }
+        }
+        if !PLAIN && self.polar {
+            // round and outward instead of across and up
+            let (x, y) = (u * 2.0 - 1.0, v * 2.0 - 1.0);
+            (u, v) = (y.atan2(x) / std::f32::consts::TAU + 0.5, x.hypot(y));
         }
         let s = tex.at(level, (u + self.run[0] + self.off[0]) * self.tile[0], (v + self.run[1] + self.off[1]) * self.tile[1]);
         const K: f32 = 1.0 / 255.0;
@@ -412,7 +444,7 @@ fn rows(scene: &Scene, dst: &mut [u32], w: usize, y0: i32, ox: f32) {
             rush(r, &tex, dst, w, y0, y1);
             continue;
         }
-        let plain = b.look.pixel <= 0.0 && b.look.noise.is_none() && b.look.mask.is_none();
+        let plain = !b.look.polar && !b.look.turned && b.look.pixel <= 0.0 && b.look.noise.is_none() && b.look.mask.is_none();
         for t in &scene.tris[b.tris.clone()] {
             let p = t.map(|i| {
                 let mut v = scene.v[i as usize];

@@ -90,6 +90,11 @@ pub fn fx(name: &str, from: (f32, f32), to: (f32, f32), layer: usize) {
         put(&format!("{{\"k\":\"fx\",\"name\":{},\"from\":[{:.1},{:.1}],\"to\":[{:.1},{:.1}],\"layer\":{}}}", q(name), from.0, from.1, to.0, to.1, layer), false);
     }
 }
+/// One part of an effect that is on the picture: its name, its place from the
+/// middle of the field (right and up), its layer.
+pub fn part(name: &str, at: (f32, f32), layer: usize) {
+    put(&format!("{{\"k\":\"part\",\"name\":{},\"pos\":[{:.1},{:.1}],\"layer\":{}}}", q(name), at.0, at.1, layer), false);
+}
 /// Anything else worth lining up (a trigger tile firing, a message opening).
 pub fn event(kind: &str, what: &str) {
     if on() {

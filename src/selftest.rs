@@ -337,6 +337,11 @@ impl Driver for Tour {
         }
         let a = |k: usize| o.get(k).map_or("", |s| s.as_str());
         let n = |k: usize| a(k).parse::<i32>().unwrap_or(0);
+        // (`act` starts once nobody moves any more; what comes next waits for it)
+        if g.probe.contains_key("do_act") {
+            self.orders.push_front(o);
+            return true;
+        }
         if Self::party_order(g, &o) || Self::fight_order(g, &o) || Self::place_order(g, &o) {
             return true;
         }
@@ -591,6 +596,18 @@ impl Tour {
                 g.probe.insert("set_foe_one", n(2));
             }
             // The fight is over, as if the party had fled.
+            // `act MOVE WHO AT`: h1 to h4, f1 to f9, `heroes`, `foes`.
+            "act" => {
+                let who = |s: &str| match s {
+                    "heroes" => 0,
+                    "foes" => 10,
+                    _ => s[1..].parse().unwrap_or(1) + if s.starts_with('h') { 0 } else { 10 },
+                };
+                g.probe.insert("do_act", n(1) * 10_000 + who(a(2)) * 100 + who(a(3)));
+            }
+            "still" => {
+                g.probe.insert("still", (a(1) != "0") as i32);
+            }
             "endbattle" => {
                 g.probe.insert("end_fight", 1);
             }

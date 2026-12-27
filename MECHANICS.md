@@ -1123,6 +1123,34 @@ where the pointer starts: 1, 2 and 4 on our side, the rest on the foes', on the 
 - MoveCharaProg: away from its place, curves × `maxPosition`; curves shorter than the time repeat.
 - Kefka's end (1041): sky × (0.37, 0.32, 0.29) from 0.8 s over 2 s, he sinks 90 dots in 25 s from
   3 s on and crumbles over 23 s; then black, with no cheering.
+- Parts made by reaction 21 whose own place is "world" (`usageType` 1) stand once at the screen's middle, however many are hit.
+- Unique (18): DAMAGE_CALC is when the numbers come in the middle of an effect (Bushido .67 to .91 s, `bodyattack` 1.3, `jumpreturn` .5).
+- Preset (12): the look of the condition an effect brings appears at its delay.
+- Materials with `POLAR_ON` read their picture round the middle: (angle / 2π + ½, distance). `_FlipX` above .5 mirrors it.
+
+## What plays when (FFVI), read from the original (2026-12-27; `six_hits.rs`, `room.rs`, `six_throw.rs`, `six_jump.rs`)
+
+- Someone a move misses gets no effect, except from abilities of type 601, 602 and 604 (but not Oblivion, 131). With
+  nobody left, nothing plays. (The other five games: unread.) A cure (functions 11, 12) misses who stands and has none
+  of what it takes away, so Raise does nothing to the living.
+- Summons (`ability.type_id` 9, `SummonActFunction`): after the glow the party goes white within 1 s and is gone while the
+  effect plays, then comes back the same way before the numbers. Not for those in misc.json's `summon_chara_view`.
+  III and IV have that list too and do the same; V has none, there the party stays (`estimated`).
+- What gathers around a hero first: `chanting.csv` by the ability's type, the party's side only (`ActEffectData.Load`). In the
+  other five games foes keep the glow of white and black magic (`estimated`).
+- Throw (`ThrowFF6ActFunction`): picture by weapon (26: 1051; 75, 77: 1054; 71, 74: 1055; 73, 78: 1056; stars 67 to 69:
+  1057 to 1059, three of them .03 s apart, each to a spot of its own near the middle), else from `thorw_weapon_effect_asset`, else by `category_type`: 1 effect 1049, 3 1051,
+  4 1050, 5 1048, 6 1052, 11 1053. It flies .36 s, from 8 dots ahead and 16 up to the target's middle; numbers on arrival.
+- Jump (`JumpEffectActFunction`): ability 21 goes 256 dots up in .3 s and gives condition 28 (out of reach). Ability 22
+  follows after its `ability_wait`: down in .3 s with effect 1150, or 1045 with a weapon of kind 1, 3, 4, 5, 6, 11, 14 or 50
+  (picture 4, 4, 0, 1, 3, 2, none, 5); the wait counts from the leap's beginning; then 1046 home, or 1047 when another fall follows (Dragon Horn, armor 120:
+  one to three more falls, each on any foe). Its target gone: any foe.
+- Foes jump by their own effects (1190 up, 1191 down on a hero, `EnemyJumpEffectActFunction`), with the same wait. Stopped or
+  asleep when the time comes: down without a blow (the original's own effect for it, 348, isn't built).
+- Sonic Dive (103) takes the whole party up the same way; 104 brings each down on a foe.
+- misc.json: `battle_effect_offsets` moves the effects on monster 263, as the only target, 65 dots to the side;
+  `battle_effect_center_bottom_to_center` (270, 271): moves that go for the foot go for the middle.
+- A part held to someone (reaction 23) for 0 s without `isNotReset` stays where it was (`ef_ff6_bushimoon`, `ef_ff6_bushidragon`).
 
 ## FFVI's moves (`six_moves.rs`), read from the original (2026-12-25)
 

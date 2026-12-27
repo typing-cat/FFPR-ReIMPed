@@ -6,20 +6,25 @@
 //! `five` is FFV's own; `six_*` and `story` (its battle scripts) FFVI's.
 mod blows;
 mod come;
+mod copies;
 mod draw;
 mod end;
 mod fall;
 mod five;
 mod foes;
 mod orders;
+mod room;
 mod setup;
 mod six_asked;
+mod six_hits;
+mod six_jump;
 mod six_moves;
 mod six_orders;
 mod six_places;
 mod six_poses;
 mod six_states;
 mod six_sums;
+mod six_throw;
 mod six_time;
 mod story;
 mod sums;
@@ -363,6 +368,9 @@ pub enum Act {
     Throw { content: i32, target: usize },
     /// FFVI's Jump: a blow from above, half again as strong.
     Jump(usize),
+    /// The way down, by this move; the target is a place past everyone if
+    /// any foe will do.
+    Fall { ab: i32, target: usize },
     /// FFVI's Sketch (Relm): one of the drawn monster's own moves.
     Sketch(usize),
     /// FFV's Catch (Beastmaster): a weakened monster is taken along.
@@ -390,6 +398,8 @@ pub struct Battle {
     /// When a death sound last began, so that foes falling together sound once.
     death_at: (f32, i32),
     backdrop: Option<Img>,
+    /// The field's name and which of its pictures is up.
+    painted: (String, i32),
     /// The ground fought on (`battle_background_asset`): now, and at first.
     ground: (i32, i32),
     /// FFVI: who last ordered which dance (its group).
@@ -437,6 +447,23 @@ pub struct Battle {
     echoes: Vec<fx::Show>,
     /// The signs of lasting conditions: who, which effect, and its picture.
     marks: Vec<(usize, i32, fx::Show)>,
+    trails: Vec<copies::Trail>,
+    room: room::Room,
+    /// FFVI: moves that come by themselves after a wait (`six_jump`).
+    later: Vec<(usize, Act, f32)>,
+    /// When the move now carried out began, by the fight's clock.
+    began: f32,
+    /// FFVI: where the one leaping belongs, and which picture of a blade
+    /// falls ahead of them.
+    leaps: Option<(i32, i32)>,
+    falls_with: Option<usize>,
+    /// FFVI: what is being done is Sketch's move.
+    sketches: bool,
+    /// FFVI: the conditions a move will leave everyone with, worked out before
+    /// it is shown, and whether they are to be seen already (then what they
+    /// had is kept here).
+    coming: Vec<(usize, Vec<(i32, i32)>)>,
+    come: bool,
     scene: fx::Scene,
     /// The sheet that some layers of an effect are gathered on.
     sheet: Vec<u32>,
@@ -630,7 +657,7 @@ impl Battle {
     /// 76, NotTargeting) while anyone else stands.
     pub fn foes_open(&self) -> Vec<usize> {
         let up = self.foes_up();
-        let open: Vec<usize> = up.iter().copied().filter(|&i| !self.six_game || !self.units[i].has(NOT_AIMED_AT)).collect();
+        let open: Vec<usize> = up.iter().copied().filter(|&i| !self.six_game || !self.units[i].has(NOT_AIMED_AT) && !self.aloft(i)).collect();
         if open.is_empty() || self.atb.is_empty() { up } else { open }
     }
     pub fn heroes_up(&self) -> Vec<usize> {
