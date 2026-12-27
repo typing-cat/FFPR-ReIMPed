@@ -1449,6 +1449,21 @@ its variables 8 and 9. In ours `boss_call` in `battle/story.rs`.
   Read from `EndingScrollMessageController` and its layout file. Not compared on
   screen: started out of order, the original stops at the first name.
 
+## Tiles whose colours take turns (V, VI), read (2026-12-27)
+
+Source: `PaletteAnimation.Setup`, `MapOpaqueTileShader`, `MapTransparentTileShader`,
+`MapWaterOpaqueTileShader`; ours `src/glow.rs`.
+
+- A tile sheet with a second picture `NAME_pal_anim.png` (128×128) has keys: dots that are wholly clear
+  but still have a colour. 25 sheets, 8 in V and 17 in VI.
+- **Key:** each colour is dark, middling (a third to two thirds) or bright. Bright red, green and blue count
+  4, 2 and 1 and put the key in the upper half (8 + sum); middling ones count the same without the 8.
+- **Colour:** row key × 8 + 4 of the picture from the top; column time × `pal_anim_speed` (a property of the
+  tile layer, times through a second; 1 where it is missing). It is laid over what is below by its own alpha.
+- The water's tiles have keys too: there the colour says how open to the sky the water is (blue),
+  whether it falls (green) and where there is none (red).
+- Used for the surf of VI's worlds, the lava of Kefka's Tower, the dream's maze, rivers and shores.
+
 ## Layers over and under the map (all games)
 Measured against the originals on FFVI maps 22-609, FFV 129-629, FFIII 15-60; code in `map.rs` (`Pane`) and `field/draw.rs`.
 - FFVI maps have a part of their own (object kind 27, MapRange): nothing outside it shows and the camera stops at it.
