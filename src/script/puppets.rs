@@ -338,8 +338,12 @@ fn fade(g: &mut Game, p: &mut Pup, op: &Op) {
         e.alpha_to = to;
         e.alpha_step = if r[0] > 0.0 { 1.0 / r[0] } else { 1000.0 };
         e.alpha_wait = r[1].max(0.0);
-        if r[0] <= 0.0 && r[1] <= 0.0 {
-            e.alpha = to;
+        if r[1] <= 0.0 {
+            if r[0] <= 0.0 {
+                e.alpha = to;
+            } else {
+                e.start_fade();
+            }
         }
     }
 }

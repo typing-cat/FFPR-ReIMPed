@@ -1328,6 +1328,8 @@ Read from FFVI's program (`External.*`), whose engine all six share.
 - `ChangeScript`: 1 plays another script and comes back, 0 plays it instead.
 - `Calc`: sets, adds, takes away; the right side is a number or a variable.
 - `Hide`/`Show`: seconds to fade, seconds before it begins; what follows doesn't wait.
+  A timed fade is even and starts from nothing (`Show`) or from the full picture (`Hide`), however far
+  another had come; who is hidden already stays so (`FieldEntity.Show`, `Hide`, `Fade`).
 - `HideMob`: everyone turns black, evenly in its seconds, but up to five who are named (0 = nobody,
   -1001 and -1010 the leader), a scene's own actors included; `RestoreMob` brings them back (`FieldEntity.SetColorFade`; case `naming`).
 - Puppet 0 is the camera. Once a scene moves it, even to where it already is, it no longer follows the leader.
