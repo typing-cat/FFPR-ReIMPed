@@ -242,9 +242,12 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
   the same way on the screen (read in the code only).
   Open too: a scene can send the camera with `Route` (about 180 times); ours goes sideways first, then up or down,
   while the original seems to search a way for it as well.
-- VI: the original shows both worlds from the tilted camera all the time, the
-  hero at twice the size (cases `ff6/world-balance`, `ff6/world-ruin`). Ours shows
-  them flat from above.
+- VI, its list (`tools/runall.py 6 maps`, 2026-12-27): 649 rows, 551 without a finding. The other 98 are explained:
+  96 name a set-up script that has no file and isn't in the original's `script` table either; 602 and 603
+  have no files, and no exit or scene leads there.
+- VI: both worlds show from the tilted camera on foot, as in the original (cases `ff6/world-balance`,
+  `ff6/world-ruin`). Still different: no white surf along the coasts, our view a little too wide, the minimap's
+  cut-out and brightness.
 - Fixed 2026-12-25, all games: every world but the first was handled as a town (no
   world encounters, vehicles, sea or minimap). `Data::is_world` now tells them by
   name. What a vehicle may cross, where it lands and its tune come from its own row.
@@ -252,7 +255,7 @@ VI's list (2026-12-26; how often its scenes use each way of showing a figure):
   Terra and the letter bird fly without a figure in the scenes from the air.
 - V: the meteor scene's sky has narrow blue bands at its sides (256 wide, not stretched).
 - I: Cornelia Castle stands off the middle of the town's road on the world map.
-- Some maps name a set-up script, or whole maps, that have no file here. Check
+- I to V: some maps name a set-up script, or whole maps, that have no file here (VI is explained above). Check
   that the original has none either, and that ours carries on without.
 
 **5 Battle layout**
