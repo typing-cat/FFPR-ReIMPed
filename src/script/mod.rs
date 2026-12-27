@@ -149,6 +149,13 @@ impl Game {
             e.alpha_to = 0.0;
             e.forced = false;
         }
+        // Whoever was left on a walk that has played out, or facing us so, acts
+        // by himself again.
+        for e in &mut self.f.ents {
+            if e.repeat > 0 && matches!(e.anim.as_str(), "Default" | "WalkL" | "WalkR" | "WalkB") && matches!(e.obj.kind(), 6 | 17) {
+                e.forced = false;
+            }
+        }
         if self.f.fade.1 > 0.0 && self.f.fade_to.0 == 1.0 {
             self.fade_in(0.3);
         }
