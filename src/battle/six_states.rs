@@ -54,12 +54,66 @@ pub(super) fn outline(p: &Img) -> Img {
     }
     o
 }
+/// Type of the condition Banish, Snare and the like bring.
+const BANISHED_T: i32 = 659;
+/// Whether one of misc.json's plain lists of numbers names this one.
+fn in_list(d: &Data, list: &str, n: i32) -> bool {
+    d.misc[list].as_array().is_some_and(|l| l.iter().any(|v| *v == n))
+}
+/// The same for its lists of rows, by the column that tells.
+fn in_rows(d: &Data, list: &str, key: &str, n: i32) -> bool {
+    d.misc[list].as_array().is_some_and(|l| l.iter().any(|v| v[key] == n))
+}
+/// A confused monster looks the other way, but for a few
+/// (`ConfusionMonsterProcessingProvider`).
+pub(super) fn looks_away(d: &Data, u: &Unit) -> bool {
+    u.hero.is_none() && has_any(d, u, &[CONFUSE_T]) && !in_rows(d, "not_turned_monster", "monster_id", u.monster)
+}
+/// Whether a move (an item: below 0) wakes, clears the mind and takes an
+/// image with it as a blow does: by its kind (`chanting.for_ai_type_id` 1), but
+/// for a few (`BattleBasicFunction.CountUpBattleConditionFunctionsForPhysical`).
+pub(super) fn as_a_blow(d: &Data, ab: i32) -> bool {
+    let (word, content) = if ab < 0 { ("Item", d.content_of_item(-ab)) } else { ("Ability", d.content_of_ability(ab)) };
+    let kind = d.i("ability", ab, "type_id");
+    if ab > 0 && (matches!(ab, 125 | 136 | 138) || kind == 3 && d.i("ability", ab, "system_id") == 5) {
+        return in_list(d, "special_physics_ability_list", ab);
+    }
+    let c = d.t("chanting");
+    ab > 0 && c.ids.iter().any(|&r| c.i(r, "ability_type_id") == kind && c.i(r, "for_ai_type_id") == 1)
+        || d.misc["condition_release_excepition_act"].as_array().is_some_and(|l| l.iter().any(|v| v["content_type"] == word && v["content_id"] == content))
+}
+/// Whoever is banished is out as the fallen are, but can't be raised.
+pub(super) fn banished(d: &Data, u: &Unit) -> bool {
+    has_any(d, u, &[BANISHED_T])
+}
+/// Moves nobody answers (`CounterModule.SetCounter`).
+pub(super) fn unanswered(d: &Data, ab: i32) -> bool {
+    in_list(d, "not_counter_ability_id", ab)
+}
+/// Whoever is banished says no last words, unless Snare did it or it is one of
+/// two monsters (`CounterModule.SetFinalAttack`, `ActSelectEnemy.ActSelectFinalAttack`).
+pub(super) fn silenced(d: &Data, u: &Unit, ab: i32) -> bool {
+    banished(d, u)
+        && !in_rows(d, "dejong_tolerance_finalattack_ability", "ability_id", ab)
+        && !in_rows(d, "dejong_tolerance_finalattack_monster", "monster_id", u.monster)
+}
+/// How many of a formation's monsters of one kind give experience
+/// (`BattleAddExpPlug.GetExp`): some call others without end.
+pub(super) fn paid_for(d: &Data, formation: i32, monster: i32) -> usize {
+    let row = d.misc["monster_party_max_exp"].as_array().into_iter().flatten().find(|v| v["monster_party_id"] == formation);
+    row.and_then(|r| r["monster_max_exp_value"].as_array()?.iter().find(|v| v["monster_id"] == monster)?["max_value"].as_u64()).map_or(usize::MAX, |n| n as usize)
+}
+/// Monsters that count as one beaten, however many there were.
+pub(super) fn counts_once(d: &Data, monster: i32) -> bool {
+    in_rows(d, "one_defeat_count_monster_in_battle", "monster_id", monster)
+}
 impl Battle {
     /// What the figure's conditions mean for it, kept at hand.
     pub(super) fn six_refresh(&mut self, d: &Data, i: usize) {
         self.units[i].still = self.stands_still(d, i);
         self.units[i].zombie = has_any(d, &self.units[i], &[ZOMBIE_T]);
         self.units[i].ghost = unseen(d, &self.units[i]);
+        self.units[i].lost = banished(d, &self.units[i]);
     }
     /// A condition takes hold, unless one already there keeps it out.
     pub(super) fn six_inflict(&mut self, d: &Data, i: usize, c: i32) {
@@ -83,9 +137,13 @@ impl Battle {
         if rows.iter().any(|r| r.0 == 5) {
             u.cond.retain(|k| rows.contains(&(5, k.0)));
         }
-        u.fell |= c == KO();
+        let lost = d.i("condition", c, "condition_type") == BANISHED_T;
+        u.fell |= c == KO() || lost;
         u.cond.push((c, 0));
-        if c == KO() || c == STONE() && u.hero.is_none() {
+        if lost && u.hero.is_none() {
+            u.fade = 0.0;
+        }
+        if c == KO() || lost || c == STONE() && u.hero.is_none() {
             u.hp = 0;
             if !u.has(KO()) {
                 u.cond.push((KO(), 0));
@@ -128,16 +186,22 @@ impl Battle {
         }
         while let Some(i) = (0..self.units.len()).find(|&i| self.units[i].has(KO()) && !self.units[i].away && has_any(&g.d, &self.units[i], &[RERAISE_T])) {
             self.units[i].cond = vec![(KO(), 0)];
+            self.six_refresh(&g.d, i);
             self.cast(g, i, RAISES, i, None);
         }
     }
     /// A blow aimed at someone: an image may go with it, and one that lands
     /// ends sleep and confusion (`condition.until_type` 16, 8 and 9).
     pub(super) fn six_struck(&mut self, g: &mut Game, t: usize, landed: bool) {
+        let held: Vec<i32> = self.units[t].cond.iter().map(|c| c.0).collect();
+        self.six_struck_of(g, t, landed, &held);
+    }
+    /// The same, for the conditions there before the move.
+    pub(super) fn six_struck_of(&mut self, g: &mut Game, t: usize, landed: bool, held: &[i32]) {
         if !self.six_game {
             return;
         }
-        for c in self.units[t].cond.iter().map(|c| c.0).collect::<Vec<_>>() {
+        for &c in held {
             let ends = match g.d.i("condition", c, "until_type") {
                 8 | 9 => landed,
                 16 => g.rng.range(0, 99) < g.d.i("condition", c, "until_value"),

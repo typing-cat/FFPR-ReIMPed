@@ -466,7 +466,7 @@ impl Battle {
         self.pop(t, g.d.sys(40).to_string(), GREY);
         self.pops.iter_mut().rev().take(1).for_each(|p| p.miss = true);
     }
-    fn mp_of(&self, g: &Game, i: usize) -> i32 {
+    pub(super) fn mp_of(&self, g: &Game, i: usize) -> i32 {
         self.units[i].hero.map_or(self.units[i].mp, |p| g.s.party[p].mp)
     }
     fn set_mp(&mut self, g: &mut Game, i: usize, mp: i32) {

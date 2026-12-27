@@ -1121,7 +1121,9 @@ impl State {
         self.party.iter().map(|c| c.lv).sum::<i32>() / self.party.len().max(1) as i32
     }
     /// Puts a piece of equipment on, taking it from the bag.
-    pub fn equip(&mut self, who: usize, slot: usize, content: i32) {
+    /// Some of it cures as it goes on (FFVI's ribbons and rings,
+    /// `EquipUtility.RecoveryConditionsFromEquipment`).
+    pub fn equip(&mut self, d: &Data, who: usize, slot: usize, content: i32) {
         let old = self.party[who].gear[slot];
         if content != 0 {
             self.take(content, 1);
@@ -1130,6 +1132,9 @@ impl State {
             self.give(old, 1);
         }
         self.party[who].gear[slot] = content;
+        for row in d.misc["equipment_recovery_conditions"].as_array().into_iter().flatten().filter(|r| r["equipment_content_id"] == content) {
+            self.party[who].cond.retain(|&c| !row["recovery_condition_ids"].as_array().is_some_and(|l| l.iter().any(|v| *v == c)));
+        }
     }
     /// The strongest usable equipment for every slot.
     pub fn equip_best(&mut self, d: &Data, who: usize) {
@@ -1150,7 +1155,7 @@ impl State {
                 .max_by_key(|&c| score(c));
             if d.ways.either_hand {
                 if let Some(b) = best.filter(|&b| score(b) > score(now)) {
-                    self.equip(who, slot, b);
+                    self.equip(d, who, slot, b);
                 }
                 continue;
             }
@@ -1162,7 +1167,7 @@ impl State {
                 let after = t.stats(d);
                 let better = if slot == 0 { after.atk * after.hits > before.atk * before.hits } else { after.def > before.def || (after.def == before.def && score(b) > score(now)) };
                 if better {
-                    self.equip(who, slot, b);
+                    self.equip(d, who, slot, b);
                 }
             }
         }

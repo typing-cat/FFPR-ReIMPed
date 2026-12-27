@@ -594,6 +594,9 @@ impl Battle {
             Act::Tool { content, .. } | Act::Item { content, .. } => (hit.kind, hit.item) = (-1, crate::data::kind_value(g.d.kind(content))),
             _ => return None,
         }
+        if six_states::unanswered(&g.d, hit.ab) {
+            return None;
+        }
         for k in self.foes().collect::<Vec<_>>() {
             let Some((hp0, c0, up0)) = before.get(k) else { continue };
             let u = &self.units[k];
@@ -626,6 +629,9 @@ impl Battle {
             }
             let ev = if fell { Ev::Death } else { Ev::Hit(Struck { damaged: u.hp < *hp0, ..hit }) };
             if !fell && !u.can_act() {
+                continue;
+            }
+            if fell && six_states::silenced(&g.d, u, hit.ab) {
                 continue;
             }
             let Some(v) = self.script_of(g, k) else { continue };
@@ -685,6 +691,9 @@ impl Battle {
     pub(super) fn act_told(&mut self, g: &mut Game, v: i32) -> Option<Outcome> {
         // everyone well again, so that one move doesn't spoil the next
         for u in &mut self.units {
+            if u.lost {
+                (u.lost, u.fade) = (false, 1.0);
+            }
             u.hp = u.mhp;
             u.cond.clear();
         }
@@ -706,7 +715,7 @@ impl Battle {
         let hero = self.units[i].hero;
         // `cast MOVE [1]` in a tour: the next hero to act does this instead,
         // to a foe (1: to themselves).
-        let act = match g.probe.remove("cast").filter(|_| hero.is_some()) {
+        let act = match hero.and_then(|_| g.probe.remove("cast")) {
             Some(v) => Act::Cast { ab: v / 10, target: if v % 10 == 1 { i } else { self.foes_up().first().copied().unwrap_or(i) }, level: -1 },
             None => act,
         };

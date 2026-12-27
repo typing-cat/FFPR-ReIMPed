@@ -22,9 +22,15 @@ impl Battle {
             1 => n / 2,
             k => n * (1 << (k - 2)),
         };
-        let exp: i32 = if self.flags.contains(&NO_EXP) { 0 } else { beaten.iter().map(|&m| g.d.i("monster", m, "exp")).sum() };
+        let exp: i32 = if self.flags.contains(&NO_EXP) { 0 } else {
+            let paid = |(k, &m): (usize, &i32)| beaten[..k].iter().filter(|&&o| o == m).count() < six_states::paid_for(&g.d, self.formation, m);
+            beaten.iter().enumerate().filter(|&(k, m)| paid((k, m))).map(|(_, &m)| g.d.i("monster", m, "exp")).sum()
+        };
         let gil = if self.flags.contains(&NO_GIL) { 0 } else { boost(beaten.iter().map(|&m| g.d.i("monster", m, "gill")).sum(), g.settings.gil) };
-        for &m in &beaten {
+        for (k, &m) in beaten.iter().enumerate() {
+            if six_states::counts_once(&g.d, m) && beaten[..k].contains(&m) {
+                continue;
+            }
             *g.s.kills.entry(m).or_insert(0) += 1;
         }
         // The spoils are shared by those still standing.

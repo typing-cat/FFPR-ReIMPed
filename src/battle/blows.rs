@@ -576,6 +576,8 @@ impl Battle {
                 return;
             }
         }
+        // (FFVI: some that don't strike wake as blows do)
+        let before = (self.six_game && six_states::as_a_blow(&g.d, ab) && !g.d.functions(fg).iter().any(|f| f[0] == 2)).then(|| (self.units[t].hp, self.units[t].cond.clone(), self.mp_of(g, t)));
         for f in g.d.functions(fg) {
             if g.d.ways.battle == Rules::Six {
                 if let Some(did) = self.six_effect(g, i, t, ab, f, power) {
@@ -608,6 +610,11 @@ impl Battle {
                 Did::NoMore => break,
                 Did::Enough => return,
             }
+        }
+        if let Some((hp, cond, mp)) = before {
+            let landed = (hp, mp) != (self.units[t].hp, self.mp_of(g, t)) || cond != self.units[t].cond;
+            let held: Vec<i32> = cond.iter().map(|c| c.0).collect();
+            self.six_struck_of(g, t, landed, &held);
         }
         if !done && self.six_game {
             self.miss(g, t);
@@ -769,6 +776,9 @@ impl Battle {
     /// Takes a condition off.
     fn effect_wake(&mut self, t: usize, f: [i32; 4]) -> Did {
         let u = &mut self.units[t];
+        if u.lost {
+            return Did::NoMore;
+        }
         let had = u.has(f[1]);
         u.cond.retain(|c| c.0 != f[1]);
         if f[1] == KO() && had {
@@ -785,6 +795,9 @@ impl Battle {
     }
     /// Takes a group of conditions off.
     fn effect_heal_group(&mut self, g: &mut Game, t: usize, f: [i32; 4]) -> Did {
+        if self.units[t].lost {
+            return Did::NoMore;
+        }
         let l = g.d.cond_group(f[1]);
         // (FFVI: who stands and has none of them is missed, `RecoveryConditionMultiFunction.Calc`)
         if self.six_game && self.units[t].up() && !self.units[t].cond.iter().any(|c| l.contains(&c.0)) {
@@ -808,7 +821,9 @@ impl Battle {
         if g.d.ways.battle == Rules::Six && h.hits > 0 && self.dog_blocks(g, i, t) {
             h.hits = 0;
         }
-        self.six_struck(g, t, h.hits > 0);
+        if six_states::as_a_blow(&g.d, ab) {
+            self.six_struck(g, t, h.hits > 0);
+        }
         if h.hits == 0 {
             self.miss(g, t);
         } else {

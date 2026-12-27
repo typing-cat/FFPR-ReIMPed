@@ -341,7 +341,7 @@ impl Battle {
         let looks = Looks { dye, melt, sway, bend };
         let aloft = self.aloft(i);
         let u = &mut self.units[i];
-        if u.away || aloft || u.hero.is_some() && (clear <= 0.0 || self.room.away) {
+        if u.away || u.lost || aloft || u.hero.is_some() && (clear <= 0.0 || self.room.away) {
             return;
         }
         if self.six_game && (self.mech.is_none() || u.hero.is_none()) {
@@ -370,6 +370,7 @@ impl Battle {
         let Looks { dye, melt, sway, bend } = looks;
         let above = self.story.above as i32;
         let lo = &mut g.lo;
+        let turned = self.units[i].turn != six_states::looks_away(&g.d, &self.units[i]);
         let u = &mut self.units[i];
         let to = if u.up() && !u.hidden { 1.0 } else { 0.0 };
         if !u.ends && (u.up() || u.hidden || u.gone) {
@@ -397,7 +398,7 @@ impl Battle {
                 }
                 _ => None,
             };
-            lo.part(thin.as_ref().unwrap_or(sh), 0, 0, sh.w, sh.h, x + SHADOW_SHIFT, u.y - p.h + foot - u.coming.map_or(0, |(way, t)| way.away(t).1 as i32), Opt { flip: u.turn, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O });
+            lo.part(thin.as_ref().unwrap_or(sh), 0, 0, sh.w, sh.h, x + SHADOW_SHIFT, u.y - p.h + foot - u.coming.map_or(0, |(way, t)| way.away(t).1 as i32), Opt { flip: turned, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O });
         }
         if u.glow > 0.0 {
             u.glow -= g.dt * self.speed / 1.5;
@@ -413,7 +414,7 @@ impl Battle {
             dye
         };
         if let Some((way, t)) = grows {
-            lo.part(&self.growth.show(p, way, t, &self.dots), 0, 0, p.w, p.h, x, u.y - p.h, Opt { flip: u.turn, ..O });
+            lo.part(&self.growth.show(p, way, t, &self.dots), 0, 0, p.w, p.h, x, u.y - p.h, Opt { flip: turned, ..O });
             crate::trace::body("foe", i, if u.guises.is_empty() { &u.name } else { u.pose }, (x, u.y - p.h, p.w, p.h), t.min(1.0), false);
             return;
         }
@@ -426,10 +427,10 @@ impl Battle {
         let hollow = u.ghost.then(|| six_states::outline(dyed.as_ref().unwrap_or(p)));
         let (im, at) = (hollow.as_ref().or(dyed.as_ref()).unwrap_or(p), (x + sway.0.round() as i32, u.y - p.h + down - above - sway.1.round() as i32));
         if bend.still() {
-            lo.part(im, 0, 0, p.w, p.h, at.0, at.1, Opt { flip: u.turn, ..O });
+            lo.part(im, 0, 0, p.w, p.h, at.0, at.1, Opt { flip: turned, ..O });
         } else {
             let (im, px, py) = bend.of(im, false);
-            lo.part(&im, 0, 0, im.w, im.h, at.0 - px, at.1 - py, Opt { flip: u.turn, ..O });
+            lo.part(&im, 0, 0, im.w, im.h, at.0 - px, at.1 - py, Opt { flip: turned, ..O });
         }
         crate::trace::body("foe", i, if u.guises.is_empty() { &u.name } else { u.pose }, (x, u.y - p.h + down, p.w, p.h), going.map_or(u.fade, |k| k.left), false);
     }
@@ -619,6 +620,7 @@ impl Battle {
                 u.fell |= u.has(KO());
                 u.cond.retain(|c| c.0 != KO() && c.0 != STONE());
                 u.hp = u.mhp;
+                u.lost = false;
             }
         }
         // `foehp N`: the foes are down to N, to reach a boss's next stage.

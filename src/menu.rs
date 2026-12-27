@@ -1026,7 +1026,7 @@ impl Game {
                             _ => {
                                 self.se(903);
                                 for s in 0..crate::rules::gear_slots(&self.d) {
-                                    self.s.equip(w, s, 0);
+                                    self.s.equip(&self.d, w, s, 0);
                                 }
                             }
                         }
@@ -1148,7 +1148,7 @@ impl Game {
             }
             if self.hit(pad::OK) {
                 self.se(903);
-                self.s.equip(w, slot, opts[sel].0);
+                self.s.equip(&self.d, w, slot, opts[sel].0);
                 return;
             }
         }
