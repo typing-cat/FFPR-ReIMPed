@@ -1,0 +1,21 @@
+system = "scene scripts"
+about  = "Getting off the chocobo on the world map: the rider hops down to the bird's left, the bird cries and runs off"
+at     = [1, 2]
+party  = "1:7 2:7"
+checks = []
+open   = ["picture"]
+steps  = """
+walk down 3
+wait 0.5
+shot before
+original: script sc_e_CNlanding
+ours: script sc_e_cnlanding
+wait 0.1
+shot jump
+wait 0.5
+shot beside
+wait 0.9
+shot cry
+wait 0.6
+shot away
+"""

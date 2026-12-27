@@ -150,6 +150,9 @@ unless a rule here says otherwise.
   room's gate at Baron) sets it to the point of its animation given by its
   first decimal: 0 shut, 1 open. Each visit's map script cues the storeroom
   door shut until its switch has been pressed (ScenarioFlag2 27).
+  On a person or thing it holds a part of the animation as well: picture = whole part of (number
+  of pictures × that number), at most the last; 1 and anything below 0 are the last picture
+  (`FieldSpriteEntity.CueAnimation`, `SpriteAnimBase.GetSpriteIndex`; the same in all six games).
 - **Chests**: a chest says its own words (`message_key`, in FFIV "The chest
   contained …!" or "Found …."); FFI's words are used when it has none. FFIV
   has no words for an opened chest and says nothing.

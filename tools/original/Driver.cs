@@ -51,6 +51,7 @@
 //   script NAME RIDE    FFVI: with that ride in place of its own, ending after it (needs `birdlog`)
 //   until ridden [S]    FFVI: wait until the ride along the Trench or in the mine cart is over
 //   until free [S]      wait until the party can walk (state Player) for half a second
+//   getoff              get off the ship or chocobo
 //   quit                close the game
 using System;
 using System.Collections.Generic;
@@ -393,6 +394,9 @@ namespace AnimLogger
                     Out("script " + a(1) + " started");
                     break;
                 }
+                case "getoff":
+                    Out(global::AnimLogger.State.GetOff());
+                    break;
                 case "entities":
                 {
                     var fc = UnityEngine.Object.FindObjectOfType<FieldMap>()?.fieldController;

@@ -477,9 +477,9 @@ fn play_anim(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
     let repeat = if play { i[1] } else { 0 };
     face_or_play(e, name, if play { repeat.max(-1) } else { 0 }, if play { r[0] } else { 0.0 });
     if !play && e.forced && e.anim == name.trim() {
-        // Cued: held on the numbered picture (FFV's drake sleeps on
-        // Body 7 and wakes on Body 0; 'Default' 1 is the standing one).
-        e.cue = Some(r[0].max(0.0) as usize);
+        // Cued: held so far into it, 1 or below 0 being the last picture
+        // (`FieldSpriteEntity.CueAnimation`, `SpriteAnimBase.GetSpriteIndex`).
+        e.cue = Some(if r[0] < 0.0 { 1.0 } else { r[0] });
     }
     if e.film.is_some() {
         e.show = None;

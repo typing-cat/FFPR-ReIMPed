@@ -103,6 +103,7 @@ save game is involved, and it works in all six games:
     colosseum PATH               writes FFVI's bets: thing, formation, prize, secret or not
     bird PATH                    the view from the air: camera, bent ground, flyers
     birdlog PATH                 the same for every frame of a flight, until `birdlog` alone
+    getoff                       gets off the ship or chocobo, as the key does
     script NAME RIDE             FFVI: a scene with that ride in place of its own, ending after it (needs `birdlog`)
     until ridden                 FFVI: the scene has gone on from its ride
     flag ScenarioFlag1 41 1      the story so far
