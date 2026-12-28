@@ -916,6 +916,9 @@ pub struct State {
     pub airship_hidden: bool,
     /// The world's picture a scene chose (ChangeGpsData: a row of gps.csv).
     pub gps: i32,
+    /// The world the party was last on, and where it left it: map and tile.
+    #[serde(default)]
+    pub world_at: Option<(i32, i32, i32)>,
     pub canoe: bool,
     /// Event people present on the current map.
     pub events: Vec<String>,
@@ -977,6 +980,7 @@ impl State {
             hangs: None,
             airship_hidden: false,
             gps: 0,
+            world_at: None,
             timer: None,
             timer_hidden: false,
             timer_held: false,

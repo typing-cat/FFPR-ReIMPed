@@ -283,7 +283,7 @@ impl Tour {
             "ok" => pad::OK,
             "back" => pad::BACK,
             "menu" => pad::MENU,
-            "x" => pad::AUTO,
+            "x" => pad::AUTO | pad::MAP,
             "map" => pad::MAP,
             "lt" => pad::PGUP,
             "rt" => pad::PGDN,

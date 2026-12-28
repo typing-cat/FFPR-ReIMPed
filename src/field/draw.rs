@@ -497,13 +497,13 @@ impl Game {
         use crate::minimap::{Chart, Paper, Signs};
         if self.paper.is_none() {
             let d = self.dirs.data.join("effect");
-            self.paper = Paper::small(&d).map(|p| (p, Signs::load(&d)));
+            self.paper = Paper::small(&d).map(|p| (p, Signs::load(&d, &self.d.ways)));
         }
         let Some((paper, signs)) = &self.paper else { return };
         let c = self.f.chart.get_or_insert_with(|| Chart::small(m));
         let e = &self.f.men[0];
         let at = (e.x * 16.0 + 8.0, e.y * 16.0 + 8.0);
-        c.show(&mut self.hi, paper, signs, m, (gw() - 18 - paper.side(), 18), at, Some(e.dir));
+        c.show(&mut self.hi, paper, signs, m, (gw() - 18 - paper.side(), 18), at, at, Some(e.dir));
     }
     /// The small map of the place in the corner.
     fn mini_map(&mut self) {
@@ -519,7 +519,7 @@ impl Game {
                     self.world = Some(crate::worldmap::World::corner(&self.d, &self.dirs.data.join("effect"), row));
                 }
                 if let Some(w) = self.world.as_ref().unwrap() {
-                    w.show(&mut self.hi, &self.d, &self.s, (gw() - 18 - w.side(), 18), Some(dir));
+                    w.show(&mut self.hi, &self.d, &self.s, (gw() - 18 - w.side(), 18), w.party(&self.d, &self.s, &m, 0).map(|p| (p, dir)));
                 }
             }
         }

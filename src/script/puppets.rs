@@ -136,11 +136,12 @@ pub fn run_jobs(g: &mut Game) {
 
 /// The flag set a route's instruction names, counted from 0 as the original's
 /// `DataStorage` does (2 is ScenarioFlag3).
-fn route_set(n: i32) -> u8 {
-    match n {
-        0..=3 => n as u8 + 1,
-        4 | 5 => category("TreasureFlag1"),
-        _ => category("TreasureFlag3"),
+fn route_flag(set: i32, n: i32) -> (u8, i32) {
+    match set {
+        0..=3 => (set as u8 + 1, n),
+        4 => flag_key("TreasureFlag1", n),
+        5 => flag_key("TreasureFlag2", n),
+        _ => flag_key("TreasureFlag3", n),
     }
 }
 
@@ -336,14 +337,14 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code, route: bool) {
         "Lerp" => glide(g, p, op, code),
         // Flags in the map's set routes.
         "PutFlag" => {
-            let f = (route_set(i[0]), i[1]);
+            let f = route_flag(i[0], i[1]);
             if i[2] != 0 {
                 g.s.flags.insert(f);
             } else {
                 g.s.flags.remove(&f);
             }
         }
-        "AwaitFlag" if g.s.flag(route_set(i[0]), i[1]) != (i[2] != 0) => {
+        "AwaitFlag" if g.s.flags.contains(&route_flag(i[0], i[1])) != (i[2] != 0) => {
             p.pc -= 1;
             p.wait = 0.001;
         }

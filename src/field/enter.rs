@@ -21,6 +21,7 @@ impl Game {
         };
         let (mut x, mut y, mut dir, mut layer) = (m.w / 2, m.h / 2, 2, 2);
         let found = m.objs.iter().find(|o| o.kind() == 0 && o.name.starts_with("PointIn") && o.i("object_id") == point).or_else(|| m.objs.iter().find(|o| o.kind() == 0 && o.i("object_id") == point && point != 0));
+        self.f.title = None;
         if let Some(o) = found {
             (x, y, layer) = (o.x, o.y, o.layer);
             dir = dir_of_bits(o.i("direction"));
@@ -49,6 +50,9 @@ impl Game {
         let area = |g: &Self, id: i32| g.d.i("map", id, "area_id");
         let same_area = self.f.map.as_ref().is_some_and(|o| area(self, o.id) == area(self, at.map));
         let area_vars = if same_area { self.f.area_vars } else { Default::default() };
+        if new && self.d.is_world(self.s.at.map) {
+            self.s.world_at = Some((self.s.at.map, self.s.at.x, self.s.at.y));
+        }
         self.s.at = at;
         let title = self.f.title.take();
         let fade = self.f.fade;

@@ -647,7 +647,10 @@ impl Battle {
                     let a = match l.s[0].as_str() {
                         "ScriptLocalVariable" => self.side_vars[var(l.i[0])],
                         "ScenarioVariable" => g.s.svars.get(l.i[0].max(0) as usize).copied().unwrap_or(0),
-                        f => g.s.flag(crate::script::category(f), l.i[0]) as i32,
+                        f => {
+                            let (list, n) = crate::script::flag_key(f, l.i[0]);
+                            g.s.flag(list, n) as i32
+                        }
                     };
                     if compare(a, &l.s[1], l.i[1]) {
                         self.side_pc = l.i[2].max(0) as usize;
@@ -670,10 +673,10 @@ impl Battle {
                     }
                 }
                 "SetFlag" => {
-                    g.s.flags.insert((crate::script::category(&l.s[0]), l.i[0]));
+                    g.s.flags.insert(crate::script::flag_key(&l.s[0], l.i[0]));
                 }
                 "ResetFlag" => {
-                    g.s.flags.remove(&(crate::script::category(&l.s[0]), l.i[0]));
+                    g.s.flags.remove(&crate::script::flag_key(&l.s[0], l.i[0]));
                 }
                 // One who has fled has no stage to tell: the script's own "done"
                 // mark stands, and it ends.

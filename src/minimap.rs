@@ -2,6 +2,7 @@
 //! an old drawing, on the game's own sheet of paper with its own signs.
 use crate::gfx::{Img, Opt, O};
 use crate::map::Map;
+use crate::ways::Ways;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -9,9 +10,8 @@ use std::path::Path;
 const REACH: i32 = 544;
 /// Its size on the screen, half of the original's 272.
 const SIDE: i32 = 136;
-/// The large view: the sheet, and how many dots of it stay free of the map.
+/// The large view's sheet.
 const SHEET: (i32, i32) = (600, 400);
-const RIM: i32 = 30;
 /// How many dots a small place takes to fade out at its edges.
 const SOFT: i32 = 10;
 /// Ink and paper; paper is brighter than white can show.
@@ -27,35 +27,36 @@ pub struct Paper {
     w: i32,
     h: i32,
 }
-pub struct Signs(HashMap<&'static str, Img>);
+pub struct Signs(HashMap<i32, Img>);
 
 /// A place drawn on paper, `scale` dots for each of its own.
 pub struct Chart {
     img: Img,
     scale: f32,
     wrap: bool,
+    /// How many times as large it shows.
+    pub zoom: i32,
 }
 
-const SIGNS: [(&str, i32); 9] = [("map1", 7), ("map2", 8), ("map3", 6), ("map4", 9), ("map5", 10), ("map6", 11), ("exit", 3), ("stairs", 2), ("bar", 4)];
-fn file(sign: &str) -> &'static str {
-    match sign {
-        "map1" => "ui_ff1_minimapicon03",
-        "map2" => "ui_ff1_minimapicon04",
-        "map3" => "ui_ff1_minimapicon02",
-        "map4" => "ui_ff1_minimapicon05",
-        "map5" => "ui_ff1_minimapicon06",
-        "map6" => "ui_ff1_minimapicon01",
-        "exit" => "ui_common_minimapicon02",
-        "stairs" => "ui_common_minimapicon03",
-        "bar" => "ui_common_minimapicon01",
-        _ => "ui_common_worldmapicon01",
-    }
+/// The marks all games share: their number on a map (`minimap_icon_type`)
+/// and their picture. From 6 on a number is a shop's.
+const SIGNS: [(i32, &str); 4] = [(3, "ui_common_minimapicon02"), (2, "ui_common_minimapicon03"), (4, "ui_common_minimapicon01"), (PARTY, "ui_common_worldmapicon01")];
+const PARTY: i32 = 0;
+/// The shops' numbers on a map, and their kinds (`shop_sign.csv`,
+/// `sign_type`): 1 weapons, 2 armour, 3 things, 4 and 5 magic, 6 an inn,
+/// 7 relics, 8 a pub, 9 chocobos.
+const SHOPS: [(i32, usize); 10] = [(6, 3), (7, 1), (8, 2), (9, 4), (10, 5), (11, 6), (12, 8), (13, 8), (14, 7), (15, 9)];
+
+/// The file of a game's own shop sign.
+pub fn shop_file(ways: &Ways, n: i32) -> String {
+    format!("{}{n:02}.png", ways.sign_file)
 }
 
 impl Signs {
-    pub fn load(dir: &Path) -> Signs {
-        let names = SIGNS.iter().map(|s| s.0).chain(["party"]);
-        Signs(names.filter_map(|n| Some((n, Img::load(&dir.join(format!("{}.png", file(n))))?))).collect())
+    pub fn load(dir: &Path, ways: &Ways) -> Signs {
+        let all = SIGNS.iter().map(|s| (s.0, format!("{}.png", s.1)));
+        let shops = SHOPS.iter().filter_map(|s| Some((s.0, ways.signs[s.1])).filter(|s| s.1 > 0)).map(|s| (s.0, shop_file(ways, s.1)));
+        Signs(all.chain(shops).filter_map(|(n, f)| Some((n, Img::load(&dir.join(f))?))).collect())
     }
 }
 
@@ -88,7 +89,11 @@ impl Paper {
     }
 }
 impl Paper {
+    /// The height; the corner's is as wide.
     pub fn side(&self) -> i32 {
+        self.h
+    }
+    pub fn w(&self) -> i32 {
         self.w
     }
 }
@@ -102,10 +107,9 @@ impl Chart {
         let side = (m.range.2.max(m.range.3) * 16).clamp(SIDE * 2, REACH);
         Chart::new(m, SIDE as f32 / side as f32)
     }
-    /// For the large view: all of the place.
+    /// For the large view: dot for dot.
     pub fn whole(m: &Map) -> Chart {
-        let (w, h) = ((m.range.2 * 16) as f32, (m.range.3 * 16) as f32);
-        Chart::new(m, ((SHEET.0 - 2 * RIM) as f32 / w).min((SHEET.1 - 2 * RIM) as f32 / h).min(1.0))
+        Chart::new(m, 1.0)
     }
     fn new(m: &Map, scale: f32) -> Chart {
         let (left, up, mw, mh) = (m.range.0 * 16, m.range.1 * 16, m.range.2 * 16, m.range.3 * 16);
@@ -138,13 +142,13 @@ impl Chart {
                 }
             }
         }
-        Chart { img: o, scale, wrap: m.wrap }
+        Chart { img: o, scale, wrap: m.wrap, zoom: 1 }
     }
     /// The part of the chart left and above of the sheet's corner when `at`
     /// (in dots of the place) is in the middle; it stops at the edges.
     fn corner(&self, p: &Paper, at: (f32, f32)) -> (i32, i32) {
         let f = |at: f32, len: i32, view: i32| {
-            let c = (at * self.scale).round() as i32 - view / 2;
+            let c = (at * self.scale * self.zoom as f32).round() as i32 - view / 2;
             if self.wrap {
                 c
             } else if len <= view {
@@ -153,14 +157,36 @@ impl Chart {
                 c.clamp(0, len - view)
             }
         };
-        (f(at.0, self.img.w, p.w), f(at.1, self.img.h, p.h))
+        (f(at.0, self.size().0, p.w), f(at.1, self.size().1, p.h))
     }
-    /// Puts paper, chart, signs and the party on the screen at `x`, `y`.
-    pub fn show(&self, d: &mut Img, p: &Paper, signs: &Signs, m: &Map, (x, y): (i32, i32), at: (f32, f32), dir: Option<u8>) {
+    fn size(&self) -> (i32, i32) {
+        (self.img.w * self.zoom, self.img.h * self.zoom)
+    }
+    /// The nearest place to look at that keeps the sheet full (in dots of the
+    /// place); a chart smaller than the sheet lies in the middle.
+    pub fn held(&self, p: &Paper, m: &Map, at: (f32, f32)) -> (f32, f32) {
+        let k = self.scale * self.zoom as f32;
+        let f = |at: f32, from: i32, len: i32, view: i32| {
+            let (from, len, half) = ((from * 16) as f32, len as f32 / k, view as f32 / k / 2.0);
+            if self.wrap {
+                at
+            } else if len <= half * 2.0 {
+                from + len / 2.0
+            } else {
+                at.clamp(from + half, from + len - half)
+            }
+        };
+        (f(at.0, m.range.0, self.size().0, p.w), f(at.1, m.range.1, self.size().1, p.h))
+    }
+    /// Puts paper, chart, signs and the party (`at`) on the screen at `x`, `y`,
+    /// with `look` in the middle.
+    #[allow(clippy::too_many_arguments)]
+    pub fn show(&self, d: &mut Img, p: &Paper, signs: &Signs, m: &Map, (x, y): (i32, i32), look: (f32, f32), at: (f32, f32), dir: Option<u8>) {
         // Places on the chart count from the corner of the map's own part.
         let (left, up) = ((m.range.0 * 16) as f32, (m.range.1 * 16) as f32);
-        let at = (at.0 - left, at.1 - up);
-        let (cx, cy) = self.corner(p, at);
+        let (at, look) = ((at.0 - left, at.1 - up), (look.0 - left, look.1 - up));
+        let (cx, cy) = self.corner(p, look);
+        let (cw, ch) = self.size();
         d.blit(&p.edge, x - (p.edge.w - p.w) / 2, y - (p.edge.h - p.h) / 2);
         d.blit(&p.sheet, x, y);
         let mut veil = p.sheet.clone();
@@ -173,17 +199,17 @@ impl Chart {
                 *q = *q & 0xffffff | ((*q >> 24) * (255 - a) / 255) << 24;
                 let (mut u, mut v) = (cx + sx, cy + sy);
                 if self.wrap {
-                    (u, v) = (u.rem_euclid(self.img.w), v.rem_euclid(self.img.h));
+                    (u, v) = (u.rem_euclid(cw), v.rem_euclid(ch));
                 } else {
                     // A place smaller than the sheet fades into the paper.
                     let f = |u: i32, len: i32, view: i32| if len < view { (u + 1).min(len - u).clamp(0, SOFT) as u32 } else { SOFT as u32 };
-                    a = a * f(u, self.img.w, p.w) * f(v, self.img.h, p.h) / (SOFT * SOFT) as u32;
+                    a = a * f(u, cw, p.w) * f(v, ch, p.h) / (SOFT * SOFT) as u32;
                 }
                 let (px, py) = (x + sx + d.ox, y + sy);
                 if a == 0 || px < 0 || py < 0 || px >= d.w || py >= d.h {
                     continue;
                 }
-                let c = self.img.px[(v * self.img.w + u) as usize];
+                let c = self.img.px[(v / self.zoom * self.img.w + u / self.zoom) as usize];
                 let t = &mut d.px[(py * d.w + px) as usize];
                 let f = |s: u32| ((*t >> s & 255) * (255 - a) + (c >> s & 255) * a) / 255 << s;
                 *t = 0xff000000 | f(16) | f(8) | f(0);
@@ -191,10 +217,10 @@ impl Chart {
         }
         let place = |wx: f32, wy: f32| {
             let f = |w: f32, c: i32, len: i32, view: i32| {
-                let k = (w * self.scale).round() as i32 - c;
+                let k = (w * self.scale * self.zoom as f32).round() as i32 - c;
                 if self.wrap { (k + (len - view) / 2).rem_euclid(len) - (len - view) / 2 } else { k }
             };
-            (f(wx, cx, self.img.w, p.w), f(wy, cy, self.img.h, p.h))
+            (f(wx, cx, cw, p.w), f(wy, cy, ch, p.h))
         };
         let mut put = |i: &Img, (kx, ky): (i32, i32)| {
             if (0..p.w).contains(&kx) && (0..p.h).contains(&ky) {
@@ -206,11 +232,11 @@ impl Chart {
         };
         for o in m.objs.iter().filter(|o| o.kind() == 18) {
             let kind = o.i("minimap_icon_type");
-            if let Some(i) = SIGNS.iter().find(|s| s.1 == kind).and_then(|s| signs.0.get(s.0)) {
+            if let Some(i) = signs.0.get(&kind).filter(|_| kind != PARTY) {
                 put(i, place((o.x * 16 + 8) as f32 - left, (o.y * 16 + 8) as f32 - up));
             }
         }
-        if let (Some(i), Some(dir)) = (signs.0.get("party"), dir) {
+        if let (Some(i), Some(dir)) = (signs.0.get(&PARTY), dir) {
             put(&turned(i, dir), place(at.0, at.1));
         }
         d.part(&veil, 0, 0, p.w, p.h, x, y, Opt { ..O });
