@@ -219,15 +219,15 @@ impl Battle {
     /// `ability_slot_window`: 1728 by 370 of 1920 by 1080, three reels of 185
     /// by 300, a symbol 256 by 128, the line across the middle.
     fn draw_reels(&self, g: &mut Game, at: &[usize; 3], part: &[f32; 3]) {
-        const TOP: i32 = 346;
+        const TOP: i32 = 340;
         const W1: i32 = 62;
         const H1: i32 = 100;
         const SW: i32 = 86;
         const SH: i32 = 43;
         // (as wide as our own row of windows, which it covers)
-        g.hi.window(6, TOP, 632, 130);
+        g.hi.window(6, TOP, 632, 136);
         for r in 0..3 {
-            let (x, y) = (132 + r as i32 * 150, TOP + 15);
+            let (x, y) = (132 + r as i32 * 150, TOP + 18);
             g.hi.fill(x, y, W1, H1, 0xfff0f0f0);
             for k in -1..=2i32 {
                 let sym = REELS[r][on(at[r], (k + 16) as usize)];

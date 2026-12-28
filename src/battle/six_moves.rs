@@ -993,10 +993,7 @@ impl Battle {
                 self.pop(target, g.d.sys(17).to_string(), GREY);
                 return true;
             }
-            let hp = self.units[target].hp;
-            self.land(g, target, 1, hp);
-            self.units[i].gone = true;
-            self.units[i].hp = 0;
+            self.six_possess(g, i, target, ab);
             return true;
         }
         false

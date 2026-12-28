@@ -284,6 +284,7 @@ impl Battle {
             weapon: None,
             arms: vec![],
             drawn: (None, 0),
+            light: None,
             blow: (0, 1),
             active: None,
             last: vec![Act::Nothing; n],

@@ -485,6 +485,13 @@ impl Battle {
         let lo = &mut g.lo;
         if let Some(&(sx, sy, w, h)) = s.rects.get(pose).or_else(|| s.rects.get("Default_00")) {
             let x = u.x - w / 2 + u.shift as i32;
+            if let Some(l) = self.light.as_ref().filter(|l| l.who == i) {
+                let (x, y) = (x + l.off.0, u.y + l.off.1);
+                lo.fill(x + 8, y - 3, 16, 3, 0x50000000);
+                lo.part(&l.of(s.img.dyed(sx, sy, w, h, &fx::PLAIN)), 0, 0, w, h, x, y - h, Opt { add: true, ..O });
+                crate::trace::body("hero", i, pose, (x, y - h, w, h), 1.0, false);
+                return;
+            }
             let o = Opt { flip: self.story.turned && matches!(pose, "Default_00" | "Idle_00") || u.flip != u.turn, alpha: (clear * if u.ghost { 90.0 } else { 256.0 }) as u32, ..O };
             // (behind the one who paints it)
             if let Some((by, left, clear)) = self.show.as_ref().and_then(|s| s.paints()).filter(|_| self.drawn.0 == Some(i)) {

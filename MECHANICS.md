@@ -933,6 +933,11 @@ The third and fourth numbers name a cell; only kind 2 uses it.
 
 Read from the original's code, 2026-12-26 (`src/battle/six_orders.rs`).
 
+**Possess** (`GhostActFunction`, case `possess`). Arms up 0.2 s, then the hero turns to light (its colours squared, added)
+and flies into the foe in 1 s: a straight line, 15 dots under it in the first half and over it in the second; 0.5 s to fade.
+Both are gone then, without a number. **Slot, Gil Toss, Pray and Shock** begin at once, without the 1.2 s with arms up of
+Blitz and Bushido; **Trance and Revert** have no step of their own, the effect moves the hero (case `do-rare`, 2026-12-27).
+
 **Blitz** (`BattleInfomationController`). Pick the technique, then press its buttons, then OK; a slim bar at the top shows those still to press (case `blitz-buttons`, 2026-12-27). No time limit. A wrong button starts over; OK too early is move 255, "Incorrect blitz command input!". A diagonal takes either of its two directions. No target is asked for. Auto-battle repeats the technique without buttons.
 
 | Move | Buttons |

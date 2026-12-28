@@ -25,6 +25,7 @@ mod six_moves;
 mod six_orders;
 mod six_places;
 mod six_poses;
+mod six_possess;
 mod six_states;
 mod six_sums;
 mod six_throw;
@@ -492,6 +493,8 @@ pub struct Battle {
     arms: Vec<six_poses::Arm>,
     /// Who paints a monster (Sketch), and its picture.
     drawn: (Option<usize>, usize),
+    /// A hero who is light and flies (Possess).
+    light: Option<six_possess::Light>,
     /// Which blow of how many a hero's attack is at (0 of 1).
     blow: (usize, usize),
     active: Option<usize>,
