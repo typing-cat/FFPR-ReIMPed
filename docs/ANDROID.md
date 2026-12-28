@@ -95,7 +95,11 @@ Copying FFVI took 2.3 GB of memory and takes 280 MB now on a PC, 415 MB in the e
 Debug builds have a stand-in for the four apps (`TestProvider.java`, "Test runner" in the folder chooser): put the game in the app's
 folder under `Android/data` and `chmod -R 777` it. Android itself doesn't let anyone choose `Download` or `Android/data` whole, only folders in them.
 
-To try on the owner's phone, for each of the four apps: does its folder show up in the folder chooser (the menu at the top left), or must something be switched on
+**GameNative** (tried on the owner's phone, 2026-12-28): its games are in its private storage, which no other app may read, and it has no
+file provider. "Open container" shows a file manager where `A:` is the game and `D:` is `Download`, so the game can be copied out there. A drive can't be copied
+whole, but only `FINAL FANTASY VI_Data` is needed. Its "Move to external" needs an SD card or USB drive, by its source; games moved there can be chosen directly.
+
+To try on the owner's phone, for each of the other three apps: does its folder show up in the folder chooser (the menu at the top left), or must something be switched on
 first; does copying from it work; does the advice at the end name the right app.
 
 ### 4. The 2nd display, on Linux and Windows first

@@ -103,10 +103,26 @@ final class GameFiles {
             .setMessage("This app has no game files in it. Choose the folder of your own copy"
                 + (ONE ? " of FINAL FANTASY VI (Pixel Remaster), \"FINAL FANTASY VI PR\"" : "") + ":\n\n"
                 + "\u2022 a copy of it from your PC's Steam folder, or\n"
-                + "\u2022 the game's folder in DroidDeck, GameNative, GameHub or Winlator, if you installed it there.\n\n"
+                + "\u2022 a copy made on this device, if the game is installed here in an app like GameNative.\n\n"
                 + "The app copies what it needs" + (ONE ? " (about 1.2 GB)" : "") + ". This is needed once.")
             .setPositiveButton("Choose the folder", (d, w) -> pick())
+            .setNeutralButton("It's in GameNative", (d, w) -> inside())
             .setNegativeButton("Close", (d, w) -> app.finish())
+            .setCancelable(false).show();
+    }
+
+    /** Android keeps other apps out of GameNative's games, but GameNative can copy them out. */
+    private void inside() {
+        String data = ONE ? "\"FINAL FANTASY VI_Data\"" : "the folder that ends in \"_Data\"";
+        new AlertDialog.Builder(app).setTitle("Copying it out of GameNative")
+            .setMessage("Android doesn't let apps look into GameNative's folders, so GameNative has to copy the game out:\n\n"
+                + "1. In GameNative, open the game's menu and choose \"Open container\".\n"
+                + "2. Open drive A: and copy " + data + ". The rest isn't needed.\n"
+                + "3. Open drive D:, which is this device's Download folder, and paste it. Wait until it is done.\n"
+                + "4. Come back here and choose that folder in Download.\n\n"
+                + (ONE ? "This needs about 3 GB of free space. " : "") + "The copy can be deleted afterwards; the app will ask.")
+            .setPositiveButton("Choose the folder", (d, w) -> pick())
+            .setNegativeButton("Back", (d, w) -> choose())
             .setCancelable(false).show();
     }
 
@@ -116,6 +132,8 @@ final class GameFiles {
 
     private void pick() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(PERMIT | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        // It opens where copies usually are.
+        i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(PHONE, "primary:Download"));
         try {
             app.startActivityForResult(i, PICK);
         } catch (android.content.ActivityNotFoundException e) {
