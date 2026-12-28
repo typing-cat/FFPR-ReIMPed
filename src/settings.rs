@@ -37,6 +37,8 @@ enum Row {
     Gamepad,
     Keyboard,
     Bestiary,
+    SavesOut,
+    SavesIn,
     ToTitle,
     Quit,
 }
@@ -67,6 +69,10 @@ impl Game {
             v
         };
         v.extend([Fast, Minimap, Shape, Window, Boost, Gamepad, Keyboard]);
+        if pad::PHONE {
+            v.retain(|r| *r != Window);
+            v.extend([SavesOut, SavesIn]);
+        }
         if playing && self.d.ways.screens == Screens::Six {
             v.push(Bestiary);
         }
@@ -137,6 +143,8 @@ impl Game {
                 }
                 (cf(93), kind, None, "Double-click a borderless window to fill the screen.".into())
             }
+            Row::SavesOut => ("Export Saves".into(), String::new(), None, "Writes all saves to a file. Uninstalling the app deletes them.".into()),
+            Row::SavesIn => ("Import Saves".into(), String::new(), None, "Takes saves back from such a file.".into()),
             Row::ToTitle => (cf(6), String::new(), None, cf(106)),
         }
     }
@@ -175,7 +183,7 @@ impl Game {
                 }
                 self.p.set_display(d);
             }
-            Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::ToTitle | Row::Quit => {}
+            Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::SavesOut | Row::SavesIn | Row::ToTitle | Row::Quit => {}
         }
     }
     /// The settings; true to go back to the title screen.
@@ -289,7 +297,7 @@ impl Game {
             }
             let row = rows[sel];
             match row {
-                Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::ToTitle | Row::Quit => {
+                Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::SavesOut | Row::SavesIn | Row::ToTitle | Row::Quit => {
                     if self.hit(pad::OK) {
                         self.ok_sound();
                         match row {
@@ -313,6 +321,15 @@ impl Game {
                                     return false;
                                 }
                                 self.screen = "config";
+                            }
+                            #[cfg(target_os = "android")]
+                            Row::SavesOut => crate::android::saves(&mut self.p, crate::android::SAVES_OUT),
+                            #[cfg(target_os = "android")]
+                            Row::SavesIn => {
+                                crate::save::save_options(&self.dirs.saves, &self.settings);
+                                crate::android::saves(&mut self.p, crate::android::SAVES_IN);
+                                self.settings = crate::save::load_options(&self.dirs.saves);
+                                self.volumes();
                             }
                             Row::ToTitle if self.ask_leave(106) => return true,
                             Row::Quit if self.ask_leave(107) => {

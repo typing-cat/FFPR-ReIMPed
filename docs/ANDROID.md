@@ -5,7 +5,7 @@ checkboxes here and the "Now:" line in `STATUS.md`.
 
 - [x] 1 Groundwork (2026-12-28: all 990 baseline pieces identical)
 - [x] 2 The app starts on Android (2026-12-28: self-test, menu, turning, background and return, in the emulator)
-- [ ] 3 Getting the game's files on the phone
+- [x] 3 Getting the game's files on the phone (2026-12-28: all 11785 files as on the PC, byte for byte, in the emulator; the four apps still to be tried on the owner's phone)
 - [ ] 4 The 2nd display, on Linux and Windows first
 - [ ] 5 Vertical and horizontal, touch
 - [ ] 6 Gamepads
@@ -88,6 +88,15 @@ Each step is checked, pushed and noted in `STATUS.md` before the next. Branch `a
   folder shows up in Android's folder picker, or what to switch on first.
 - Uninstalling the app deletes its saves, so: export and import saves, and include only `saves/` in Android's backup.
 - *Done when* files extracted on Android equal those from the PC, byte for byte.
+
+How it is made: `GameFiles.java` finds the folder and hands its files one at a time to `src/android.rs`; `src/install.rs`
+gives the rest of the program the same two calls on every system. `Saves.java` writes and reads the file of saves.
+Copying FFVI took 2.3 GB of memory and takes 280 MB now on a PC, 415 MB in the emulator with everything Android adds.
+Debug builds have a stand-in for the four apps (`TestProvider.java`, "Test runner" in the folder chooser): put the game in the app's
+folder under `Android/data` and `chmod -R 777` it. Android itself doesn't let anyone choose `Download` or `Android/data` whole, only folders in them.
+
+To try on the owner's phone, for each of the four apps: does its folder show up in the folder chooser (the menu at the top left), or must something be switched on
+first; does copying from it work; does the advice at the end name the right app.
 
 ### 4. The 2nd display, on Linux and Windows first
 - New `src/second.rs`. While the menu or large map is open, the 2nd picture takes the place of `Game::hi`, so the existing

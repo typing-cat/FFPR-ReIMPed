@@ -6,7 +6,8 @@
 use crate::extract_fx::{self as fx, Pictures};
 use crate::unity::{self, Bundle, Val};
 use serde_json::{json, Map, Value};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
 
 pub const BUNDLES: [&str; 3] = ["ff6_opera_stage_event", "ff6_opera_opera_event", "ff6_opera_dance_stage"];
 /// Which scene is which part of the performance (`MapLocalVariable` 7).
@@ -52,7 +53,13 @@ pub struct Books {
 struct Pic {
     file: String,
     row: Value,
-    dots: unity::Image,
+    size: (usize, usize),
+}
+/// The most bytes of unpacked sheets kept for the next picture: all of the
+/// opera's together are 2 GB.
+const KEPT: usize = 64 << 20;
+fn bytes<'a>(of: impl Iterator<Item = &'a unity::Image>) -> usize {
+    of.map(|i| i.px.len()).sum()
 }
 impl Books {
     pub fn new(list: Vec<Bundle>) -> Books {
@@ -99,10 +106,15 @@ pub struct Opera {
     pics: BTreeMap<i64, Pic>,
     names: HashMap<String, i64>,
     sheets: Vec<HashMap<i64, unity::Image>>,
+    /// The size of every sheet seen, by bundle and number.
+    sizes: HashMap<(usize, i64), (f32, f32)>,
+    /// Where pictures go, each as soon as it is made; what went wrong.
+    out: PathBuf,
+    failed: Option<String>,
     /// Slopes and shade: which pairs there are, whole, and cut to a picture.
     maps: Vec<Maps>,
     whole: HashMap<i64, Option<unity::Image>>,
-    reliefs: BTreeMap<String, unity::Image>,
+    reliefs: HashSet<String>,
     /// The pairs of the nodes of the part being read.
     of_node: HashMap<usize, usize>,
     /// Of that part: every node's object, the cameras that film for a sheet
@@ -115,10 +127,15 @@ pub struct Opera {
 }
 impl Opera {
     /// `fx_pics`: the pictures all effects share.
-    pub fn new(list: Vec<Bundle>, fx_pics: Pictures) -> Opera {
-        Opera { objects: vec![], films: vec![], shown: vec![], fx_pics, sheets: list.iter().map(|_| HashMap::new()).collect(), books: Books::new(list), pics: BTreeMap::new(), names: HashMap::new(), maps: vec![], whole: HashMap::new(), reliefs: BTreeMap::new(), of_node: HashMap::new() }
+    pub fn new(list: Vec<Bundle>, fx_pics: Pictures, out: PathBuf) -> Opera {
+        Opera { objects: vec![], films: vec![], shown: vec![], fx_pics, sheets: list.iter().map(|_| HashMap::new()).collect(), books: Books::new(list), pics: BTreeMap::new(), names: HashMap::new(), maps: vec![], whole: HashMap::new(), reliefs: HashSet::new(), sizes: HashMap::new(), out, failed: None, of_node: HashMap::new() }
     }
-    /// The file name of a picture, cut out and kept for later.
+    fn save(&mut self, file: &str, im: &unity::Image) {
+        if let Err(e) = crate::extract::write_png(&self.out.join(format!("{file}.png")), im) {
+            self.failed.get_or_insert(e);
+        }
+    }
+    /// The file name of a picture, cut out and written.
     fn pic(&mut self, id: i64) -> Option<String> {
         if let Some(p) = self.pics.get(&id) {
             return Some(p.file.clone());
@@ -127,7 +144,14 @@ impl Opera {
         let b = &self.books.list[k];
         let o = b.get(id).filter(|o| o.class == unity::SPRITE)?;
         let (v, s) = (b.record(o).ok()?, b.sprite(o).ok()?);
+        if !self.sheets[k].contains_key(&s.on_sheet().0) && bytes(self.sheets.iter().flat_map(|s| s.values())) > KEPT {
+            self.sheets.iter_mut().for_each(|s| s.clear());
+        }
         let im = b.sprite_image(&s, &mut self.sheets[k]).ok()?;
+        let sheet = s.on_sheet().0;
+        if let Some(t) = self.sheets[k].get(&sheet) {
+            self.sizes.insert((k, sheet), (t.w as f32, t.h as f32));
+        }
         // Only what isn't clear.
         let seen = |x: usize, y: usize| im.px[(y * im.w + x) * 4 + 3] > 0;
         let rows: Vec<usize> = (0..im.h).filter(|&y| (0..im.w).any(|x| seen(x, y))).collect();
@@ -145,7 +169,8 @@ impl Opera {
         let pivot = v.at("m_Pivot");
         let row = json!([im.w, im.h, num(v.at("m_PixelsToUnits").f()), num(pivot.at("x").f()), num(pivot.at("y").f()), x0, y0]);
         self.names.insert(file.clone(), id);
-        self.pics.insert(id, Pic { file: file.clone(), row, dots: unity::Image { w: x1 - x0, h: y1 - y0, px } });
+        self.save(&file, &unity::Image { w: x1 - x0, h: y1 - y0, px });
+        self.pics.insert(id, Pic { file: file.clone(), row, size: (x1 - x0, y1 - y0) });
         Some(file)
     }
     /// What a material does with light (`six_light.rs`), and its maps.
@@ -177,14 +202,17 @@ impl Opera {
     /// original takes them.
     fn relief(&mut self, id: i64, maps: usize) -> Option<()> {
         let file = format!("{}.{maps}", self.pics.get(&id)?.file);
-        if self.reliefs.contains_key(&file) {
+        if self.reliefs.contains(&file) {
             return None;
         }
         let k = *self.books.at.get(&id)?;
         let s = self.books.list[k].sprite(self.books.list[k].get(id)?).ok()?;
         let (tex, rect, off) = s.on_sheet();
-        let (tw, th) = self.sheets[k].get(&tex).map(|t| (t.w as f32, t.h as f32))?;
+        let (tw, th) = *self.sizes.get(&(k, tex))?;
         let (normal, shade) = self.maps[maps];
+        if [normal, shade].iter().any(|t| !self.whole.contains_key(t)) && bytes(self.whole.values().flatten()) > KEPT {
+            self.whole.clear();
+        }
         for t in [normal, shade] {
             if !self.whole.contains_key(&t) {
                 let im = self.books.at.get(&t).and_then(|&k| self.books.list[k].get(t).map(|o| (k, o))).and_then(|(k, o)| self.books.list[k].texture(o).map_err(|e| eprintln!("opera relief: {e}")).ok());
@@ -193,7 +221,7 @@ impl Opera {
         }
         let p = &self.pics[&id];
         let (x0, y0, full) = (f_of(&p.row[5]), f_of(&p.row[6]), f_of(&p.row[1]));
-        let (w, h) = (p.dots.w.div_ceil(2), p.dots.h.div_ceil(2));
+        let (w, h) = (p.size.0.div_ceil(2), p.size.1.div_ceil(2));
         // The mean over a piece two dots wide.
         let mean = |t: &unity::Image, u: f32, v: f32| -> [u32; 3] {
             let span = |c: f32, n: usize, of: f32| {
@@ -220,7 +248,8 @@ impl Opera {
                 px.extend([n[0] as u8, n[1] as u8, n[2] as u8, o as u8]);
             }
         }
-        self.reliefs.insert(file, unity::Image { w, h, px });
+        self.save(&file, &unity::Image { w, h, px });
+        self.reliefs.insert(file);
         None
     }
     /// Colour and picture of the plain sheets (a figure's shadow).
@@ -459,12 +488,11 @@ impl Opera {
             }
         }
     }
-    /// Slopes and shade by file.
-    pub fn reliefs(&self) -> impl Iterator<Item = (&String, &unity::Image)> {
-        self.reliefs.iter()
-    }
-    /// All pictures met: file, box row, dots.
-    pub fn pictures(&self) -> impl Iterator<Item = (&str, &Value, &unity::Image)> {
-        self.pics.values().map(|p| (p.file.as_str(), &p.row, &p.dots))
+    /// All pictures met: file and box row; or why one couldn't be written.
+    pub fn pictures(&self) -> Result<impl Iterator<Item = (&str, &Value)>, String> {
+        match &self.failed {
+            Some(e) => Err(e.clone()),
+            None => Ok(self.pics.values().map(|p| (p.file.as_str(), &p.row))),
+        }
     }
 }

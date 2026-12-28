@@ -29,6 +29,7 @@ mod games;
 mod gfx;
 mod glow;
 mod hca;
+mod install;
 mod jobs;
 mod map;
 mod last_look;
@@ -158,9 +159,9 @@ fn extract(game: &Path, gamedata: &Path, effects: bool, p: Option<&mut platform:
     let n = games::which(game).unwrap_or(games::FIRST);
     let name = games::edition(n).name;
     println!("reading {name} from {}", game.display());
-    let mut img = gfx::Img::zoned(p.as_ref().map_or(640, |p| p.width()), 480, 640);
     let mut p = p;
     let mut last = -1;
+    let mut shown = std::time::Instant::now();
     // A copy made before the battle effects were added gets only those.
     let work = if effects && extract::is_ready(&games::own_dir(gamedata, n)) { extract::run_effects } else { extract::run };
     work(game, gamedata, &mut |f, what| {
@@ -169,16 +170,26 @@ fn extract(game: &Path, gamedata: &Path, effects: bool, p: Option<&mut platform:
             println!("{pc:3}% {what}");
         }
         last = pc;
+        // (showing a picture takes a 60th of a second)
+        if shown.elapsed().as_millis() < 80 && f < 1.0 {
+            return;
+        }
+        shown = std::time::Instant::now();
         if let Some(p) = p.as_deref_mut() {
-            img.clear(0xff101830);
-            img.text_c(320, 170, name, gfx::WHITE);
-            img.text_c(320, 200, "Copying the game's pictures and sounds from your copy...", gfx::WHITE);
-            img.fill(120, 240, 400, 20, 0xff303848);
-            img.fill(120, 240, (400.0 * f) as i32, 20, 0xff80d8ff);
-            img.text_c(320, 280, what, gfx::GREY);
-            p.present(&img.px, None);
+            copying(p, name, f, what);
         }
     })
+}
+/// The page shown while files are copied.
+fn copying(p: &mut platform::Platform, name: &str, done: f32, what: &str) {
+    let mut img = gfx::Img::zoned(p.width(), 480, 640);
+    img.clear(0xff101830);
+    img.text_c(320, 170, name, gfx::WHITE);
+    img.text_c(320, 200, "Copying the game's pictures and sounds from your copy...", gfx::WHITE);
+    img.fill(120, 240, 400, 20, 0xff303848);
+    img.fill(120, 240, (400.0 * done) as i32, 20, 0xff80d8ff);
+    img.text_c(320, 280, what, gfx::GREY);
+    p.present(&img.px, None);
 }
 
 /// Files left by the single-game version (everything straight in `gamedata/`
@@ -287,6 +298,14 @@ fn run_with(raw: Vec<String>) {
     // Tests play the first game unless told otherwise, and copy only that one.
     let pick = a.play.or(quiet.then_some(games::FIRST));
     copy_missing(&found, pick, &gamedata, &mut p);
+    #[cfg(target_os = "android")]
+    while !games::ALL.iter().any(|e| whole(&gamedata, e.n)) {
+        let Some(picked) = android::choose(&mut p, &base) else { return };
+        copy_missing(&picked, None, &gamedata, &mut p);
+        if !picked.is_empty() && picked.iter().all(|g| whole(&gamedata, g.0)) {
+            android::copied(&mut p);
+        }
+    }
     if games::ready(&gamedata).is_empty() {
         p.give_up(&format!("No {} was found. Install it on Steam, or start with --game <folder of the installed game>.", games::WANTED));
     }
@@ -435,8 +454,18 @@ fn copy_only(a: &Args, found: &[(u8, PathBuf)], gamedata: &Path) {
             std::process::exit(1);
         }
     }
-    copy_later(&list, None, gamedata);
+    copy_later(&list, None, gamedata, None);
     println!("done: {}", gamedata.display());
+}
+
+/// Everything of a game is there, so the original isn't needed.
+#[cfg(target_os = "android")]
+fn whole(gamedata: &Path, n: u8) -> bool {
+    use extract::*;
+    let own = games::own_dir(gamedata, n);
+    [is_ready, effects_ready, faces_ready, roll_ready, extras_ready, music_ready, arrows_ready].iter().all(|there| there(&own))
+        && (n != 6 || opera_ready(&own))
+        && se_extras_ready(gamedata, &[n])
 }
 
 /// Copies what isn't there yet from the installed games.
@@ -453,11 +482,11 @@ fn copy_missing(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, p: &
             }
         }
     }
-    copy_later(found, pick, gamedata);
+    copy_later(found, pick, gamedata, Some(p));
 }
 
 /// What is copied apart from the rest, where it isn't there yet.
-fn copy_later(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path) {
+fn copy_later(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, mut p: Option<&mut platform::Platform>) {
     // For copies made before these were taken: the menus' faces, the ending's
     // staff roll, where monsters stand in battle, FFVI's opera, the lettered
     // music versions, the arrows at the Serpent Trench's forks.
@@ -470,12 +499,19 @@ fn copy_later(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path) {
         (extract::music_ready, extract::run_music),
         (extract::arrows_ready, extract::run_arrows),
     ];
+    let steps = later.len() as f32;
     for (k, (there, take)) in later.into_iter().enumerate() {
         for (n, g) in found.iter().filter(|f| k != 3 || f.0 == 6) {
             let own = games::own_dir(gamedata, *n);
             if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !there(&own) {
+                if let Some(p) = p.as_deref_mut() {
+                    copying(p, games::edition(*n).name, k as f32 / steps, "The last pieces");
+                }
                 if let Err(e) = take(g, gamedata) {
-                    eprintln!("{e}");
+                    match p.as_deref_mut() {
+                        Some(p) if platform::PHONE => p.tell(&e),
+                        _ => eprintln!("{e}"),
+                    }
                 }
             }
         }

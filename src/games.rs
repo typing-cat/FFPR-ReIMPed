@@ -94,7 +94,7 @@ pub fn bundle_dir(game: &Path) -> Option<PathBuf> {
     tries.push(game.join("StreamingAssets/aa/StandaloneWindows64"));
     tries.push(game.to_path_buf());
     tries.into_iter().find(|p| {
-        std::fs::read_dir(p).is_ok_and(|mut d| d.any(|e| e.is_ok_and(|e| e.file_name().to_string_lossy().starts_with("master_assets_all"))))
+        crate::install::names(p).is_ok_and(|d| d.iter().any(|f| f.starts_with("master_assets_all")))
     })
 }
 
@@ -106,7 +106,7 @@ pub fn which(game: &Path) -> Option<u8> {
         }
     }
     let dir = bundle_dir(game)?;
-    let names: Vec<String> = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.file_name().to_string_lossy().to_lowercase()).collect();
+    let names: Vec<String> = crate::install::names(&dir).ok()?.iter().map(|f| f.to_lowercase()).collect();
     // Every game carries all six sound banks, but only its own music.
     ALL.iter().map(|e| e.n).find(|n| names.iter().any(|f| f.starts_with(&format!("ff{n}_bgm_assets_all"))))
 }

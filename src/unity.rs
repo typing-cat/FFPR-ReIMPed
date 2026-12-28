@@ -131,8 +131,11 @@ pub struct Obj {
 }
 
 pub struct Bundle {
-    files: Vec<(String, Vec<u8>)>,
-    main: usize,
+    /// The file that holds the records.
+    main: Vec<u8>,
+    /// The others hold pictures' dots, read when one is asked for (FFVI's
+    /// opera has 1.3 GB of them).
+    rest: Option<std::cell::RefCell<Blocks>>,
     pub objs: Vec<Obj>,
     /// container path -> object ids
     pub container: Vec<(String, i64)>,
@@ -321,17 +324,61 @@ pub const SPRITE: i32 = 213;
 pub const ATLAS: i32 = 687078895;
 const BUNDLE: i32 = 142;
 
-impl Bundle {
-    pub fn open(path: &std::path::Path) -> R<Bundle> {
-        let raw = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        Self::parse(&raw).map_err(|e| format!("{}: {e}", path.display()))
+/// The paths of what is in a bundle, from its own record of them.
+fn contents(mut r: Rd) -> R<Vec<(String, i64)>> {
+    let mut all = vec![];
+    r.string()?;
+    let n = r.u32()? as usize;
+    r.take(n * 12)?;
+    for _ in 0..r.u32()? {
+        let path = r.string()?;
+        r.u32()?;
+        r.u32()?;
+        all.push((path, r.pptr()?.1));
     }
+    Ok(all)
+}
+/// Which of a bundle's files describes the others.
+fn main_file(nodes: &[(String, usize, usize)]) -> R<usize> {
+    nodes.iter().position(|f| !f.0.ends_with(".resS") && !f.0.ends_with(".resource")).ok_or("empty bundle".into())
+}
 
-    fn parse(raw: &[u8]) -> R<Bundle> {
-        if !raw.starts_with(b"UnityFS\0") {
+/// A piece of a bundle's file: where it is, packed and unpacked, and how it is packed.
+struct Block {
+    at: usize,
+    size: usize,
+    file_at: u64,
+    packed: usize,
+    how: u32,
+}
+/// A bundle's file, unpacked a piece at a time.
+struct Blocks {
+    file: std::fs::File,
+    blocks: Vec<Block>,
+    /// The files inside: name, where, how long.
+    nodes: Vec<(String, usize, usize)>,
+}
+fn unpack(how: u32, d: Vec<u8>, n: usize) -> R<Vec<u8>> {
+    match how & 0x3f {
+        0 => Ok(d),
+        2 | 3 => lz4(&d, n),
+        k => Err(format!("compression kind {k} isn't supported")),
+    }
+}
+impl Blocks {
+    fn part(file: &mut std::fs::File, at: u64, size: usize) -> R<Vec<u8>> {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut d = Vec::new();
+        file.seek(SeekFrom::Start(at)).and_then(|_| file.take(size as u64).read_to_end(&mut d)).map_err(|e| e.to_string())?;
+        Ok(d)
+    }
+    fn open(path: &std::path::Path) -> R<Blocks> {
+        let mut file = crate::install::open(path).map_err(|e| e.to_string())?;
+        let head = Self::part(&mut file, 0, 256)?;
+        if !head.starts_with(b"UnityFS\0") {
             return Err("not a plain asset bundle (it may be locked), leaving it closed".into());
         }
-        let mut r = Rd::new(raw, true);
+        let mut r = Rd::new(&head, true);
         r.cstr()?;
         let ver = r.u32()?;
         r.cstr()?;
@@ -341,40 +388,109 @@ impl Bundle {
         if ver >= 7 {
             r.align(16);
         }
-        let dec = |m: u32, d: &[u8], n: usize| -> R<Vec<u8>> {
-            match m {
-                0 => Ok(d.to_vec()),
-                2 | 3 => lz4(d, n),
-                k => Err(format!("compression kind {k} isn't supported")),
-            }
-        };
+        let mut at = r.p as u64;
         let info = if flags & 0x80 != 0 {
-            dec(flags & 0x3f, raw.get(raw.len() - cz..).ok_or("short file")?, uz)?
+            let end = file.metadata().map_err(|e| e.to_string())?.len();
+            Self::part(&mut file, end.checked_sub(cz as u64).ok_or("short file")?, cz)?
         } else {
-            dec(flags & 0x3f, r.take(cz)?, uz)?
+            at += cz as u64;
+            Self::part(&mut file, at - cz as u64, cz)?
         };
+        let info = unpack(flags, info, uz)?;
         let mut h = Rd::new(&info, true);
         h.take(16)?;
-        let n = h.u32()?;
-        let mut data = Vec::new();
-        for _ in 0..n {
-            let (u, c, f) = (h.u32()? as usize, h.u32()? as usize, h.u16()?);
-            data.extend(dec(f as u32 & 0x3f, r.take(c)?, u)?);
+        let mut blocks = vec![];
+        let mut from = 0;
+        for _ in 0..h.u32()? {
+            let (size, packed, how) = (h.u32()? as usize, h.u32()? as usize, h.u16()? as u32);
+            blocks.push(Block { at: from, size, file_at: at, packed, how });
+            (from, at) = (from + size, at + packed as u64);
         }
-        let n = h.u32()?;
-        let mut files = Vec::new();
-        for _ in 0..n {
+        let mut nodes = vec![];
+        for _ in 0..h.u32()? {
             let (o, s, _f, name) = (h.u64()? as usize, h.u64()? as usize, h.u32()?, h.cstr()?);
-            files.push((name, data.get(o..o + s).ok_or("bad node")?.to_vec()));
+            nodes.push((name, o, s));
         }
-        let main = files.iter().position(|f| !f.0.ends_with(".resS") && !f.0.ends_with(".resource")).ok_or("empty bundle")?;
-        let mut b = Bundle { files, main, objs: vec![], container: vec![], layouts: vec![] };
-        b.read_serialized()?;
-        Ok(b)
+        Ok(Blocks { file, blocks, nodes })
+    }
+    /// `size` bytes from `at` on, of the unpacked whole.
+    fn read(&mut self, at: usize, size: usize) -> R<Vec<u8>> {
+        let end = at.checked_add(size).ok_or("bad node")?;
+        if self.blocks.last().map_or(0, |b| b.at + b.size) < end {
+            return Err("bad node".into());
+        }
+        let mut out = Vec::with_capacity(size);
+        let first = self.blocks.partition_point(|b| b.at + b.size <= at);
+        for b in self.blocks[first..].iter().take_while(|b| b.at < end) {
+            let (a, z) = (at.max(b.at) - b.at, end.min(b.at + b.size) - b.at);
+            let d = if b.how & 0x3f == 0 {
+                Self::part(&mut self.file, b.file_at + a as u64, z - a)?
+            } else {
+                let d = unpack(b.how, Self::part(&mut self.file, b.file_at, b.packed)?, b.size)?;
+                d.get(a..z).ok_or("short file")?.to_vec()
+            };
+            out.extend(d);
+        }
+        if out.len() == size { Ok(out) } else { Err("short file".into()) }
+    }
+}
+
+/// A bundle too large to hold at once (the music: 700 MB in FFVI). Only its
+/// list of contents is kept; its texts are read one at a time.
+pub struct Large {
+    blocks: Blocks,
+    from: usize,
+    list: Bundle,
+}
+impl Large {
+    pub fn open(path: &std::path::Path) -> R<Large> {
+        Self::list(path).map_err(|e| format!("{}: {e}", path.display()))
+    }
+    fn list(path: &std::path::Path) -> R<Large> {
+        let mut blocks = Blocks::open(path)?;
+        let main = main_file(&blocks.nodes)?;
+        let (_, from, _) = blocks.nodes[main].clone();
+        // The list ends where the first thing's data begins (the fourth number).
+        let start = u32::from_be_bytes(blocks.read(from + 12, 4)?.try_into().unwrap()) as usize;
+        let head = blocks.read(from, start)?;
+        let mut list = Bundle { main: head, rest: None, objs: vec![], container: vec![], layouts: vec![] };
+        list.read_serialized()?;
+        let mut all = Large { blocks, from, list };
+        if let Some(o) = all.list.objs.iter().find(|o| o.class == BUNDLE).map(|o| (o.start, o.size)) {
+            let d = all.blocks.read(all.from + o.0, o.1)?;
+            all.list.container = contents(Rd::new(&d, false))?;
+        }
+        Ok(all)
+    }
+    pub fn container(&self) -> &[(String, i64)] {
+        &self.list.container
+    }
+    /// The text asset with this number.
+    pub fn text(&mut self, id: i64) -> R<Option<Vec<u8>>> {
+        let Some((start, size)) = self.list.get(id).map(|o| (o.start, o.size)) else { return Ok(None) };
+        let d = self.blocks.read(self.from + start, size)?;
+        let mut r = Rd::new(&d, false);
+        r.string()?;
+        Ok(Some(r.bytes()?.to_vec()))
+    }
+}
+
+impl Bundle {
+    pub fn open(path: &std::path::Path) -> R<Bundle> {
+        let named = |e| format!("{}: {e}", path.display());
+        let mut b = Blocks::open(path).map_err(named)?;
+        let (_, at, size) = b.nodes[main_file(&b.nodes).map_err(named)?].clone();
+        let main = b.read(at, size).map_err(named)?;
+        let mut all = Bundle { main, rest: Some(b.into()), objs: vec![], container: vec![], layouts: vec![] };
+        all.read_serialized().map_err(named)?;
+        if let Some(o) = all.objs.iter().find(|o| o.class == BUNDLE) {
+            all.container = contents(all.reader(o).map_err(named)?).map_err(named)?;
+        }
+        Ok(all)
     }
 
     fn read_serialized(&mut self) -> R<()> {
-        let d = &self.files[self.main].1;
+        let d = &self.main;
         let mut r = Rd::new(d, true);
         r.u32()?;
         r.u32()?;
@@ -421,26 +537,11 @@ impl Bundle {
         }
         self.objs = objs;
         self.layouts = layouts;
-        let mut cont = vec![];
-        if let Some(o) = self.objs.iter().find(|o| o.class == BUNDLE) {
-            let mut r = self.reader(o)?;
-            r.string()?;
-            let n = r.u32()? as usize;
-            r.take(n * 12)?;
-            for _ in 0..r.u32()? {
-                let path = r.string()?;
-                r.u32()?;
-                r.u32()?;
-                cont.push((path, r.pptr()?.1));
-            }
-        }
-        self.container = cont;
         Ok(())
     }
 
     fn reader(&self, o: &Obj) -> R<Rd<'_>> {
-        let d = &self.files[self.main].1;
-        Ok(Rd::new(d.get(o.start..o.start + o.size).ok_or("bad object")?, false))
+        Ok(Rd::new(self.main.get(o.start..o.start + o.size).ok_or("bad object")?, false))
     }
 
     pub fn get(&self, id: i64) -> Option<&Obj> {
@@ -476,10 +577,16 @@ impl Bundle {
         r.take(4 * 3 + 24 + 8)?;
         let inline = r.bytes()?;
         let (off, size, path) = (r.u32()? as usize, r.u32()? as usize, r.string()?);
+        let outside;
         let data = if size > 0 {
             let base = path.rsplit('/').next().unwrap_or("");
-            let f = self.files.iter().find(|f| f.0 == base).ok_or_else(|| format!("missing picture data {base}"))?;
-            f.1.get(off..off + size).ok_or("bad picture data")?
+            let mut rest = self.rest.as_ref().ok_or("no picture data")?.borrow_mut();
+            let (_, at, all) = rest.nodes.iter().find(|f| f.0 == base).cloned().ok_or_else(|| format!("missing picture data {base}"))?;
+            if off + size > all {
+                return Err("bad picture data".into());
+            }
+            outside = rest.read(at + off, size)?;
+            &outside
         } else {
             inline
         };

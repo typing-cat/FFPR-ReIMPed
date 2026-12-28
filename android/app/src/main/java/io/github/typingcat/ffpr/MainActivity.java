@@ -1,5 +1,6 @@
 package io.github.typingcat.ffpr;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Process;
 import android.system.ErrnoException;
@@ -9,6 +10,39 @@ import org.libsdl.app.SDLActivity;
 
 /** Starts the program (src/android.rs) through SDL's own activity. */
 public class MainActivity extends SDLActivity {
+    /** What the program asks for (src/android.rs), counted from SDL's first free number. */
+    private static final int CHOOSE = 1, OPEN = 2, COPIED = 3, SAVES_OUT = 4, SAVES_IN = 5;
+    /** What it is told. */
+    static final int PICKED = 1, OPENED = 2, DONE = 3;
+
+    private final GameFiles files = new GameFiles(this);
+    private final Saves saves = new Saves(this);
+
+    static native void tell(int what, int a, int b);
+
+    @Override
+    protected boolean onUnhandledMessage(int command, Object param) {
+        switch (command - COMMAND_USER) {
+            case CHOOSE: files.choose(); return true;
+            case OPEN: files.open((Integer) param); return true;
+            case COPIED: files.copied(); return true;
+            case SAVES_OUT: saves.ask(Saves.OUT); return true;
+            case SAVES_IN: saves.ask(Saves.IN); return true;
+            default: return false;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        boolean ok = result == RESULT_OK;
+        if (request == GameFiles.PICK) {
+            files.picked(data, ok);
+        } else if (request == Saves.OUT || request == Saves.IN) {
+            saves.answered(request, ok && data != null ? data.getData() : null);
+        }
+    }
+
     @Override
     protected String[] getLibraries() {
         return new String[] {"SDL2", "ffpr_reimped"};
