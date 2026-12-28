@@ -100,6 +100,7 @@ namespace AnimLogger
                 case "bird": return Bird(rest(1));
                 case "birdlog": return BirdLog(rest(1));
                 case "strong": return Strong();
+                case "wound": return Wound(num(1, 0), num(2, 1), num(3, 0));
                 case "gil": return Gil(num(1, 0));
                 case "item": return Item(num(1, 0), num(2, 1));
                 case "command": return Command(num(1, 0), num(2, 0), num(3, 0));
@@ -686,6 +687,17 @@ namespace AnimLogger
                 c.Parameter.currentHP = c.Parameter.ConfirmedMaxHp();
             }
             return "strong";
+        }
+
+        /// A member's HP and MP as they are now; no HP is a knock-out.
+        static string Wound(int cid, int hp, int mp)
+        {
+            var c = Owned(UserDataManager.Instance(), cid);
+            if (c == null) return "wound: no such member";
+            c.Parameter.currentHP = hp;
+            c.Parameter.currentMP = mp;
+            if (hp == 0) new Last.Management.OwnedCharacterClient().AddCondition(c.Id, 5);
+            return "wound " + cid + " " + hp + " " + mp;
         }
 
         static string Gil(int n)

@@ -550,7 +550,11 @@ impl Tour {
             }
             "gil" => g.s.gil = n(1),
             "give" | "item" => {
-                g.s.give(n(1), n(2));
+                if let crate::data::Kind::Esper(e) = g.d.kind(n(1)) {
+                    g.s.espers.insert(e);
+                } else {
+                    g.s.give(n(1), n(2));
+                }
             }
             // Who is in the party, and at which level: `party 2:7 1:5`
             // (character_status ids), as the original's driver does it.
@@ -598,6 +602,15 @@ impl Tour {
                 g.probe.insert("set_foe_one", n(2));
             }
             // The party is down to N HP each, once.
+            // Someone's HP and MP by who they are (no HP is a knock-out).
+            "wound" => {
+                if let Some(c) = g.s.party.iter_mut().find(|c| c.cid == n(1)) {
+                    (c.hp, c.mp) = (n(2), n(3));
+                    if c.hp == 0 {
+                        c.cond.insert(crate::rules::KO());
+                    }
+                }
+            }
             "herohp" => {
                 g.probe.insert("set_hero_hp", n(1));
             }

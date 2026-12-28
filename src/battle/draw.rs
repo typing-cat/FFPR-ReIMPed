@@ -120,9 +120,14 @@ fn atb_row(g: &mut Game, k: usize, yy: i32, (hp, mhp, c): (i32, i32, u32), full:
     g.hi.text_r(slash - 4, yy, &hp.to_string(), c);
     g.hi.text(slash, yy, "/", WHITE);
     g.hi.text_r(PARTY_X + 204, yy, &max, WHITE);
-    // Only those with Magic among their commands show MP (the
-    // original: Terra's, not Locke's).
-    let casts = |ch: &crate::rules::Char| (1..=6).any(|n| matches!(g.d.i("character_status", ch.cid, &format!("command_id{n}")), 7 | 31));
+    // Only those with Magic among their commands show MP (FFVI has a rule
+    // of its own: the original shows Terra's, not Locke's).
+    let casts = |ch: &crate::rules::Char| {
+        if g.d.ways.battle == Rules::Six {
+            return g.six_shows_mp(ch);
+        }
+        (1..=6).any(|n| matches!(g.d.i("character_status", ch.cid, &format!("command_id{n}")), 7 | 31))
+    };
     if let Some(ch) = g.s.party.get(k).filter(|ch| ch.mmp > 0 && casts(ch)) {
         g.hi.text_r(PARTY_X + 250, yy, &ch.mp.to_string(), WHITE);
     }

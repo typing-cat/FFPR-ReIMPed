@@ -42,6 +42,7 @@ mod title;
 mod trace;
 mod shop;
 mod six_light;
+mod six_menu;
 mod six_films;
 mod six_opera;
 mod six_sky;

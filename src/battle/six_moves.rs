@@ -92,7 +92,7 @@ impl Battle {
         // the command Magic or Dualcast)
         let casts = self.units[i].hero.is_some_and(|h| {
             let c = &g.s.party[h];
-            c.esper > 0 || (1..=6).any(|k| matches!(g.d.i("character_status", c.cid, &format!("command_id{k}")), 7 | 31))
+            c.six_casts(&g.d)
         });
         let (mut at, mut any) = (t, false);
         for k in 0..count {

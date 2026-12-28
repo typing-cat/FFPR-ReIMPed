@@ -61,7 +61,7 @@ import compare  # noqa: E402
 from lib import CASES, DRIVE, RUNS, binary, game_dir, tour  # noqa: E402
 
 KEYS = {"action": "ok", "cancel": "back", "menu": "menu", "shortcut": "x", "up": "up", "down": "down", "left": "left", "right": "right",
-        "pageup": "lt", "pagedown": "rt", "start": "pause", "select": "mini"}
+        "pageup": "lt", "pagedown": "rt", "start": "pause", "select": "mini", "l": "lt", "r": "rt"}
 SCREENS = {"free": "walk", "battle": "battle", "command": "command", "event": "event"}
 # walking speeds in dots a second: the original's, and ours (the owner's choice)
 SPEED = {"original": 80, "ours": 60}
@@ -134,7 +134,7 @@ class Case:
                 out.append(s if o else f"wear {a[0]} {a[2]} {int(a[1]) - 1}")
             elif op == "act" and len(a) == 4:
                 out += [" ".join(w[:4])] * int(a[3])
-            elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong", "foehp", "entities", "foes", "endbattle", "act", "still", "row"):
+            elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong", "wound", "foehp", "entities", "foes", "endbattle", "act", "still", "row"):
                 out.append(s)
             else:
                 sys.exit(f"{self.name}: unknown step {s!r}")

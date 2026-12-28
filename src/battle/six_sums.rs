@@ -211,16 +211,18 @@ pub(super) const IMP: i32 = 13;
 
 /// What imps wear and wield well, and nobody else (`ParameterProvider`):
 /// the Impartisan; Tortoise Shield, Saucer, Reed Cloak.
-const IMP_SPEAR: i32 = 38;
-pub(super) const IMP_ARMOR: [i32; 3] = [16, 46, 71];
+pub(crate) const IMP_SPEAR: i32 = 38;
+pub(crate) const IMP_ARMOR: [i32; 3] = [16, 46, 71];
 
 /// Attack, defences and evasion: the member's own and what the gear adds
 /// (`PlayerCharacterParameter.GetArmConfirmedAttack`, `ConfirmedDefense`).
 pub(super) fn gear(d: &Data, c: &Char, u: &mut Unit) {
-    let mut six = Six { vig: c.str_, mag: c.magic, eva: c.eva, own: d.i("character_status", c.cid, "attack"), hit: 100, mdef: d.i("character_status", c.cid, "ability_defense"), ..Six::default() };
+    let [vig, agi, _, mag] = c.six_worn(d);
+    u.agi = agi;
+    let mut six = Six { vig, mag, eva: c.eva, own: d.i("character_status", c.cid, "attack"), hit: 100, mdef: d.i("character_status", c.cid, "ability_defense"), ..Six::default() };
     let mut def = d.i("character_status", c.cid, "defense");
     six.imp_def = def;
-    let mut meva = d.i("character_status", c.cid, "magic_evasion_rate");
+    let mut meva = d.i("character_status", c.cid, "magic_evasion_rate") + c.six_ward(d);
     let mut weapons = 0;
     for g in c.gear {
         match d.kind(g) {
@@ -258,9 +260,6 @@ pub(super) fn gear(d: &Data, c: &Char, u: &mut Unit) {
     six.mag_up = earrings * 25 + c.wears(d, HEROS_RING) as i32 * 25;
     six.phys_up = i32::from(c.wears(d, GIGAS_GLOVE) + c.wears(d, HEROS_RING) > 0) * 25;
     six.genji = c.relic_fn(d, GENJI_GLOVE);
-    if c.wears(d, HYPER_WRIST) > 0 {
-        six.vig = six.vig * 3 / 2;
-    }
     six.four = c.relic_fn(d, MASTERS_SCROLL);
     six.grip = c.relic_fn(d, GAUNTLET) && weapons == 1 && c.gear[1] == 0;
     six.sure = c.wears(d, SNIPER_EYE) > 0;

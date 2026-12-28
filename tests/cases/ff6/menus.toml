@@ -1,0 +1,156 @@
+system = "menus"
+about = "Every page of the main menu, each opened anew: three steps in"
+at = [21, 1]
+party = "1:40 2:40 5:30 6:35"
+checks = []
+open = ["picture"]
+steps = """
+gil 12345
+item 1 5
+item 2 3
+item 5 2
+item 101 1
+item 230 1
+item 285 1
+log on
+wait 0.3
+log off
+press menu
+wait 1.2
+press action
+wait 1
+shot 0items1
+press action
+wait 1
+shot 0items2
+press action
+wait 1
+shot 0items3
+press menu
+wait 1.5
+press menu
+wait 1.2
+press down
+wait 0.25
+press action
+wait 1
+shot 1abilities1
+press action
+wait 1
+shot 1abilities2
+press action
+wait 1
+shot 1abilities3
+press action
+wait 1
+shot 1abilities4
+press menu
+wait 1.5
+press menu
+wait 1.2
+press down
+wait 0.25
+press down
+wait 0.25
+press action
+wait 1
+shot 2equip1
+press action
+wait 1
+shot 2equip2
+press action
+wait 1
+shot 2equip3
+press action
+wait 1
+shot 2equip4
+press menu
+wait 1.5
+press menu
+wait 1.2
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press action
+wait 1
+shot 3status1
+press action
+wait 1
+shot 3status2
+press action
+wait 1
+shot 3status3
+press menu
+wait 1.5
+press menu
+wait 1.2
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press action
+wait 1
+shot 4formation1
+press action
+wait 1
+shot 4formation2
+press action
+wait 1
+shot 4formation3
+press menu
+wait 1.5
+press menu
+wait 1.2
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press action
+wait 1
+shot 5config1
+press action
+wait 1
+shot 5config2
+press action
+wait 1
+shot 5config3
+press menu
+wait 1.5
+press menu
+wait 1.2
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press action
+wait 1
+shot 8load1
+press action
+wait 1
+shot 8load2
+"""

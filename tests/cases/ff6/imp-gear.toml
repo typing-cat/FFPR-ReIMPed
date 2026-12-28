@@ -1,0 +1,28 @@
+system = "menus"
+about = "The figures of gear made for imps, worn by others"
+at = [21, 1]
+party = "2:20 5:20"
+checks = []
+open = ["picture"]
+steps = """
+equip 2 2 212
+equip 5 1 130
+log on
+press menu
+wait 1.2
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press action
+wait 0.8
+press action
+wait 0.8
+shot f1
+press r
+wait 0.8
+shot f2
+log off
+"""

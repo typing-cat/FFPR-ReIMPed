@@ -190,7 +190,11 @@ impl Game {
     /// What gear adds, as a line of numbers; the usual description for the rest.
     pub fn about(&self, content: i32) -> String {
         use crate::data::Kind;
+        let six = self.d.ways.screens == Screens::Six;
         let v: Vec<(i32, i32)> = match self.d.kind(content) {
+            // (FFVI tells attack or defence alone: case `menus`)
+            Kind::Weapon(w) if six => vec![(84, self.d.i("weapon", w, "attack"))],
+            Kind::Armor(a) if six => vec![(86, self.d.i("armor", a, "defense"))],
             Kind::Weapon(w) => vec![(84, self.d.i("weapon", w, "attack")), (85, self.d.i("weapon", w, "accuracy_rate")), (87, self.d.i("weapon", w, "evasion_rate") - self.d.i("weapon", w, "weight"))],
             Kind::Armor(a) => vec![(86, self.d.i("armor", a, "defense")), (87, self.d.i("armor", a, "evasion_rate") - self.d.i("armor", a, "weight"))],
             _ => return self.d.info(content).to_string(),
@@ -699,14 +703,14 @@ impl Game {
             let x = RX + 196;
             // FFV's numbers start under the class band.
             let hy = if five { y + 26 } else { y + 10 };
-            let col = if c.hp == 0 { gfx::RED } else if c.hp * 4 <= c.mhp { YELLOW } else { WHITE };
+            let col = if six { crate::six_menu::hp_colour(&c) } else if c.hp == 0 { gfx::RED } else if c.hp * 4 <= c.mhp { YELLOW } else { WHITE };
             self.hi.text(x, hy, &words[0], CYAN);
             self.hi.text_r(x + 110, hy, &c.hp.to_string(), col);
             self.hi.text(x + 114, hy, "/", WHITE);
             self.hi.text_r(x + 180, hy, &c.mhp.to_string(), WHITE);
             self.shown.push((format!("hp{k}"), c.hp));
             // FFVI leaves MP out for members without any (Wedge, Biggs).
-            if !six || c.mmp > 0 {
+            if !six || self.six_shows_mp(&c) {
                 self.hi.text(x, hy + 22, &words[1], CYAN);
                 self.hi.text_r(x + 110, hy + 22, &c.mp.to_string(), WHITE);
                 self.hi.text(x + 114, hy + 22, "/", WHITE);
