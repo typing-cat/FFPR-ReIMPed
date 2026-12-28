@@ -382,7 +382,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 
 **10 Menus and screens**
 - VI, done beside the original (cases `menus`, `magicite`, `magicites`, `skills`, `rage-page`, `figures`, `gear-words`, `healing`): Items,
-  Abilities, Equip, Status, whom to use something on. Not built: Sort's "Custom".
+  Abilities, Equip, Status, whom to use something on.
 - VI, shops (case `shops`), what each hand may hold (`hands`) and the lists of a fight with changing weapons in it (`fight-lists`,
   `long-lists`, `summon-list`, `change-gear`) follow the original. There the note about auto-battle over the windows comes and goes;
   ours stays.
@@ -394,5 +394,5 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - VI: naming, forming one to three parties and the last battle's order (`six_party.rs`) follow the original (cases `name-page`,
   `party-page`, `party-done`, `party-three`, `party-opera`, `last-order`). Whether everyone must be placed for the last battle
   isn't known.
-- VI, to compare next: the Custom sorts, the Key Items, an imp's menu, the place-name box, the map page.
+- VI, to compare next: an imp's menu, the place-name box, the map page.
 - II to V: Teleport and Exit do nothing from the Magic page (`magic_mp` doesn't know function 28); only read in the code.

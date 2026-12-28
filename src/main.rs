@@ -41,6 +41,7 @@ mod selftest;
 mod title;
 mod trace;
 mod shop;
+mod six_items;
 mod six_light;
 mod six_menu;
 mod six_films;

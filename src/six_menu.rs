@@ -39,6 +39,8 @@ const BLITZ: i32 = 4;
 /// their monster (`data_a`).
 const RAGE: i32 = 8;
 const RAGE_TYPE: i32 = 625;
+/// `spell_order` for an order the player made.
+const BY_HAND: u8 = 4;
 /// The kinds of magic and skills: the command, the word, `ability_group_id`.
 const SKILLS: [(&[i32], i32, i32); 6] = [(&[MAGIC, DUALCAST], 172, 1), (&[12], 173, 3), (&[15], 174, 4), (&[17], 175, 5), (&[23], 176, 8), (&[22], 177, 6)];
 
@@ -92,7 +94,7 @@ impl Char {
         // (`OwnedCharacterData.HasTwohand`, `GetTwoHandedMagnification`; the cap
         // comes before the doubling: 356 in case `re-equip`)
         f[0] = f[0].min(255);
-        let most = if weapons == 1 && self.gear[..2].contains(&0) && self.relic_fn(d, relic::GAUNTLET) {
+        let most = if weapons == 1 && self.six_grips(d) {
             f[0] *= 2;
             510
         } else {
@@ -104,6 +106,12 @@ impl Char {
         }
         let f = [f[0].clamp(0, most), f[1].clamp(0, 255), f[2].clamp(0, 255), f[3].clamp(0, 255), f[4].clamp(0, 255)];
         [s, a, v, m, f[0], f[1], f[2], f[3], f[4]]
+    }
+    /// Holds a lone weapon in both hands: the Gauntlet, the other hand empty,
+    /// and a weapon that allows it.
+    pub fn six_grips(&self, d: &Data) -> bool {
+        let [r, l] = [self.gear[0], self.gear[1]];
+        (r == 0) != (l == 0) && self.relic_fn(d, relic::GAUNTLET) && crate::six_items::both_hands(r.max(l))
     }
     /// Magic evasion some blades give besides (function 62 names an ability,
     /// whose function 67 tells how much: `GetAbilityEvasionRateValue`).
@@ -143,6 +151,8 @@ impl Char {
             let kind = |a: i32| (d.i("ability", a, "sort_id"), a);
             match self.spell_order {
                 1 => {}
+                // (spells learnt since come last)
+                BY_HAND => v.sort_by_key(|a| self.spells_by_hand.iter().position(|b| a == b).unwrap_or(usize::MAX)),
                 2 => v.sort_by_key(|&a| (d.i("ability", a, "use_value"), kind(a))),
                 3 => v.sort_by_key(|&a| (-d.i("ability", a, "use_value"), kind(a))),
                 _ => v.sort_by_key(|&a| kind(a)),
@@ -234,8 +244,9 @@ impl Game {
         let t = self.own(if self.settings.re_equip_none { 194 } else { 193 });
         self.told_over(&t);
     }
-    /// All that a piece of gear adds, in the original's order (case `hands`).
-    pub fn six_bonuses(&self, table: &str, id: i32) -> String {
+    /// All that a piece of gear adds, by the figures' words, in the original's
+    /// order (case `hands`).
+    pub fn six_adds(&self, table: &str, id: i32) -> Vec<(i32, i32)> {
         const ADDS: [(i32, &str); 9] = [
             (201, "attack"),
             (202, "defense"),
@@ -248,12 +259,11 @@ impl Game {
             (200, "magic"),
         ];
         let ward = if table == "weapon" { weapon_ward(&self.d, id) } else { 0 };
-        ADDS.iter()
-            .map(|&(n, k)| (n, self.d.i(table, id, k) + if k == "ability_evasion_rate" { ward } else { 0 }))
-            .filter(|a| a.1 != 0)
-            .map(|(n, v)| format!("{} {}{}", self.own(n), if v > 0 { "+" } else { "-" }, v.abs()))
-            .collect::<Vec<_>>()
-            .join(" ")
+        ADDS.iter().map(|&(n, k)| (n, self.d.i(table, id, k) + if k == "ability_evasion_rate" { ward } else { 0 })).filter(|a| a.1 != 0).collect()
+    }
+    /// The same as a line of words.
+    pub fn six_bonuses(&self, table: &str, id: i32) -> String {
+        self.six_adds(table, id).into_iter().map(|(n, v)| format!("{} {}{}", self.own(n), if v > 0 { "+" } else { "-" }, v.abs())).collect::<Vec<_>>().join(" ")
     }
     /// A notice over the page, until it's closed.
     fn told_over(&mut self, t: &str) {
@@ -289,6 +299,9 @@ impl Game {
     }
     fn six_ability_page(&mut self, mut w: usize) -> Result<usize, Flow> {
         let (mut kind, mut sel, mut inside, mut taught) = (0usize, 0usize, false, false);
+        // Putting the spells in order by hand, and the one picked up (case
+        // `spells-sort`).
+        let (mut by_hand, mut held) = (false, None);
         loop {
             self.screen = if taught { "magicite" } else { "magic" };
             let c = self.s.party[w].clone();
@@ -305,8 +318,9 @@ impl Game {
             self.left_column(1, true);
             self.hi.window(RX, 8, 150, 80);
             for (k, x) in kinds.iter().enumerate() {
-                let (y, t) = (18 + k as i32 * 21, self.own(x.word));
-                let col = if k == kind { YELLOW } else if x.list.is_empty() { GREY } else { WHITE };
+                let hand = by_hand && k == kind;
+                let (y, t) = (18 + k as i32 * 21, self.own(if hand { 230 } else { x.word }));
+                let col = if k == kind && !hand { YELLOW } else if x.list.is_empty() { GREY } else { WHITE };
                 self.hi.text(RX + 40, y, &t, col);
                 if k == kind {
                     self.hand(RX + 36, y, inside);
@@ -338,7 +352,7 @@ impl Game {
                         }
                     } else {
                         let ok = !inside || self.six_usable(&c, a);
-                        let col = if on && ok { YELLOW } else if ok { WHITE } else { GREY };
+                        let col = if (on && held.is_none() || held == Some(k)) && ok { YELLOW } else if ok { WHITE } else { GREY };
                         if group == RAGE {
                             let m = self.d.i("ability", a, "data_a");
                             let t = crate::data::strip(self.d.msg(self.d.s("monster", m, "mes_id_name")));
@@ -351,6 +365,9 @@ impl Game {
                         if group == BLITZ {
                             self.six_blitz_keys(a, x + 150, y - 6);
                         }
+                    }
+                    if held == Some(k) {
+                        self.hand(x + 4, y, true);
                     }
                     if on {
                         self.hand(x - 4, y, false);
@@ -365,7 +382,7 @@ impl Game {
             let mut bar = Vec::new();
             if inside && group == 0 {
                 bar.push((Key::X, crate::data::strip(self.d.msg(if taught { "MSG_SYSTEM_CS_6_004" } else { "MSG_SYSTEM_CS_6_003" }))));
-            } else if inside && group == 1 {
+            } else if inside && group == 1 && !by_hand {
                 bar.push((Key::X, self.own(150)));
             }
             if inside && group == 0 && !taught {
@@ -378,7 +395,7 @@ impl Game {
                 self.bar_ok(&bar);
             }
             self.end_frame();
-            if !taught && !(inside && group > 1) {
+            if !taught && !by_hand && !(inside && group > 1) {
                 if let Some(m) = self.turn_member(w) {
                     (w, kind, sel, inside) = (m, 0, 0, false);
                     continue;
@@ -418,6 +435,23 @@ impl Game {
                     sel = to;
                 }
             }
+            if self.hit(pad::BACK) && by_hand {
+                self.back_sound();
+                if held.take().is_none() {
+                    (by_hand, sel) = (false, 0);
+                }
+                continue;
+            }
+            if by_hand {
+                if self.hit(pad::OK) {
+                    self.ok_sound();
+                    match held.take() {
+                        None => held = Some(sel),
+                        Some(from) => self.s.party[w].spells_by_hand.swap(from, sel),
+                    }
+                }
+                continue;
+            }
             if self.hit(pad::BACK) {
                 self.back_sound();
                 // (from what a stone teaches, too, straight out of the list)
@@ -430,9 +464,12 @@ impl Game {
                         taught = !taught;
                         self.ok_sound();
                     }
-                    1 => {
+                    1 if !by_hand => {
                         self.ok_sound();
-                        self.six_sort(w);
+                        by_hand = self.six_sort(w);
+                        if by_hand {
+                            sel = 0;
+                        }
                     }
                     _ => self.no_sound(),
                 }
@@ -536,10 +573,9 @@ impl Game {
         }
         (self.s.party[w].esper, self.s.party[w].took_stone) = (e, true);
     }
-    /// The order of a member's spells (Custom, moving single spells, isn't
-    /// built).
-    fn six_sort(&mut self, w: usize) {
-        const ROWS: [(u8, i32, i32); 4] = [(0, 456, 457), (1, 346, 351), (2, 347, 352), (3, 348, 353)];
+    /// The order of a member's spells; whether it's to be made by hand.
+    fn six_sort(&mut self, w: usize) -> bool {
+        const ROWS: [(u8, i32, i32); 5] = [(0, 456, 457), (BY_HAND, 230, 350), (1, 346, 351), (2, 347, 352), (3, 348, 353)];
         let behind = self.hi.clone();
         let mut sel = 0usize;
         loop {
@@ -569,12 +605,18 @@ impl Game {
             }
             if self.hit(pad::BACK) {
                 self.back_sound();
-                return;
+                return false;
             }
             if self.hit(pad::OK) {
-                self.se(903);
-                self.s.party[w].spell_order = ROWS[sel].0;
-                return;
+                let (order, now) = (ROWS[sel].0, self.s.party[w].six_known(&self.d, 1));
+                if order == BY_HAND {
+                    self.ok_sound();
+                    self.s.party[w].spells_by_hand = now;
+                } else {
+                    self.se(903);
+                }
+                self.s.party[w].spell_order = order;
+                return order == BY_HAND;
             }
         }
     }
@@ -924,7 +966,7 @@ pub fn hp_colour(c: &Char) -> u32 {
 const IMP: i32 = 13;
 
 /// The next place in a list of rows of `cols`, going round at its ends.
-fn step(sel: usize, n: usize, cols: usize, nav: u32) -> usize {
+pub fn step(sel: usize, n: usize, cols: usize, nav: u32) -> usize {
     let rows = n.div_ceil(cols);
     let (r, c) = (sel / cols, sel % cols);
     let to = if nav & pad::UP != 0 {

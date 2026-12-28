@@ -153,7 +153,9 @@ impl Game {
     pub fn bar_ok(&mut self, more: &[(Key, String)]) {
         let mut v = more.to_vec();
         if self.in_menu && !v.iter().any(|x| matches!(x.0, Key::Menu)) {
-            v.insert(0, (Key::Menu, self.t(105)));
+            // (what X and the page keys do stands before it: `items-sort`)
+            let at = v.iter().take_while(|x| matches!(x.0, Key::X | Key::Pages)).count();
+            v.insert(at, (Key::Menu, self.t(105)));
         }
         v.push((Key::Ok, self.t(184)));
         v.push((Key::Back, self.t(2)));
