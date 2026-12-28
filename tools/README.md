@@ -40,7 +40,7 @@ towards maps with such scenes.
   story flags 0 to 90), `setflag`, `party`, `ship KIND MAP X Y`, `goto`, then `story FRAMES`;
 - `reach` in a tour lists every event, door and person the party can walk to from where it stands, with the steps;
 - in a fight a tour can say `cast MOVE` (the next hero to act does that move to the first foe;
-  `cast MOVE 1`: to themselves);
+  `cast MOVE 1`: to themselves), or `use CONTENT` (uses that thing on the first foe);
 - `via GOAL / GOAL …` lets the robot take those goals in order, named as `reach` prints them (`via Event(822) / Swap / Exit(499, 3)`);
 - `steer ID` turns the flying airship towards a thing on the world map;
 - `trance N`: Terra knows Trance and has N points for it;

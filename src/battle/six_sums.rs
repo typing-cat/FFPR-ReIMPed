@@ -268,11 +268,11 @@ pub(super) fn gear(d: &Data, c: &Char, u: &mut Unit) {
     u.six = six;
     // Umaro's own mind (59).
     for k in d.cond_group(d.i("character_status", c.cid, "initial_condition_group")) {
-        if matches!(k, OWN_WAY | DOG) {
+        if matches!(k, OWN_WAY | DOG) && !u.has(k) {
             u.cond.push((k, 0));
         }
     }
-    if u.has(TRANCE_LASTING) {
+    if u.has(TRANCE_LASTING) && !u.has(TRANCE) {
         u.cond.push((TRANCE, 0));
     }
 }

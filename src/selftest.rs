@@ -670,6 +670,10 @@ impl Tour {
             "cast" => {
                 g.probe.insert("cast", n(1) * 10 + n(2));
             }
+            // The next hero to act uses this thing on a foe.
+            "use" => {
+                g.probe.insert("use", n(1));
+            }
             // Gives someone in a fight a lasting condition.
             "mark" => {
                 g.probe.insert("mark", n(1) * 1000 + n(2));
