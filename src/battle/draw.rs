@@ -239,7 +239,7 @@ impl Battle {
             }
             bare = s.cover() > 0.5;
         }
-        g.lo.double_to(&mut g.hi);
+        g.enlarge();
         g.lo.ox = 0;
         if bare {
             return;

@@ -6,7 +6,7 @@ use crate::gfx::{self, CYAN, GREEN, GREY, RED, WHITE, YELLOW};
 use crate::platform as pad;
 use crate::rules::*;
 use crate::script::Flow;
-use crate::ui::{Key, LW, RW, RX};
+use crate::ui::{Key, RW, RX};
 
 /// Where each command stands in the left column.
 const ITEMS: usize = 0;
@@ -17,27 +17,6 @@ pub const ORDER: usize = 4;
 /// The words for the five places gear goes, in the game's own numbers.
 const SLOT_WORDS: [i32; 6] = [71, 72, 74, 73, 75, 75];
 
-/// The lines of the settings page.
-#[derive(Clone, Copy, PartialEq)]
-enum Row {
-    Bgm,
-    Se,
-    Run,
-    Fast,
-    Encounters,
-    Exp,
-    Gil,
-    Minimap,
-    BattleMode,
-    BattleSpeed,
-    BattleWords,
-    CursorMemory,
-    KeepAuto,
-    ReEquip,
-    Shape,
-    Window,
-    ToTitle,
-}
 
 impl Game {
     // ---- main menu --------------------------------------------------------
@@ -337,8 +316,10 @@ impl Game {
     /// The description box at the foot of the right-hand side.
     pub fn info_box(&mut self, t: &str) {
         self.hi.window(RX, 360, RW, 76);
-        for (k, l) in gfx::wrap(&t.replace('\n', " "), RW - 32).iter().take(2).enumerate() {
-            self.hi.text(RX + 16, 374 + k as i32 * 26, l, WHITE);
+        let lines = gfx::wrap(&t.replace('\n', " "), RW - 32);
+        let (y, step) = if lines.len() > 2 { (370, 20) } else { (374, 26) };
+        for (k, l) in lines.iter().take(3).enumerate() {
+            self.hi.text(RX + 16, y + k as i32 * step, l, WHITE);
         }
     }
 
@@ -1358,186 +1339,6 @@ impl Game {
         }
     }
 
-    // ---- settings ---------------------------------------------------------
-    /// The settings, in the original's order for FFVI (case `settings`);
-    /// ours besides: walking speed, encounters, experience and gil, the
-    /// screen's shape and window.
-    fn settings_rows(&self, playing: bool) -> Vec<Row> {
-        use Row::*;
-        let gauges = self.d.ways.gauges;
-        let mut v = if self.d.ways.screens == Screens::Six {
-            vec![BattleMode, BattleSpeed, BattleWords, CursorMemory, KeepAuto, Run, ReEquip, Bgm, Se]
-        } else {
-            let mut v = vec![Bgm, Se, Run, BattleSpeed];
-            if gauges {
-                v.push(BattleMode);
-            }
-            // (only games whose data times the speeches have this one)
-            if self.d.misc["battle_description_message_speed"].as_array().is_some_and(|a| !a.is_empty()) {
-                v.push(BattleWords);
-            }
-            v.extend([CursorMemory, KeepAuto]);
-            v
-        };
-        v.extend([Fast, Encounters, Exp, Gil, Minimap, Shape, Window]);
-        if playing {
-            v.push(ToTitle);
-        }
-        v
-    }
-    /// A setting's name, value, slider position and what it does.
-    fn setting(&self, row: Row) -> (String, String, Option<i32>, String) {
-        let o = &self.settings;
-        let cs = |n: i32| self.d.msg(&format!("MSG_SYSTEM_CS_0_{n:03}")).to_string();
-        let cf = |n: i32| self.d.msg(&format!("MSG_CFG_INF_{n:02}")).to_string();
-        let on = |b: bool| cf(if b { 43 } else { 44 });
-        let boost = |k: i32| cs(10 + k.clamp(0, 4));
-        let gauges = self.d.ways.gauges;
-        match row {
-            Row::Bgm => (cf(14), o.bgm.to_string(), Some(o.bgm), cf(101)),
-            Row::Se => (cf(15), o.se.to_string(), Some(o.se), cf(102)),
-            Row::Run => (cs(25), cs(if o.run { 28 } else { 27 }), None, cs(26)),
-            Row::Fast => ("Walking Speed".into(), cf(if o.fast { 51 } else { 50 }), None, "How fast the party walks. Fast is twice as quick.".into()),
-            Row::Encounters => (cs(7), on(o.encounters), None, cs(15)),
-            Row::Exp => (cs(8), boost(o.exp), None, cs(16)),
-            Row::Gil => (cs(9), boost(o.gil), None, cs(17)),
-            Row::Minimap => (cf(115).split(" On").next().unwrap_or("").to_string(), on(o.minimap), None, String::new()),
-            Row::BattleSpeed if gauges => (cf(136), cf(48 + o.atb_speed.clamp(0, 4)), None, cf(143)),
-            Row::BattleSpeed => (format!("{} Speed", self.t(379)), cf([49, 50, 51][o.battle_speed.clamp(0, 2) as usize]), None, String::new()),
-            Row::BattleMode => (cf(135), cf(if o.atb_active { 139 } else { 138 }), None, format!("{} {}", cf(140), cf(if o.atb_active { 142 } else { 141 }))),
-            Row::BattleWords => (cf(137), cf(48 + o.battle_words.clamp(0, 4)), None, cf(144)),
-            Row::CursorMemory => (cf(2), on(o.cursor_memory), None, cf(95)),
-            Row::KeepAuto => (cf(3), on(o.keep_auto), None, cf(96)),
-            Row::ReEquip => {
-                let what = self.d.msg(if o.re_equip_none { "MSG_SYSTEM_186" } else { "MSG_SYSTEM_184" });
-                (cf(149), what.to_string(), None, cf(if o.re_equip_none { 152 } else { 151 }))
-            }
-            Row::Shape => {
-                let disp = self.p.display;
-                let shape = ["4:3", "3:2", "16:9"][(disp.size as usize).min(2)];
-                (cf(94), format!("{}x480", disp.width()), None, format!("The screen's shape, now {shape}. Menus and battles stay in the middle."))
-            }
-            Row::Window => {
-                // "Borderless Windowed" is too long for the space; its first word does.
-                let mut kind = cf([67, 68, 66][(self.p.display.window as usize).min(2)]);
-                if gfx::text_w(&kind) > 150 {
-                    kind = kind.split_whitespace().next().unwrap_or("").to_string();
-                }
-                (cf(93), kind, None, "Double-click a borderless window to fill the screen.".into())
-            }
-            Row::ToTitle => (cf(6), String::new(), None, cf(106)),
-        }
-    }
-    fn change_setting(&mut self, row: Row, step: i32) {
-        let o = &mut self.settings;
-        match row {
-            Row::Bgm => o.bgm = (o.bgm + step).clamp(0, 10),
-            Row::Se => o.se = (o.se + step).clamp(0, 10),
-            Row::Run => o.run = !o.run,
-            Row::Fast => o.fast = !o.fast,
-            Row::Encounters => o.encounters = !o.encounters,
-            Row::Exp => o.exp = (o.exp + step).rem_euclid(5),
-            Row::Gil => o.gil = (o.gil + step).rem_euclid(5),
-            Row::Minimap => o.minimap = !o.minimap,
-            Row::BattleSpeed if self.d.ways.gauges => o.atb_speed = (o.atb_speed + step).rem_euclid(5),
-            Row::BattleSpeed => o.battle_speed = (o.battle_speed + step).rem_euclid(3),
-            Row::BattleMode => o.atb_active = !o.atb_active,
-            Row::BattleWords => o.battle_words = (o.battle_words + step).rem_euclid(5),
-            Row::CursorMemory => o.cursor_memory = !o.cursor_memory,
-            Row::KeepAuto => o.keep_auto = !o.keep_auto,
-            Row::ReEquip => o.re_equip_none = !o.re_equip_none,
-            Row::Shape | Row::Window => {
-                let mut d = self.p.display;
-                if row == Row::Shape {
-                    d.size = (d.size as i32 + step).rem_euclid(3) as u8;
-                } else {
-                    d.window = (d.window as i32 + step).rem_euclid(3) as u8;
-                }
-                self.p.set_display(d);
-            }
-            Row::ToTitle => {}
-        }
-    }
-    /// The settings; true to go back to the title screen.
-    pub fn config(&mut self) -> bool {
-        self.screen = "config";
-        let playing = self.f.map.is_some();
-        let rows = self.settings_rows(playing);
-        let n = rows.len();
-        let mut sel = 0usize;
-        let mut top = 0usize;
-        const PER: usize = 9;
-        loop {
-            self.backdrop();
-            top = top.min(sel).max((sel + 1).saturating_sub(PER));
-            // (the commands stay beside it: case `settings`)
-            if playing && self.d.ways.screens == Screens::Six {
-                self.left_column(5, true);
-            } else {
-                self.hi.window(8, 8, LW, 36);
-                let t = self.t(47);
-                self.hi.text_c(8 + LW / 2, 19, &t, WHITE);
-            }
-            self.hi.window(RX, 8, RW, 348);
-            for (k, &row) in rows.iter().enumerate().skip(top).take(PER) {
-                let (a, b, slide, about) = self.setting(row);
-                let y = 24 + (k - top) as i32 * 36;
-                self.hi.text(RX + 44, y, &a, if k == sel { YELLOW } else { WHITE });
-                if let Some(v) = slide {
-                    self.slider(RX + 262, y + 2, 130, v, 10);
-                    self.hi.text_r(RX + RW - 20, y, &b, WHITE);
-                } else if !b.is_empty() {
-                    let mid = RX + 339;
-                    self.hi.text_c(mid, y, &b, WHITE);
-                    self.hi.tri(RX + 262, y + 7, 7, 3, WHITE);
-                    self.hi.tri(RX + RW - 26, y + 7, 7, 1, WHITE);
-                }
-                if k == sel {
-                    self.info_box(&about);
-                }
-            }
-            self.scroll_marks(RX, 8, RW, 348, top, PER, n);
-            self.hand(RX + 40, 24 + (sel - top) as i32 * 36, false);
-            self.bar_ok(&[]);
-            self.end_frame();
-            let nav = self.nav();
-            if nav & pad::UP != 0 {
-                sel = (sel + n - 1) % n;
-                self.move_sound();
-            }
-            if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % n;
-                self.move_sound();
-            }
-            let row = rows[sel];
-            if row == Row::ToTitle {
-                if self.hit(pad::OK) {
-                    self.ok_sound();
-                    if self.ask_title() {
-                        crate::save::save_options(&self.dirs.saves, &self.settings);
-                        return true;
-                    }
-                }
-            } else {
-                let step = if nav & pad::RIGHT != 0 { 1 } else if nav & pad::LEFT != 0 { -1 } else { 0 };
-                if step != 0 || self.hit(pad::OK) && !matches!(row, Row::Bgm | Row::Se) {
-                    self.change_setting(row, if step == 0 { 1 } else { step });
-                    self.volumes();
-                    self.move_sound();
-                }
-            }
-            if self.hit(pad::BACK) {
-                self.back_sound();
-                crate::save::save_options(&self.dirs.saves, &self.settings);
-                return false;
-            }
-        }
-    }
-    fn ask_title(&mut self) -> bool {
-        let q = self.d.msg("MSG_CFG_INF_106").to_string();
-        let q = format!("{q} {}", self.d.msg("MSG_CFG_INF_132"));
-        self.ask_over(&q, false)
-    }
     /// The small menu on the pause button.
     pub fn pause_menu(&mut self) -> Flow {
         self.screen = "pause";
@@ -1572,7 +1373,7 @@ impl Game {
             }
             if self.hit(pad::OK) {
                 self.ok_sound();
-                if if sel == 1 { self.config() } else { self.ask_title() } {
+                if if sel == 1 { self.config() } else { self.ask_leave(106) } {
                     return Flow::Title;
                 }
                 self.screen = "pause";

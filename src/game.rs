@@ -58,6 +58,7 @@ pub struct Game {
     pub icons: Option<Sheet>,
     /// Interface pictures by name and size.
     pub arts: std::collections::HashMap<(String, i32, i32), Option<std::rc::Rc<Img>>>,
+    pub art_sizes: std::collections::HashMap<String, (i32, i32)>,
     /// The softened map behind the menus, and the frame it was last used.
     pub veil: Img,
     pub veil_at: u64,
@@ -75,6 +76,8 @@ pub struct Game {
     pub trace_script: String,
     pub trace_msg: String,
     pub frame: u64,
+    /// The picture as it is shown, where that isn't `hi` (`last_look.rs`).
+    pub out: Vec<u32>,
     pub quit: bool,
     /// Milliseconds spent drawing and thinking in the last frames.
     pub work: Vec<f32>,
@@ -168,6 +171,7 @@ impl Game {
             time: 0.0,
             dt: 1.0 / 60.0,
             icons,
+            art_sizes: Default::default(),
             arts: Default::default(),
             veil: Img::default(),
             veil_at: 0,
@@ -179,6 +183,7 @@ impl Game {
             trace_script: String::new(),
             trace_msg: String::new(),
             frame: 0,
+            out: Vec::new(),
             quit: false,
             work: Vec::new(),
             began: Instant::now(),
@@ -229,8 +234,8 @@ impl Game {
         // SFX 5): its field music plays at 0.59 x level/10 of the files'
         // own loudness, and its cursor sound at 0.274 x level/10 (after each
         // sound's own volume from its bank).
-        m.vol_bgm = self.settings.bgm as f32 / 10.0 * BGM_FULL;
-        m.vol_se = self.settings.se as f32 / 10.0 * SE_FULL;
+        m.vol_bgm = self.settings.master as f32 / 100.0 * self.settings.bgm as f32 / 10.0 * BGM_FULL;
+        m.vol_se = self.settings.master as f32 / 100.0 * self.settings.se as f32 / 10.0 * SE_FULL;
     }
 
     // ---- frames -----------------------------------------------------
@@ -241,7 +246,8 @@ impl Game {
             self.work.drain(..300);
         }
         crate::trace::digest(self.frame, &self.hi.px, self.s.gil as u64);
-        self.p.present(&self.hi.px);
+        self.last_look();
+        self.p.present(if self.out.is_empty() { &self.hi.px } else { &self.out });
         gfx::set_scale(2);
         if self.p.width() != self.hi.w {
             self.fit_screen();

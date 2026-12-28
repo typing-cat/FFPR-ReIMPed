@@ -802,6 +802,8 @@ pub struct Place {
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(default)]
 pub struct Options {
+    /// 0 to 100.
+    pub master: i32,
     pub bgm: i32,
     pub se: i32,
     /// 0 walk by default, 1 run by default.
@@ -812,6 +814,11 @@ pub struct Options {
     /// Boosts in halves: 0, 1, 2, 4 and 8 stand for 0, 0.5, 1, 2 and 4 times.
     pub exp: i32,
     pub gil: i32,
+    /// What jobs (V) and magicite (VI) earn.
+    pub ap: i32,
+    /// 0 to 100, 50 the usual; and the "Classic" picture (`last_look.rs`).
+    pub brightness: i32,
+    pub classic: bool,
     pub battle_speed: i32,
     /// How fast the gauges fill in FFV and FFVI (0 to 4, 2 the usual), and
     /// whether time goes on while a target, a spell or an item is chosen.
@@ -835,7 +842,7 @@ pub struct Options {
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { bgm: 5, se: 5, run: false, fast: false, encounters: true, exp: 2, gil: 2, battle_speed: 1, atb_speed: 2, atb_active: false, battle_words: 2, cursor_memory: false, keep_auto: false, re_equip_none: false, minimap: true, levels: 1 }
+        Options { master: 100, ap: 2, brightness: 50, classic: false, bgm: 5, se: 5, run: false, fast: false, encounters: true, exp: 2, gil: 2, battle_speed: 1, atb_speed: 2, atb_active: false, battle_words: 2, cursor_memory: false, keep_auto: false, re_equip_none: false, minimap: true, levels: 1 }
     }
 }
 

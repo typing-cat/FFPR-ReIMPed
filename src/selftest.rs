@@ -34,7 +34,7 @@ impl Driver for Shot {
         if self.frames < 120 {
             return true;
         }
-        match save_png(&self.path, &g.hi.px, g.hi.w as u32, g.hi.h as u32) {
+        match save_png(&self.path, g.picture(), g.hi.w as u32, g.hi.h as u32) {
             Ok(()) => println!("saved {}", self.path.display()),
             Err(e) => eprintln!("could not save {}: {e}", self.path.display()),
         }
@@ -140,7 +140,7 @@ impl Driver for Test {
         }
         if let Some(dir) = std::env::var_os("FF1_TEST_SHOTS") {
             if self.n % 1000 == 0 {
-                let _ = save_png(&Path::new(&dir).join(format!("t{:05}.png", self.n)), &g.hi.px, g.hi.w as u32, g.hi.h as u32);
+                let _ = save_png(&Path::new(&dir).join(format!("t{:05}.png", self.n)), g.picture(), g.hi.w as u32, g.hi.h as u32);
             }
         }
         if self.n > 40_000 {
@@ -163,7 +163,7 @@ impl Driver for Test {
                     self.shots += 1;
                     if self.shots % 4 == 0 && self.shots < 2400 {
                         let f = Path::new(&dir).join(format!("b{:04}.png", self.shots));
-                        let _ = save_png(&f, &g.hi.px, g.hi.w as u32, g.hi.h as u32);
+                        let _ = save_png(&f, g.picture(), g.hi.w as u32, g.hi.h as u32);
                     }
                 }
                 if let Some(hp) = g.probe.get("foe_hp").copied() {
@@ -356,7 +356,7 @@ impl Driver for Tour {
             "log" if a(1) == "off" => crate::trace::stop(),
             "log" => crate::trace::start(&o[1..].join(" ")),
             "shot" => {
-                let _ = save_png(Path::new(&o[1..].join(" ")), &g.hi.px, g.hi.w as u32, g.hi.h as u32);
+                let _ = save_png(Path::new(&o[1..].join(" ")), g.picture(), g.hi.w as u32, g.hi.h as u32);
             }
             // Two directions can be held at once: `hold up+right 60`.
             "trace" => (self.trace, self.hold) = (true, (a(1).split('+').map(Self::button).sum(), n(2) as u64)),
@@ -615,6 +615,8 @@ impl Tour {
                     }
                 }
             }
+            // `look BRIGHTNESS CLASSIC`
+            "look" => (g.settings.brightness, g.settings.classic) = (n(1), n(2) != 0),
             "herohp" => {
                 g.probe.insert("set_hero_hp", n(1));
             }

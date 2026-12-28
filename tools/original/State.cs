@@ -102,6 +102,7 @@ namespace AnimLogger
                 case "strong": return Strong();
                 case "wound": return Wound(num(1, 0), num(2, 1), num(3, 0), num(4, 0));
                 case "gil": return Gil(num(1, 0));
+                case "look": return Look(num(1, 50), num(2, 0));
                 case "item": return Item(num(1, 0), num(2, 1));
                 case "command": return Command(num(1, 0), num(2, 0), num(3, 0));
                 case "learn": return Learn(num(1, 0), num(2, 0));
@@ -702,6 +703,15 @@ namespace AnimLogger
             if (hp == 0) new Last.Management.OwnedCharacterClient().AddCondition(c.Id, 5);
             if (condition > 0) new Last.Management.OwnedCharacterClient().AddCondition(c.Id, condition);
             return "wound " + cid + " " + hp + " " + mp;
+        }
+
+        /// The picture's brightness (50 is the usual) and the Classic display,
+        /// on the picture alone: the settings keep what they say.
+        static string Look(int brightness, int classic)
+        {
+            PostProcessLite.SetBrightness(brightness);
+            PostProcessLite.SetFakeCRT(classic != 0);
+            return "look " + brightness + " " + classic;
         }
 
         static string Gil(int n)

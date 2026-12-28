@@ -322,8 +322,9 @@ pub fn run_faces(game: &Path, gamedata: &Path) -> Result<(), String> {
 pub fn extras_ready(out: &Path) -> bool {
     std::fs::read_to_string(out.join("battle/done.txt")).is_ok_and(|s| s.trim() == EXTRAS)
 }
-/// 2: the names of FFVI's ending are pictures; 3: the Coliseum's "VS.".
-const EXTRAS: &str = "3";
+/// 2: the names of FFVI's ending are pictures; 3: the Coliseum's "VS."; 4: the
+/// picture brightness is set by.
+const EXTRAS: &str = "4";
 pub fn run_extras(game: &Path, gamedata: &Path) -> Result<(), String> {
     let dir = bundle_dir(game).ok_or_else(|| format!("{} doesn't look like an installed Pixel Remaster game", game.display()))?;
     let n = crate::games::which(game).ok_or_else(|| format!("{}: can't tell which game this is", game.display()))?;
@@ -339,6 +340,7 @@ fn extras(x: &mut Ex) -> Result<(), String> {
     if x.names.contains_key("ending_sprite") {
         x.textures("ending_sprite", &|p, _| base(p).starts_with("Ending_").then(|| format!("ui/ending/{}", base(p).to_lowercase())))?;
     }
+    x.textures("key_menu", &|p, _| base(p).contains("_Config_Brightness").then(|| format!("ui/{}", base(p).to_lowercase())))?;
     if x.names.contains_key("common_colosseum") {
         // (2 is the English one of twelve)
         x.textures("common_colosseum", &|p, _| base(p).contains("_VS_2").then(|| "ui/coliseum_vs.png".into()))?;

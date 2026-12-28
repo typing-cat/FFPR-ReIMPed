@@ -1,0 +1,57 @@
+system = "menus"
+about = "The Boost page behind the settings (ours has settings of its own between it and the end; the button pages are the original's only so far)"
+at = [21, 1]
+party = "1:20 2:20 5:20"
+checks = []
+open = ["picture"]
+steps = """
+log on
+press menu
+wait 1.5
+press up
+wait 0.35
+press up
+wait 0.35
+press up
+wait 0.35
+press up
+wait 0.35
+press action
+wait 1.5
+press up
+wait 0.35
+press up
+wait 0.35
+press up
+wait 0.35
+original: keys up
+original: wait 0.35
+original: keys up
+original: wait 0.35
+original: keys up
+original: wait 0.35
+shot row
+press action
+wait 1.5
+shot boost0
+press down
+wait 0.35
+shot boost1
+press down
+wait 0.35
+shot boost2
+press cancel
+wait 1
+shot back
+original: keys down
+original: wait 0.35
+original: keys action
+original: wait 1.5
+original: keys down
+original: wait 0.35
+original: keys down
+original: wait 0.35
+original: keys cancel
+original: wait 1.2
+log off
+"""
