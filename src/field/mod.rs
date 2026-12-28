@@ -894,7 +894,8 @@ impl Game {
             self.world_view();
             return Some(Flow::Go);
         }
-        if self.many_parties() && self.s.next_slot().is_some() && self.hit(pad::AUTO) {
+        // (LT or Z, `FieldMap.UpdatePlayerStatePlay`; X always opens the map)
+        if self.many_parties() && self.s.next_slot().is_some() && self.hit(pad::PGUP) {
             return Some(self.next_party());
         }
         if self.s.ride == 5 && self.d.ways.birds_seat && self.six_view() {

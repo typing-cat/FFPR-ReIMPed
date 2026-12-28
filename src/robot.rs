@@ -561,7 +561,7 @@ impl Robot {
         }
         (self.still, self.acted) = (0, 0);
         if aim == Aim::Swap {
-            Test::press(g, pad::AUTO);
+            Test::press(g, pad::PGUP);
             self.swapped = g.frame;
             return true;
         }
@@ -706,7 +706,7 @@ impl Robot {
         println!("[{}]     via {want} from {},{} on map {map}", g.frame, g.s.at.x, g.s.at.y);
         if aim == Aim::Swap {
             self.swapped = g.frame;
-            Test::press(g, pad::AUTO);
+            Test::press(g, pad::PGUP);
         } else {
             (self.acted, self.still) = (0, 0);
             self.goal = Some(Goal { map, aim, path, look });
