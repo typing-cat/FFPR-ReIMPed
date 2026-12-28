@@ -3,7 +3,7 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 10 (menus and screens).** Systems 1 to 9 are closed.
+**Now: FFVI, system 11 (sound).** Systems 1 to 10 are closed.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
 **After FFVI's last system, before FFV: update the skill** (`GUIDE.md`, *Updating the skill*). Not begun.
 
@@ -22,7 +22,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 7 | Battle effects | **closed 2026-12-27** | open | open | open | open | open |
 | 8 | Battle rules | **closed 2026-12-27** | open | open | open | open | open |
 | 9 | The game's own | **closed 2026-12-27** | open | not begun | not begun | not begun | open |
-| 10 | Menus | open | open | open | open | open | open |
+| 10 | Menus | **closed 2026-12-28** | open | open | open | open | open |
 | 11 | Sound | open | open | open | open | open | open |
 | 12 | Speed | open | open | open | open | open | open |
 
@@ -380,6 +380,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - IV active time, III jobs, II growth by use and keywords: not begun.
 
 **10 Menus and screens**
+- VI: closed 2026-12-28. Every menu, shop, file, naming and results screen was compared beside the original; what is left out is named below.
 - VI, done beside the original (cases `menus`, `magicite`, `magicites`, `skills`, `rage-page`, `figures`, `gear-words`, `healing`): Items,
   Abilities, Equip, Status, whom to use something on.
 - VI, shops (case `shops`), what each hand may hold (`hands`) and the lists of a fight with changing weapons in it (`fight-lists`,
