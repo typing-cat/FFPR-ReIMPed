@@ -1,5 +1,6 @@
 //! Naming heroes, teaching them, and switching between parties.
 use super::*;
+use crate::six_party::Forming;
 
 impl Game {
     /// Lets the player name a hero (FFVI's name entry in the story).
@@ -9,7 +10,8 @@ impl Game {
         let ideas: Vec<String> = (1..=60).map(|n| self.d.msg(&format!("MSG_NAME_LIST_{n:02}")).to_string()).filter(|s| !s.starts_with("MSG_")).collect();
         let screen = self.screen;
         // Back keeps the name offered: a name must be given.
-        let name = self.name_entry(&def, &ideas).filter(|n| !n.trim().is_empty()).unwrap_or(def);
+        let job = self.s.party.iter().chain(&self.s.reserve).find(|c| c.cid == cid).map_or_else(|| self.s.fresh(&self.d, cid).job, |c| c.job);
+        let name = self.name_entry(Some((cid, job)), &def, &ideas).filter(|n| !n.trim().is_empty()).unwrap_or(def);
         self.screen = screen;
         for c in self.s.party.iter_mut().chain(self.s.reserve.iter_mut()).filter(|c| c.cid == cid) {
             c.name = name.clone();
@@ -209,12 +211,9 @@ impl Game {
         // "Form a party" (FFVI), one, two or three.
         if name.starts_with("パーティ編成") && self.d.ways.parties {
             let n = if name.contains('３') { 3 } else if name.contains('２') { 2 } else { 1 };
-            if n > 1 {
-                self.form_parties(n);
-            } else {
-                // (`OrganizeEnterOperaParty`: Celes and Locke go in any case)
-                self.party_select(if name.contains("オペラ") { &[7, 2] } else { &[] });
-            }
+            let kind = if name.contains("ラストバトル") { Forming::LastBattle } else { Forming::Parties(n) };
+            // (`OrganizeEnterOperaParty`: Celes and Locke go in any case)
+            self.form(kind, if name.contains("オペラ") { &[7, 2] } else { &[] });
             self.rebuild_men();
             return true;
         }

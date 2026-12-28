@@ -831,7 +831,7 @@ impl Game {
         }
         // Shortcuts used only when pictures of a screen are wanted.
         if let Some(n) = self.probe.remove("go_parties") {
-            self.form_parties(n as usize);
+            self.form(crate::six_party::Forming::Parties(n as usize), &[]);
             self.rebuild_men();
             return Some(Flow::Go);
         }

@@ -335,6 +335,17 @@ namespace AnimLogger
                         for (int j = 0; j < times; j++) _taps.Enqueue((k, 0f));
                     }
                     break;
+                // Answers a Yes / No box that doesn't listen to the driver's keys (party forming's "Proceed?").
+                case "popup":
+                    foreach (var box in UnityEngine.Object.FindObjectsOfType<Last.UI.KeyInput.CommonPopup>())
+                    {
+                        if (!box.gameObject.activeInHierarchy) continue;
+                        var act = a(1) == "no" ? box.OnNegativeAction : box.OnPositiveAction;
+                        Out("popup " + a(1) + ": " + (act == null ? "no action" : box.messageText?.text));
+                        act?.Invoke();
+                        break;
+                    }
+                    break;
                 case "shot": Core.I.ShotTo(WinPath(Png(rest(1)))); _untilFrame = Time.frameCount + 2; break;
                 case "burst":
                     if (a(1) == "off") Core.I.BurstStop();

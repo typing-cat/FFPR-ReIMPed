@@ -177,6 +177,8 @@ impl Game {
     /// A member's figure: `who` is (character, job).
     pub fn figure_of(&mut self, who: (i32, i32), pose: &str, x: i32, y: i32) {
         let Some(s) = self.member_sheet(who.0, who.1) else { return };
+        // In menus one stands side-on: in FFVI's sheets that is a pose of its own.
+        let pose = if pose == "Default_00" && s.rects.contains_key("Idle_00") { "Idle_00" } else { pose };
         if let Some(&(sx, sy, w, h)) = s.rects.get(pose).or_else(|| s.rects.get("Default_00")) {
             self.hi.stretch(&s.img, sx, sy, w, h, x, y, w * 2, h * 2, O);
         }

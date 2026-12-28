@@ -378,7 +378,7 @@ impl Driver for Tour {
                         // Out of a shop, and with the first hero as the party.
                         let k = match g.screen {
                             "shop" => pad::BACK,
-                            "formation" if g.frame % 2 == 0 => pad::MENU,
+                            "formation" => g.probe.get("form_key").map_or(0, |&k| k as u32),
                             _ => pad::OK,
                         };
                         Test::press(g, k);

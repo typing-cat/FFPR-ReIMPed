@@ -734,6 +734,19 @@ PipeWire. Our build was then toured to the same point.
     every page. Then a page for each hero with a new level (Lv, HP and MP before and after, the magicite's bonus), then the
     things found with their counts. The key says "Next", on the last page "Close". The windows are at the right when the party
     stands at the left.
+  - FFVI, forming one, two or three parties (`PartySettingMenuController`; `six_party.rs`; cases `party-page`, `party-done`,
+    `party-three`, `party-opera`): everyone in two rows of seven above, the parties' four places each below, the unused parties
+    dark. OK picks up what is at the hand, an empty place too, and swaps it with the next place OK is pressed at. The right
+    trigger ("Remove") sends a placed hero back, X shows their status. The hand goes round in its row, and up and down to the
+    nearest column; it passes over the second row where nobody has that column. "Done" does nothing until every party has
+    someone, then asks "Proceed?", starting on No. For the opera Celes and Locke have the first two places and stay. Estimated:
+    where in the list a removed hero lands.
+  - FFVI, the order of the last battle (case `last-order`): the same page with twelve numbered places and only the three parties'
+    members. The first four fight, the others step in by their number. Estimated: one placed hero is enough, and those not
+    placed come last.
+  - FFVI, heroes in menus stand side-on (`Idle_00`), on every page.
+  - FFVI, naming a hero (case `name-page`): their figure, the name, no question afterwards (`ChangeNamePopup`). Our page of
+    letters is our own: the original wants a keyboard.
   - FFVI, the magicite page's bar (inside the list): Scroll Page, Magic Acquired, Equip or Remove, Back; no Close Menu.
   - FFVI, a fallen hero's row in a fight: the name white, the numbers grey, the gauge empty.
 

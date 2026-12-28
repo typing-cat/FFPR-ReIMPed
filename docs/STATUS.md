@@ -101,8 +101,7 @@ By system. A finding goes here, not into the fix of something else.
 a minute by itself; `runall.py` stops it early when many run at once.) Some rules are read in the original's
 code or were watched by eye instead of recorded; the lines below say which.
 
-Found on the way, belonging to other systems: the capital's searchlights (7), the screen that orders the last
-battle's fighters, the place-name box and the map's mark inside the ship (10), the cost of filmed layers (12).
+Found on the way, belonging to other systems: the capital's searchlights (7), the place-name box and the map's mark inside the ship (10), the cost of filmed layers (12).
 
 
 Layers over and under the map are drawn since 2026-12-25. Still open there:
@@ -392,5 +391,8 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - VI: Formation and the files (`six_pages.rs`; cases `formation`, `load-page`) follow the original. Saving and loading are tried with
   `FF1_SAVES_OK` (`tools/README.md`).
 - VI: the results of a fight (cases `results`, `results-magic`) follow the original.
-- VI, to compare next: naming, the party's forming.
+- VI: naming, forming one to three parties and the last battle's order (`six_party.rs`) follow the original (cases `name-page`,
+  `party-page`, `party-done`, `party-three`, `party-opera`, `last-order`). Whether everyone must be placed for the last battle
+  isn't known.
+- VI, to compare next: the Custom sorts, the Key Items, an imp's menu, the place-name box, the map page.
 - II to V: Teleport and Exit do nothing from the Magic page (`magic_mp` doesn't know function 28); only read in the code.

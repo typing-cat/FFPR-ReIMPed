@@ -85,7 +85,6 @@ pub struct Robot {
     caught: bool,
     /// Frames to let a landing or take-off finish.
     rest: u32,
-    pick: usize,
     /// How often it stood on a piece of firm ground among moving floors.
     stood: HashMap<(i32, (i32, i32)), i32>,
     compass: Option<crate::compass::Compass>,
@@ -103,7 +102,7 @@ impl Robot {
     pub fn new(frames: u64) -> Robot {
         let patience = std::env::var("FF1_PATIENCE").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
         let seed = std::env::var("FF1_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
-        Robot { left: frames, rng: crate::rng::Rng::new(seed * 2), flags: BTreeSet::new(), states: HashSet::new(), ever: HashMap::new(), lately: HashMap::new(), seen: HashMap::new(), taken: HashMap::new(), came: (-1, -1), queued: 0, from: -1, sides: HashMap::new(), goal: None, still: 0, at: (0, 0, 0), waiting: (0, String::new()), asked: HashMap::new(), reply: None, last: None, dull: 0, patience, map: -1, script: String::new(), acted: 0, turn: 0, via: None, stuck: 0, swapped: 0, doors: HashMap::new(), first: true, caught: true, rest: 0, pick: 0, stood: HashMap::new(), compass: None }
+        Robot { left: frames, rng: crate::rng::Rng::new(seed * 2), flags: BTreeSet::new(), states: HashSet::new(), ever: HashMap::new(), lately: HashMap::new(), seen: HashMap::new(), taken: HashMap::new(), came: (-1, -1), queued: 0, from: -1, sides: HashMap::new(), goal: None, still: 0, at: (0, 0, 0), waiting: (0, String::new()), asked: HashMap::new(), reply: None, last: None, dull: 0, patience, map: -1, script: String::new(), acted: 0, turn: 0, via: None, stuck: 0, swapped: 0, doors: HashMap::new(), first: true, caught: true, rest: 0, stood: HashMap::new(), compass: None }
     }
     /// A floor that comes and goes (the Cave to the Sealed Gate): each time it
     /// has changed, on to the firm ground nearest the way out that can be
@@ -628,23 +627,13 @@ impl Robot {
         if matches!(g.screen, "command" | "target" | "spells" | "items") && g.probe.contains_key("foe_hp") && g.frame % 900 != 0 {
             return true;
         }
-        if g.screen != "formation" {
-            self.pick = 0;
-        }
         let k = match g.screen {
             "shop" | "menu" | "items" | "equip" | "status" | "config" | "worldmap" | "pause" | "help" | "abilities" | "spells" | "magicite" => pad::BACK,
             // Takes four, or three where the scene asks for that, then goes.
             "formation" => {
-                self.pick += 1;
-                if self.pick == 6 && crate::compass::wants_three(&g.d, g.s.at.map, &g.trace_script) {
-                    self.pick = 8;
-                }
-                // (with one or two left that takes them back again: one goes)
-                if self.pick > 8 {
-                    [pad::OK, pad::MENU][self.pick % 2]
-                } else {
-                    [pad::OK, pad::RIGHT, pad::OK, pad::DOWN, pad::OK, pad::LEFT, pad::OK, pad::MENU][(self.pick - 1) % 8]
-                }
+                let most = if crate::compass::wants_three(&g.d, g.s.at.map, &g.trace_script) { 3 } else { 4 };
+                g.probe.insert("form_most", most);
+                g.probe.get("form_key").map_or(0, |&k| k as u32)
             }
             _ if self.rng.range(0, 9) == 0 => pad::DOWN,
             _ => pad::OK,
