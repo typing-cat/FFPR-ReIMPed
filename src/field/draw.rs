@@ -194,7 +194,7 @@ impl Game {
             return;
         }
         self.paint_field();
-        self.lo.double_to(&mut self.hi);
+        self.enlarge();
         if let Some((t, at)) = self.f.title.clone() {
             // Titles can name a hero by tag ("(CECIL)'s Quarters").
             let t = self.fill_text(&t);

@@ -471,7 +471,8 @@ All pictures and settings here are the original's; `src/water.rs` and
 ## Scoring and rewards
 - Experience: all beaten enemies' exp, shared by the heroes still standing;
   gil: their gil added up (BattleAddExpPlug 0x1809cf5b0). Config boosts:
-  ×0, ×0.5, ×1, ×2, ×4.
+  ×0, ×0.5, ×1, ×2, ×4; V's ABP and VI's Magic AP have one too. Rounded up
+  (`CheatSettingsClient.GetResultExp`, `…Gil`, `…Abp`, `…MagicProficiency`), EXP before it is shared.
 - Drops use each monster's `drop_rate` and item.
 - Limits: 999,999 gil, 99 of each item, level 99.
 
@@ -834,7 +835,7 @@ PipeWire. Our build was then toured to the same point.
     and job levels (always 1);
   - FFVI's Status page, its Relic slots in Equip, and the "Magic" step
     before the spell list;
-  - the Configuration list, which keeps our own settings.
+  - the Configuration list, which has some settings of our own besides.
 
 ## Lettered music versions (FFIII, FFV, FFVI)
 
@@ -1006,6 +1007,11 @@ does nothing for the Ultima Weapon, rods and other light weapons (`EquipmentAbil
 puts the first back in the bag. Gear is listed by `sort_id`, highest first (`ItemFilters.GetEquipItems`), in the menu and in a fight.
 There, "Change Equipment" (menu button in the Items list) changes what the hands hold and takes no turn (case `change-gear`). The
 fight's Items list leaves out what is for Throw or Tools; above it are the hands, whose gear may be used if it holds a spell.
+
+**Settings that change the picture** (`PostProcessLite`; case `picture-look`; ours: `src/last_look.rs`). Brightness b (0 to 100)
+multiplies the finished colours by 0.25 + 0.75 b/50 up to 50 and by 1 + 1.5 (b - 50)/50 above. "Classic": the field is smoothed, red is
+0.3 its own and 0.7 that of the dot to the left, blue the same to the right, and every second line of 240 has 0.85 of its light. In the
+menus the original also moves the colours by half a dot; ours leaves the letters sharp there.
 
 **Settings that change fights.** Battle Messages divides how long 88 listed speeches stand by 0.5, 0.75, 1, 1.25 or 1.5
 (`battle_description_message_speed`, `battleMessageSpeedTable`). Cursor Memory is off at first: every turn starts at the first command.
