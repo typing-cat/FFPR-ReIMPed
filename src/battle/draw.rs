@@ -126,8 +126,10 @@ fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), (hp, mhp, c): (i32, i32
     let max = mhp.to_string();
     let slash = (px + 154).min(px + 204 - gfx::text_w(&max) - gfx::text_w("/") - 1);
     g.hi.text_r(slash - 4, yy, &hp.to_string(), c);
-    g.hi.text(slash, yy, "/", WHITE);
-    g.hi.text_r(px + 204, yy, &max, WHITE);
+    // (all grey for who has fallen: case `results`)
+    let whole = if c == GREY { GREY } else { WHITE };
+    g.hi.text(slash, yy, "/", whole);
+    g.hi.text_r(px + 204, yy, &max, whole);
     // Only those with Magic among their commands show MP (FFVI has a rule
     // of its own: the original shows Terra's, not Locke's).
     let casts = |ch: &crate::rules::Char| {
@@ -137,7 +139,7 @@ fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), (hp, mhp, c): (i32, i32
         (1..=6).any(|n| matches!(g.d.i("character_status", ch.cid, &format!("command_id{n}")), 7 | 31))
     };
     if let Some(ch) = g.s.party.get(k).filter(|ch| ch.mmp > 0 && casts(ch)) {
-        g.hi.text_r(px + 250, yy, &ch.mp.to_string(), WHITE);
+        g.hi.text_r(px + 250, yy, &ch.mp.to_string(), whole);
     }
     let (gx, gy, gw, gh) = (px + 262, yy + 1, 72, 14);
     if let Some(f) = g.art("ui_common_atbgauge01", gw, gh) {
@@ -792,7 +794,10 @@ impl Battle {
             let u = &self.units[i];
             let k = u.hero.unwrap();
             let yy = row(k as i32);
-            let c = if u.hp == 0 || u.has(STONE()) {
+            let six = g.d.ways.battle == Rules::Six;
+            let c = if six && u.hp == 0 {
+                GREY
+            } else if u.hp == 0 || u.has(STONE()) {
                 RED
             } else if u.hp * 4 <= u.mhp {
                 YELLOW
@@ -802,9 +807,9 @@ impl Battle {
             if at.contains(&i) {
                 g.hi.fill(party_x + 8, yy - 3, 330, 20, MARK);
             }
-            g.hi.text(party_x + 14, yy, &u.name, if self.active == Some(i) { YELLOW } else if u.hp == 0 { RED } else { WHITE });
+            g.hi.text(party_x + 14, yy, &u.name, if self.active == Some(i) { YELLOW } else if u.hp == 0 && !six { RED } else { WHITE });
             if !self.atb.is_empty() {
-                atb_row(g, k, (party_x, yy), (u.hp, u.mhp, c), self.atb.get(i).copied().unwrap_or(0.0));
+                atb_row(g, k, (party_x, yy), (u.hp, u.mhp, c), if six && u.hp == 0 { 0.0 } else { self.atb.get(i).copied().unwrap_or(0.0) });
                 continue;
             }
             g.hi.text_r(PARTY_X + 176, yy, &u.hp.to_string(), c);

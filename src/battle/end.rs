@@ -64,6 +64,10 @@ impl Battle {
         let learnt = self.learnt(g, &up, ap);
         let abp_lines = if abp > 0 { Self::job_lines(g, &up, abp) } else { vec![] };
         self.pause(g, 0.9);
+        if g.d.ways.battle == Rules::Six {
+            let s = six_spoils::Spoils { gil, exp: boost(exp, g.settings.exp), ap, learnt, grown, found };
+            return self.six_spoils(g, &s);
+        }
         self.share_out(g, gil, boost(exp, g.settings.exp), each, &grown);
         if abp > 0 {
             let head = format!("{}  {abp}", crate::data::strip(g.d.msg("MSG_SYSTEM_144")));
@@ -75,14 +79,9 @@ impl Battle {
             }
             self.results(g, &head, &lines);
         }
-        if ap > 0 || !learnt.is_empty() {
-            let head = format!("{}  {ap}", crate::data::strip(g.d.msg("MSG_SYSTEM_103")));
-            let lines = if learnt.is_empty() { vec![String::new()] } else { learnt };
-            self.results(g, &head, &lines);
-        }
         if !found.is_empty() {
             let t = g.t(25);
-            let found: Vec<String> = found.into_iter().map(|(n, k)| if k > 0 { format!("{n}\t{k}") } else { n }).collect();
+            let found: Vec<String> = found.into_iter().map(|f| f.0).collect();
             self.results(g, &t, &found);
         }
         self.level_ups(g, grown);
@@ -127,12 +126,13 @@ impl Battle {
         let mut learnt = Vec::new();
         if ap > 0 {
             for &h in up {
-                let got = {
+                let mut got = {
                     let (s, d) = (&mut g.s, &g.d);
                     s.party[h].learn_from_esper(d, ap)
                 };
+                got.sort_by_key(|&ab| g.d.content_of_ability(ab));
                 for ab in got {
-                    let name = g.d.plain_name(g.d.content_of_ability(ab));
+                    let name = g.d.name(g.d.content_of_ability(ab)).to_string();
                     learnt.push(g.d.msg("MSG_SYSTEM_048").replace("(CHA_N)", &g.s.party[h].name).replace("(MAGC_N)", &name));
                 }
             }
@@ -143,7 +143,7 @@ impl Battle {
                 new.extend(self.dance_learnt(g, h).map(|ab| (h, ab)));
             }
             for (h, ab) in new {
-                let name = g.d.plain_name(g.d.content_of_ability(ab));
+                let name = g.d.name(g.d.content_of_ability(ab)).to_string();
                 learnt.push(g.d.msg("MSG_SYSTEM_048").replace("(CHA_N)", &g.s.party[h].name).replace("(MAGC_N)", &name));
             }
         }
@@ -202,7 +202,7 @@ impl Battle {
         self.hint(g, y, 1, 380);
     }
     /// A button and its word, right-aligned at `right`, `y` its top.
-    fn hint(&self, g: &mut Game, y: i32, word: i32, right: i32) {
+    pub(super) fn hint(&self, g: &mut Game, y: i32, word: i32, right: i32) {
         let t = g.t(word);
         let x = right - gfx::text_w(&t);
         g.hi.text(x, y + 4, &t, WHITE);
@@ -215,49 +215,8 @@ impl Battle {
             self.units[i].pose = "Default_00";
         }
         let mut t = 0.0f32;
-        let six = g.d.ways.battle == Rules::Six;
         loop {
             self.draw(g);
-            if six {
-                // FFVI's own: Gil and EXP on two rows; below, each member's
-                // share and what the next level needs; "Next" under it
-                // (measured on the original's screen at Narshe, 1280x720,
-                // brought to our measure: x*0.6-24, y*0.6+16; the EXP column
-                // a little left, as our letters are wider).
-                g.hi.window(16, 62, 358, 53);
-                g.hi.window(16, 118, 358, 106);
-                let (a, b, c) = (g.t(23), g.t(24), g.t(78));
-                g.hi.text(29, 73, &a, CYAN);
-                g.hi.text_r(182, 73, &gil.to_string(), WHITE);
-                g.hi.text(29, 91, &b, CYAN);
-                g.hi.text_r(182, 91, &exp.to_string(), WHITE);
-                g.hi.text_r(196, 130, &b, CYAN);
-                g.hi.text_r(363, 130, &c, CYAN);
-                let f = ((t - 0.7) / 1.0).clamp(0.0, 1.0);
-                let got = (each as f32 * f) as i32;
-                for (k, (_, before, after, _)) in grown.iter().enumerate() {
-                    let y = 147 + k as i32 * 17;
-                    let first = before.next_exp(&g.d);
-                    let next = if got < first { first - got } else { after.next_exp(&g.d) + each - got };
-                    g.hi.text(29, y, &after.name, WHITE);
-                    g.hi.text_r(196, y, &(each - got).to_string(), WHITE);
-                    g.hi.text_r(363, y, &next.to_string(), WHITE);
-                }
-                self.hint(g, 229, 26, 372);
-                g.end_frame();
-                t += g.dt;
-                if t > 0.3 && (g.hit(pad::OK) || g.hit(pad::BACK)) {
-                    g.ok_sound();
-                    if t >= 1.7 {
-                        return;
-                    }
-                    t = 1.7;
-                }
-                if t > 20.0 {
-                    return;
-                }
-                continue;
-            }
             g.hi.window(16, 96, 372, 40);
             g.hi.window(16, 138, 372, 134);
             let (a, b, c) = (g.t(23), g.t(24), g.t(78));
@@ -295,34 +254,14 @@ impl Battle {
             let mut t = 0.0;
             loop {
                 self.draw(g);
-                if g.d.ways.battle == Rules::Six {
-                    // FFVI's: the heading in the middle of its own window,
-                    // the list below with each count after a colon
-                    // ("Potion : 1"), "Close" under it (the original at
-                    // Narshe; measured as in `share_out`).
-                    g.hi.window(16, 62, 358, 36);
-                    g.hi.text_c(195, 73, head, WHITE);
-                    let h = (page.len() as i32 * 17 + 22).max(122);
-                    g.hi.window(16, 102, 358, h);
-                    for (k, l) in page.iter().enumerate() {
-                        let (name, n) = l.split_once('\t').unwrap_or((l.as_str(), ""));
-                        let y = 113 + k as i32 * 17;
-                        g.label(29, y, name, WHITE);
-                        if !n.is_empty() {
-                            g.hi.text(166, y, &format!(": {n}"), WHITE);
-                        }
-                    }
-                    self.hint(g, 106 + h, 1, 372);
-                } else {
-                    let h = page.len() as i32 * 24 + 28;
-                    g.hi.window(16, 96, 372, 40);
-                    g.hi.text(30, 109, head, YELLOW);
-                    g.hi.window(16, 138, 372, h);
-                    for (k, l) in page.iter().enumerate() {
-                        g.label(30, 153 + k as i32 * 24, l, WHITE);
-                    }
-                    self.close_hint(g, 144 + h);
+                let h = page.len() as i32 * 24 + 28;
+                g.hi.window(16, 96, 372, 40);
+                g.hi.text(30, 109, head, YELLOW);
+                g.hi.window(16, 138, 372, h);
+                for (k, l) in page.iter().enumerate() {
+                    g.label(30, 153 + k as i32 * 24, l, WHITE);
                 }
+                self.close_hint(g, 144 + h);
                 g.end_frame();
                 t += g.dt;
                 if (t > 0.3 && (g.hit(pad::OK) || g.hit(pad::BACK))) || t > 20.0 {
