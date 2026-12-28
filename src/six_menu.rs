@@ -189,6 +189,10 @@ impl Game {
                 v.push(Kinds { word, group, list });
             }
         }
+        // With nothing at all there is a grey Magic (case `imp-menu`).
+        if v.is_empty() {
+            v.push(Kinds { word: SKILLS[0].1, group: SKILLS[0].2, list: Vec::new() });
+        }
         v
     }
     /// The member's name, figure and MP at the top right.
@@ -205,12 +209,13 @@ impl Game {
             self.hi.tri(bx + bw - 14, 24, 6, 1, WHITE);
         }
         self.hi.rule(bx + 12, 36, bw - 24);
-        self.figure_of((c.cid, c.job), "Default_00", bx + 40, 17);
+        self.member(&c, "Default_00", bx + 40, 17);
         if self.six_shows_mp(&c) {
             let mp = self.own(148);
             self.hi.text(bx + 118, 46, &mp, CYAN);
             self.hi.text_r(bx + 262, 46, &format!("{} / {}", c.mp, c.mmp), WHITE);
         }
+        self.signs(&c, bx + 8, 44);
         if c.esper > 0 {
             let n = self.d.plain_name(esper_content(&self.d, c.esper));
             self.hi.text_s(bx + 118, 70, &n, WHITE, 1);
@@ -320,7 +325,7 @@ impl Game {
             for (k, x) in kinds.iter().enumerate() {
                 let hand = by_hand && k == kind;
                 let (y, t) = (18 + k as i32 * 21, self.own(if hand { 230 } else { x.word }));
-                let col = if k == kind && !hand { YELLOW } else if x.list.is_empty() { GREY } else { WHITE };
+                let col = if x.list.is_empty() { GREY } else if k == kind && !hand { YELLOW } else { WHITE };
                 self.hi.text(RX + 40, y, &t, col);
                 if k == kind {
                     self.hand(RX + 36, y, inside);
@@ -742,26 +747,24 @@ impl Game {
             for k in 0..n {
                 let c = self.s.party[k].clone();
                 let y = top + 8 + k as i32 * step;
-                self.figure_of((c.cid, c.job), if c.hp == 0 { "Down_00" } else if c.hp * LOW <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 40, y);
+                self.member(&c, if c.hp == 0 { "Down_00" } else if c.hp * LOW <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 40, y);
                 self.hi.text(RX + 120, y + 12, &c.name, WHITE);
-                if c.hp > 0 {
-                    let ail = self.ailments(&c);
-                    self.hi.text(RX + 120, y + 38, &ail, RED);
-                }
+                self.signs(&c, RX + 120, y + 38);
                 let col = hp_colour(&c);
                 let mut line = |y: i32, t: &str, a: i32, b: i32, col: u32| {
                     self.hi.text(RX + 236, y, t, CYAN);
                     self.hi.text_r(RX + 340, y, &a.to_string(), col);
                     self.hi.text(RX + 346, y, "/", WHITE);
-                    self.hi.text_r(RX + 410, y, &b.to_string(), WHITE);
+                    self.hi.text_r(RX + 410, y, &b.to_string(), if col == GREY { GREY } else { WHITE });
                 };
                 line(y + 12, &hp, c.hp, c.mhp, col);
                 if self.six_shows_mp(&c) {
+                    let rest = if c.hp == 0 { GREY } else { WHITE };
                     let mut line = |y: i32, t: &str, a: i32, b: i32| {
                         self.hi.text(RX + 236, y, t, CYAN);
-                        self.hi.text_r(RX + 340, y, &a.to_string(), WHITE);
+                        self.hi.text_r(RX + 340, y, &a.to_string(), rest);
                         self.hi.text(RX + 346, y, "/", WHITE);
-                        self.hi.text_r(RX + 410, y, &b.to_string(), WHITE);
+                        self.hi.text_r(RX + 410, y, &b.to_string(), rest);
                     };
                     line(y + 36, &mp, c.mp, c.mmp);
                 }
@@ -884,18 +887,17 @@ impl Game {
             self.member_head(w);
             self.hi.window(RX, 48, RW, 388);
             if !self.six_face(&c, RX + 110, 56) {
-                self.figure_of((c.cid, c.job), "Default_00", RX + 116, 56);
+                self.member(&c, "Default_00", RX + 116, 56);
             }
-            let ail = self.ailments(&c);
-            self.hi.text(RX + 16, 64, &ail, RED);
+            self.signs(&c, RX + 16, 64);
             let x = RX + 220;
             let mp = self.six_shows_mp(&c);
             for (k, (t, a, b)) in [(147, c.hp, c.mhp), (148, c.mp, c.mmp)].into_iter().enumerate().filter(|r| r.0 == 0 || mp) {
                 let (y, t) = (60 + k as i32 * 24, self.own(t));
                 self.hi.text(x, y, &t, CYAN);
-                self.hi.text_r(x + 104, y, &a.to_string(), WHITE);
+                self.hi.text_r(x + 104, y, &a.to_string(), if k == 0 || c.hp == 0 { hp_colour(&c) } else { WHITE });
                 self.hi.text(x + 110, y, "/", WHITE);
-                self.hi.text_r(x + 174, y, &b.to_string(), WHITE);
+                self.hi.text_r(x + 174, y, &b.to_string(), if c.hp == 0 { GREY } else { WHITE });
             }
             let lv = self.own(146);
             self.hi.text(x, 108, &lv, CYAN);
@@ -943,7 +945,7 @@ impl Game {
     }
     /// A member's face: it goes by their look (the soldiers share one).
     pub fn six_face(&mut self, c: &Char, x: i32, y: i32) -> bool {
-        let a = self.d.char_asset(c.cid, c.job).map(|i| self.d.s("character_asset", i, "asset_name").to_string()).unwrap_or_default();
+        let a = self.look(c);
         let Some(n) = a.strip_prefix("bc_ff6_p") else { return false };
         match self.art(&format!("face/fa_ff6_p{n}_default_00"), 72, 72) {
             Some(i) => {

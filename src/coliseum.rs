@@ -154,8 +154,8 @@ impl Game {
                 self.hi.stretch(p, 0, 0, p.w, p.h, 168 - w / 2, (272 - h).max(44), w, h, O);
             }
             self.hi.text_c(320, 160, "VS.", WHITE);
-            let who = (self.s.party[k].cid, self.s.party[k].job);
-            self.figure_of(who, "Default_00", 440, 208);
+            let who = self.s.party[k].clone();
+            self.member(&who, "Default_00", 440, 208);
             self.hi.window(88, 276, 160, 28);
             self.hi.text_c(168, 281, &name, WHITE);
             self.hi.window(392, 276, 160, 28);
@@ -166,9 +166,9 @@ impl Game {
             self.hi.text_c(320, 322, &t, WHITE);
             self.hi.rule(20, 344, 600);
             for m in 0..n {
-                let c = (self.s.party[m].cid, self.s.party[m].job);
-                let pose = if self.s.party[m].alive() { "Default_00" } else { "Dying_00" };
-                self.figure_of(c, pose, 60 + m as i32 * 140, 356);
+                let c = self.s.party[m].clone();
+                let pose = if c.alive() { "Default_00" } else { "Dying_00" };
+                self.member(&c, pose, 60 + m as i32 * 140, 356);
             }
             self.finger(62 + k as i32 * 140, 384);
             self.bar_ok(&[]);

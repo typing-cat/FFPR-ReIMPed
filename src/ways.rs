@@ -83,6 +83,8 @@ pub struct Ways {
     /// none, and how the pictures' files begin (`GpsIconList`).
     pub signs: [i32; 10],
     pub sign_file: &'static str,
+    /// Conditions that give a hero other pictures, and whose: (condition, pictures).
+    pub forms: &'static [(i32, &'static str)],
     /// The signs over people keep their own height.
     pub high_signs: bool,
     /// The water's shader darkens the ground under it first.
@@ -147,6 +149,7 @@ const COMMON: Ways = Ways {
     low_body: false,
     signs: [0; 10],
     sign_file: "",
+    forms: &[],
     high_signs: false,
     dims_water: false,
     title_tune: false,
@@ -259,6 +262,7 @@ static WAYS: [Ways; 6] = [
         row_by_order: true,
         signs: [0, 3, 4, 2, 0, 0, 1, 5, 6, 7],
         sign_file: "ui_ff6_minimapicon",
+        forms: &[(13, "bc_ff6_p016")],
         ..COMMON
     },
 ];

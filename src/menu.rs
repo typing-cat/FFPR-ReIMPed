@@ -86,6 +86,8 @@ impl Game {
                     continue;
                 }
                 self.ok_sound();
+                // The hand is back at the top after any page (case `menu-hand`).
+                let sel = std::mem::take(&mut sel);
                 let mut r = Flow::Go;
                 // FFII's Key Terms and FFIII's Jobs are rows of their own;
                 // FFV's Jobs and Abilities are rows 3 and 4.
@@ -121,21 +123,18 @@ impl Game {
                         }
                     }
                     6 => {
-                        let q = self.t(217);
-                        if self.ask_over(&q, true) {
+                        if self.ask_quick() {
                             self.store(crate::save::QUICK);
                         }
                     }
                     7 => {
                         self.save_screen(false);
-                        sel = self.after_files(sel);
                     }
                     _ => {
                         if let Some(s) = self.save_screen(true) {
                             self.s = s;
                             r = Flow::Reload;
                         }
-                        sel = self.after_files(sel);
                     }
                 }
                 if !matches!(r, Flow::Go) || self.shut_menu > 0 {
@@ -250,11 +249,6 @@ impl Game {
                 }
             }
         }
-    }
-    /// Where the hand is after the list of files: FFVI's goes back to the
-    /// first row (case `load-page`).
-    fn after_files(&self, sel: usize) -> usize {
-        if self.d.ways.screens == Screens::Six { 0 } else { sel }
     }
     fn order(&mut self) {
         if self.d.ways.screens == Screens::Four {
@@ -799,7 +793,7 @@ impl Game {
                     self.hand(x + 4, y + 22, false);
                 }
             }
-            self.figure_of((c.cid, c.job), "Default_00", RX + RW / 2 - 32, 136);
+            self.member(&c, "Default_00", RX + RW / 2 - 32, 136);
             if self.d.ways.screens == Screens::Four {
                 let st = c.stats4(&self.d);
                 self.stat_box4(&st, None);
@@ -971,7 +965,7 @@ impl Game {
             let t = self.slot_word(w, slot);
             self.label_word(bx + 14, 90, &t);
             self.gear_name(bx + 18, 112, slot, c.gear[slot], WHITE);
-            self.figure_of((c.cid, c.job), "Default_00", bx + 10, 160);
+            self.member(&c, "Default_00", bx + 10, 160);
             for (k, s) in (0..crate::rules::gear_slots(&self.d)).filter(|&s| s != slot).enumerate() {
                 let t = if c.gear[s] == 0 { self.nothing_in(s) } else { crate::data::icon_of(self.d.name(c.gear[s])).1.to_string() };
                 self.hi.text_s(bx + 84, 150 + k as i32 * 24, &t, 0xffc8ccf0, 1);
@@ -1037,9 +1031,8 @@ impl Game {
             let st = c.stats(&self.d);
             self.member_head(w);
             self.hi.window(RX, 48, RW, 388);
-            self.figure_of((c.cid, c.job), if c.hp == 0 { "Down_00" } else { "Default_00" }, RX + 24, 62);
-            let ail = self.ailments(&c);
-            self.hi.text(RX + 24, 134, &ail, RED);
+            self.member(&c, if c.hp == 0 { "Down_00" } else { "Default_00" }, RX + 24, 62);
+            self.signs(&c, RX + 24, 134);
             let (l, h, m) = (self.t(52), self.t(53), self.t(283));
             self.pair(RX + 120, 64, 110, &l, &c.lv.to_string());
             self.pair(RX + 246, 64, 180, &h, &format!("{} / {}", c.hp, c.mhp));
@@ -1172,10 +1165,9 @@ impl Game {
             self.member_head(w);
             self.hi.window(RX, 48, RW, 388);
             if !self.face(c.cid, RX + 120, 56, 64) {
-                self.figure_of((c.cid, c.job), "Default_00", RX + 136, 56);
+                self.member(&c, "Default_00", RX + 136, 56);
             }
-            let ail = self.ailments(&c);
-            self.hi.text(RX + 20, 64, &ail, RED);
+            self.signs(&c, RX + 20, 64);
             let lv = self.own(145);
             self.hi.text(RX + 98, 124, &lv, CYAN);
             self.hi.text_r(RX + 206, 124, &c.lv.to_string(), WHITE);

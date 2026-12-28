@@ -58,7 +58,7 @@ words of a case mean the same in both games:
 |---|---|
 | `party 2:7 1:5` · `item CONTENT N` · `gil N` · `strong` | who, at which level (in the original they also count as having joined); the bag; 9999 HP |
 | `equip CID SLOT CONTENT` | someone wears it (1 and 2 the hands, 5 and 6 the relics). A relic that changes a command needs `original: command CID FROM TO` too |
-| `wound CID HP MP` | someone's HP and MP now; no HP is a knock-out |
+| `wound CID HP MP [CONDITION]` | someone's HP and MP now, and a condition they carry; no HP is a knock-out |
 | `original: learn CID ABILITY` · `ours: learn ABILITY MEMBER` | someone knows a move (a dance, a Lore …); members count from 0 |
 | `herohp N` | ours only: the party is down to N HP each |
 | `foehp N` | in a fight: the foes at N HP at most, for a boss's next stage; ours only: `N%`, and `N K` for the Kth standing foe alone |

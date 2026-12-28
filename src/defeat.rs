@@ -53,7 +53,7 @@ impl Game {
             let secs = s.secs as i64;
             self.hi.text_r(x + w - 20, y + 80, &format!("{:02}:{:02}", secs / 3600, secs / 60 % 60), WHITE);
             for (j, c) in s.party.iter().take(5).enumerate() {
-                self.figure_of((c.cid, c.job), "Default_00", x + 130 + j as i32 * 44, y + 78);
+                self.member(c, "Default_00", x + 130 + j as i32 * 44, y + 78);
             }
             if let Some(l) = s.party.first() {
                 self.hi.text(x + 20, y + 92, &l.name, WHITE);

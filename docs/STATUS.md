@@ -343,7 +343,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   Sap, poison, Doom, Reflect, Image, Invisible, Berserk, Zombie and Confuse do what they should, last
   as long as they should and undo each other. Each was tried in a fight of ours; of the original
   only the running gauges were watched. Reraise is in. Since 2026-12-26 also the five speeds, Active and
-  Wait, the odds and places of back, pincer and side attacks, and foes' MP. Open: whether the menu changes for an imp (the field doesn't: only `SetKappaCharacter` in the menu knows it), and the
+  Wait, the odds and places of back, pincer and side attacks, and foes' MP. Open: the
   same rules for V.
 - Fixed 2026-12-25, all games: spells and items can be aimed at either side, at one or at a
   whole side, as their range says (MECHANICS.md, Aiming). Until then a cure reached no foe,
@@ -393,5 +393,8 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - VI: naming, forming one to three parties and the last battle's order (`six_party.rs`) follow the original (cases `name-page`,
   `party-page`, `party-done`, `party-three`, `party-opera`, `last-order`). Whether everyone must be placed for the last battle
   isn't known.
-- VI, to compare next: an imp's menu, the place-name box, the map page.
+- VI: an imp's own pictures, the signs of conditions, the hand back on the first row and the questions over a saved game follow the
+  original (cases `imp-menu`, `menu-hand`). The signs, the hand and the quick save's question hold for all six games.
+- III to V: a mini, a toad or a pig has its own face and figure in the original's menus (`fa_ff4_p001_toad_00`); ours keeps the usual ones.
+  Their pages of files still ask in a small window.
 - II to V: Teleport and Exit do nothing from the Magic page (`magic_mp` doesn't know function 28); only read in the code.

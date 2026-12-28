@@ -273,7 +273,7 @@ impl Game {
             let p = self.s.party[k].clone();
             let can = on.is_some_and(|c| slot_of(&self.d, c).is_some() && p.can_equip(&self.d, c));
             let pose = if p.hp == 0 { "Down_00" } else if can && self.time % 1.0 < 0.5 { "Win_00" } else { "Default_00" };
-            self.figure_of((p.cid, p.job), pose, x + 4, 286);
+            self.member(&p, pose, x + 4, 286);
             if can && on.is_some_and(|c| p.gear.contains(&c)) {
                 self.put_art("ui_common_shopequipped02", x + 18, 279, 20, 20);
             } else if marks[k] != 0 {
@@ -497,7 +497,7 @@ impl Game {
                 let p = self.s.party[w].clone();
                 self.hi.text(x, y, &p.name, if can[w] { WHITE } else { GREY });
                 let here = at.is_some_and(|h| h.0 == w);
-                self.figure_of((p.cid, p.job), if here { "Magic_00" } else { "Default_00" }, x + 4, y + 28);
+                self.member(&p, if here { "Magic_00" } else { "Default_00" }, x + 4, y + 28);
                 if !can[w] {
                     let t = self.t(if p.knows(a) { 169 } else { 168 });
                     self.hi.text(x + 68, y + 22, &t, GREY);

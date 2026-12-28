@@ -395,18 +395,18 @@ impl Game {
     }
     /// Everyone who has joined so far and can wear it, here or not.
     fn six_gear_wearers(&mut self, content: i32) {
-        let all: Vec<_> = HEROES.iter().filter_map(|&h| self.s.party.iter().chain(&self.s.reserve).find(|c| c.cid == h)).filter(|c| c.can_equip(&self.d, content)).map(|c| (c.cid, c.job, c.name.clone())).collect();
+        let all: Vec<_> = HEROES.iter().filter_map(|&h| self.s.party.iter().chain(&self.s.reserve).find(|c| c.cid == h)).filter(|c| c.can_equip(&self.d, content)).cloned().collect();
         if all.is_empty() {
             let t = self.own(158);
             self.hi.text_c(RX + RW / 2, 204, &t, WHITE);
         }
-        for (k, (cid, job, name)) in all.into_iter().enumerate() {
+        for (k, c) in all.into_iter().enumerate() {
             let (x, y) = (RX + 52 + (k % 5) as i32 * 85, 88 + (k / 5) as i32 * 86);
             // (one not named yet has none here)
-            if !name.starts_with('?') {
-                self.hi.text_c(x, y, &name, WHITE);
+            if !c.name.starts_with('?') {
+                self.hi.text_c(x, y, &c.name, WHITE);
             }
-            self.figure_of((cid, job), "Default_00", x - 16, y + 20);
+            self.member(&c, "Default_00", x - 16, y + 20);
         }
     }
 }

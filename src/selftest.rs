@@ -610,6 +610,9 @@ impl Tour {
                     if c.hp == 0 {
                         c.cond.insert(crate::rules::KO());
                     }
+                    if n(4) > 0 {
+                        c.cond.insert(n(4));
+                    }
                 }
             }
             "herohp" => {

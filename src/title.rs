@@ -312,7 +312,7 @@ impl Game {
             let nl = self.t(110);
             for (k, c) in party.iter().take(n).enumerate() {
                 let (x, y) = (20 + (k as i32 % 2) * 308, 58 + (k as i32 / 2) * 146);
-                self.figure_of((c.cid, c.job), "Default_00", x + 24, y + 36);
+                self.member(c, "Default_00", x + 24, y + 36);
                 self.hi.text(x + 134, y + 34, &nl, CYAN);
                 self.hi.slot(x + 134, y + 52, 154, 30);
                 self.hi.text(x + 146, y + 60, &c.name, if sel == k { YELLOW } else { WHITE });

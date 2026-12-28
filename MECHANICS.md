@@ -736,6 +736,14 @@ PipeWire. Our build was then toured to the same point.
   - FFVI, Formation (case `formation`): only the right arrow opens it from the column. There left and right change the row of
     whoever the hand is at, while nobody is picked up; OK picks up, OK on the same hero again changes the row, on another swaps
     the two. A small arrow by the face points where it would move.
+  - All games: after any page, and after a choice of member called off, the hand is back on the first row (cases `menu-hand`, seen in
+    FFV and FFVI; I to IV `estimated`).
+  - All games: a member's conditions show as signs side by side: those with an `icon_id` and `system_type` 1 (`condition.csv`;
+    `SettingCondition`), in the order they came. Being knocked out has no sign; in FFVI it makes the HP and MP grey (case `imp-fallen`).
+    Ours go by number instead.
+  - FFVI (case `imp-menu`): an imp has face and figure of `p016` on every page. Someone without any ability sees a grey Magic.
+  - All games: a quick save asks in a window with the game as it is now, the hand on No (`SavePopup`). FFVI's file pages ask the same
+    way (read in the code; where the hand starts there: `estimated`).
   - FFVI, files (case `load-page`): the column stays beside them; three to a page in the files' order, the hand on the newest;
     each with its number, date and time, leader, party, place, time played and a faded picture of the place. Afterwards the
     column's hand is on Items. Not seen (estimated): empty files, the autosave, the page opened from the title.

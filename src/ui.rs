@@ -178,7 +178,25 @@ impl Game {
     }
     /// A member's figure: `who` is (character, job).
     pub fn figure_of(&mut self, who: (i32, i32), pose: &str, x: i32, y: i32) {
-        let Some(s) = self.member_sheet(who.0, who.1) else { return };
+        if let Some(s) = self.member_sheet(who.0, who.1) {
+            self.pose(&s, pose, x, y);
+        }
+    }
+    /// A member as they look now: some conditions change that (`Ways::forms`).
+    pub fn member(&mut self, c: &crate::rules::Char, pose: &str, x: i32, y: i32) {
+        let look = self.look(c);
+        if let Some(s) = self.sheets.get(&look) {
+            self.pose(&s, pose, x, y);
+        }
+    }
+    /// The name of a member's pictures (`SetKappaCharacter`: an imp has its own).
+    pub fn look(&self, c: &crate::rules::Char) -> String {
+        match self.d.ways.forms.iter().find(|f| c.cond.contains(&f.0)) {
+            Some(f) => f.1.to_string(),
+            None => self.d.char_asset(c.cid, c.job).map(|i| self.d.s("character_asset", i, "asset_name").to_string()).unwrap_or_default(),
+        }
+    }
+    fn pose(&mut self, s: &Sheet, pose: &str, x: i32, y: i32) {
         // In menus one stands side-on: in FFVI's sheets that is a pose of its own.
         let pose = if pose == "Default_00" && s.rects.contains_key("Idle_00") { "Idle_00" } else { pose };
         if let Some(&(sx, sy, w, h)) = s.rects.get(pose).or_else(|| s.rects.get("Default_00")) {
@@ -554,13 +572,13 @@ impl Game {
             for (a, b, w, h) in [(0, 0, 70, 2), (0, 68, 70, 2), (0, 0, 2, 70), (68, 0, 2, 70)] {
                 self.hi.fill(RX + 14 + a, y + 13 + b, w, h, edge);
             }
-            self.figure_of((c.cid, c.job), if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 17, y + 14);
+            self.member(&c, if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 17, y + 14);
             let job = self.job_name(c.job);
             if self.d.ways.screens == Screens::Three {
                 // FFIII writes the class small, and its job level at the right.
                 self.hi.text_s(RX + 94, y + 14, &job, 0xffc8ccf0, 1);
                 // (Job levels are not counted yet: every job stays at 1.)
-                if c.cond.is_empty() {
+                if !c.cond.iter().any(|&k| self.d.i("condition", k, "icon_id") > 0) {
                     let jl = crate::data::strip(self.d.msg("MSG_SYSTEM_304"));
                     self.hi.text_s(RX + 94, y + 60, &jl, CYAN, 1);
                     self.hi.text_r(RX + 200, y + 56, "1", WHITE);
@@ -594,10 +612,7 @@ impl Game {
             }
             self.hi.text(x, y + 78, &words[3], CYAN);
             self.hi.text_r(RX + RW - 14, y + 78, &c.next_exp(&self.d).to_string(), WHITE);
-            let st = self.ailments(&c);
-            if !st.is_empty() {
-                self.hi.text(RX + 94, y + 56, &st, gfx::RED);
-            }
+            self.signs(&c, RX + 94, y + 56);
         }
         if let Some((k, parked)) = hand {
             self.hand(RX + 91, 48 + k as i32 * 97, parked);
@@ -627,15 +642,13 @@ impl Game {
             let c = self.s.party[k].clone();
             let fx = RX + 13 + if self.front(s) { FRAME_W - 66 } else { 0 };
             if !self.face(c.cid, fx, y + 5, 64) {
-                self.figure_of((c.cid, c.job), "Default_00", fx, y + 3);
+                self.member(&c, "Default_00", fx, y + 3);
             }
             let job = self.job_name(c.job);
             self.hi.text_s(RX + 104, y + 6, &job, 0xffc8ccf0, 1);
             self.hi.text(RX + 104, y + 22, &c.name, if on { YELLOW } else { WHITE });
-            let st = self.ailments(&c);
-            if !st.is_empty() {
-                self.hi.text(RX + 104, y + 44, &st, gfx::RED);
-            }
+            // (its level stands right under the name)
+            self.signs(&c, RX + 106 + gfx::text_w(&c.name), y + 19);
             let x = RX + 196;
             let col = if c.hp == 0 { gfx::RED } else if c.hp * 4 <= c.mhp { YELLOW } else { WHITE };
             self.hi.text(x, y + 6, &words[0], CYAN);
@@ -690,15 +703,15 @@ impl Game {
             } else if six {
                 // FFVI's faces go by the member's look (the soldiers share
                 // one): bc_ff6_p019 has face fa_ff6_p019.
-                let a = self.d.char_asset(c.cid, c.job).map(|i| self.d.s("character_asset", i, "asset_name").to_string()).unwrap_or_default();
+                let a = self.look(&c);
                 a.strip_prefix("bc_ff6_p").and_then(|n| self.art(&format!("face/fa_ff6_p{n}_default_00"), 60, 60)).map(|i| (i, rx + 15, y + 12))
             } else {
                 self.art(&format!("face/fa_ff2_p{:03}_default_00", c.cid), 56, 72).map(|i| (i, RX + 17, y + 6))
             };
             match pic {
                 Some((i, px, py)) => self.hi.blit(&i, px, py),
-                None if five => self.figure_of((c.cid, c.job), if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 23, y + 18),
-                None => self.figure_of((c.cid, c.job), "Default_00", RX + 13, y + 10),
+                None if five => self.member(&c, if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 23, y + 18),
+                None => self.member(&c, "Default_00", RX + 13, y + 10),
             }
             let ny = if five {
                 let job = self.job_name(c.job);
@@ -713,10 +726,7 @@ impl Game {
                 y + 10
             };
             self.hi.text(RX + 100, ny, &c.name, if hand.is_some_and(|h| h.0 == k) { YELLOW } else { WHITE });
-            let st = self.ailments(&c);
-            if !st.is_empty() {
-                self.hi.text(RX + 100, ny + 24, &st, gfx::RED);
-            }
+            self.signs(&c, RX + 100, ny + 24);
             let x = RX + 196;
             // FFV's numbers start under the class band.
             let hy = if five { y + 26 } else { y + 10 };
@@ -724,14 +734,16 @@ impl Game {
             self.hi.text(x, hy, &words[0], CYAN);
             self.hi.text_r(x + 110, hy, &c.hp.to_string(), col);
             self.hi.text(x + 114, hy, "/", WHITE);
-            self.hi.text_r(x + 180, hy, &c.mhp.to_string(), WHITE);
+            // (all of a fallen hero's numbers are grey in FFVI)
+            let rest = if six && c.hp == 0 { GREY } else { WHITE };
+            self.hi.text_r(x + 180, hy, &c.mhp.to_string(), rest);
             self.shown.push((format!("hp{k}"), c.hp));
             // FFVI leaves MP out for members without any (Wedge, Biggs).
             if !six || self.six_shows_mp(&c) {
                 self.hi.text(x, hy + 22, &words[1], CYAN);
-                self.hi.text_r(x + 110, hy + 22, &c.mp.to_string(), WHITE);
+                self.hi.text_r(x + 110, hy + 22, &c.mp.to_string(), rest);
                 self.hi.text(x + 114, hy + 22, "/", WHITE);
-                self.hi.text_r(x + 180, hy + 22, &c.mmp.to_string(), WHITE);
+                self.hi.text_r(x + 180, hy + 22, &c.mmp.to_string(), rest);
             }
             if six || five {
                 // Level, and the experience still needed at the right.
@@ -747,17 +759,22 @@ impl Game {
             self.hand(RX + 12, 48 + k as i32 * 97, parked);
         }
     }
-    /// "Current Location: …" under the party.
-    pub fn location_line(&mut self) {
-        let mut area = self.area_name(self.s.at.map);
+    /// A place's name with the part it belongs to: "Tule – Pub".
+    pub fn place_name(&self, map: i32) -> String {
+        let mut area = self.area_name(map);
         // The place's own part follows: "Altar Cave – B3" (originals).
-        let k = self.d.s("map", self.s.at.map, "map_title").to_string();
+        let k = self.d.s("map", map, "map_title").to_string();
         if !area.is_empty() && !k.is_empty() && k != "None" {
             let part = crate::data::strip(&self.fill_text(self.d.msg(&k)));
             if !part.is_empty() && !part.starts_with("MSG_") && part != area {
                 area = format!("{area} – {part}");
             }
         }
+        area
+    }
+    /// "Current Location: …" under the party.
+    pub fn location_line(&mut self) {
+        let area = self.place_name(self.s.at.map);
         if !area.is_empty() {
             let a = self.t(228);
             let w = gfx::text_w(&a) + gfx::text_w(&area) + 24;
@@ -767,14 +784,14 @@ impl Game {
             self.hi.text(x + gfx::text_w(&a) + 24, 417, &area, WHITE);
         }
     }
-    pub fn ailments(&self, c: &crate::rules::Char) -> String {
-        use crate::rules::{cond_kind, Cond};
-        let v: Vec<String> = c.cond.iter().filter_map(|&k| match cond_kind(k)? {
-            Cond::Ko => Some(self.t(39)),
-            Cond::Stone => Some(self.t(33)),
-            Cond::Poison => Some(self.t(34)),
-            _ => None,
-        }).collect();
-        v.join(" ")
+    /// The signs of what ails a member, side by side: conditions with a sign
+    /// that last outside a fight (`SettingCondition`: `icon_id`, `system_type`
+    /// 1). Being knocked out has none of its own (case `imp-fallen`).
+    pub fn signs(&mut self, c: &crate::rules::Char, x: i32, y: i32) {
+        let n = |k: i32, f: &str| self.d.i("condition", k, f);
+        let v: Vec<i32> = c.cond.iter().filter(|&&k| n(k, "system_type") == 1).map(|&k| n(k, "icon_id")).filter(|&i| i > 0).collect();
+        for (k, i) in v.into_iter().enumerate() {
+            self.icon_s(&format!("UI_Condition_Icon{i:02}"), x + k as i32 * 22, y, 20);
+        }
     }
 }

@@ -114,7 +114,7 @@ impl Game {
                     continue;
                 };
                 for (j, c) in s.party.iter().enumerate() {
-                    self.figure_of((c.cid, c.job), "Default_00", 196 + j as i32 * 46, y + 7);
+                    self.member(c, "Default_00", 196 + j as i32 * 46, y + 7);
                 }
                 if let Some(l) = s.party.first() {
                     let t = format!("{} {}", self.t(52), l.lv);

@@ -1,0 +1,65 @@
+system = "menus"
+about = "Where the hand stands after a page of the menu"
+at = [21, 1]
+party = "1:20 2:20 5:20"
+checks = []
+open = ["picture"]
+steps = """
+log on
+press menu
+wait 1.5
+press down
+wait 0.5
+press down
+wait 0.5
+press action
+wait 1
+press cancel
+wait 1
+shot choice
+press menu
+wait 1.5
+press menu
+wait 1.5
+press up
+wait 0.5
+press action
+wait 1.5
+press cancel
+wait 1.5
+shot last
+press menu
+wait 1.5
+press menu
+wait 1.5
+press up
+wait 0.5
+press up
+wait 0.5
+press up
+wait 0.5
+press action
+wait 1.5
+shot ask
+press cancel
+wait 1.5
+shot asked
+press menu
+wait 1.5
+press menu
+wait 1.5
+press down
+wait 0.5
+press down
+wait 0.5
+press down
+wait 0.5
+press down
+wait 0.5
+press action
+wait 1.5
+press cancel
+wait 1.5
+shot fifth
+log off
+"""
