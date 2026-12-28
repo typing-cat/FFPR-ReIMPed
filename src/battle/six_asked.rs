@@ -11,6 +11,9 @@ impl Battle {
         if g.d.ways.battle == Rules::Five {
             return self.five_commands(g, k);
         }
+        if let Some(m) = self.held_by(self.hero_at(k)) {
+            return self.foes_commands(g, m);
+        }
         let c = &g.s.party[k];
         let me = &self.units[self.hero_at(k)];
         let mut states: Vec<i32> = if self.mech.is_some() { vec![53] } else { vec![] };
@@ -77,6 +80,9 @@ impl Battle {
             return self.five_order(g, k, id);
         }
         let me = self.hero_at(k);
+        if let Some(m) = self.held_by(me) {
+            return self.order_foe(g, me, m, id);
+        }
         match id {
             // Row: the hero steps to the other row at once; Defend guards.
             5 => {
@@ -99,29 +105,8 @@ impl Battle {
             }
             // Possess: the hero and a monster (not a boss) are both gone.
             29 => self.pick_target(g, 3, None).map(|t| Act::Cast { ab: g.d.i("command", 29, "ability_id"), target: t, level: CMD_CAST }),
-            // Control: a monster is won over (`six_control`) and makes one of its own moves (its `command_group`) at whom
-            // the player points, right after.  Ours controls it for that one
-            // move; the original keeps it until the hero is hurt.
-            19 => {
-                let t = self.pick_target(g, 3, None)?;
-                let ty = g.d.i("monster", self.units[t].monster, "command_group_type");
-                let cg = g.d.t("command_group");
-                let moves: Vec<i32> = cg.ids.iter().filter(|&&r| cg.i(r, "group_type") == ty).map(|&r| g.d.i("command", cg.i(r, "command_id"), "ability_id")).filter(|&a| a > 0).collect();
-                let won = !moves.is_empty() && self.six_control(g, k, t);
-                if !won {
-                    self.banner = g.d.sys(17).to_string();
-                    self.pause(g, 0.8);
-                    self.banner.clear();
-                    return Some(Act::Nothing);
-                }
-                let names: Vec<String> = moves.iter().map(|&a| if a == 1 { g.d.msg(g.d.s("command", 1, "mes_id_name")).to_string() } else { g.d.ability_name(a) }).collect();
-                let pick = self.pick_names(g, &names)?;
-                let ab = moves[pick];
-                let at = if ab == 1 { self.pick_blow(g)? } else { self.pick_ability(g, ab, me)? };
-                let a = if ab == 1 { Act::Attack(at) } else { Act::Cast { ab, target: at, level: CMD_CAST } };
-                self.twin.push((me, t, a));
-                Some(Act::Nothing)
-            }
+            // Control (`six_control.rs`).
+            19 => self.pick_target(g, 3, None).map(|t| Act::Cast { ab: six_control::CONTROL, target: t, level: CMD_CAST }),
             // Rage: Gau takes up a monster's ways, learned by Leap, and
             // fights alone with its moves (`rage_ability_random_group_id`)
             // to the end of the fight.

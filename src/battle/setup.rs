@@ -312,6 +312,7 @@ impl Battle {
             story: Default::default(),
             extra: Default::default(),
             twin: Vec::new(),
+            took: Vec::new(),
             golem: 0,
             six_game: g.d.ways.battle == Rules::Six,
             passed: 0.0,

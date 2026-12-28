@@ -102,6 +102,7 @@ namespace AnimLogger
                 case "strong": return Strong();
                 case "gil": return Gil(num(1, 0));
                 case "item": return Item(num(1, 0), num(2, 1));
+                case "command": return Command(num(1, 0), num(2, 0), num(3, 0));
                 case "equip": return Equip(num(1, 0), num(2, 1), num(3, 0));
                 case "goto": return Goto(num(1, 0), num(2, 1), null, 0);
                 // gotocell MAP X Y [DIR] [Z]: cells count from the corner of
@@ -545,7 +546,7 @@ namespace AnimLogger
             }
             // What the move before this one left, for counting many of a kind
             // (`left ABILITY WHO AT h1 HP/MAX MP/MAX [conditions] …`).
-            string left = _told == null ? "" : "left " + _told + Left('h', heroes) + Left('f', foes) + "\n";
+            string left = _told == null ? "" : "left " + _told + Left('h', heroes) + Left('f', foes, Loot(b)) + "\n";
             _told = ability + " " + who + " " + at;
             Refresh(b, heroes);
             Refresh(b, foes);
@@ -579,7 +580,20 @@ namespace AnimLogger
 
         static string _told;
         static Last.Battle.BattleUnitData _freed;
-        static string Left(char side, System.Collections.Generic.List<Last.Battle.BattleUnitData> all)
+        // What was stolen since the last move, as conditions from 10000 on; the
+        // foes have it again.
+        static string Loot(Last.Battle.BattlePlugManager b)
+        {
+            var s = "";
+            var plug = b.BattleStealItemPlug;
+            if (plug?.stealItems == null) return s;
+            foreach (var i in plug.stealItems) s += "," + (10000 + i.Key);
+            plug.stealItems.Clear();
+            plug.stealedTargetsDic?.Clear();
+            return s;
+        }
+
+        static string Left(char side, System.Collections.Generic.List<Last.Battle.BattleUnitData> all, string more = "")
         {
             var s = new StringBuilder();
             for (int k = 0; k < all.Count; k++)
@@ -588,7 +602,7 @@ namespace AnimLogger
                 if (p == null) continue;
                 var ids = new System.Collections.Generic.List<string>();
                 foreach (var c in p.CurrentConditionList) if (c != null) ids.Add(c.Id.ToString());
-                s.Append($" {side}{k + 1} {p.currentHP}/{p.ConfirmedMaxHp()} {p.currentMP}/{p.ConfirmedMaxMp()} [{string.Join(",", ids)}]");
+                s.Append($" {side}{k + 1} {p.currentHP}/{p.ConfirmedMaxHp()} {p.currentMP}/{p.ConfirmedMaxMp()} [{(string.Join(",", ids) + more).TrimStart(',')}]");
             }
             return s.ToString();
         }
@@ -682,6 +696,17 @@ namespace AnimLogger
         {
             new OwnedItemClient().AddOwnedItem(content, n);
             return "item " + content + " +" + n;
+        }
+
+        // Someone's command becomes another, as a relic does on the equipment screen.
+        static string Command(int cid, int from, int to)
+        {
+            var c = Owned(UserDataManager.Instance(), cid);
+            var m = Last.Data.Master.MasterManager.Instance.GetData<Last.Data.Master.Command>(to);
+            if (c == null || m == null) return "command: no such member or command";
+            for (int i = 0; i < c.CommandList.Count; i++)
+                if (c.CommandList[i] != null && c.CommandList[i].Id == from) { c.CommandList[i] = m; return "command " + cid + " " + from + " " + to; }
+            return "command: " + cid + " has no " + from;
         }
 
         // Someone wears that content in that slot (1 and 2 the hands, 3 head,

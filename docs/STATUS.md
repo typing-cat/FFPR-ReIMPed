@@ -376,9 +376,12 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   from its code, its lesson and its button guide). Its turn runs twice as fast with two further buttons, which ours lacks (the airship's too).
 - III: its lessons name other buttons for the airship: Cancel over land halts and lands it, Confirm changes or speeds up its engines. Compare.
 - VI: Blitz's buttons, Slot's reels, dances on their ground, the Coliseum hero's choices and the monsters' "one of three" moves are read from the
-  code (2026-12-26), not yet beside the original. Nor are the odds of Steal, Sketch and Control. Weapons that cast or change a blow are done.
+  code (2026-12-26), not yet beside the original. The odds of Steal, Mug, Control and Sketch are
+  (2026-12-27; `many-steals`, `many-odds`, `control`);
+  a hero on auto-battle who holds a foe attacks in person instead of sending it (what the original does is unread). Weapons that cast or change a blow are done.
 - IV active time, III jobs, II growth by use and keywords: not begun.
 
 **10 Menus and screens**
+- VI: a hero's battle menu opens on the row used last; the original's does so only with "Cursor Memory" on (off at first).
 - VI: the status, equipment and shop screens still work out attack, defence and evasion by FFI's sums (`Char::stats`). The original's are
   the hero's own plus the gear's (MECHANICS.md, *FFVI's blows*); fights do so since 2026-12-27.

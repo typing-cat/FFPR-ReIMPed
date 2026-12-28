@@ -1,0 +1,57 @@
+system = "FFVI's own"
+about = "Control: the foe won over stands still and the hero gets its commands, turn after turn"
+at = [21, 1]
+party = "9:60"
+checks = ["rests"]
+open = ["picture"]
+steps = """
+equip 9 5 314
+original: command 9 18 19
+strong
+foes 26 31 0 0 213 0 -30
+battle 26
+until command 40
+wait 0.3
+log on
+shot menu
+press down
+wait 0.2
+press action
+wait 0.6
+press action
+wait 0.5
+press action
+wait 1
+shot try1
+wait 1
+shot try2
+wait 5
+shot won
+until command 40
+wait 0.5
+shot commands
+press right
+wait 0.4
+shot page
+press left
+wait 0.4
+press down
+wait 0.3
+shot second
+press action
+wait 0.6
+shot aim
+press action
+wait 8
+shot after
+until command 40
+wait 0.5
+shot again
+press action
+wait 0.6
+shot aim2
+press action
+wait 8
+shot after2
+log off
+"""

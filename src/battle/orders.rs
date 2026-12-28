@@ -198,6 +198,7 @@ impl Battle {
             if u.hero.is_none() && !u.up() { first | target & ALL } else { target }
         };
         match self.last[k] {
+            Act::Cast { ab: six_control::CONTROL, .. } if self.six_game && self.units.iter().any(|u| u.holds.is_some()) => Act::Attack(first),
             Act::Cast { ab, target, level } if level == MP_CAST && g.s.party[k].mp >= g.s.party[k].mp_cost(&g.d, g.d.i("ability", ab, "use_value")) => {
                 let target = again(target);
                 Act::Cast { ab, target, level }
@@ -239,6 +240,8 @@ impl Battle {
     fn ask_orders(&mut self, g: &mut Game, k: usize, _can_back: bool) -> Option<Act> {
         let i = self.hero_at(k);
         self.active = Some(i);
+        // (what was to follow an order that never came about)
+        self.twin.retain(|t| t.0 != i);
         // The hero steps forward to take orders and back once given them
         // (owner, 2026-12-23), at the pace of the step before a swing.
         let resumed = self.resume.take().filter(|r| r.0 == i);
@@ -290,6 +293,8 @@ impl Battle {
             } else {
                 vec![(g.t(29), true), (g.t(43), can_cast), (g.t(42), true)]
             };
+            // (a menu taken up again may have become a shorter one: Control)
+            sel = sel.min(names.len().saturating_sub(1));
             g.hi.window(4 + dx, WIN_Y, 120, 108);
             for (n, (t, ok)) in names.iter().enumerate() {
                 g.hi.text(34 + dx, WIN_Y + 13 + n as i32 * 22, t, if n == sel { YELLOW } else if *ok { WHITE } else { GREY });
@@ -515,7 +520,8 @@ impl Battle {
     /// Whom a move of this range reaches, when aimed at `target`.
     pub(super) fn reach(&self, rng: &mut crate::rng::Rng, i: usize, range: i32, target: usize) -> Vec<usize> {
         let (all, t) = (target & ALL != 0, target & !ALL);
-        let mine = self.units[i].hero.is_some();
+        // (a foe under Control aims as the party does)
+        let mine = self.units[i].hero.is_some() || self.is_held(i);
         let heroes = || if mine { self.heroes().filter(|&k| !self.units[k].gone && !self.aloft(k)).collect() } else { self.heroes_open() };
         let foes = || if mine { self.foes_open() } else { self.foes_up() };
         let side = |h: bool| -> Vec<usize> { if h { heroes() } else { foes() } };

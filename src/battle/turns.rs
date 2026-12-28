@@ -277,6 +277,7 @@ impl Battle {
             if let Some(o) = g.probe.remove("do_act").and_then(|v| self.act_told(g, v)) {
                 return o;
             }
+            self.control_ends(&g.d);
             // A scene may have brought someone in, or taken the orders back.
             n = self.units.len();
             self.atb.resize(n, 0.0);

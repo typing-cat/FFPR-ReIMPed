@@ -1,0 +1,21 @@
+system = "FFVI's own"
+about = "How often Steal and Mug bring something, and which of the foe's two things"
+at = [21, 1]
+party = "2:40 9:40 3:40 4:40"
+checks = ["blows"]
+steps = """
+strong
+foes 26 237 0 0
+battle 26
+until command 40
+still
+original: speed 4
+act 11 h3 h3
+log on
+wait 0.5
+log off
+act 8 h1 f1 90
+act 9 h1 f1 30
+act 11 h3 h3
+wait 2
+"""
