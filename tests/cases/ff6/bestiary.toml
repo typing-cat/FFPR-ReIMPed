@@ -5,6 +5,110 @@ party = "1:20 2:20 5:20"
 checks = []
 open = ["picture"]
 steps = """
+ours: beaten 1
+ours: beaten 26
+ours: beaten 28
+ours: beaten 20
+ours: beaten 71
+ours: beaten 78
+ours: beaten 24
+ours: beaten 41
+ours: beaten 93
+ours: beaten 94
+ours: beaten 100
+ours: beaten 47
+ours: beaten 99
+ours: beaten 22
+ours: beaten 169
+ours: beaten 19
+ours: beaten 12
+ours: beaten 51
+ours: beaten 123
+ours: beaten 135
+ours: beaten 35
+ours: beaten 57
+ours: beaten 58
+ours: beaten 160
+ours: beaten 18
+ours: beaten 114
+ours: beaten 55
+ours: beaten 149
+ours: beaten 246
+ours: beaten 240
+ours: beaten 245
+ours: beaten 25
+ours: beaten 42
+ours: beaten 48
+ours: beaten 119
+ours: beaten 335
+ours: beaten 2
+ours: beaten 3
+ours: beaten 69
+ours: beaten 91
+ours: beaten 163
+ours: beaten 9
+ours: beaten 15
+ours: beaten 16
+ours: beaten 80
+ours: beaten 187
+ours: beaten 343
+ours: beaten 306
+ours: beaten 341
+ours: beaten 59
+ours: beaten 90
+ours: beaten 95
+ours: beaten 29
+ours: beaten 102
+ours: beaten 122
+ours: beaten 36
+ours: beaten 43
+ours: beaten 109
+ours: beaten 121
+ours: beaten 141
+ours: beaten 145
+ours: beaten 79
+ours: beaten 84
+ours: beaten 224
+ours: beaten 83
+ours: beaten 116
+ours: beaten 210
+ours: beaten 62
+ours: beaten 108
+ours: beaten 124
+ours: beaten 130
+ours: beaten 142
+ours: beaten 171
+ours: beaten 233
+ours: beaten 66
+ours: beaten 200
+ours: beaten 204
+ours: beaten 358
+ours: beaten 46
+ours: beaten 72
+ours: beaten 103
+ours: beaten 118
+ours: beaten 137
+ours: beaten 7
+ours: beaten 176
+ours: beaten 161
+ours: beaten 551
+ours: beaten 73
+ours: beaten 111
+ours: beaten 131
+ours: beaten 180
+ours: beaten 230
+ours: beaten 195
+ours: beaten 259
+ours: beaten 30
+ours: beaten 151
+ours: beaten 32
+ours: beaten 164
+ours: beaten 236
+ours: beaten 68
+ours: beaten 228
+ours: beaten 213
+ours: beaten 104
+ours: beaten 31
 log on
 press menu
 wait 1.5
@@ -37,17 +141,141 @@ shot b2
 press action
 wait 2
 shot b3
-press right
-wait 1
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
 shot b4
-press menu
-wait 1
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
 shot b5
-press cancel
-wait 1.5
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
+press down
+wait 0.35
 shot b6
+press r
+wait 1.2
+shot b7
 press cancel
 wait 1.5
-shot b7
+shot b8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+shot b9
+press action
+wait 2
+shot big1
+press r
+wait 1.2
+shot big2
+press r
+wait 1.2
+shot big3
+press r
+wait 1.2
+shot big4
+press cancel
+wait 1.5
+shot b10
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+shot b11
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+press pagedown
+wait 0.8
+shot b12
+press cancel
+wait 1.5
+shot b13
 log off
 """

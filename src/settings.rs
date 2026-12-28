@@ -35,6 +35,7 @@ enum Row {
     Boost,
     Gamepad,
     Keyboard,
+    Bestiary,
     ToTitle,
     Quit,
 }
@@ -65,6 +66,9 @@ impl Game {
             v
         };
         v.extend([Fast, Minimap, Shape, Window, Boost, Gamepad, Keyboard]);
+        if playing && self.d.ways.screens == Screens::Six {
+            v.push(Bestiary);
+        }
         if playing {
             v.extend([ToTitle, Quit]);
         }
@@ -98,6 +102,7 @@ impl Game {
             Row::Ap => (self.d.msg(&self.own_boost(1)).to_string(), boost(o.ap), None, self.d.msg(&self.own_boost(2)).to_string()),
             Row::Gamepad => (cf(18), String::new(), None, cf(104)),
             Row::Keyboard => (cf(28), String::new(), None, cf(105)),
+            Row::Bestiary => (self.own(283), String::new(), None, self.own(474)),
             Row::Quit => (cf(7), String::new(), None, cf(107)),
             Row::Bgm => (cf(14), o.bgm.to_string(), Some((o.bgm, 10)), cf(101)),
             Row::Se => (cf(15), o.se.to_string(), Some((o.se, 10)), cf(102)),
@@ -164,7 +169,7 @@ impl Game {
                 }
                 self.p.set_display(d);
             }
-            Row::Boost | Row::Gamepad | Row::Keyboard | Row::ToTitle | Row::Quit => {}
+            Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::ToTitle | Row::Quit => {}
         }
     }
     /// The settings; true to go back to the title screen.
@@ -278,7 +283,7 @@ impl Game {
             }
             let row = rows[sel];
             match row {
-                Row::Boost | Row::Gamepad | Row::Keyboard | Row::ToTitle | Row::Quit => {
+                Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::ToTitle | Row::Quit => {
                     if self.hit(pad::OK) {
                         self.ok_sound();
                         match row {
@@ -291,6 +296,13 @@ impl Game {
                             }
                             Row::Gamepad | Row::Keyboard => {
                                 self.button_page(row == Row::Keyboard, false);
+                                if self.shut_menu > 0 {
+                                    return false;
+                                }
+                                self.screen = "config";
+                            }
+                            Row::Bestiary => {
+                                self.bestiary();
                                 if self.shut_menu > 0 {
                                     return false;
                                 }

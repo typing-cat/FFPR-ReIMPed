@@ -1008,6 +1008,11 @@ puts the first back in the bag. Gear is listed by `sort_id`, highest first (`Ite
 There, "Change Equipment" (menu button in the Items list) changes what the hands hold and takes no turn (case `change-gear`). The
 fight's Items list leaves out what is for Throw or Tools; above it are the hands, whose gear may be used if it holds a spell.
 
+**Bestiary** (`LibraryMenuController`, `LibraryInfoContent`; case `bestiary`). picture_book_group.csv numbers the entries (346 in VI; a
+few share a number and their count), picture_book.csv names the monster, the ground behind it and whether its numbers are told
+(`status_display`; else "???"). Where it lives: habitat_point_group.csv -> habitat_point.csv, a world being 4096 dots wide. The world's
+picture is the last row of habitat_asset.csv whose story flag is set. VI's Magic is `ability_attack`, Magic Defense `ability_defense`.
+
 **Buttons** (`ConfigKeysSettingController`, `KeyConfigSetting`; case `button-pages`; ours: `src/buttons.rs`). The pad's A, B, X and Y and
 every key can be given another task; whatever had the button takes the old one, and it is kept at once. Restoring asks with the hand on Yes.
 Ours: Escape, or a button of the other device, stops the waiting.
