@@ -212,7 +212,7 @@ All tools and the words a case can use: `../tools/README.md`.
   line in `STATUS.md`, unless it stops the game from being played.
 - Don't start a second topic while the first is unpushed.
 - The reviewer also answers: does this change belong to the current system?
-- Keep the "Now:" line in `STATUS.md` and the checkboxes in PR #68 up to date.
+- Keep the "Now:" line in `STATUS.md` and the checkboxes of the running pull request up to date (VI: #68).
 
 **Don't:** fix by eye what can be measured · fix one scene when the data shows
 forty like it · call something done without the run that shows it · write
