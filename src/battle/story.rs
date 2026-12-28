@@ -496,7 +496,6 @@ impl Battle {
         let n = g.d.char_asset(c.cid, c.job).map_or(String::new(), |i| g.d.s("character_asset", i, "asset_name").to_string());
         self.sheets.push(g.sheets.get(&n));
         self.last.push(Act::Nothing);
-        self.mem.push(0);
         self.said.push(String::new());
         g.s.party.push(c);
         self.story.guests.push(cid);
@@ -568,7 +567,7 @@ impl Battle {
         let new = Battle::new(g, formation, 50);
         let n = new.units.len();
         (self.units, self.pics, self.shadows, self.sheets) = (new.units, new.pics, new.shadows, new.sheets);
-        (self.last, self.mem, self.said) = (new.last, new.mem, new.said);
+        (self.last, self.said) = (new.last, new.said);
         self.formation = formation;
         self.flags = g.d.battle_flags(formation);
         for i in 0..n {
@@ -714,7 +713,8 @@ impl Battle {
                     } else {
                         // Words over the fight, as a monster's.
                         self.banner = g.fill_text(g.d.msg(&l.s[0]));
-                        self.rest(g, if l.r[0] > 0.0 { l.r[0] } else { 2.0 });
+                        let secs = if l.r[0] > 0.0 { l.r[0] } else { 2.0 };
+                        self.rest(g, turns::speech(g, &l.s[0], secs));
                         self.banner.clear();
                     }
                 }

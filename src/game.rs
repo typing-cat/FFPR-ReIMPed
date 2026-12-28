@@ -62,6 +62,11 @@ pub struct Game {
     pub veil: Img,
     pub veil_at: u64,
     pub auto_battle: bool,
+    /// The shop's own column, while its Equip shows a member's gear: title,
+    /// commands, the one chosen.
+    pub shop_side: Option<(String, Vec<String>, usize)>,
+    /// Where the hand was in fights, by hero and list ("Cursor Memory").
+    pub fight_mem: std::collections::HashMap<(i32, i32), usize>,
     /// Shops describe gear in words instead of numbers.
     pub show_words: bool,
     pub driver: Option<Box<dyn crate::selftest::Driver>>,
@@ -167,6 +172,8 @@ impl Game {
             veil: Img::default(),
             veil_at: 0,
             auto_battle: false,
+            shop_side: None,
+            fight_mem: Default::default(),
             show_words: false,
             driver: None,
             trace_script: String::new(),

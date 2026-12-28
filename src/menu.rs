@@ -17,6 +17,28 @@ const ORDER: usize = 4;
 /// The words for the five places gear goes, in the game's own numbers.
 const SLOT_WORDS: [i32; 6] = [71, 72, 74, 73, 75, 75];
 
+/// The lines of the settings page.
+#[derive(Clone, Copy, PartialEq)]
+enum Row {
+    Bgm,
+    Se,
+    Run,
+    Fast,
+    Encounters,
+    Exp,
+    Gil,
+    Minimap,
+    BattleMode,
+    BattleSpeed,
+    BattleWords,
+    CursorMemory,
+    KeepAuto,
+    ReEquip,
+    Shape,
+    Window,
+    ToTitle,
+}
+
 impl Game {
     // ---- main menu --------------------------------------------------------
     pub fn main_menu(&mut self) -> Flow {
@@ -902,10 +924,29 @@ impl Game {
                 let st = c.stats(&self.d);
                 self.stat_box(&st, None);
             }
-            let t = slot.map(|s| c.gear[s]).filter(|&x| x != 0).map_or(String::new(), |x| self.about(x));
+            let on = slot.map_or(0, |s| c.gear[s]);
+            let t = if on == 0 { String::new() } else { self.gear_about(on) };
             self.info_box(&t);
-            self.bar_ok(&[]);
+            // (no word for Back then, as in the original)
+            let worn = self.d.ways.screens == Screens::Six && on != 0;
+            if worn {
+                let b = [(Key::X, self.own(226)), (Key::Menu, self.t(105)), (Key::Next, self.own(185)), (Key::Ok, self.t(184))];
+                self.bar(&b);
+            } else {
+                self.bar_ok(&[]);
+            }
             self.end_frame();
+            if worn {
+                if self.hit(pad::AUTO) {
+                    self.move_sound();
+                    self.show_words = !self.show_words;
+                }
+                if self.hit(pad::PAUSE) {
+                    self.se(903);
+                    self.put_on(w, slot.unwrap_or(0), 0);
+                    continue;
+                }
+            }
             if let Some(n) = self.turn_member(w) {
                 w = n;
                 continue;
@@ -975,13 +1016,23 @@ impl Game {
             }
         }
     }
+    /// The word for an empty place (FFVI: "Empty" for a hand).
+    fn nothing_in(&self, slot: usize) -> String {
+        if self.d.ways.screens == Screens::Six && slot < 2 { self.own(187) } else { self.t(70) }
+    }
     fn gear_name(&mut self, x: i32, y: i32, slot: usize, content: i32, c: u32) {
         if content == 0 {
-            // (FFVI: "Empty" for a hand)
-            let t = if self.d.ways.screens == Screens::Six && slot < 2 { self.own(187) } else { self.t(70) };
+            let t = self.nothing_in(slot);
             self.hi.text(x, y, &t, c);
         } else {
             self.row_name(x, y, content, c);
+        }
+    }
+    fn put_on(&mut self, w: usize, slot: usize, content: i32) {
+        if self.d.ways.screens == Screens::Six {
+            self.six_put_on(w, slot, content);
+        } else {
+            self.s.equip(&self.d, w, slot, content);
         }
     }
     fn pick_gear(&mut self, w: usize, slot: usize) {
@@ -992,6 +1043,9 @@ impl Game {
         // FFVI's Genji Glove: a weapon in the left hand too.
         let genji = slot == 1 && c.relic_fn(&self.d, crate::rules::relic::GENJI_GLOVE);
         opts.extend(self.s.items.iter().copied().filter(|&(x, _)| (fits(&self.d, slot, x) || genji && matches!(self.d.kind(x), crate::data::Kind::Weapon(_))) && c.can_equip(&self.d, x)));
+        if self.d.ways.screens == Screens::Six {
+            opts[1..].sort_by_key(|&(x, _)| x);
+        }
         let n = opts.len();
         let mut sel = usize::from(n > 1);
         let mut top = 0usize;
@@ -1035,7 +1089,7 @@ impl Game {
             self.gear_name(bx + 18, 112, slot, c.gear[slot], WHITE);
             self.figure_of((c.cid, c.job), "Default_00", bx + 10, 160);
             for (k, s) in (0..crate::rules::gear_slots(&self.d)).filter(|&s| s != slot).enumerate() {
-                let t = if c.gear[s] == 0 { self.t(70) } else { crate::data::icon_of(self.d.name(c.gear[s])).1.to_string() };
+                let t = if c.gear[s] == 0 { self.nothing_in(s) } else { crate::data::icon_of(self.d.name(c.gear[s])).1.to_string() };
                 self.hi.text_s(bx + 84, 150 + k as i32 * 24, &t, 0xffc8ccf0, 1);
             }
             let mut t = c.clone();
@@ -1050,10 +1104,19 @@ impl Game {
                 let after = t.stats(&self.d);
                 self.stat_box(&now, Some(&after));
             }
-            let t = if opts[sel].0 == 0 { String::new() } else { self.about(opts[sel].0) };
+            let on = opts[sel].0;
+            let t = if on == 0 { String::new() } else { self.gear_about(on) };
             self.info_box(&t);
-            self.bar_ok(&[]);
+            let mut more = Vec::new();
+            if self.d.ways.screens == Screens::Six && on != 0 {
+                more.push((Key::X, self.own(226)));
+            }
+            self.bar_ok(&more);
             self.end_frame();
+            if !more.is_empty() && self.hit(pad::AUTO) {
+                self.move_sound();
+                self.show_words = !self.show_words;
+            }
             let nav = self.nav();
             if nav & pad::UP != 0 {
                 sel = (sel + n - 1) % n;
@@ -1069,7 +1132,7 @@ impl Game {
             }
             if self.hit(pad::OK) {
                 self.se(903);
-                self.s.equip(&self.d, w, slot, opts[sel].0);
+                self.put_on(w, slot, opts[sel].0);
                 return;
             }
         }
@@ -1421,81 +1484,148 @@ impl Game {
     }
 
     // ---- settings ---------------------------------------------------------
-    /// The settings; true when the player wants the title screen.
+    /// The settings, in the original's order for FFVI (case `settings`);
+    /// ours besides: walking speed, encounters, experience and gil, the
+    /// screen's shape and window.
+    fn settings_rows(&self, playing: bool) -> Vec<Row> {
+        use Row::*;
+        let gauges = self.d.ways.gauges;
+        let mut v = if self.d.ways.screens == Screens::Six {
+            vec![BattleMode, BattleSpeed, BattleWords, CursorMemory, KeepAuto, Run, ReEquip, Bgm, Se]
+        } else {
+            let mut v = vec![Bgm, Se, Run, BattleSpeed];
+            if gauges {
+                v.push(BattleMode);
+            }
+            // (only games whose data times the speeches have this one)
+            if self.d.misc["battle_description_message_speed"].as_array().is_some_and(|a| !a.is_empty()) {
+                v.push(BattleWords);
+            }
+            v.extend([CursorMemory, KeepAuto]);
+            v
+        };
+        v.extend([Fast, Encounters, Exp, Gil, Minimap, Shape, Window]);
+        if playing {
+            v.push(ToTitle);
+        }
+        v
+    }
+    /// A setting's name, value, slider position and what it does.
+    fn setting(&self, row: Row) -> (String, String, Option<i32>, String) {
+        let o = &self.settings;
+        let cs = |n: i32| self.d.msg(&format!("MSG_SYSTEM_CS_0_{n:03}")).to_string();
+        let cf = |n: i32| self.d.msg(&format!("MSG_CFG_INF_{n:02}")).to_string();
+        let on = |b: bool| cf(if b { 43 } else { 44 });
+        let boost = |k: i32| cs(10 + k.clamp(0, 4));
+        let gauges = self.d.ways.gauges;
+        match row {
+            Row::Bgm => (cf(14), o.bgm.to_string(), Some(o.bgm), cf(101)),
+            Row::Se => (cf(15), o.se.to_string(), Some(o.se), cf(102)),
+            Row::Run => (cs(25), cs(if o.run { 28 } else { 27 }), None, cs(26)),
+            Row::Fast => ("Walking Speed".into(), cf(if o.fast { 51 } else { 50 }), None, "How fast the party walks. Fast is twice as quick.".into()),
+            Row::Encounters => (cs(7), on(o.encounters), None, cs(15)),
+            Row::Exp => (cs(8), boost(o.exp), None, cs(16)),
+            Row::Gil => (cs(9), boost(o.gil), None, cs(17)),
+            Row::Minimap => (cf(115).split(" On").next().unwrap_or("").to_string(), on(o.minimap), None, String::new()),
+            Row::BattleSpeed if gauges => (cf(136), cf(48 + o.atb_speed.clamp(0, 4)), None, cf(143)),
+            Row::BattleSpeed => (format!("{} Speed", self.t(379)), cf([49, 50, 51][o.battle_speed.clamp(0, 2) as usize]), None, String::new()),
+            Row::BattleMode => (cf(135), cf(if o.atb_active { 139 } else { 138 }), None, format!("{} {}", cf(140), cf(if o.atb_active { 142 } else { 141 }))),
+            Row::BattleWords => (cf(137), cf(48 + o.battle_words.clamp(0, 4)), None, cf(144)),
+            Row::CursorMemory => (cf(2), on(o.cursor_memory), None, cf(95)),
+            Row::KeepAuto => (cf(3), on(o.keep_auto), None, cf(96)),
+            Row::ReEquip => {
+                let what = self.d.msg(if o.re_equip_none { "MSG_SYSTEM_186" } else { "MSG_SYSTEM_184" });
+                (cf(149), what.to_string(), None, cf(if o.re_equip_none { 152 } else { 151 }))
+            }
+            Row::Shape => {
+                let disp = self.p.display;
+                let shape = ["4:3", "3:2", "16:9"][(disp.size as usize).min(2)];
+                (cf(94), format!("{}x480", disp.width()), None, format!("The screen's shape, now {shape}. Menus and battles stay in the middle."))
+            }
+            Row::Window => {
+                // "Borderless Windowed" is too long for the space; its first word does.
+                let mut kind = cf([67, 68, 66][(self.p.display.window as usize).min(2)]);
+                if gfx::text_w(&kind) > 150 {
+                    kind = kind.split_whitespace().next().unwrap_or("").to_string();
+                }
+                (cf(93), kind, None, "Double-click a borderless window to fill the screen.".into())
+            }
+            Row::ToTitle => (cf(6), String::new(), None, cf(106)),
+        }
+    }
+    fn change_setting(&mut self, row: Row, step: i32) {
+        let o = &mut self.settings;
+        match row {
+            Row::Bgm => o.bgm = (o.bgm + step).clamp(0, 10),
+            Row::Se => o.se = (o.se + step).clamp(0, 10),
+            Row::Run => o.run = !o.run,
+            Row::Fast => o.fast = !o.fast,
+            Row::Encounters => o.encounters = !o.encounters,
+            Row::Exp => o.exp = (o.exp + step).rem_euclid(5),
+            Row::Gil => o.gil = (o.gil + step).rem_euclid(5),
+            Row::Minimap => o.minimap = !o.minimap,
+            Row::BattleSpeed if self.d.ways.gauges => o.atb_speed = (o.atb_speed + step).rem_euclid(5),
+            Row::BattleSpeed => o.battle_speed = (o.battle_speed + step).rem_euclid(3),
+            Row::BattleMode => o.atb_active = !o.atb_active,
+            Row::BattleWords => o.battle_words = (o.battle_words + step).rem_euclid(5),
+            Row::CursorMemory => o.cursor_memory = !o.cursor_memory,
+            Row::KeepAuto => o.keep_auto = !o.keep_auto,
+            Row::ReEquip => o.re_equip_none = !o.re_equip_none,
+            Row::Shape | Row::Window => {
+                let mut d = self.p.display;
+                if row == Row::Shape {
+                    d.size = (d.size as i32 + step).rem_euclid(3) as u8;
+                } else {
+                    d.window = (d.window as i32 + step).rem_euclid(3) as u8;
+                }
+                self.p.set_display(d);
+            }
+            Row::ToTitle => {}
+        }
+    }
+    /// The settings; true to go back to the title screen.
     pub fn config(&mut self) -> bool {
         self.screen = "config";
         let playing = self.f.map.is_some();
+        let rows = self.settings_rows(playing);
+        let n = rows.len();
         let mut sel = 0usize;
         let mut top = 0usize;
         const PER: usize = 9;
         loop {
             self.backdrop();
-            let o = self.settings.clone();
-            let cs = |g: &Game, n: i32| g.d.msg(&format!("MSG_SYSTEM_CS_0_{n:03}")).to_string();
-            let cf = |g: &Game, n: i32| g.d.msg(&format!("MSG_CFG_INF_{n:02}")).to_string();
-            let on = |g: &Game, b: bool| cf(g, if b { 43 } else { 44 });
-            let boost = |g: &Game, k: i32| cs(g, 10 + k.clamp(0, 4));
-            let speed = format!("{} Speed", self.t(379));
-            // FFV and FFVI set their gauges, and whether time waits.
-            let gauges = self.d.ways.gauges;
-            // Name, value, slider position, what it does.
-            let mut rows: Vec<(String, String, Option<i32>, String)> = vec![
-                (cf(self, 14), o.bgm.to_string(), Some(o.bgm), cf(self, 101)),
-                (cf(self, 15), o.se.to_string(), Some(o.se), cf(self, 102)),
-                (cs(self, 25), cs(self, if o.run { 28 } else { 27 }), None, cs(self, 26)),
-                ("Walking Speed".into(), cf(self, if o.fast { 51 } else { 50 }), None, "How fast the party walks. Fast is twice as quick.".into()),
-                (cs(self, 7), on(self, o.encounters), None, cs(self, 15)),
-                (cs(self, 8), boost(self, o.exp), None, cs(self, 16)),
-                (cs(self, 9), boost(self, o.gil), None, cs(self, 17)),
-                (cf(self, 115).split(" On").next().unwrap_or("").to_string(), on(self, o.minimap), None, String::new()),
-                if gauges {
-                    (cf(self, 136), cf(self, 48 + o.atb_speed.clamp(0, 4)), None, String::new())
-                } else {
-                    (speed, cf(self, [49, 50, 51][o.battle_speed.clamp(0, 2) as usize]), None, String::new())
-                },
-            ];
-            if gauges {
-                let active = o.atb_active;
-                rows.push((cf(self, 135), cf(self, if active { 139 } else { 138 }), None, format!("{} {}", cf(self, 140), cf(self, if active { 142 } else { 141 }))));
-            }
-            let disp = self.p.display;
-            let shape = ["4:3", "3:2", "16:9"][(disp.size as usize).min(2)];
-            let size = format!("{}x480", disp.width());
-            rows.push((cf(self, 94), size, None, format!("The screen's shape, now {shape}. Menus and battles stay in the middle.")));
-            // "Borderless Windowed" is too long for the space; its first word does.
-            let mut kind = cf(self, [67, 68, 66][(disp.window as usize).min(2)]);
-            if gfx::text_w(&kind) > 150 {
-                kind = kind.split_whitespace().next().unwrap_or("").to_string();
-            }
-            rows.push((cf(self, 93), kind, None, "Double-click a borderless window to fill the screen.".into()));
-            if playing {
-                rows.push((cf(self, 6), String::new(), None, cf(self, 106)));
-            }
             top = top.min(sel).max((sel + 1).saturating_sub(PER));
-            self.hi.window(8, 8, LW, 36);
-            let t = self.t(47);
-            self.hi.text_c(8 + LW / 2, 19, &t, WHITE);
+            // (the commands stay beside it: case `settings`)
+            if playing && self.d.ways.screens == Screens::Six {
+                self.left_column(5, true);
+            } else {
+                self.hi.window(8, 8, LW, 36);
+                let t = self.t(47);
+                self.hi.text_c(8 + LW / 2, 19, &t, WHITE);
+            }
             self.hi.window(RX, 8, RW, 348);
-            for (k, (a, b, slide, _)) in rows.iter().enumerate().skip(top).take(PER) {
+            for (k, &row) in rows.iter().enumerate().skip(top).take(PER) {
+                let (a, b, slide, about) = self.setting(row);
                 let y = 24 + (k - top) as i32 * 36;
-                self.hi.text(RX + 44, y, a, if k == sel { YELLOW } else { WHITE });
+                self.hi.text(RX + 44, y, &a, if k == sel { YELLOW } else { WHITE });
                 if let Some(v) = slide {
-                    self.slider(RX + 262, y + 2, 130, *v, 10);
-                    self.hi.text_r(RX + RW - 20, y, b, WHITE);
+                    self.slider(RX + 262, y + 2, 130, v, 10);
+                    self.hi.text_r(RX + RW - 20, y, &b, WHITE);
                 } else if !b.is_empty() {
                     let mid = RX + 339;
-                    self.hi.text_c(mid, y, b, WHITE);
+                    self.hi.text_c(mid, y, &b, WHITE);
                     self.hi.tri(RX + 262, y + 7, 7, 3, WHITE);
                     self.hi.tri(RX + RW - 26, y + 7, 7, 1, WHITE);
                 }
+                if k == sel {
+                    self.info_box(&about);
+                }
             }
+            self.scroll_marks(RX, 8, RW, 348, top, PER, n);
             self.hand(RX + 40, 24 + (sel - top) as i32 * 36, false);
-            let t = rows[sel].3.clone();
-            self.info_box(&t);
             self.bar_ok(&[]);
             self.end_frame();
             let nav = self.nav();
-            let n = rows.len();
             if nav & pad::UP != 0 {
                 sel = (sel + n - 1) % n;
                 self.move_sound();
@@ -1504,13 +1634,8 @@ impl Game {
                 sel = (sel + 1) % n;
                 self.move_sound();
             }
-            // The rows by number: 12 is the battle mode only FFV and FFVI have.
-            let row = match sel {
-                9 if gauges => 12,
-                k if gauges && k > 9 => k - 1,
-                k => k,
-            };
-            if row == 11 {
+            let row = rows[sel];
+            if row == Row::ToTitle {
                 if self.hit(pad::OK) {
                     self.ok_sound();
                     if self.ask_title() {
@@ -1520,33 +1645,8 @@ impl Game {
                 }
             } else {
                 let step = if nav & pad::RIGHT != 0 { 1 } else if nav & pad::LEFT != 0 { -1 } else { 0 };
-                if step != 0 || self.hit(pad::OK) && sel > 1 {
-                    let step = if step == 0 { 1 } else { step };
-                    if matches!(row, 9 | 10) {
-                        let mut d = self.p.display;
-                        if row == 9 {
-                            d.size = (d.size as i32 + step).rem_euclid(3) as u8;
-                        } else {
-                            d.window = (d.window as i32 + step).rem_euclid(3) as u8;
-                        }
-                        self.p.set_display(d);
-                        self.move_sound();
-                        continue;
-                    }
-                    let o = &mut self.settings;
-                    match row {
-                        12 => o.atb_active = !o.atb_active,
-                        0 => o.bgm = (o.bgm + step).clamp(0, 10),
-                        1 => o.se = (o.se + step).clamp(0, 10),
-                        2 => o.run = !o.run,
-                        3 => o.fast = !o.fast,
-                        4 => o.encounters = !o.encounters,
-                        5 => o.exp = (o.exp + step).rem_euclid(5),
-                        6 => o.gil = (o.gil + step).rem_euclid(5),
-                        7 => o.minimap = !o.minimap,
-                        _ if gauges => o.atb_speed = (o.atb_speed + step).rem_euclid(5),
-                        _ => o.battle_speed = (o.battle_speed + step).rem_euclid(3),
-                    }
+                if step != 0 || self.hit(pad::OK) && !matches!(row, Row::Bgm | Row::Se) {
+                    self.change_setting(row, if step == 0 { 1 } else { step });
                     self.volumes();
                     self.move_sound();
                 }

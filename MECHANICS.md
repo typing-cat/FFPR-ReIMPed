@@ -940,6 +940,13 @@ Wrist then gives half as much strength again. Attack is the hero's own plus both
 blades add magic evasion: Thief's Knife and Man-Eater 10, Enhancer 20, Ragnarok and Magus Rod 30, Lightbringer 50 (function 67).
 Fights use the same figures.
 
+**Relics that change the gear** (case `re-equip`). Putting on or taking off a Gauntlet, Genji Glove or Merit Award takes all gear off and
+puts the best on (`IsStrongestEquipAfterChangeEquip`; the setting Re-Equip can leave it off): with the Genji Glove the two strongest
+weapons, with the Gauntlet one and an empty left hand. Attack is capped at 255 before the Gauntlet doubles it.
+
+**Settings that change fights.** Battle Messages divides how long 88 listed speeches stand by 0.5, 0.75, 1, 1.25 or 1.5
+(`battle_description_message_speed`, `battleMessageSpeedTable`). Cursor Memory is off at first: every turn starts at the first command.
+
 **Magic for all** (cases `magicite`, `magic-command`). The first magicite a hero takes adds Magic to their commands for good, before Items
 (`MagicStoneDetailsControllerBase.EquipMagicStone`). Gogo and Umaro can take none. Terra and Celes show their MP from the start, the
 others once the party owns a magicite, General Leo never (`IsDisplayMp`).

@@ -7,7 +7,7 @@ impl Battle {
         self.spoils = true;
         self.won = Some(g.time);
         self.screen = "results";
-        g.auto_battle = false;
+        g.auto_battle &= g.settings.keep_auto;
         match g.d.bgm_constant("BGM_BATTLE_WIN") {
             0 => {}
             n => g.music(n),

@@ -14,6 +14,8 @@ pub enum Key {
     Menu,
     X,
     Pages,
+    /// The right one of the two that turn pages.
+    Next,
     Dirs,
     Pause,
     Mini,
@@ -74,7 +76,7 @@ impl Game {
                     }
                     50
                 }
-                Key::Pause | Key::Mini => self.cap(x, y, if k == Key::Pause { "RT" } else { "SELECT" }, true),
+                Key::Pause | Key::Mini | Key::Next => self.cap(x, y, if k != Key::Mini { "RT" } else { "SELECT" }, true),
                 Key::Dirs | Key::Sides => {
                     self.hi.fill(x + 7, y, 7, 20, 0xffc8ccc8);
                     self.hi.fill(x, y + 7, 21, 7, 0xffc8ccc8);
@@ -102,6 +104,7 @@ impl Game {
                 Key::Menu => &["Tab"],
                 Key::X => &["Q"],
                 Key::Pages => &["Z", "X"],
+                Key::Next => &["X"],
                 Key::Members => &["2", "3"],
                 Key::Dirs => &["W", "A", "S", "D"],
                 Key::Pause => &["X"],
@@ -188,6 +191,10 @@ impl Game {
         self.label(x, y, &n, c);
     }
     /// What gear adds, as a line of numbers; the usual description for the rest.
+    /// Gear's numbers, or its words once "View Description" was pressed.
+    pub fn gear_about(&self, content: i32) -> String {
+        if self.show_words && self.d.ways.screens == Screens::Six { self.d.info(content).to_string() } else { self.about(content) }
+    }
     pub fn about(&self, content: i32) -> String {
         use crate::data::Kind;
         let six = self.d.ways.screens == Screens::Six;
@@ -407,6 +414,10 @@ impl Game {
         self.left_column_row(row, parked)
     }
     pub fn left_column_row(&mut self, sel: usize, parked: bool) {
+        if let Some((title, cmds, at)) = self.shop_side.clone() {
+            self.shop_gil();
+            return self.shop_column(&title, &cmds, at, true);
+        }
         let items = self.menu_words();
         let four = self.d.ways.screens != Screens::One;
         // FFIV's menu: the commands alone in their window, time and money

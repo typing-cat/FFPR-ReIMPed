@@ -25,6 +25,7 @@ const LEO: i32 = 16;
 /// Every hero's reach over a whole side when chosen (`menu_renge_id`).
 const ONE_OR_ALL: i32 = 6;
 const EVERYONE: i32 = 2;
+const UMARO: i32 = 14;
 /// Slept in only where a tent can be pitched (grey elsewhere: case `healing`).
 const SLEEPING_BAG: i32 = 15;
 const TENT: i32 = 5000;
@@ -88,15 +89,20 @@ impl Char {
                 _ => {}
             }
         }
-        // (`OwnedCharacterData.HasTwohand`, `GetTwoHandedMagnification`)
-        if weapons == 1 && self.gear[1] == 0 && self.relic_fn(d, relic::GAUNTLET) {
+        // (`OwnedCharacterData.HasTwohand`, `GetTwoHandedMagnification`; the cap
+        // comes before the doubling: 356 in case `re-equip`)
+        f[0] = f[0].min(255);
+        let most = if weapons == 1 && self.gear[1] == 0 && self.relic_fn(d, relic::GAUNTLET) {
             f[0] *= 2;
-        }
+            510
+        } else {
+            255
+        };
         // Both hands empty: 10 more (`ParameterProvider.GetOffensivePower`).
         if self.gear[..2].iter().all(|&g| g == 0) {
             f[0] += 10;
         }
-        let f = f.map(|n| n.clamp(0, 255));
+        let f = [f[0].clamp(0, most), f[1].clamp(0, 255), f[2].clamp(0, 255), f[3].clamp(0, 255), f[4].clamp(0, 255)];
         [s, a, v, m, f[0], f[1], f[2], f[3], f[4]]
     }
     /// Magic evasion some blades give besides (function 62 names an ability,
@@ -212,6 +218,46 @@ impl Game {
             let word = self.own(179);
             self.hi.text_r(RX + RW - 16, 408, &n.to_string(), WHITE);
             self.hi.text_r(RX + RW - 56, 408, &word, CYAN);
+        }
+    }
+    /// Puts `content` on in a place, or takes off what is there; a relic that
+    /// goes with the gear changes that too, and says so (case `re-equip`).
+    pub fn six_put_on(&mut self, w: usize, slot: usize, content: i32) {
+        let was = self.s.party[w].gear[slot];
+        self.s.equip(&self.d, w, slot, content);
+        // (Umaro wears relics alone: `IsChangeEquipmentOnlyAccessory`)
+        if was == content || self.s.party[w].cid == UMARO || ![was, content].iter().any(|c| relic::RE_EQUIPS.contains(c)) {
+            return;
+        }
+        if self.settings.re_equip_none {
+            for s in 0..4 {
+                self.s.equip(&self.d, w, s, 0);
+            }
+        } else {
+            self.s.equip_best(&self.d, w);
+        }
+        let t = self.own(if self.settings.re_equip_none { 194 } else { 193 });
+        self.told_over(&t);
+    }
+    /// A notice over the page, until it's closed.
+    fn told_over(&mut self, t: &str) {
+        let behind = self.hi.clone();
+        let close = self.own(83);
+        loop {
+            self.hi.restore(&behind);
+            self.dim();
+            self.hi.window(100, 130, 440, 220);
+            for (k, l) in crate::gfx::wrap(t, 380).iter().enumerate() {
+                self.hi.text_c(320, 176 + k as i32 * 24, l, WHITE);
+            }
+            self.hi.rule(116, 300, 408);
+            self.hi.text_c(320, 316, &close, YELLOW);
+            self.hand(276, 316, false);
+            self.end_frame();
+            if self.hit(pad::OK) || self.hit(pad::BACK) {
+                self.ok_sound();
+                return;
+            }
         }
     }
     /// The Abilities page, from choosing whose on.
