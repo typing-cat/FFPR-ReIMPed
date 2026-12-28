@@ -103,6 +103,23 @@ namespace AnimLogger
                 case "wound": return Wound(num(1, 0), num(2, 1), num(3, 0), num(4, 0));
                 case "gil": return Gil(num(1, 0));
                 case "look": return Look(num(1, 50), num(2, 0));
+                // se ID [PLACE -50..50]: one sound; echoes N: the reverb of a map kind (0 off, 1 cave, 2 indoors, 3-5)
+                case "se": return "se " + Il2CppSystem.SingletonMonoBehaviour<Last.Management.AudioManager>.Instance.PlaySe(num(1, 2), 0f, 0f, num(2, 0) / 100f);
+                // tune ID: a tune (it must be loaded: the place's own, or one asked for twice)
+                case "tune":
+                {
+                    var am = Il2CppSystem.SingletonMonoBehaviour<Last.Management.AudioManager>.Instance;
+                    am.RequestLoadBGMAsset(num(1, 0));
+                    return "tune " + am.PlayBgm(num(1, 0), Last.Management.BgmChannel.Primary, 0f, num(2, 0), 0f, false);
+                }
+                // quiet: ends the tunes and the place's sounds
+                case "quiet":
+                {
+                    var am = Il2CppSystem.SingletonMonoBehaviour<Last.Management.AudioManager>.Instance;
+                    foreach (var c in new[] { 0, 1 }) { am.Stop((Last.Management.BgmChannel)c, 0f, false); am.Stop((Last.Management.EnvSeChannel)c, 0f); }
+                    return "quiet";
+                }
+                case "echoes": return "echoes " + Il2CppSystem.SingletonMonoBehaviour<Last.Management.AudioManager>.Instance.SetReverbEffect(num(1, 0));
                 case "item": return Item(num(1, 0), num(2, 1));
                 case "command": return Command(num(1, 0), num(2, 0), num(3, 0));
                 case "learn": return Learn(num(1, 0), num(2, 0));

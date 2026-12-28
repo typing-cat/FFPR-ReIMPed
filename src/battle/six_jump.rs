@@ -79,7 +79,7 @@ impl Battle {
     pub(super) fn six_rise(&mut self, g: &mut Game, i: usize, target: usize) {
         const JUMP: i32 = 21;
         self.step_out(g, i, true);
-        g.se(g.d.i("battle_effect_asset", g.d.i("ability", JUMP, "battle_effect_asset_id"), "se_asset_id"));
+        self.se_at(g, g.d.i("battle_effect_asset", g.d.i("ability", JUMP, "battle_effect_asset_id"), "se_asset_id"), i);
         self.pause(g, 0.15);
         self.units[i].pose = "Win_00";
         let (x, y) = (self.units[i].x, self.units[i].y);

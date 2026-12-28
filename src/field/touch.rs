@@ -68,7 +68,7 @@ impl Game {
             }
             if hurt && self.s.steps % 4 == 0 {
                 self.f.flash = (0xff60c060, 0.25);
-                self.se(912);
+                self.se(self.d.i("condition", POISON(), "field_se_asset_id"));
             }
         }
         if self.s.ride != 3 {
@@ -128,7 +128,7 @@ impl Game {
                 return self.travel(m, p, e);
             }
             if self.map().hurts(x, y) {
-                self.se(5);
+                self.se(self.d.i("tile_damage", 1, "field_se_asset_id"));
                 self.f.flash = (0xffff4030, 0.3);
                 for c in &mut self.s.party {
                     if c.hp > 1 {
@@ -188,12 +188,10 @@ impl Game {
                     self.s.chocobo = Some((self.s.at.x, self.s.at.y));
                     self.s.chocobo_map = self.s.at.map;
                     self.s.ride = 1;
-                    let tune = self.field_music();
-                    self.music(tune);
+                    self.field_sounds();
                     return Flow::Go;
                 }
                 _ if self.s.airship == Some((self.s.at.x, self.s.at.y)) && !self.s.airship_hidden && (self.s.airship_map == 0 || self.s.airship_map == self.s.at.map) => {
-                    self.se(941);
                     if self.six_view() {
                         self.take_off();
                         return Flow::Go;

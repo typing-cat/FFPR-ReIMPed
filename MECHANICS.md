@@ -525,9 +525,59 @@ Defend, Flee).
   extractor writes them to `gamedata/shared/se/extras.csv`.
 - A foe leaving a fight plays `SOUND_WHEN_DISAPPEAR_1` (15) or, a great one, `_2` (16), when it
   begins to go; foes falling together play it once. See *How a beaten foe goes*.
-- Riding the ship and airship use the sounds in `transportation.csv` (38,
-  941); poison steps 912, harmful floors 5, the start of a fight 13
-  (`encount_effect.csv`).
+- Steps with a condition sound as `condition.field_se_asset_id` says (poison: 912 in I
+  and III, 5 in II, IV, V and VI), harmful floors as `tile_damage.field_se_asset_id` (5),
+  the start of a fight 13 (`encount_effect.csv`).
+
+### Channels, places, loudness and echo (all games)
+
+Read from the original's code (`AudioManager`, `StaticChannelController`, `FieldController`)
+and measured in recordings of FFVI, some in FFI and FFIII (2026-12-28; case
+`ff6/place-sounds`). Ours: `src/audio.rs`, `Game::field_sounds`.
+
+- **Two channels for tunes, two for places' sounds**, first and second (Primary, Secondary).
+  Asking for what a channel already has does nothing, unless it is asked for from some
+  seconds in. Another one takes its place and what was there fades out in 0.5 s. A place's
+  tune and sound use the first channel; a fight's tune, a tent's and a vehicle's sound the
+  second. Both channels sound together: scripts hold the first before they use the second.
+- **Arriving on a map** (`PlayFieldBgmOrTransportationBgm`): the vehicle's tune if it has one,
+  else the map's (the Veldt's own on the Veldt). Then the vehicle's `transportation.se_id` in
+  the second channel, or, without one, the map's `environmental_se_id` in the first. On
+  arriving at a map without a tune neither begins. The same again when the way of travel
+  changes (there also where the map has no tune), and at no other time: a tune a scene has stopped stays stopped.
+- **Leaving** (`StopBgm`): the tune fades in 1 s and the place's sound stops at once, each
+  only if the next map's differs.
+- **A fight**: the place's tune and sounds are held in 0.2 s, sound 13, then the fight's tune
+  in the second channel; a won fight's 7 there too. At the end that goes in 0.5 s, and the
+  place's go on with a fade of 0.5 s.
+- **Commands.** `PlayBGM` tune, ?, channel; fade, from second. `StopBGM`, `PauseBGM` (1 hold,
+  0 go on), `SyncBGM` channel; fade. `ReplayBgm`: the first channel's tune from the top.
+  `PlaySE` sound, ?, variable; fade, from second: `StopSE` and `SyncSE` name that variable.
+  `PlayEnvSe` sound, ?, channel; `StopEnvSe`, `PauseEnvSe`, `PitchEnvSe` channel.
+  `PitchBGM`/`PitchEnvSe` pitch, seconds. `SetVolume` 0 tunes / 1 sounds; seconds, share of
+  the player's own setting.
+- **Loudness** is linear: slider/10 x Master/100 x the bank's own (tunes: the float at 0x28 of
+  the `musc` entry, 0.3 to 1; sounds: 0x0c of the `snd ` entry) x the level of the bus it goes
+  to. A one-channel sound is at 0.707 in each ear in the middle. The buses are in
+  `sead.win.config` (`sharedassets0.assets`, the same file in all six games, section `bus `):
+  menus 0.398, fights 0.531, the field's and each game's own sounds 0.501, "Indoor" (rain and
+  the train) 1; tunes 1 in FFI and FFII, 0.708 in FFIII to FFVI. A tune names its bus at 6 of
+  its entry, a sound at 0x20. Measured: FFVI menus, fights, field, rain, tune 30; a tune each in
+  FFI and FFIII, four in FFII. The first games' own (`_original`) play as loud as the
+  arranged tune's entry says, not their own.
+- **Left and right** (`BattleUtility.GetSePosition`): a fight's sounds come from where the one
+  they are for stands, -0.5 to 0.5 across the original's 384 dots; gains are the cosine and
+  sine of 45° x (1 + √2 x place). At several targets at once: the middle (**estimated**).
+  Sounds of the system (orders, menus, the start) are in the middle.
+- **Echo**: `map.reverb_flag` 1 is the preset "Cave". A sound comes back after 237.7 ms at
+  0.353 of its loudness, then again and again at 0.387 of the time before, a little dulled
+  once ([1/4 1/2 1/4] at 48 kHz), the same in both ears. Flag 2 to 5 add nothing. Only sounds
+  whose bank sends to it (byte 0x44 of the `snd ` entry) have it: doors, chests, switches,
+  steps of scenes; never tunes, menus, places' sounds or fights.
+- **A hero's orders** begin with sound 14 (`CommandInputStartId`): heard in FFVI, estimated
+  for FFIV and FFV.
+- **BGM Type** (settings): "Original" plays each tune's `_original` file, where there is one.
+  That the change is heard at once, from the top, is **estimated**.
 
 ## Screen (HUD)
 Compared with the reference screenshots of the original (`reference/`).
@@ -719,13 +769,8 @@ Each original was driven from New Game to first control with the
 self-tester. Its menus were shot, and its sound was recorded through
 PipeWire. Our build was then toured to the same point.
 
-- **Volume.** The originals start at Master 100, BGM 5, SFX 5. FFI's
-  world-map music measured −25.3 dB mean and its cursor sound −25.9 dB peak
-  (`ffmpeg volumedetect`). Ours were about 7 and 15 dB louder. Full volume
-  is now `BGM_FULL` 0.59 and `SE_FULL` 0.274, scaled linearly by the slider,
-  which starts at 5 like the original's. At 5/5 ours measures the same as
-  the original. Old option files are reset to 5/5 once. That the slider is
-  linear is assumed.
+- **Volume.** The originals start at Master 100, BGM 5, SFX 5. How loud that is:
+  *Sounds*, above. Old option files are reset to 5/5 once.
 - **Menus by game** (left column, from the original's own text):
   - FFI: Items, Magic, Equip, Status, Order, Configuration, Quick Save,
     Save, Load.
@@ -846,8 +891,7 @@ PipeWire. Our build was then toured to the same point.
 copied, and the FFVI opening ran silent. The extractor now keeps every
 track under its own name (`bgm/01b.hca`), and `loops.csv` is keyed by that
 name. Older copies get the missing ones added once (`bgm/names.txt` marks
-it). Still not done: `ReadyBGM` and `WaitBgmTiming`, and `PlayBGM`'s
-start-at offset (r[1], 72.8 s in the advertising demo).
+it), and the first games' own versions (`bgm/01_original.hca`).
 
 ## FFVI's opening scenes, matched to the original (2026-12-23)
 
@@ -856,7 +900,6 @@ start-at offset (r[1], 72.8 s in the advertising demo).
   - RideVehicleNPC seats Biggs and Wedge the same way, but they show only once a SetPos places them. The original never shows them at their resting spot on the cliff. 乗り物から降りる takes the armor off.
 - **Out of view.** Our field view is 240 rows tall; the original's is 180. A party member placed (SetPos) where the original's view can't see it is drawn further out by our 30 extra rows, and comes back to its real spot over its last 96 dots. So at the original's edge it is at ours: Terra stays hidden below the cliff during the narration, and the riders enter from our bottom edge as they do from the original's.
 - **Timed messages.** A message with a positive time splits into pages at each `<AUTO_P>`. Each page shows for its `<WAITnn>` (hex) at 0.45 + 0.24·nn s, fitted to the original: WAIT08 2.4 s, WAIT10 4.2 s, WAIT18 6.2 s. A page without a wait stays as long as its words take to read. The last page holds at least the script's own time.
-- **The place's own sound.** PlayEnvSe plays a sound (FFVI's wind, se 949) round and round at its own volume (0.35 for the wind) until StopEnvSe. When the mixer is full, one-off sounds give way to it.
 - **Music without loop points plays once.** This covers the FFVI prologue (01, 01a–01c) and FFI's 19/26/28, the same tracks whose HCA files have no loop chunk.
 - **The march on Narshe** (map 572, sc_e_0001_4; SysCall スカイボックススクロール：OP):
   - Our bird view runs with a low camera: pitch 50°, distance 138, point on row 154, ground bend as in FFIV. The horizon sits at row 80. The walkers show at 0.74 of the ground's scale.
@@ -1549,8 +1592,6 @@ Read from FFVI's program (`External.*`), whose engine all six share.
 - `ShowMapTitle`: "area – place" when both are given.
 - `SetTimer`: seconds; 1 = no clock shown; 1 = stands still in fights; (fourth)
   1 = runs on during scenes.
-- `PlayBGM`: a fifth number over 0 starts the tune again even if it is playing. It
-  is the place to start from (72.8 s once), which ours doesn't seek.
 - `SetTimer` i0 1: unseen; i1 1: stands still in fights; i3 1: runs on in scenes. A running countdown is kept in the save.
 - Cid on the island (FFVI): his health is the seconds left on such a timer, 120 at first. Each visit reads it, adds the fish
   eaten since (+32, +12, -8, -32) and starts it again: 29 or less he dies, over 255 he is well. It stands still in fights and

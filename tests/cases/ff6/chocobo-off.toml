@@ -2,9 +2,10 @@ system = "scene scripts"
 about  = "Getting off the chocobo on the world map: the rider hops down to the bird's left, the bird cries and runs off"
 at     = [1, 2]
 party  = "1:7 2:7"
-checks = []
+checks = ["tunes"]
 open   = ["picture"]
 steps  = """
+log on
 walk down 3
 wait 0.5
 shot before
@@ -18,4 +19,6 @@ wait 0.9
 shot cry
 wait 0.6
 shot away
+wait 2
+log off
 """

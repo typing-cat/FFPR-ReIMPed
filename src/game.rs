@@ -1,5 +1,5 @@
 //! The running game: picture, input, sound and the small windows every part uses.
-use crate::audio::{self, Mixer, Sounds};
+use crate::audio::{self, How, Mixer, Sounds, OTHER, PLACE};
 use crate::data::{icon_of, Data};
 use crate::field::Field;
 use crate::gfx::{self, Img, Opt, O};
@@ -11,9 +11,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-/// Music and sound loudness at level 10, against the files' own.
-pub const BGM_FULL: f32 = 0.59;
-pub const SE_FULL: f32 = 0.274;
+/// The channels' names in the original.
+const CHANNELS: [&str; 2] = ["Primary", "Secondary"];
 pub const W: i32 = 640;
 pub const H: i32 = 480;
 /// The message window: place, size, inner margin, lines on a page and how
@@ -131,7 +130,10 @@ pub struct Game {
     pub after_fight: Option<String>,
     /// When the current tune began, on the game's clock (scenes timed to
     /// the music keep their pace with no sound device).
-    pub music_began: f32,
+    /// When the tunes of both channels began.
+    pub music_began: [f32; 2],
+    /// The way of travel the field's sounds were last begun for.
+    pub sounded: i32,
     /// With FF1_TRACE: the script and command being played.
     pub at_op: String,
     /// The question a scene asks: which, how many answers, the one pointed at.
@@ -212,7 +214,8 @@ impl Game {
             msg_at: 0,
             battle_result: 0,
             after_fight: None,
-            music_began: 0.0,
+            music_began: [0.0; 2],
+            sounded: -1,
             at_op: String::new(),
             question: None,
             answers_next: false,
@@ -234,12 +237,9 @@ impl Game {
     pub fn volumes(&mut self) {
         let m = self.mixer();
         let mut m = m.lock().unwrap();
-        // Measured against FFI's original at its defaults (Master 100, BGM 5,
-        // SFX 5): its field music plays at 0.59 x level/10 of the files'
-        // own loudness, and its cursor sound at 0.274 x level/10 (after each
-        // sound's own volume from its bank).
-        m.vol_bgm = self.settings.master as f32 / 100.0 * self.settings.bgm as f32 / 10.0 * BGM_FULL;
-        m.vol_se = self.settings.master as f32 / 100.0 * self.settings.se as f32 / 10.0 * SE_FULL;
+        // (linear, and nothing more: `AudioManager.SetVolume`)
+        m.vol_bgm = self.settings.master as f32 / 100.0 * self.settings.bgm as f32 / 10.0;
+        m.vol_se = self.settings.master as f32 / 100.0 * self.settings.se as f32 / 10.0;
     }
 
     // ---- frames -----------------------------------------------------
@@ -308,18 +308,39 @@ impl Game {
 
     // ---- sound ------------------------------------------------------
     pub fn se(&mut self, id: i32) {
-        self.se_tag(id, 0, false);
+        self.se_how(id, audio::NO_TAG, How::default());
     }
-    pub fn se_tag(&mut self, id: i32, tag: i32, looped: bool) {
+    /// A sound at a place between left (-0.5) and right (0.5).
+    pub fn se_side(&mut self, id: i32, side: f32) {
+        self.se_how(id, audio::NO_TAG, How { side, ..How::default() });
+    }
+    /// `tag`: a script's variable, by which it can be stopped.
+    pub fn se_how(&mut self, id: i32, tag: i32, how: How) {
+        if let Some(c) = self.sound(id) {
+            crate::trace::sound("PlaySe", &[&id, &how.fade, &how.seek, &how.side]);
+            self.mixer().lock().unwrap().play(c, id, tag, false, how);
+        }
+    }
+    fn sound(&mut self, id: i32) -> Option<Arc<audio::Clip>> {
         if id <= 0 || self.hush {
-            return;
+            return None;
         }
         let file = self.d.se_file(id);
         if std::env::var_os("FF1_TRACE_SE").is_some() {
             eprintln!("sound {id} {} at {:.2}", file.display(), self.time);
         }
-        if let Some(c) = self.sounds.get(&file, id) {
-            self.mixer().lock().unwrap().play(c, id, tag, looped);
+        self.sounds.get(&file, id)
+    }
+    /// A place's own sound, round and round, in the first or second channel.
+    pub fn place_sound(&mut self, ch: usize, id: i32, fade: f32) {
+        if id > 0 {
+            crate::trace::sound("PlayEnvSe", &[&id, &CHANNELS[ch], &fade]);
+        }
+        if self.mixer().lock().unwrap().place_sound(ch) == id {
+            return;
+        }
+        if let Some(c) = self.sound(id) {
+            self.mixer().lock().unwrap().play_place(ch, c, id, fade);
         }
     }
     /// Confirming plays the menu's "choice" sound: the original's list of
@@ -346,24 +367,100 @@ impl Game {
     pub fn move_sound(&mut self) {
         self.se(2);
     }
-    /// Starts a piece unless it is already playing.
+    /// Starts a place's tune unless it is there already.
     pub fn music(&mut self, bgm: i32) {
-        self.music_with(bgm, 0.0);
+        self.music_at(PLACE, bgm, 0.0, 0.0);
     }
-    pub fn music_with(&mut self, bgm: i32, fade: f32) {
+    /// A tune in the first (a place's) or second channel (a fight's); from
+    /// some seconds in it begins even if it is there already.
+    pub fn music_at(&mut self, ch: usize, bgm: i32, fade: f32, seek: f32) {
         let m = self.mixer();
-        if bgm <= 0 || m.lock().unwrap().music_id == bgm {
+        if bgm > 0 {
+            // (asked for, whether it is there already or not: as the original's log)
+            crate::trace::sound("PlayBgm", &[&bgm, &CHANNELS[ch], &fade, &seek]);
+        }
+        if bgm <= 0 || seek <= 0.0 && m.lock().unwrap().tune(ch) == bgm {
             return;
         }
         // FFVI's 68 leads into Kefka's own (its script waits for the end).
         let looped = !matches!(bgm, 80 | 13 | 84) && !(self.d.ways.kefka_tune && bgm == 68);
         let track = self.d.track(bgm);
-        let rate = self.mixer().lock().unwrap().rate;
-        let src = audio::own_file(&self.dirs.music, track).and_then(|p| audio::open_file(&p, rate, looped))
-            .or_else(|| audio::game_track(&self.dirs.data, &self.d.track_name(bgm), rate, looped))
-            .or_else(|| audio::tune(track, rate, looped));
-        m.lock().unwrap().start_music(src, bgm, fade);
-        self.music_began = self.time;
+        let name = self.d.track_name(bgm);
+        let rate = m.lock().unwrap().rate;
+        let own = |t: String| audio::game_track(&self.dirs.data, &t, rate, looped);
+        let src = audio::own_file(&self.dirs.music, track).and_then(|p| audio::open_file(&p, rate, looped)).map(|s| (s, audio::FULL))
+            // (some tunes are there only as arranged for the Pixel Remaster)
+            .or_else(|| if self.settings.first_tunes { own(format!("{name}_original")) } else { None })
+            .or_else(|| own(name.clone()))
+            .or_else(|| audio::tune(track, rate, looped).map(|s| (s, audio::FULL)));
+        m.lock().unwrap().start_tune(ch, src, bgm, fade, seek);
+        self.music_began[ch] = self.time;
+    }
+    /// The setting "BGM Type" has changed: what plays now plays so too, from
+    /// the top (estimated).
+    pub fn other_tunes(&mut self) {
+        for ch in [PLACE, OTHER] {
+            let m = self.mixer();
+            let (tune, held) = { let m = m.lock().unwrap(); (m.tune(ch), m.tune_held(ch)) };
+            if tune != 0 {
+                self.end_tune(ch, 0.0);
+                self.music_at(ch, tune, 0.0, 0.0);
+                if held {
+                    m.lock().unwrap().hold_tune(ch, 0.0);
+                }
+            }
+        }
+    }
+    /// A place's tune and its own sound, or the vehicle's
+    /// (`FieldController.PlayFieldBgmOrTransportationBgm`). On arriving at a
+    /// map without a tune neither begins.
+    pub fn field_sounds(&mut self) {
+        let arrived = self.sounded < 0 || self.sounded == self.s.ride;
+        self.sounded = self.s.ride;
+        let map = self.s.at.map;
+        let ship = if self.s.ride > 1 && self.d.is_world(map) { self.d.i("transportation", self.transport(self.s.ride), "se_id") } else { 0 };
+        let tune = self.field_music();
+        if tune <= 0 && arrived {
+            return;
+        }
+        self.music(tune);
+        if ship > 0 {
+            self.end_place_sound(PLACE, 0.0);
+            self.place_sound(OTHER, ship, 0.0);
+        } else {
+            self.end_place_sound(OTHER, 0.0);
+            // (none named: what a scene began goes on)
+            self.place_sound(PLACE, self.d.i("map", map, "environmental_se_id"), 0.0);
+        }
+    }
+    /// Leaving for another map: the tune goes in a second and the place's
+    /// sound at once, unless the next map has the same (`FieldController.StopBgm`).
+    pub fn sounds_leave(&mut self, map: i32) {
+        let m = self.mixer();
+        let (tune, sound) = (self.d.i("map", map, "bgm_id"), self.d.i("map", map, "environmental_se_id"));
+        if m.lock().unwrap().tune(PLACE) != tune {
+            self.end_tune(PLACE, 1.0);
+        }
+        if m.lock().unwrap().place_sound(PLACE) != sound {
+            self.end_place_sound(PLACE, 0.0);
+        }
+    }
+    pub fn end_tune(&mut self, ch: usize, secs: f32) {
+        crate::trace::sound("Stop", &[&CHANNELS[ch], &secs, &false]);
+        self.mixer().lock().unwrap().stop_tune(ch, secs);
+    }
+    pub fn end_place_sound(&mut self, ch: usize, secs: f32) {
+        let m = self.mixer();
+        let mut m = m.lock().unwrap();
+        if m.place_sound(ch) != 0 {
+            crate::trace::sound("Stop", &[&CHANNELS[ch], &secs]);
+        }
+        m.stop_place(ch, secs);
+    }
+    /// A fight is over: its tune goes, then the place's goes on.
+    pub fn place_goes_on(&mut self) {
+        crate::trace::sound("Resume", &[&CHANNELS[PLACE], &0.5]);
+        self.mixer().lock().unwrap().all_go_on(0.5);
     }
 
     // ---- text and windows ---------------------------------------------

@@ -1,6 +1,10 @@
 //! Whose turn it is: rounds, gauges, one turn from step to step back, and when it is over.
 use super::*;
 
+/// "atbfull": a hero's orders are asked for (`SystemSeDefine.CommandInputStartId`;
+/// heard in FFVI's log, estimated for FFIV and FFV).
+const ORDERS_BEGIN: i32 = 14;
+
 /// Who waits for what while the gauges run.
 #[derive(Default)]
 struct Gauges {
@@ -530,6 +534,10 @@ impl Battle {
                 Some(if self.six_game { self.six_again(g, k, again) } else { again })
             }
         } else {
+            // (a list left open for a moment sounds only the first time)
+            if g.d.ways.gauges && self.resume.as_ref().is_none_or(|r| r.0 != i) {
+                g.se(ORDERS_BEGIN);
+            }
             self.ask(g, k, false)
         }
     }
@@ -654,7 +662,8 @@ impl Battle {
         g.auto_battle &= g.settings.keep_auto;
         if !quiet {
             if let n @ 1.. = g.d.bgm_constant("BGM_BATTLE_WIN") {
-                g.music(n);
+                g.mixer().lock().unwrap().hold_tune(PLACE, 0.0);
+                g.music_at(OTHER, n, 0.0, 0.0);
             }
             for i in self.heroes_up() {
                 self.units[i].pose = "Win_00";

@@ -320,7 +320,7 @@ fn main() {
         match r {
             // Back to the choosing screen.
             Ok(()) => {
-                g.mixer().lock().unwrap().stop_music(0.3);
+                g.mixer().lock().unwrap().leave(0.3);
                 p = g.into_platform();
             }
             Err(e) if e.is::<ToTitle>() => {
@@ -354,11 +354,14 @@ fn list_bundle(raw: &[String]) {
                     }
                     return;
                 }
-                // With a third word: print that text file instead.
+                // With a third word: print that text file instead (with a
+                // fourth: write each one that fits into this folder, as it is).
                 if let Some(want) = raw.get(3) {
                     for (path, id) in &b.container {
                         if let Some(o) = b.get(*id).filter(|o| o.class == 49 && path.contains(want.as_str())) {
-                            if let Ok((_, t)) = b.text(o) {
+                            if let (Ok((_, t)), Some(out)) = (b.text(o), raw.get(4)) {
+                                let _ = std::fs::write(Path::new(out).join(path.rsplit('/').next().unwrap_or("x")), t);
+                            } else if let Ok((_, t)) = b.text(o) {
                                 println!("{}", String::from_utf8_lossy(t));
                             }
                         }
@@ -390,10 +393,8 @@ fn copy_only(a: &Args, found: &[(u8, PathBuf)], gamedata: &Path) {
             std::process::exit(1);
         }
     }
-    if let Some((_, g)) = found.first() {
-        if let Err(e) = extract::se_extras(g, gamedata) {
-            eprintln!("{e}");
-        }
+    if let Err(e) = extract::se_extras(&found, gamedata) {
+        eprintln!("{e}");
     }
     println!("done: {}", gamedata.display());
 }
@@ -434,12 +435,11 @@ fn copy_missing(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, p: &
             }
         }
     }
-    // Where sounds loop and how loud they are: read once from any install.
-    if !extract::se_extras_ready(gamedata) && games::ready(gamedata).len() > 0 {
-        if let Some((_, g)) = found.first() {
-            if let Err(e) = extract::se_extras(g, gamedata) {
-                eprintln!("{e}");
-            }
+    // Where sounds loop and how loud they are.
+    let own: Vec<u8> = found.iter().map(|f| f.0).filter(|&n| extract::is_ready(&games::own_dir(gamedata, n))).collect();
+    if !own.is_empty() && !extract::se_extras_ready(gamedata, &own) {
+        if let Err(e) = extract::se_extras(found, gamedata) {
+            eprintln!("{e}");
         }
     }
 }
@@ -498,7 +498,8 @@ impl Game {
         self.arrive(map, point)
     }
     fn new_game(&mut self) -> Flow {
-        self.mixer().lock().unwrap().stop_music(0.6);
+        self.mixer().lock().unwrap().leave(0.6);
+        self.sounded = -1;
         // Where the story begins and the event that opens it, from the game's own table.
         let (map, script) = self.d.init("INT_START_MAP_ID");
         let map = map.max(1);
@@ -528,7 +529,7 @@ impl Game {
         self.put_on_map(m, at);
         self.f.fade = (0xff000000, 1.0);
         self.f.fade_to = (1.0, 1.0);
-        self.music(self.field_music());
+        self.field_sounds();
         let r = self.map_script();
         if let Flow::Go = r {
             self.fade_in(0.4);

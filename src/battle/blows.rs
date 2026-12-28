@@ -237,7 +237,7 @@ impl Battle {
         // (more blows to come: they don't wait for the number to go)
         let more = self.blow.0 + 1 < self.blow.1;
         if h.hits == 0 {
-            g.se(33);
+            self.se_at(g, 33, t);
             self.miss(g, t);
             self.wait(g, if more { six_poses::NEXT_BLOW } else { 0.35 });
         } else {
@@ -343,7 +343,7 @@ impl Battle {
         self.hurt(t, h.dmg);
         self.units[t].blink = 0.35;
         if self.units[t].defending {
-            g.se(34);
+            self.se_at(g, 34, t);
         }
         match edge {
             Some(true) => {}
@@ -377,20 +377,29 @@ impl Battle {
             // (the others' end begins by itself: `falls`)
             self.units[t].ends = true;
             if !story::last_kefka(g.d.game, &self.units[t]) {
-                self.fall_sound(g, g.d.constant("SOUND_WHEN_DISAPPEAR_1", 15));
+                self.fall_sound(g, t, g.d.constant("SOUND_WHEN_DISAPPEAR_1", 15));
             }
             self.play(g, t, own, Some(t));
         }
     }
+    /// Where someone stands between left (-0.5) and right (0.5) of the
+    /// original's picture, 384 dots wide (`BattleUtility.GetSePosition`).
+    pub(super) fn side(&self, who: usize) -> f32 {
+        ((self.units[who].x as f32 - fx::MIDDLE.0) / 384.0).clamp(-0.5, 0.5)
+    }
+    /// A sound heard from where someone stands.
+    pub(super) fn se_at(&self, g: &mut Game, id: i32, who: usize) {
+        g.se_side(id, self.side(who));
+    }
     pub(super) fn critical(&mut self, g: &mut Game, fx_id: i32, i: usize) {
         self.flash = 0.8;
         let own = g.d.i("battle_effect_asset", fx_id, "critical_se_asset_id");
-        g.se(if own > 0 { own } else if self.units[i].hero.is_some() { 31 } else { 32 });
+        self.se_at(g, if own > 0 { own } else if self.units[i].hero.is_some() { 31 } else { 32 }, i);
     }
     /// Starts a hit spark on `t` without waiting for it, so the sparks of
     /// several swings overlap as in the original.
     pub(super) fn spark(&mut self, g: &mut Game, fx_id: i32, by: usize, t: usize) {
-        g.se(g.d.i("battle_effect_asset", fx_id, "se_asset_id"));
+        self.se_at(g, g.d.i("battle_effect_asset", fx_id, "se_asset_id"), t);
         let Some(e) = g.effect(fx_id) else { return };
         let show = fx::Show::new(e, (by, self.caster_spot(&g.d, by)), &[(t, self.spot(&g.d, t))], self.units[by].hero.is_none(), g.frame as u32 + 1);
         self.echoes.push(show);

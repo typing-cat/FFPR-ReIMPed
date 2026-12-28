@@ -7,8 +7,8 @@ impl Game {
         match name {
             // The escape countdowns' tune goes faster (Karnak, the Ronka
             // ruins): the speed PitchBGM gives the same moment, 1.4.
-            "BGMテンポアップ設定" => self.mixer().lock().unwrap().music_pitch = 1.4,
-            "BGMテンポアップ解除" => self.mixer().lock().unwrap().music_pitch = 1.0,
+            "BGMテンポアップ設定" => self.mixer().lock().unwrap().pitch_tune(PLACE, 1.4, 0.0),
+            "BGMテンポアップ解除" => self.mixer().lock().unwrap().pitch_tune(PLACE, 1.0, 0.0),
             // Exdeath's castle: one of 16 doors' worth of places, at random.
             "エクスデス城ルーレット" => self.f.vars[0] = self.rng.range(0, 15),
             // Whether the Beastmaster holds a caught Cornago (monster 97,

@@ -16,6 +16,7 @@ mod touch;
 mod walk;
 mod way;
 
+use crate::audio::{OTHER, PLACE};
 use crate::data::Kind;
 use crate::fx::{self, Effect, Scene, Show};
 use crate::game::Game;
@@ -743,8 +744,10 @@ impl Game {
         use crate::script::Flow;
         loop {
             self.f.event = false;
-            let map_music = self.field_music();
-            self.music(map_music);
+            if self.sounded != self.s.ride {
+                // (`FieldController.ChangeTransportation`)
+                self.field_sounds();
+            }
             self.screen = "walk";
             if std::mem::take(&mut self.f.fresh) {
                 self.p.hit |= std::mem::take(&mut self.f.asked);

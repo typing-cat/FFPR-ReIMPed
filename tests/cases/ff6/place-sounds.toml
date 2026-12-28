@@ -1,0 +1,49 @@
+system = "sound"
+about  = "What is asked of the sound: places with a sound of their own, with an echo, with a tune, a door, a fight and back"
+at     = [21, 1]
+party  = "5:20 2:20"
+checks = ["tunes"]
+steps  = """
+log on
+wait 1
+goto 383 1
+wait 6
+goto 384 1
+wait 6
+goto 407 1
+wait 6
+goto 374 1
+wait 6
+goto 356 1
+wait 6
+goto 357 1
+wait 6
+goto 21 1
+wait 6
+goto 383 1
+wait 6
+battle 3
+until command 40
+strong
+press action
+wait 0.5
+press action
+wait 6
+press action
+wait 1
+press action
+wait 1
+press action
+wait 1
+press action
+wait 1
+press action
+wait 3
+press menu
+wait 1.5
+press down
+wait 0.5
+press cancel
+wait 1.5
+log off
+"""

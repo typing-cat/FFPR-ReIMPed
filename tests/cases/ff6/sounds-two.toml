@@ -1,0 +1,43 @@
+system = "sound"
+about  = "Two sounds of a place at once (sc_e_0460_3)"
+at     = [21, 1]
+party  = "7:20 2:20 1:20"
+checks = ["tunes"]
+open   = ["people", "picture", "party"]
+steps  = """
+goto 606 1
+wait 2
+log on
+wait 1
+script sc_e_0460_3
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 1
+log off
+"""

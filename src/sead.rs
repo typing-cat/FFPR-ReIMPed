@@ -81,17 +81,47 @@ pub fn materials(d: &[u8]) -> Result<Vec<Material>, String> {
     Ok(out)
 }
 
-/// The volume a bank gives its first sound (the float at 0x0c of the first
-/// entry of the `snd ` section, as AudioMog reads it).
-pub fn volume(d: &[u8]) -> Option<f32> {
+/// The levels of the mixer's buses (section `bus ` of `sead.win.config`, the
+/// same file in all six games), by the number a sound's entry names.
+fn level(bus: u8) -> f32 {
+    match bus {
+        1 | 2 => 1.0,            // the tunes of FFI and FFII
+        3..=6 => 0.7079,         // the tunes of FFIII to FFVI
+        0x0d => 0.3981,          // menus
+        0x10..=0x16 => 0.5309,   // fights
+        0x17..=0x1d => 0.5012,   // the field's, and each game's own
+        _ => 1.0,                // (0x1f "Indoor": rain and train)
+    }
+}
+/// How loud a tune plays: the float at 0x28 of the `musc` entry, times its
+/// bus (the byte at 6).
+pub fn tune_volume(d: &[u8]) -> Option<f32> {
+    let (d, entry) = entry(d, b"musc")?;
+    Some(loud(d, entry + 0x28)? * level(*d.get(entry + 6)?))
+}
+fn loud(d: &[u8], at: usize) -> Option<f32> {
+    let v = f32::from_le_bytes(d.get(at..at + 4)?.try_into().unwrap());
+    (v.is_finite() && v > 0.0 && v <= 4.0).then_some(v)
+}
+/// Whether a sound is sent to the place's echo (the byte at 0x44 of its entry).
+pub fn echoes(d: &[u8]) -> bool {
+    entry(d, b"snd ").is_some_and(|(d, e)| d.get(e + 0x44) == Some(&1))
+}
+/// The first entry of one of a bank's sections.
+fn entry<'a>(d: &'a [u8], name: &[u8; 4]) -> Option<(&'a [u8], usize)> {
     let start = (0..d.len().saturating_sub(4)).find(|&p| matches!(&d[p..p + 4], b"mabf" | b"sabf"))?;
     let d = &d[start..];
-    let u32_ = |p: usize| d.get(p..p + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
+    let u32_ = |p: usize| d.get(p..p + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
     let (sections, desc) = (*d.get(8)? as usize, *d.get(9)? as usize);
     let header = 16 + desc + (16 - desc % 16);
-    let snd = (0..sections).map(|i| header + i * 16).find(|&p| d.get(p..p + 4) == Some(b"snd "))?;
-    let sec = u32_(snd + 8)? as usize;
-    let entry = sec + u32_(sec + 0x10)? as usize;
-    let v = f32::from_bits(u32_(entry + 0x0c)?);
-    (v.is_finite() && v > 0.0 && v <= 4.0).then_some(v)
+    let at = (0..sections).map(|i| header + i * 16).find(|&p| d.get(p..p + 4) == Some(name))?;
+    let sec = u32_(at + 8)?;
+    Some((d, sec + u32_(sec + 0x10)?))
+}
+
+/// How loud a bank's first sound plays: the float at 0x0c of the `snd ` entry
+/// (as AudioMog reads it), times its bus (the byte at 0x20).
+pub fn volume(d: &[u8]) -> Option<f32> {
+    let (d, entry) = entry(d, b"snd ")?;
+    Some(loud(d, entry + 0x0c)? * level(*d.get(entry + 0x20)?))
 }

@@ -32,12 +32,16 @@ Checks (each prints PASS, FAIL or SKIP with the numbers):
   rests          every spot where a hero stands still for a second in one
                  battle log is one where somebody stops in the other: scenes
                  that move people about
+  tunes          which tunes and which sounds of a place begin, one after
+                 the other, in the same channels
+  sounds         the same of every other sound
   picture        screenshots taken at the same step look alike, block by
                  block (tools/sidebyside.py gives these; windows, minimap
                  and button hints are left out)
   on-target      where a part laid on a hero in armor stands: Slime's mud
                  figure from its target machine's foot (#65)
 """
+import difflib
 import json
 import re
 import subprocess
@@ -682,6 +686,42 @@ def learns(orig, ours):
     return [("learns", "PASS" if all(x == y for _, x, y in both) else "FAIL", "; ".join(f"hero {c}: {' '.join(x) or 'nothing'} / {' '.join(y) or 'nothing'}" for c, x, y in both))]
 
 
+def asked(path):
+    """What was asked of the sound: [tunes and places' sounds], [other sounds].
+    Asking for what a channel already has does nothing."""
+    tunes, sounds, there = [], [], {}
+    with read(path) as f:
+        for line in f:
+            if '"k":"snd"' not in line:
+                continue
+            o = json.loads(line)
+            a, do = o["a"], o["do"]
+            if do == "PlaySe":
+                sounds.append(int(a[0]))
+            elif do in ("PlayBgm", "PlayEnvSe"):
+                key = (do, a[1])
+                if there.get(key) != a[0] or do == "PlayBgm" and float(a[3]) > 0:
+                    there[key] = a[0]
+                    tunes.append(f"{'tune' if do == 'PlayBgm' else 'place'} {a[0]}" + (" (2nd)" if a[1] == "Secondary" else ""))
+            elif do == "Stop" and len(a) in (2, 3):
+                # (the original's Stop of a tune has a third word, a place's sound none)
+                there.pop(("PlayBgm" if len(a) == 3 else "PlayEnvSe", a[0]), None)
+    return tunes, sounds
+
+
+def heard(orig, ours):
+    theirs, mine = asked(orig), asked(ours)
+    for check, a, b in zip(("tunes", "sounds"), theirs, mine):
+        if not a:
+            report(check, None, "the original's log has none (or is older than the sound lines)")
+            continue
+        said = []
+        for tag, i, j, k, l in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            if tag != "equal":
+                said.append(f"after {i}: original {a[i:j]}, ours {b[k:l]}")
+        report(check, not said, f"{len(a)} in the original, {len(b)} in ours" + "".join("; " + s for s in said[:6]))
+
+
 def compare(orig, ours, pairs=()):
     """All checks on two logs (and pairs of pictures: name, original, ours):
     a list of (check, PASS|FAIL|SKIP, the numbers)."""
@@ -701,6 +741,7 @@ def compare(orig, ours, pairs=()):
         people(orig, ours)
         stepping(orig, ours)
         shaking(orig, ours)
+    heard(orig, ours)
     pictures(pairs, battle)
     return _kept.results
 

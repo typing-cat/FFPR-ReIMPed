@@ -10,7 +10,10 @@ impl Battle {
         g.auto_battle &= g.settings.keep_auto;
         match g.d.bgm_constant("BGM_BATTLE_WIN") {
             0 => {}
-            n => g.music(n),
+            n => {
+                g.mixer().lock().unwrap().hold_tune(PLACE, 0.0);
+                g.music_at(OTHER, n, 0.0, 0.0);
+            }
         }
         for i in self.heroes_up() {
             self.units[i].pose = "Win_00";

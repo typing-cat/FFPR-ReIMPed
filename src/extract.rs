@@ -241,11 +241,13 @@ fn keep_credits(x: &mut Ex) -> Result<(), String> {
     x.save("credits.txt", c.as_bytes())
 }
 
-/// Whether the music was copied with its lettered versions too ("01b",
-/// "01ab_last"); older copies had only the numbered tracks.
+/// Whether the music was copied with its lettered versions ("01b",
+/// "01ab_last"), its original-style ones ("01_original") and how loud each is;
+/// older copies had less.
 pub fn music_ready(out: &Path) -> bool {
-    out.join("bgm/names.txt").exists()
+    std::fs::read_to_string(out.join("bgm/loops.csv")).is_ok_and(|s| s.starts_with(TUNES)) && out.join("bgm/names.txt").exists()
 }
+const TUNES: &str = "track,loop_start,loop_end,loudness\n";
 pub fn run_music(game: &Path, gamedata: &Path) -> Result<(), String> {
     let dir = bundle_dir(game).ok_or_else(|| format!("{} doesn't look like an installed Pixel Remaster game", game.display()))?;
     let n = crate::games::which(game).ok_or_else(|| format!("{}: can't tell which game this is", game.display()))?;
@@ -256,7 +258,7 @@ pub fn run_music(game: &Path, gamedata: &Path) -> Result<(), String> {
 }
 /// Music: the SEAD banks are unscrambled and kept as HCA streams, decoded while playing.
 fn music(x: &mut Ex, n: u8, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String> {
-    let mut loops = String::from("track,loop_start,loop_end\n");
+    let mut loops = String::from(TUNES);
     let rows = std::fs::read_to_string(x.out.join("master/bgm_asset.csv")).map(|s| csv(&s)).unwrap_or_default();
     let bgm = format!("ff{n}_bgm");
     match x.open(&bgm) {
@@ -272,28 +274,36 @@ fn music(x: &mut Ex, n: u8, progress: &mut dyn FnMut(f32, &str)) -> Result<(), S
                 }
                 // SWAV_BGM_FF1_07.mab is stored as SWAV_BGM_FF1_07.win.mab.bytes
                 let stem = name.trim_end_matches(".mab");
-                let Some((p, o)) = b.container.iter().find(|(p, _)| {
-                    let n = base(p).to_lowercase();
-                    n.strip_prefix(stem).is_some_and(|t| t.starts_with('.') && t.contains(".mab"))
-                }) else {
-                    x.warn.push(format!("music {name} isn't in this copy"));
-                    continue;
-                };
-                let Some(o) = b.get(*o) else { continue };
-                let (_, d) = b.text(o)?;
-                match crate::sead::materials(d) {
-                    Ok(m) if !m.is_empty() => {
-                        let m = &m[0];
-                        if let Err(e) = crate::hca::Decoder::new(&m.hca) {
-                            x.warn.push(format!("{name}: {e}"));
-                            continue;
+                // (the first games' own play as loud as the arrangements: measured in FFII)
+                let mut loud = None;
+                for (style, needed) in [("", true), ("_original", false)] {
+                    let whole = format!("{stem}{style}");
+                    let Some((p, o)) = b.container.iter().find(|(p, _)| {
+                        let n = base(p).to_lowercase();
+                        n.strip_prefix(&whole).is_some_and(|t| t.starts_with('.') && t.contains(".mab"))
+                    }) else {
+                        if needed {
+                            x.warn.push(format!("music {name} isn't in this copy"));
                         }
-                        x.save(&format!("bgm/{track}.hca"), &m.hca)?;
-                        loops += &format!("{track},{},{}\n", m.loop_start, m.loop_end);
-                        x.credit(&bgm, p);
+                        continue;
+                    };
+                    let Some(o) = b.get(*o) else { continue };
+                    let (_, d) = b.text(o)?;
+                    match crate::sead::materials(d) {
+                        Ok(m) if !m.is_empty() => {
+                            let m = &m[0];
+                            if let Err(e) = crate::hca::Decoder::new(&m.hca) {
+                                x.warn.push(format!("{whole}: {e}"));
+                                continue;
+                            }
+                            x.save(&format!("bgm/{track}{style}.hca"), &m.hca)?;
+                            let loud = *loud.get_or_insert_with(|| crate::sead::tune_volume(d).unwrap_or(crate::audio::FULL));
+                            loops += &format!("{track}{style},{},{},{loud:.4}\n", m.loop_start, m.loop_end);
+                            x.credit(&bgm, p);
+                        }
+                        Ok(_) => x.warn.push(format!("{whole}: no music stream inside")),
+                        Err(e) => x.warn.push(format!("{whole}: {e}")),
                     }
-                    Ok(_) => x.warn.push(format!("{name}: no music stream inside")),
-                    Err(e) => x.warn.push(format!("{name}: {e}")),
                 }
             }
         }
@@ -863,42 +873,56 @@ fn sounds(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String>
     Ok(())
 }
 
-/// Whether the list of looping sounds (and their volumes) has been made.
-pub fn se_extras_ready(gamedata: &Path) -> bool {
-    std::fs::read_to_string(crate::games::shared_dir(gamedata).join("se/extras.csv")).is_ok_and(|s| s.starts_with(SE_EXTRAS))
+/// Whether the list of sounds, their loops and loudness has been made with
+/// all of these games.
+pub fn se_extras_ready(gamedata: &Path, games: &[u8]) -> bool {
+    let dir = crate::games::shared_dir(gamedata).join("se");
+    let read = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap_or_default();
+    let done = read("extras-games.txt");
+    read("extras.csv").starts_with(SE_EXTRAS) && games.iter().all(|n| done.lines().any(|l| l == n.to_string()))
 }
-const SE_EXTRAS: &str = "sound,loop_start,loop_end,volume\n";
+const SE_EXTRAS: &str = "sound,loop_start,loop_end,loudness,echo\n";
 
-/// Reads, for every sound effect, where it loops and how loud the bank plays
-/// it, into `shared/se/extras.csv` (the sounds themselves are plain WAVs).
-pub fn se_extras(game: &Path, gamedata: &Path) -> Result<(), String> {
-    let dir = bundle_dir(game).ok_or_else(|| format!("{} doesn't look like an installed Pixel Remaster game", game.display()))?;
-    let n = crate::games::which(game).ok_or_else(|| format!("{}: can't tell which game this is", game.display()))?;
-    let out = crate::games::own_dir(gamedata, n);
-    let x = begin(n, &dir, gamedata, &out)?;
-    let tab = |n: &str| std::fs::read_to_string(out.join("master").join(format!("{n}.csv"))).map(|s| csv(&s)).unwrap_or_default();
-    let mut by: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for r in tab("se_asset") {
-        by.entry(r["se_name"].clone()).or_default().push(r["asset_name"].to_lowercase());
-    }
-    let mut rows = String::from(SE_EXTRAS);
-    for (bundle, mut list) in by {
-        list.sort();
-        list.dedup();
-        let Ok(b) = x.open(&bundle) else { continue };
-        for name in list {
-            let Some((_, o)) = b.container.iter().find(|(p, _)| base(p).to_lowercase().starts_with(&name)) else { continue };
-            let Some(o) = b.get(*o) else { continue };
-            let Ok((_, d)) = b.text(o) else { continue };
-            let vol = crate::sead::volume(d).unwrap_or(1.0);
-            let (ls, le) = crate::sead::materials(d).ok().and_then(|m| m.into_iter().next()).map_or((0, 0), |m| (m.loop_start, m.loop_end));
-            if le > ls || (vol - 1.0).abs() > 0.001 {
-                rows += &format!("{},{ls},{le},{vol:.4}\n", se_stem(&name));
+/// Reads, for every sound effect of these games, where it loops, how loud the
+/// bank plays it and whether a place's echo is heard on it, into
+/// `shared/se/extras.csv` (the sounds themselves are plain WAVs). What is
+/// there already stays.
+pub fn se_extras(games: &[(u8, PathBuf)], gamedata: &Path) -> Result<(), String> {
+    let file = crate::games::shared_dir(gamedata).join("se/extras.csv");
+    let mut rows = std::fs::read_to_string(&file).ok().filter(|s| s.starts_with(SE_EXTRAS)).unwrap_or_else(|| SE_EXTRAS.into());
+    let mut done = String::new();
+    let mut seen: HashSet<String> = csv(&rows).into_iter().map(|r| r["sound"].clone()).collect();
+    for (n, game) in games {
+        let Some(dir) = bundle_dir(game) else { continue };
+        let out = crate::games::own_dir(gamedata, *n);
+        if !is_ready(&out) {
+            continue;
+        }
+        done += &format!("{n}\n");
+        let x = begin(*n, &dir, gamedata, &out)?;
+        let mut by: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for r in std::fs::read_to_string(out.join("master/se_asset.csv")).map(|s| csv(&s)).unwrap_or_default() {
+            let name = r["asset_name"].to_lowercase();
+            if seen.insert(se_stem(&name)) {
+                by.entry(r["se_name"].clone()).or_default().push(name);
+            }
+        }
+        for (bundle, list) in by {
+            let Ok(b) = x.open(&bundle) else { continue };
+            for name in list {
+                let Some((_, o)) = b.container.iter().find(|(p, _)| base(p).to_lowercase().starts_with(&name)) else { continue };
+                let Some(o) = b.get(*o) else { continue };
+                let Ok((_, d)) = b.text(o) else { continue };
+                let vol = crate::sead::volume(d).unwrap_or(0.5);
+                let (ls, le) = crate::sead::materials(d).ok().and_then(|m| m.into_iter().next()).map_or((0, 0), |m| (m.loop_start, m.loop_end));
+                rows += &format!("{},{ls},{le},{vol:.4},{}\n", se_stem(&name), u8::from(crate::sead::echoes(d)));
             }
         }
     }
-    std::fs::create_dir_all(crate::games::shared_dir(gamedata).join("se")).map_err(|e| e.to_string())?;
-    std::fs::write(crate::games::shared_dir(gamedata).join("se/extras.csv"), rows).map_err(|e| e.to_string())
+    std::fs::create_dir_all(file.parent().unwrap()).map_err(|e| e.to_string())?;
+    std::fs::write(&file, rows).map_err(|e| e.to_string())?;
+    crate::audio::extras_changed();
+    std::fs::write(file.with_file_name("extras-games.txt"), done).map_err(|e| e.to_string())
 }
 
 /// A sound's file name without its `.sab` ending.

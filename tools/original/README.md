@@ -58,6 +58,8 @@ that come only the things that changed since the previous frame:
 - `anim`: Animator state changes: state, clip length, loop count, transitions.
 - `cam`: cameras: position, zoom, viewport, background colour.
 - `gone`: something stopped being drawn.
+- `snd`: what the game asks of its sound (`AudioManager`): tunes, sounds and places'
+  sounds started, held, stopped, with their channel, fade and place between left and right.
 - `mark`: your F10 markers. `head` and `end` lines start and stop each file.
 
 So when something appears, moves, flashes or fades, its exact frame and values

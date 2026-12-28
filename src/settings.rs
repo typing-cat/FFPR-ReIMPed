@@ -15,6 +15,7 @@ enum Row {
     Master,
     Bgm,
     Se,
+    Type,
     Run,
     Fast,
     Encounters,
@@ -47,7 +48,7 @@ impl Game {
     /// screen's shape and window.
     fn settings_rows(&self, playing: bool) -> Vec<Row> {
         use Row::*;
-        let picture = [Master, Bgm, Se, Brightness, Classic];
+        let picture = [Master, Bgm, Se, Type, Brightness, Classic];
         let mut v = if self.d.ways.screens == Screens::Six {
             let mut v = vec![BattleMode, BattleSpeed, BattleWords, CursorMemory, KeepAuto, Run, ReEquip];
             v.extend(picture);
@@ -106,6 +107,7 @@ impl Game {
             Row::Quit => (cf(7), String::new(), None, cf(107)),
             Row::Bgm => (cf(14), o.bgm.to_string(), Some((o.bgm, 10)), cf(101)),
             Row::Se => (cf(15), o.se.to_string(), Some((o.se, 10)), cf(102)),
+            Row::Type => (cf(16), cf(if o.first_tunes { 73 } else { 74 }), None, cf(103)),
             Row::Run => (cs(25), cs(if o.run { 28 } else { 27 }), None, cs(26)),
             Row::Fast => ("Walking Speed".into(), cf(if o.fast { 51 } else { 50 }), None, "How fast the party walks. Fast is twice as quick.".into()),
             Row::Encounters => (cs(7), on(o.encounters), None, cs(15)),
@@ -147,6 +149,10 @@ impl Game {
             Row::Ap => o.ap = (o.ap + step).rem_euclid(5),
             Row::Bgm => o.bgm = (o.bgm + step).clamp(0, 10),
             Row::Se => o.se = (o.se + step).clamp(0, 10),
+            Row::Type => {
+                o.first_tunes = !o.first_tunes;
+                self.other_tunes();
+            }
             Row::Run => o.run = !o.run,
             Row::Fast => o.fast = !o.fast,
             Row::Encounters => o.encounters = !o.encounters,

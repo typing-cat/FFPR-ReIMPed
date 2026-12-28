@@ -17,13 +17,13 @@ impl Game {
             e.way.clear();
         }
         if let Some(c) = route_code(self, i[1]) {
-            let pups = vec![Pup { who: i[0], pc: 0, wait: 0.0, moving: false, sound: false, done: false }];
+            let pups = vec![Pup { who: i[0], pc: 0, wait: 0.0, moving: false, sound: None, done: false }];
             self.f.routes.push((Job { code: Rc::new(c), pups, route: true }, i[2] == 1));
         }
     }
     pub(super) fn exec_puppets(&mut self, run: &mut Run, op: &Op) {
         let i = &op.i;
-        let pups: Vec<Pup> = run.queue.drain(..).map(|(_, who, pc)| Pup { who, pc, wait: 0.0, moving: false, sound: false, done: false }).collect();
+        let pups: Vec<Pup> = run.queue.drain(..).map(|(_, who, pc)| Pup { who, pc, wait: 0.0, moving: false, sound: None, done: false }).collect();
         // Story actors (-N: character asset N) are made when first used.
         for p in &pups {
             if (-99..=-1).contains(&p.who) && self.f.ent(p.who).is_none() {

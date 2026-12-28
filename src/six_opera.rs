@@ -2,6 +2,7 @@
 //! cut to the music, with three lines to choose and three prompts to answer.
 //! The times are those of the original's own timelines; the pictures come
 //! from `extract_opera.rs`.
+use crate::audio::PLACE;
 use crate::game::Game;
 use crate::gfx::{self, Img};
 use crate::platform as pad;
@@ -715,7 +716,7 @@ impl Game {
                     said += 1;
                 }
                 while tuned < tunes.len() && t >= tunes[tuned].1 {
-                    self.mixer().lock().unwrap().music_id = 0;
+                    self.end_tune(PLACE, 0.0);
                     self.music(tunes[tuned].2);
                     tuned += 1;
                 }
@@ -798,7 +799,7 @@ impl Game {
         if let Some(wrong) = fails {
             self.opera_fails(&shot, wrong);
         } else {
-            self.mixer().lock().unwrap().stop_music(0.0);
+            self.end_tune(PLACE, 0.0);
         }
         self.f.fade = (0xff00_0000, 1.0);
         self.f.fade_to = (1.0, 1.0);
@@ -807,7 +808,7 @@ impl Game {
     }
     /// The picture stands, the music stops, the wrong line, an apology, boos.
     fn opera_fails(&mut self, shot: &Img, wrong: &str) {
-        self.mixer().lock().unwrap().stop_music(0.0);
+        self.end_tune(PLACE, 0.0);
         self.se(200);
         let mut t = 0.0;
         let sorry = if wrong.is_empty() { "E1039_00_118_a_03" } else { "E0318_03_118_a_03" };

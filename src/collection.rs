@@ -167,7 +167,7 @@ pub fn choose(p: &mut Platform, gamedata: &Path, last: Option<u8>) -> Option<u8>
     let mut pos = sel as f32;
     let beep = |p: &mut Platform, c: &Option<Arc<Clip>>| {
         if let Some(c) = c {
-            p.mixer.lock().unwrap().play(c.clone(), 0, 0, false);
+            p.mixer.lock().unwrap().play(c.clone(), 0, crate::audio::NO_TAG, false, Default::default());
         }
     };
     let mut img = Img::zoned(p.width(), 480, 640);

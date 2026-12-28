@@ -47,7 +47,7 @@ impl Battle {
         self.units[i].pose = "Win_00";
         self.wait(g, READY);
         self.units[i].pose = "Default_00";
-        g.se(WOOSH);
+        self.se_at(g, WOOSH, i);
         let (u, at) = (&self.units[i], &self.units[target]);
         let way = ((at.x - u.x) as f32 - u.shift, (at.y - u.y) as f32);
         let mut t = 0.0;

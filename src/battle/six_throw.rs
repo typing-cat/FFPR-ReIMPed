@@ -66,7 +66,7 @@ impl Battle {
     fn fly(&mut self, g: &mut Game, fx: i32, by: usize, to: usize) {
         const APART: f32 = 0.03;
         let Some(e) = g.effect(fx) else { return };
-        g.se(g.d.i("battle_effect_asset", fx, "se_asset_id"));
+        self.se_at(g, g.d.i("battle_effect_asset", fx, "se_asset_id"), by);
         let (a, b) = (self.spot(&g.d, by), self.spot(&g.d, to));
         let way = (b.x - a.x).signum();
         let from = (a.x + way * 8.0, a.y + 16.0);

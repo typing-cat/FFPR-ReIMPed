@@ -223,9 +223,6 @@ impl Game {
         let secs = self.step_secs();
         let from = (self.s.at.x, self.s.at.y);
         if let Step::Ride(r) = step {
-            if r == 4 {
-                self.se(38);
-            }
             if self.s.ride == 4 {
                 self.s.ship = Some(from);
             }
