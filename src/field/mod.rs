@@ -678,7 +678,7 @@ impl Game {
         self.f.roof += (to - self.f.roof).clamp(-dt * 6.0, dt * 6.0);
         if let Some(t) = &mut self.f.title {
             t.1 += dt;
-            if t.1 > 2.8 {
+            if t.1 > 2.2 {
                 self.f.title = None;
             }
         }

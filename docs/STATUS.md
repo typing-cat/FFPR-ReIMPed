@@ -101,12 +101,11 @@ By system. A finding goes here, not into the fix of something else.
 a minute by itself; `runall.py` stops it early when many run at once.) Some rules are read in the original's
 code or were watched by eye instead of recorded; the lines below say which.
 
-Found on the way, belonging to other systems: the capital's searchlights (7), the place-name box and the map's mark inside the ship (10), the cost of filmed layers (12).
+Found on the way, belonging to other systems: the capital's searchlights (7), the map's mark inside the ship (10), the cost of filmed layers (12).
 
 
 Layers over and under the map are drawn since 2026-12-25. Still open there:
 - the cost of filmed layers on the H700 isn't measured.
-- the place-name box (system 10): on arrival the original shows a wide band, "Phoenix Cave – B1"; ours a small box
   with the floor alone, and on some maps nothing. The boarding signs over vehicles on the world maps aren't drawn
   (the original puts the vehicle's own sign over the hero standing on it; not photographed).
 - VI: getting off a chocobo is compared (case `chocobo-off`): the rider hops down to the bird's left.

@@ -768,6 +768,10 @@ PipeWire. Our build was then toured to the same point.
   - FFIII writes the class small, with "Job Level" at the right.
 - **Location line.** It adds the map's `map_title` part: "Altar Cave – B3",
   "Altair – Rebel Hideout".
+- **Name on arriving** (`FieldMap.MapShowTitle`, `MapTitle`; the same in all
+  six games). The arrival point's `title_type` says what shows: 1 "area –
+  part", 2 the area, 3 the part, 4 to 6 nothing. It stays 2 seconds, in a box
+  of one width for every name. Seen in FFVI for the kinds 1 to 5.
 - **Party naming.** FFI's Done key checks the names at once. The notes
   have a Close button, or Back in FFIII.
 - **FFII story fight.** After the Black Knights, the party wakes in Altair
