@@ -933,7 +933,7 @@ The third and fourth numbers name a cell; only kind 2 uses it.
 
 Read from the original's code, 2026-12-26 (`src/battle/six_orders.rs`).
 
-**Blitz** (`BattleInfomationController`). Pick the technique, then press its buttons, which stay on show, then OK. No time limit. A wrong button starts over; OK too early is move 255, "Incorrect blitz command input!". A diagonal takes either of its two directions. No target is asked for. Auto-battle repeats the technique without buttons.
+**Blitz** (`BattleInfomationController`). Pick the technique, then press its buttons, then OK; a slim bar at the top shows those still to press (case `blitz-buttons`, 2026-12-27). No time limit. A wrong button starts over; OK too early is move 255, "Incorrect blitz command input!". A diagonal takes either of its two directions. No target is asked for. Auto-battle repeats the technique without buttons.
 
 | Move | Buttons |
 |---|---|

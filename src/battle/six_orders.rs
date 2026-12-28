@@ -120,16 +120,17 @@ impl Battle {
         const ALL_KEYS: u32 = N | E | S | W | L | R;
         let Some(want) = BLITZES.get((ab - 132) as usize) else { return Some(ab) };
         self.flowing = false;
-        let name = g.d.ability_name(ab);
         let (mut done, mut since) = (0usize, 0.0f32);
         loop {
             self.draw(g);
-            g.hi.window(100, 60, 440, 96);
-            g.hi.text_c(320, 76, &name, WHITE);
-            let left = 320 - want.len() as i32 * 20 + 8;
-            for (k, &b) in want.iter().enumerate().skip(done) {
-                button(g, b, left + k as i32 * 40, 112, if k == done { YELLOW } else { WHITE });
+            // The buttons still to press, then OK (case `blitz-buttons`).
+            g.hi.window(88, 8, 464, 36);
+            let todo = &want[done..];
+            let left = 320 - (todo.len() as i32 + 1) * 16;
+            for (k, &b) in todo.iter().enumerate() {
+                button(g, b, left + k as i32 * 32, 14, if k == 0 { WHITE } else { GREY });
             }
+            g.key_cap(crate::ui::Key::Ok, left + todo.len() as i32 * 32 + 4, 16);
             g.end_frame();
             since += g.dt;
             if g.hit(pad::BACK) {
