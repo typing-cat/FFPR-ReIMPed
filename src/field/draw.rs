@@ -530,10 +530,17 @@ impl Game {
         let t = self.d.msg("MSG_SYSTEM_CS_0_036").to_string();
         let x = gw() - 20 - gfx::text_w(&t);
         // In flight the way down stands below it (FFVI: "Disembark").
-        let up = if (self.s.ride == 3 || self.s.ride == 5 && self.d.ways.birds_seat) && self.six_view() { 24 } else { 0 };
+        let many = self.many_parties() && self.s.next_slot().is_some();
+        let up = if many || (self.s.ride == 3 || self.s.ride == 5 && self.d.ways.birds_seat) && self.six_view() { 24 } else { 0 };
         self.hi.text(x, 444 - up, &t, gfx::WHITE);
         self.key_cap(crate::ui::Key::Pause, x - 34, 441 - up);
-        if up > 0 {
+        if many {
+            let t = self.d.msg("MSG_SYSTEM_458").to_string();
+            let x = gw() - 20 - gfx::text_w(&t);
+            self.hi.text(x, 444, &t, gfx::WHITE);
+            self.key_cap(crate::ui::Key::Prev, x - 34, 441);
+        }
+        if up > 0 && !many {
             let t = self.d.msg("MSG_SYSTEM_435").to_string();
             let x = x.min(gw() - 20 - gfx::text_w(&t));
             // Measured out of sight first: a keyboard's cap is wider.

@@ -497,6 +497,7 @@ All pictures and settings here are the original's; `src/water.rs` and
 | Map; auto-battle; suggested names | Q | X |
 | Mini-map on/off | Space | Select |
 | Switch party member | 2 and 3 | L1 / R1 |
+| Next party (FFVI, while split up) | Z | L2 |
 | Scroll a page | Z and X | L2 / R2 |
 | Pause menu (while walking) | X | R2 |
 | Walk/run by default | F1 | in Configuration |
