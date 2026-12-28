@@ -13,13 +13,14 @@ impl Game {
         crate::trace::event("msg", &op.s[0]);
         if op.name == "MsgFunfare" {
             let m = self.mixer();
-            m.lock().unwrap().push();
+            m.lock().unwrap().hold_tune(PLACE, 0.0);
             let tune = if i[2] > 0 { i[2] } else { self.d.ways.sleep_tune };
             if tune > 0 {
-                self.music(tune);
+                self.music_at(OTHER, tune, 0.0, 0.0);
             }
             self.say_key(&op.s[0]);
-            self.unpause_music();
+            self.end_tune(OTHER, 0.5);
+            m.lock().unwrap().tune_goes_on(PLACE, 0.5);
         } else {
             let next = run.code.ops.get(run.pc).is_some_and(|o| o.name == "Select");
             let t = self.d.msg(&op.s[0]).to_string();

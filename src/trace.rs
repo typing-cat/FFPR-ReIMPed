@@ -102,6 +102,14 @@ pub fn event(kind: &str, what: &str) {
     }
 }
 
+/// Something asked of the sound, as the original's logger writes it down.
+pub fn sound(what: &str, a: &[&dyn std::fmt::Display]) {
+    if on() {
+        let a: Vec<String> = a.iter().map(|v| q(&v.to_string())).collect();
+        put(&format!("{{\"k\":\"snd\",\"do\":{},\"a\":[{}]}}", q(what), a.join(",")), false);
+    }
+}
+
 /// For `tools/baseline.py`: a checksum of every picture so far, printed every
 /// 60 frames when FF1_DIGEST is set, so two builds can be told apart.
 pub fn digest(frame: u64, px: &[u32], more: u64) {

@@ -3,7 +3,7 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 11 (sound).** Systems 1 to 10 are closed.
+**Now: FFVI, system 12 (speed).** Systems 1 to 11 are closed.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
 **After FFVI's last system, before FFV: update the skill** (`GUIDE.md`, *Updating the skill*). Not begun.
 
@@ -23,7 +23,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 8 | Battle rules | **closed 2026-12-27** | open | open | open | open | open |
 | 9 | The game's own | **closed 2026-12-27** | open | not begun | not begun | not begun | open |
 | 10 | Menus | **closed 2026-12-28** | open | open | open | open | open |
-| 11 | Sound | open | open | open | open | open | open |
+| 11 | Sound | **closed 2026-12-28** | open | open | open | open | open |
 | 12 | Speed | open | open | open | open | open | open |
 
 **FFVI plays from start to end (2026-12-26).** Three runs of the story robot began at the
@@ -390,7 +390,11 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - VI, settings (`src/settings.rs`; cases `settings`, `settings-pages`, `button-pages`, `picture-look`): the original's list and order, the Boost page
   with Magic AP, brightness and the Classic display (`src/last_look.rs`), the gamepad's and the keyboard's buttons (`src/buttons.rs`).
   In the field Start opens the menu in ours, the small map in the original, where Select is not listed. Not there: the mouse, Font Style
-  (ours has one lettering) and BGM Type (the first games' own music; system 11).
+  (ours has one lettering).
+- VI, sound (`src/audio.rs`; cases `place-sounds`, `sounds-two`, `sounds-end`, and `scene-moves`, `chocobo-off`): tunes, places'
+  sounds, echo, left and right and loudness follow the original (MECHANICS.md, *Sounds*); `tools/sounds.py` finds nothing
+  missing in any of the six. The same code plays I to V: their cases aren't recorded with sound yet. In II the first
+  tune after the title came out twice as loud in the original as the rule says (`estimated` a quirk of its title). In V the tune now stays off after the antlion (`sc_e_0131_1` stops it): look at the original.
 - VI, the Bestiary (`src/bestiary.rs`; case `bestiary`) follows the original: the list with the world beside it, and a page for each
   monster beaten. Not there: the world enlarged. A world is offered once the story has reached it (`estimated`). I to V have the same
   tables; which numbers their pages show is not looked up, so it isn't offered there yet.

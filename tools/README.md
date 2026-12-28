@@ -12,6 +12,7 @@ ImageMagick (`magick`) and `ilspycmd` for reading the original's class names.
 | `aicover.py GAME WAY [SCRIPT …]` | Fights so that the monsters' scripts reach what they haven't yet (`FF1_COVER=1` prints the lines read), and lists the moves never reached. The ways: at its top |
 | `scene.py GAME NAME` | What a scene reads, sets, fights and leads to: what a test before it needs |
 | `sidebyside.py run\|ours\|record\|list` | Plays a case in the original and in ours and compares them |
+| `sounds.py [GAME …] [--list]` | Every sound and tune the tables and scripts ask for: is it there, and is it audible? |
 | `compare.py ORIGINAL OURS` | The checks themselves, on two frame logs |
 | `original/` | The driver and frame logger inside the original games ([README](original/README.md)) |
 | `docs/` | Makes the generated pages: `survey.py ff5\|ff6`, `equipment-ff5.py`, `equipment-ff6.py` |

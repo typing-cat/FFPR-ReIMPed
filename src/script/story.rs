@@ -11,6 +11,7 @@ impl Game {
     }
     pub(super) fn change_map(&mut self, op: &Op) -> Option<End> {
         let i = &op.i;
+        self.sounds_leave(i[0]);
         if self.f.fade.1 < 1.0 {
             self.fade_out(0xff000000, 0.3);
         }
@@ -33,8 +34,8 @@ impl Game {
         if i[2] == 1 && self.f.map.as_ref().is_some_and(|m| m.wrap) {
             self.set_bird(true);
         }
+        self.field_sounds();
         if forced.is_empty() {
-            self.music(self.field_music());
             return Some(match self.map_script() {
                 Flow::Go => End::Done,
                 Flow::Title => End::Title,

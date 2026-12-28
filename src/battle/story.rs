@@ -304,7 +304,7 @@ impl Battle {
     /// Starts an effect that moves and poses `who`.
     pub(super) fn play(&mut self, g: &mut Game, who: usize, id: i32, target: Option<usize>) {
         self.units[who].away = false;
-        g.se(g.d.i("battle_effect_asset", id, "se_asset_id"));
+        self.se_at(g, g.d.i("battle_effect_asset", id, "se_asset_id"), target.unwrap_or(who));
         let Some(e) = g.effect(id) else { return };
         let at = target.unwrap_or(who);
         let spots = [(at, self.spot(&g.d, at))];
@@ -687,21 +687,21 @@ impl Battle {
                 },
                 "BattlePause" => self.story.held = l.i[0] != 0,
                 "Wait" => self.rest(g, l.r[0]),
-                "PlaySE" => g.se(l.i[0]),
+                "PlaySE" => g.se_how(l.i[0], l.i[2], crate::audio::How { fade: l.r[0], seek: l.r[1], side: 0.0 }),
                 "StopSE" => g.mixer().lock().unwrap().stop_se(l.i[0], l.r[0]),
-                "StopEnvSe" => g.mixer().lock().unwrap().stop_se(crate::script::ENV_SE, l.r[0].max(0.1)),
-                "PlayBGM" => g.music(l.i[0]),
+                "StopEnvSe" => g.end_place_sound(channel(l.i[0]), l.r[0]),
+                "PlayBGM" => g.music_at(channel(l.i[2]), l.i[0], l.r[0], l.r[1]),
                 // Until the tune that plays once is over.
                 "SyncBGM" => {
                     for _ in 0..60 * 40 {
-                        if g.mixer().lock().unwrap().music_done() {
+                        if g.tune_over(channel(l.i[0])) {
                             break;
                         }
                         self.rest(g, 0.001);
                     }
                 }
                 "BattleEndEnabled" => self.story.goes_on = l.i[0] == 0,
-                "StopBGM" => g.mixer().lock().unwrap().stop_music(l.r[0]),
+                "StopBGM" => g.end_tune(channel(l.i[0]), l.r[0]),
                 "FadeOut" => {
                     let secs = l.r[0].max(0.01);
                     while self.story.shade.1 < 1.0 {
@@ -988,9 +988,9 @@ impl Battle {
             "LB:画面揺れ停止" => self.story.trembles = false,
             "LB:プレイヤー消去" => self.story.party = Some((self.story.party.map_or(1.0, |p| p.0), 0.0)),
             "LB:プレイヤー表示" => self.story.party = Some((0.0, 1.0)),
-            "LB:2戦目BGMリクエスト" => g.music_with(66, 0.5),
-            "LB:3戦目BGMリクエスト" => g.music_with(67, 0.5),
-            "LB:BGM変更" => g.music_with(68, 0.5),
+            "LB:2戦目BGMリクエスト" => g.music_at(OTHER, 66, 0.5, 0.0),
+            "LB:3戦目BGMリクエスト" => g.music_at(OTHER, 67, 0.5, 0.0),
+            "LB:BGM変更" => g.music_at(OTHER, 68, 0.5, 0.0),
             "LB:ケフカ降臨" => self.kefka_descends(g),
             n if n.starts_with("LB:背景スクロールラウンド") => self.tower_scrolls(g, n),
             n if n.starts_with("LB:敵パーティラウンド") => {

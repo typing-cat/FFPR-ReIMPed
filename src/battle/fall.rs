@@ -123,7 +123,7 @@ impl Battle {
                 continue;
             }
             self.units[i].fall.t = Some(0.0);
-            self.fall_sound(g, match kind {
+            self.fall_sound(g, i, match kind {
                 2 | 5 => g.d.constant("SOUND_WHEN_DISAPPEAR_2", 16),
                 4 => 17,
                 _ => g.d.constant("SOUND_WHEN_DISAPPEAR_1", 15),
@@ -131,10 +131,10 @@ impl Battle {
         }
     }
     /// Foes falling together sound once.
-    pub(super) fn fall_sound(&mut self, g: &mut Game, id: i32) {
+    pub(super) fn fall_sound(&mut self, g: &mut Game, i: usize, id: i32) {
         if self.death_at != (g.time, id) {
             self.death_at = (g.time, id);
-            g.se(id);
+            self.se_at(g, id, i);
         }
     }
     /// The flashes before a boss goes: begun once, and whether they still last.
@@ -145,7 +145,7 @@ impl Battle {
             return self.echoes.iter().any(|s| s.plays(&e));
         }
         self.units[i].fall.flash = true;
-        g.se(g.d.i("battle_effect_asset", id, "se_asset_id"));
+        self.se_at(g, g.d.i("battle_effect_asset", id, "se_asset_id"), i);
         let show = fx::Show::new(e, (i, self.caster_spot(&g.d, i)), &[(i, self.spot(&g.d, i))], false, g.frame as u32 + 1);
         self.echoes.push(show);
         true

@@ -819,6 +819,8 @@ pub struct Options {
     /// 0 to 100, 50 the usual; and the "Classic" picture (`last_look.rs`).
     pub brightness: i32,
     pub classic: bool,
+    /// "BGM Type": the first games' own tunes, where there are any.
+    pub first_tunes: bool,
     pub battle_speed: i32,
     /// How fast the gauges fill in FFV and FFVI (0 to 4, 2 the usual), and
     /// whether time goes on while a target, a spell or an item is chosen.
@@ -844,7 +846,7 @@ pub struct Options {
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { master: 100, ap: 2, brightness: 50, classic: false, bgm: 5, se: 5, run: false, fast: false, encounters: true, exp: 2, gil: 2, battle_speed: 1, atb_speed: 2, atb_active: false, battle_words: 2, cursor_memory: false, keep_auto: false, re_equip_none: false, minimap: true, binds: Default::default(), levels: 1 }
+        Options { master: 100, ap: 2, brightness: 50, classic: false, first_tunes: false, bgm: 5, se: 5, run: false, fast: false, encounters: true, exp: 2, gil: 2, battle_speed: 1, atb_speed: 2, atb_active: false, battle_words: 2, cursor_memory: false, keep_auto: false, re_equip_none: false, minimap: true, binds: Default::default(), levels: 1 }
     }
 }
 

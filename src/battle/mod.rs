@@ -38,7 +38,9 @@ mod sums;
 mod turns;
 
 use crate::ways::Rules;
+use crate::audio::{OTHER, PLACE};
 use crate::data::{Data, Kind};
+use crate::script::channel;
 use crate::fx;
 use crate::fx_paint;
 use crate::game::{Game, W};

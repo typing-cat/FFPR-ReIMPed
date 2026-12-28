@@ -25,6 +25,7 @@ mod words;
 
 use crate::ways::Screens;
 use crate::field::{dir_of_bits, Ent, Mv, DX, DY, LEADER};
+use crate::audio::{OTHER, PLACE};
 use crate::game::Game;
 use crate::map::Map;
 use crate::rules::{KO, STONE};
@@ -54,8 +55,10 @@ const SHIP_TILES: [f32; 5] = [26.67, 13.33, 13.33, 6.67, 6.67];
 /// How long the capital rises ahead of the airship (at least; the log stops there).
 const CAPITAL_SECS: f32 = 26.4;
 
-/// The tag the place's own sound plays under.
-pub const ENV_SE: i32 = -7000;
+/// The channel a command names (0 a place's, 1 the other).
+pub fn channel(n: i32) -> usize {
+    usize::from(n == 1)
+}
 
 fn shake(g: &mut Game, op: &Op) {
     g.shake.order(&op.i, op.r[0]);
@@ -221,7 +224,9 @@ impl Game {
                 "BranchByCharacter" => self.branch_by_character(&mut run, op),
                 "BranchByNumOfMember" => self.branch_by_number(&mut run, op),
                 "BranchByEntityActive" => self.branch_by_presence(&mut run, op),
-                // The rebuild plays the remastered music, and in English.
+                // Scenes timed to a tune have other times for the first games' own.
+                "BranchByOriginalAudioType" if self.settings.first_tunes => run.pc = i[0].max(0) as usize,
+                // (in English)
                 "BranchByOriginalAudioType" | "JumpIfSpecificLanguage" => {}
                 "MsgFinishWait" | "MsgWaitInput" => {}
                 "ShowPlayer" => self.show_player(),
@@ -264,7 +269,7 @@ impl Game {
                 // The scene from here may be skipped, to that map, entrance
                 // and script; 0 ends it.
                 "SetEventSkipMode" => self.skip_to = (i[0] > 0 && !op.s[0].is_empty()).then(|| (i[0], i[1], op.s[0].clone())),
-                "FreeRes" | "SetVolume" | "SyncAI" => {}
+                "FreeRes" | "SyncAI" => {}
                 "ShowHelpAndExit" => self.controls_help(),
                 "ChangeView" => self.change_view(&mut run, op),
                 "ScreenEffect" => self.screen_effect(op),
@@ -288,32 +293,34 @@ impl Game {
                 "RemoveTelepoCache" => self.s.telepo.clear(),
                 "CastTelepo" => end = self.cast_telepo(op),
                 "PlayBGM" => self.play_tune(op),
-                "StopBGM" => self.mixer().lock().unwrap().stop_music(r[0]),
+                "StopBGM" => self.end_tune(channel(i[0]), r[0]),
                 "PauseBGM" => self.pause_tune(op),
-                "ReplayBgm" => self.unpause_music(),
+                "ReplayBgm" => self.replay_tune(r[0]),
                 "WaitBgmTiming" => self.wait_for_tune(op),
                 // Music and sounds are read when played; nothing to make ready.
                 "ReadyBGM" | "LoadSE" => {}
                 // i1 1 holds the place's sound, 0 lets it go on.
-                "PauseEnvSe" => self.mixer().lock().unwrap().hold = (i[1] == 1).then_some(ENV_SE),
+                "PauseEnvSe" => self.mixer().lock().unwrap().hold_place(channel(i[0]), i[1] > 0, r[0]),
+                // the player's music (0) or sounds, times this, in so many seconds
+                "SetVolume" => self.mixer().lock().unwrap().tell_volume(i[0] != 0, r[1], r[0]),
                 "BackdropColor" => self.backdrop_color(op),
-                "SyncBGM" => self.sync_tune(),
+                "SyncBGM" => self.sync_tune(channel(i[0])),
                 // Scenes seen from the air start on their music alone: the
                 // shared field set's engine drone (the propeller) is not heard
                 // over the Red Wings in the original's opening.  Their own
                 // sounds, like FFI's thunder, still play.
                 "PlaySE" if self.f.bird && self.d.s("se_asset", i[0], "se_name") == "ff0_field" => {}
-                "PlaySE" => self.se_tag(i[0], i[2], false),
+                "PlaySE" => self.play_sound(op),
                 "StopSE" => self.mixer().lock().unwrap().stop_se(i[0], r[0]),
                 "PlayEnvSe" => self.play_place_sound(op),
-                "StopEnvSe" => self.mixer().lock().unwrap().stop_se(ENV_SE, r[0].max(0.3)),
+                "StopEnvSe" => self.end_place_sound(channel(i[0]), r[0]),
                 // FFV: the tune at a speed [speed, seconds] (1.4 as the
                 // Ronka ruins fall; 1 again); the place's sound at a pitch
                 // (0.5).
-                "PitchBGM" => self.mixer().lock().unwrap().music_pitch = if r[0] > 0.0 { r[0] } else { 1.0 },
-                "PitchEnvSe" => self.mixer().lock().unwrap().pitch_se(ENV_SE, if r[0] > 0.0 { r[0] } else { 1.0 }),
+                "PitchBGM" => self.mixer().lock().unwrap().pitch_tune(channel(i[0]), if r[0] > 0.0 { r[0] } else { 1.0 }, r[1]),
+                "PitchEnvSe" => self.mixer().lock().unwrap().pitch_place(channel(i[0]), if r[0] > 0.0 { r[0] } else { 1.0 }, r[1]),
                 "ExecDamageFloor" => self.damage_floor(op),
-                "SyncSE" => self.sync_sound(),
+                "SyncSE" => self.sync_sound(op),
                 "AutoSave" => self.auto_save_line(),
                 "OpenSaveWindow" => self.open_save_window(),
                 "GoToTitle" => end = self.go_to_title(),
@@ -357,13 +364,6 @@ impl Game {
             }
         }
     }
-    fn unpause_music(&mut self) {
-        let back = self.mixer().lock().unwrap().pop();
-        if !back {
-            self.mixer().lock().unwrap().stop_music(0.0);
-            self.music(self.field_music());
-        }
-    }
     fn mark_box(&mut self) {
         if self.f.pending_box > 0 {
             self.s.flags.insert((5, self.f.pending_box - 1));
@@ -387,7 +387,11 @@ impl Game {
         self.f.jobs.clear();
         self.f.open_msg = None;
         self.f.staff = None;
-        self.mixer().lock().unwrap().stop_se(ENV_SE, 0.3);
+        // (one the scene began; the map's own begins again on arriving)
+        for ch in [PLACE, OTHER] {
+            self.end_place_sound(ch, 0.3);
+        }
+        self.sounds_leave(map);
         if self.f.fade.1 < 1.0 {
             self.fade_out(0xff000000, 0.3);
         }

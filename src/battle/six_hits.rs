@@ -11,6 +11,8 @@ pub(super) struct Going {
     wears: Option<(usize, &'static str)>,
     /// When what it brings about is to be seen (`EffectReactionPreset`).
     brings: f32,
+    /// where between left and right it sounds
+    side: f32,
 }
 
 
@@ -56,7 +58,9 @@ impl Battle {
     /// Plays an effect up to its end, or up to the moment its numbers show
     /// (`EffectReactionUnique`, DAMAGE_CALC); true then.
     pub(super) fn effect_part(&mut self, g: &mut Game, fx_id: i32, by: usize, at: &[usize]) -> Option<Going> {
-        g.se(g.d.i("battle_effect_asset", fx_id, "se_asset_id"));
+        // (at several at once it is in the middle, estimated)
+        let side = if let [one] = at { self.side(*one) } else { 0.0 };
+        g.se_side(g.d.i("battle_effect_asset", fx_id, "se_asset_id"), side);
         let e = g.effect(fx_id)?;
         let mut spots: Vec<(usize, fx::Spot)> = at.iter().map(|&i| (i, self.spot(&g.d, i))).collect();
         if let [(t, spot)] = &mut spots[..] {
@@ -82,7 +86,7 @@ impl Battle {
         let brings = show.brings_at().unwrap_or(f32::INFINITY);
         let wears = show.wears().then_some((by, ""));
         self.show = Some(show);
-        let mut go = Going { was, second, arrives, wears, brings };
+        let mut go = Going { was, second, arrives, wears, brings, side };
         if self.runs_on(g, &mut go, calc.unwrap_or(f32::INFINITY)) {
             return Some(go);
         }
@@ -94,7 +98,7 @@ impl Battle {
         while let Some(t) = self.show.as_ref().map(|s| s.t) {
             if t >= go.arrives {
                 if let Some(s) = go.second.take() {
-                    g.se(s);
+                    g.se_side(s, go.side);
                 }
             }
             if t >= until {

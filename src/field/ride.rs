@@ -144,7 +144,7 @@ impl Game {
         }
     }
     /// The game's own number (table `transportation`) of a way of travel.
-    pub(super) fn transport(&self, ride: i32) -> i32 {
+    pub fn transport(&self, ride: i32) -> i32 {
         match ride {
             5 => self.s.mount,
             // FFVI's airships are 4 and 5, not 3.
@@ -216,6 +216,11 @@ impl Game {
             self.swing(1.0);
             self.leave_ship();
             self.f.fly = crate::flight::Flight::default();
+            // The map comes anew, and its script picks tune and wind for those
+            // on foot (sc_e_BJlanding_1).
+            self.sounds_leave(self.s.at.map);
+            self.field_sounds();
+            let _ = self.map_script();
             self.f.men.iter_mut().for_each(|e| (e.alpha, e.alpha_to) = (0.0, 0.0));
             self.f.fade_to = (0.0, 1.0 / 0.7);
             let mut t = 0.0;
@@ -230,8 +235,6 @@ impl Game {
             if let Some(e) = self.f.men.first_mut() {
                 (e.alpha, e.alpha_to, e.dir) = (1.0, 1.0, 2);
             }
-            let tune = self.field_music();
-            self.music(tune);
             return;
         }
         while self.f.air > 0.0 {

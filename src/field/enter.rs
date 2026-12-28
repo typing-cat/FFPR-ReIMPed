@@ -67,6 +67,7 @@ impl Game {
         if self.s.ride == 3 {
             (self.f.fly.up, self.f.fly.up_to, self.f.fly.alt) = (1.0, 1.0, 1.0);
         }
+        self.mixer().lock().unwrap().echoes = self.d.i("map", at.map, "reverb_flag") == 1;
         self.roll_steps();
         self.load_vehicles();
         if m.world {
@@ -171,6 +172,7 @@ impl Game {
     pub fn travel(&mut self, map: i32, point: i32, gate: i32) -> crate::script::Flow {
         // No sound of its own: doors play the one their map entry names, and
         // map scripts play any others themselves.
+        self.sounds_leave(map);
         self.fade_out(0xff000000, 0.25);
         self.remember_way(map, point, gate);
         self.arrive(map, point)
@@ -197,7 +199,7 @@ impl Game {
     pub fn arrive(&mut self, map: i32, point: i32) -> crate::script::Flow {
         self.s.ride = 1;
         self.enter_map(map, point);
-        self.music(self.field_music());
+        self.field_sounds();
         self.autosave();
         let r = self.map_script();
         if let crate::script::Flow::Go = r {

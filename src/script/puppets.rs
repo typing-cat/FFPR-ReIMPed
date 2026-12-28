@@ -8,7 +8,7 @@ pub(super) struct Pup {
     pub(super) pc: usize,
     pub(super) wait: f32,
     pub(super) moving: bool,
-    pub(super) sound: bool,
+    pub(super) sound: Option<i32>,
     pub(super) done: bool,
 }
 
@@ -71,12 +71,12 @@ impl Job {
                 busy = true;
                 continue;
             }
-            if p.sound {
-                if g.mixer().lock().unwrap().se_busy(0) && p.wait > -6.0 {
+            if let Some(tag) = p.sound {
+                if g.mixer().lock().unwrap().se_busy(tag) && p.wait > -6.0 {
                     busy = true;
                     continue;
                 }
-                p.sound = false;
+                p.sound = None;
             }
             if p.wait > 0.0 {
                 busy = true;
@@ -85,7 +85,7 @@ impl Job {
             let mut guard = 0;
             // (one line of a route at a time)
             let most = if self.route { 1 } else { 500 };
-            while !p.done && p.wait <= 0.0 && !p.moving && !p.sound && guard < most {
+            while !p.done && p.wait <= 0.0 && !p.moving && p.sound.is_none() && guard < most {
                 guard += 1;
                 let Some(op) = code.ops.get(p.pc) else {
                     p.done = true;
@@ -595,15 +595,12 @@ fn face_or_play(e: &mut Ent, name: &str, repeat: i32, cycle: f32) {
 /// Lines that mean the same for puppets and for the script itself.
 fn g_common(g: &mut Game, p: &mut Pup, op: &Op) {
     match op.name.as_str() {
-        "PlaySE" => g.se_tag(op.i[0], op.i[2], op.i[1] == -1),
+        "PlaySE" => g.play_sound(op),
         "StopSE" => g.mixer().lock().unwrap().stop_se(op.i[0], op.r[0]),
-        "PlayEnvSe" => {
-            g.mixer().lock().unwrap().stop_se(ENV_SE, 0.02);
-            g.se_tag(op.i[0], ENV_SE, true);
-        }
-        "StopEnvSe" => g.mixer().lock().unwrap().stop_se(ENV_SE, op.r[0].max(0.3)),
+        "PlayEnvSe" => g.place_sound(channel(op.i[2]), op.i[0], op.r[0]),
+        "StopEnvSe" => g.end_place_sound(channel(op.i[0]), op.r[0]),
         "SyncSE" => {
-            p.sound = true;
+            p.sound = Some(op.i[0]);
             p.wait = 0.0;
         }
         "Flash" => g.f.flash = (rgba(&op.i).0, 0.9),

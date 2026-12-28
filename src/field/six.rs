@@ -59,7 +59,7 @@ impl Game {
         if self.d.game != 6 || !self.map().world || self.s.ride != 1 {
             return;
         }
-        let playing = self.mixer().lock().unwrap().music_id;
+        let playing = self.mixer().lock().unwrap().tune(PLACE);
         if self.on_veldt() {
             if playing != 18 {
                 self.music(18);
@@ -347,7 +347,7 @@ impl Game {
             let map = self.s.at.map;
             self.fade_out(0xff000000, 0.35);
             self.switch_slot(n, false);
-            self.music(self.field_music());
+            self.field_sounds();
             if self.s.at.map != map {
                 if let f @ (Flow::Title | Flow::Reload) = self.map_script() {
                     return f;
@@ -366,10 +366,10 @@ impl Game {
     /// A scene of its own: the rider jumps down, the bird cries and runs off.
     pub(super) fn off_chocobo(&mut self) -> Flow {
         let map = self.s.at.map;
+        // (its end is the world's own script, which picks the tune)
         let flow = self.run_script("sc_e_cnlanding", map);
-        self.s.ride = 1;
-        let tune = self.field_music();
-        self.music(tune);
+        (self.s.ride, self.sounded) = (1, 1);
+        self.end_place_sound(OTHER, 0.0);
         flow
     }
     /// As sc_e_BJtakeoff: the ship rises without anyone in sight, then the view
@@ -397,8 +397,7 @@ impl Game {
         if let Some(e) = self.f.men.first_mut() {
             (e.alpha, e.alpha_to) = (1.0, 1.0);
         }
-        let tune = self.field_music();
-        self.music(tune);
+        self.field_sounds();
         // (sc_e_FAtakeoff does this for the Falcon)
         if self.transport(3) == 5 && !self.s.flag(2, 216) {
             self.set_events("ev_e_0964");

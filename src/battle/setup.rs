@@ -126,13 +126,12 @@ impl Game {
         let bgm = self.d.i("monster_party", party, "battle_bgm_asset_id");
         let bgm = if bgm > 0 { bgm } else { self.d.ways.fight_tune };
         // Without a tune of its own the fight keeps whatever is playing.
-        b.keep_music = bgm == 0 && m.lock().unwrap().music_id != 0;
+        b.keep_music = bgm == 0 && m.lock().unwrap().tune(PLACE) != 0;
         if std::env::var_os("FF1_TRACE").is_some() {
-            eprintln!("fight {party}: tune {bgm}, playing {}, keeps it {}", m.lock().unwrap().music_id, b.keep_music);
+            eprintln!("fight {party}: tune {bgm}, playing {}, keeps it {}", m.lock().unwrap().tune(PLACE), b.keep_music);
         }
-        if !b.keep_music {
-            m.lock().unwrap().push();
-        }
+        crate::trace::sound("Suspend", &[&"Primary", &0.2]);
+        m.lock().unwrap().hold_all(!b.keep_music, 0.2);
         self.se(13);
         if self.d.ways.battle == Rules::Six {
             b.side_start(self);
@@ -175,38 +174,36 @@ impl Game {
                     c.cond.clear();
                 }
             }
+            self.end_tune(OTHER, 0.5);
             b.leave(self);
-            if !b.keep_music {
-                let back = m.lock().unwrap().pop();
-                if !back {
-                    m.lock().unwrap().stop_music(0.0);
-                }
-            }
+            self.place_goes_on();
             return Outcome::Fled;
         }
         if out == Outcome::Lost && !self.may_lose {
             self.game_over(&mut b);
             return out;
         }
+        self.end_tune(OTHER, 0.5);
         b.leave(self);
-        if !b.keep_music {
-            let back = m.lock().unwrap().pop();
-            if !back {
-                m.lock().unwrap().stop_music(0.0);
-            }
-        }
+        self.place_goes_on();
         out
     }
     fn game_over(&mut self, b: &mut Battle) {
         self.shake = Default::default();
         match self.d.bgm_constant("BGM_BATTLE_LOSE") {
-            0 => self.mixer().lock().unwrap().stop_music(0.5),
-            n => self.music(n),
+            0 => {
+                self.end_tune(PLACE, 0.5);
+                self.end_tune(OTHER, 0.5);
+            }
+            n => {
+                self.mixer().lock().unwrap().hold_tune(PLACE, 0.0);
+                self.music_at(OTHER, n, 0.0, 0.0);
+            }
         }
         b.banner = self.d.sys(22).to_string();
         crate::defeat::told(self, &mut |g| b.draw(g));
         self.lost = true;
-        self.mixer().lock().unwrap().stop_music(0.5);
+        self.mixer().lock().unwrap().leave(0.5);
         self.f = Default::default();
     }
 }
@@ -487,7 +484,7 @@ impl Battle {
             while s.t < end - 0.001 {
                 s.step(g.dt);
                 if s.t >= starts && !played {
-                    g.music(bgm);
+                    g.music_at(OTHER, bgm, 0.0, 0.0);
                     played = true;
                 }
                 let covered = s.cover() >= 1.0;
@@ -515,7 +512,7 @@ impl Battle {
             self.back = (1.0, 1.0, 0);
         }
         if !played {
-            g.music(bgm);
+            g.music_at(OTHER, bgm, 0.0, 0.0);
         }
         let mut t = 0.0;
         // Foes that an effect of their own brings.
