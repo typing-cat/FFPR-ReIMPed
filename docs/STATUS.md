@@ -3,7 +3,7 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 9 (the game's own).** Systems 1 to 8 are closed.
+**Now: FFVI, system 10 (menus and screens).** Systems 1 to 9 are closed.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
 **After FFVI's last system, before FFV: update the skill** (`GUIDE.md`, *Updating the skill*). Not begun.
 
@@ -21,7 +21,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 6 | Monster scripts | **closed 2026-12-27** | open | open | open | open | open |
 | 7 | Battle effects | **closed 2026-12-27** | open | open | open | open | open |
 | 8 | Battle rules | **closed 2026-12-27** | open | open | open | open | open |
-| 9 | The game's own | open | open | not begun | not begun | not begun | open |
+| 9 | The game's own | **closed 2026-12-27** | open | not begun | not begun | not begun | open |
 | 10 | Menus | open | open | open | open | open | open |
 | 11 | Sound | open | open | open | open | open | open |
 | 12 | Speed | open | open | open | open | open | open |
@@ -375,10 +375,10 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - VI, chocobo: getting off by the button isn't recorded (a ride started by a test scene doesn't answer Cancel in the original; the rule is
   from its code, its lesson and its button guide). Its turn runs twice as fast with two further buttons, which ours lacks (the airship's too).
 - III: its lessons name other buttons for the airship: Cancel over land halts and lands it, Confirm changes or speeds up its engines. Compare.
-- VI: the Coliseum hero's choices and the monsters' "one of three" moves are read from the
-  code (2026-12-26), not yet beside the original. Blitz's buttons, Slot's reels, dances, Trance, Gil Toss, Pray, Shock, Possess and the odds
-  of Steal, Mug, Control and Sketch are (2026-12-27; `blitz-buttons`, `slot-reels`, `dance-on`, `dance-ground`, `do-rare`, `many-rare`, `possess`, `many-steals`, `many-odds`, `control`);
-  a hero on auto-battle who holds a foe attacks in person instead of sending it (what the original does is unread). Weapons that cast or change a blow are done.
+- VI: closed 2026-12-27. Every command was played beside the original (cases `do-*`, `blitz-buttons`, `slot-reels`, `dance-on`,
+  `dance-ground`, `possess`, `control`, `control-auto`), the odds counted (`many-steals`, `many-odds`, `many-rare`, `many-draws`).
+  Not compared: the Coliseum's fight itself (black in the original when the driver starts it; talk, bet and choice are, case
+  `coliseum`; the hero's choices are read from the code); why a dance waits 2 s before its first step (measured, not read).
 - IV active time, III jobs, II growth by use and keywords: not begun.
 
 **10 Menus and screens**

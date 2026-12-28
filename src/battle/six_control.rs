@@ -65,6 +65,15 @@ impl Battle {
         self.twin.push((me, m, act));
         Some(Act::Nothing)
     }
+    /// On auto-battle: a blow at the first foe, which frees the held one if
+    /// that is the first (case `control-auto`; `command.auto_execution_ability_id` 1).
+    pub(super) fn foe_by_itself(&mut self, me: usize) -> Option<Act> {
+        let m = self.held_by(me)?;
+        let first = self.foes_open().first().copied()?;
+        self.twin.retain(|t| t.0 != me);
+        self.twin.push((me, m, Act::Attack(first)));
+        Some(Act::Nothing)
+    }
     /// It is over once one of the two is out, or in a state that ends it; a
     /// blow on the foe takes its own state away (`condition.until_type` 16).
     pub(super) fn control_ends(&mut self, d: &Data) {
