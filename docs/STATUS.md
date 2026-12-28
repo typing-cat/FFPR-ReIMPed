@@ -384,7 +384,9 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 **10 Menus and screens**
 - VI, done beside the original (cases `menus`, `magicite`, `magicites`, `skills`, `rage-page`, `figures`, `gear-words`, `healing`): Items,
   Abilities, Equip, Status, whom to use something on. Not built: Sort's "Custom", "View Description" (gear's words or numbers).
-- VI, to compare next: settings (Battle Mode, Battle Messages, Cursor Memory, Continue Auto-Battle, Re-Equip are missing), load and save,
+- VI, settings (case `settings`): all that changes the play is there; Master Volume, Brightness, Graphic Display, Font Style, BGM Type
+  (the first games' own music), the button settings and the Bestiary are not.
+- VI, to compare next: load and save,
   shops, naming, results, the party's forming.
 - II to V: Teleport and Exit do nothing from the Magic page (`magic_mp` doesn't know function 28); only read in the code.
 - VI: the lists of a fight (Blitz, Magic, Tools …) are a strip at the bottom with three columns in the original, a window with two in ours.

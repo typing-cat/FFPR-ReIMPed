@@ -22,6 +22,13 @@ enum Next {
     End(Outcome),
 }
 
+/// How long a speech stands: some lines go by the player's own pace
+/// (`Message.Msg`, `battleMessageSpeedTable`).
+pub(super) fn speech(g: &Game, id: &str, secs: f32) -> f32 {
+    let own = g.d.misc["battle_description_message_speed"].as_array().is_some_and(|l| l.iter().any(|r| r["message_id"] == id));
+    if own { secs / [0.5, 0.75, 1.0, 1.25, 1.5][g.settings.battle_words.clamp(0, 4) as usize] } else { secs }
+}
+
 impl Battle {
     /// Lets time pass with the picture running.
     pub(super) fn pause(&mut self, g: &mut Game, secs: f32) {
@@ -463,7 +470,7 @@ impl Battle {
             for w in std::mem::take(&mut self.units[i].ai_after) {
                 if g.d.has_msg(&w) {
                     self.banner = g.fill_text(g.d.msg(&w));
-                    self.wait(g, secs);
+                    self.wait(g, speech(g, &w, secs));
                 }
             }
             self.banner.clear();
@@ -644,7 +651,7 @@ impl Battle {
         if !(self.flags.contains(&NO_RESULT) || self.flags.contains(&NO_FANFARE_NO_RESULT)) {
             return self.victory(g);
         }
-        g.auto_battle = false;
+        g.auto_battle &= g.settings.keep_auto;
         if !quiet {
             if let n @ 1.. = g.d.bgm_constant("BGM_BATTLE_WIN") {
                 g.music(n);

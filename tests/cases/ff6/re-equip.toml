@@ -1,0 +1,77 @@
+system = "menus"
+about = "Relics that put on the best gear when changed: Genji Glove, Gauntlet"
+at = [21, 1]
+party = "2:20"
+checks = []
+open = ["picture"]
+steps = """
+item 101 1
+item 97 1
+item 108 1
+item 209 1
+item 210 1
+item 231 1
+item 259 1
+item 308 1
+item 307 1
+log on
+press menu
+wait 1.2
+press down
+wait 0.3
+press down
+wait 0.3
+press action
+wait 0.8
+press action
+wait 0.8
+shot a0
+press action
+wait 0.8
+press down
+wait 0.3
+press down
+wait 0.3
+shot a1
+press action
+wait 0.8
+shot a2
+press action
+wait 0.4
+shot b1
+wait 1
+shot b2
+wait 1.5
+shot b3
+press action
+wait 0.8
+shot b4
+press action
+wait 0.8
+shot c1
+press down
+wait 0.3
+press action
+wait 0.6
+shot c2
+wait 2
+shot c3
+press action
+wait 0.8
+shot c4
+press action
+wait 0.8
+shot d1
+press up
+wait 0.3
+press up
+wait 0.3
+shot d2
+press action
+wait 0.6
+shot d3
+press action
+wait 0.8
+shot d4
+log off
+"""

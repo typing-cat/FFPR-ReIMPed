@@ -141,10 +141,14 @@ impl Game {
         }
         b.open(self, bgm, boss);
         let no_escape = self.d.i("monster_party", party, "not_escape") != 0;
+        // A fight that plays itself has no switch: the player's own waits.
+        let own_auto = b.flags.contains(&AUTO) && std::mem::take(&mut self.auto_battle);
         let out = match (b.flags.contains(&AUTO) && self.d.ways.battle != Rules::Six).then(|| b.event_code(self, party)).flatten() {
             Some(code) => b.run_event(self, &code).unwrap_or_else(|| b.run(self, no_escape, scripted)),
             None => b.run(self, no_escape, scripted),
         };
+        // However it ended (fled, lost), the switch stays only if wanted.
+        self.auto_battle = (self.auto_battle || own_auto) && self.settings.keep_auto;
         self.shake.after_fight();
         // Back to the party's own records, but for a story fight that leaves
         // no trace and whoever only came for the fight.
@@ -289,7 +293,6 @@ impl Battle {
             blow: (0, 1),
             active: None,
             last: vec![Act::Nothing; n],
-            mem: vec![0; n],
             spoils: false,
             plain: false,
             landed: false,

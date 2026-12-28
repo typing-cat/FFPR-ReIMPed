@@ -501,7 +501,6 @@ pub struct Battle {
     blow: (usize, usize),
     active: Option<usize>,
     last: Vec<Act>,
-    mem: Vec<usize>,
     spoils: bool,
     /// FFVI: a plain Attack is being made (its weapon's own routine may join
     /// in), whether the last blow hit, and what Ragnarok turned foes into.

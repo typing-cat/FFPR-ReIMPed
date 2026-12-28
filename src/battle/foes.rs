@@ -460,7 +460,7 @@ impl Battle {
         let secs = if self.units[i].ai_msg_secs > 0.0 { self.units[i].ai_msg_secs } else { 1.5 };
         for w in said {
             self.banner = g.fill_text(g.d.msg(w));
-            self.wait(g, secs);
+            self.wait(g, turns::speech(g, w, secs));
         }
         self.banner.clear();
     }

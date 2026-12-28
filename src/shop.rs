@@ -4,6 +4,7 @@ use crate::game::Game;
 use crate::gfx::{self, CYAN, GREY, WHITE, YELLOW};
 use crate::platform as pad;
 use crate::rules::slot_of;
+use crate::ways::Screens;
 use crate::ui::{Key, LW, RW, RX};
 
 const PER: usize = 7;
@@ -56,11 +57,18 @@ impl Game {
         cmds.push((Cmd::Exit, self.t(173)));
         let mut v = Shop { title, spells, cmds, cmd: 0, rows: Vec::new(), selling: false, at: None, parked: false, top: 0, limit };
         self.screen = "shop";
+        let six = self.d.ways.screens == Screens::Six;
+        // FFVI opens on the goods, the hand among them (case `shops`).
+        let mut straight = six;
         loop {
             // The list already shows what the command under the hand is about.
             v.selling = v.cmds[v.cmd].0 == Cmd::Sell;
             v.rows = if v.selling { self.own_things() } else { goods.clone() };
             (v.at, v.top) = (None, 0);
+            if std::mem::take(&mut straight) {
+                self.shop_list(&mut v);
+                v.at = None;
+            }
             self.draw_shop(&v, false, false);
             self.bar_ok(&[]);
             self.end_frame();
@@ -82,6 +90,14 @@ impl Game {
                 self.ok_sound();
                 match v.cmds[v.cmd].0 {
                     Cmd::Exit => break,
+                    Cmd::Equip if six => {
+                        // (the first member's page at once, beside the shop's
+                        // own column)
+                        self.shop_side = Some((v.title.clone(), v.cmds.iter().map(|c| c.1.clone()).collect(), v.cmd));
+                        self.equip_menu(0);
+                        self.shop_side = None;
+                        self.screen = "shop";
+                    }
                     Cmd::Equip => {
                         if let Some(w) = self.pick_member(2, None) {
                             self.equip_menu(w);
@@ -137,18 +153,9 @@ impl Game {
     fn draw_shop(&mut self, v: &Shop, asking: bool, learn: bool) {
         self.backdrop();
         // The parts that can go dim.
-        self.hi.window(8, 8, LW, 36);
-        let t = self.fit(&v.title, 158);
-        self.hi.text_c(8 + LW / 2, 19, &t, WHITE);
-        self.hi.window(8, 88, LW, v.cmds.len() as i32 * 28 + 26);
         let live = v.at.is_none() && !learn;
-        for (k, (_, s)) in v.cmds.iter().enumerate() {
-            let y = 104 + k as i32 * 28;
-            self.hi.text(60, y, s, if k == v.cmd { YELLOW } else { WHITE });
-            if k == v.cmd {
-                self.hand(56, y, !live);
-            }
-        }
+        let words: Vec<String> = v.cmds.iter().map(|c| c.1.clone()).collect();
+        self.shop_column(&v.title, &words, v.cmd, !live);
         let on = v.at.and_then(|k| v.rows.get(k)).map(|r| r.0);
         let party_row = !v.selling && !learn;
         if !learn {
@@ -183,7 +190,10 @@ impl Game {
                     self.hi.text_r(RX + 306, y, &l.to_string(), col);
                 } else {
                     self.hi.text_r(RX + 326, y, &(have + worn).to_string(), WHITE);
-                    self.hi.text_r(RX + 418, y, &worn.to_string(), WHITE);
+                    // (FFVI: nothing for what isn't worn)
+                    if self.d.ways.screens != Screens::Six || slot_of(&self.d, c).is_some() {
+                        self.hi.text_r(RX + 418, y, &worn.to_string(), WHITE);
+                    }
                 }
                 self.hi.text_r(RX + cost, y, &price.to_string(), col);
                 if v.at == Some(k) {
@@ -196,12 +206,13 @@ impl Game {
             self.dim();
         }
         // The parts that stay bright.
-        self.hi.window(8, 48, LW, 36);
-        let (g, gil) = (self.t(50), self.s.gil);
-        self.pair(22, 59, 150, &g, &gil.to_string());
+        self.shop_gil();
         if party_row {
             self.hi.window(RX, 276, RW, 76);
             let marks = on.map_or([0; 4], |c| self.suits(c));
+            if self.d.ways.screens == Screens::Six {
+                self.six_shop_party(on, marks);
+            } else {
             for k in 0..self.s.party.len() {
                 let x = RX + 34 + k as i32 * 104;
                 let (who, down) = ((self.s.party[k].cid, self.s.party[k].job), self.s.party[k].hp == 0);
@@ -218,11 +229,57 @@ impl Game {
                     }
                 }
             }
+            }
         }
         self.hi.window(RX, 356, RW, 80);
         let t = on.map_or(String::new(), |c| if self.show_words { self.d.info(c).replace("\\n", " ") } else { self.about(c) });
         for (k, l) in gfx::wrap(&t, RW - 32).iter().take(2).enumerate() {
             self.hi.text(RX + 16, 370 + k as i32 * 26, l, WHITE);
+        }
+    }
+
+    /// The shop's name and commands at the left; the money goes between.
+    pub fn shop_column(&mut self, title: &str, cmds: &[String], at: usize, parked: bool) {
+        self.hi.window(8, 8, LW, 36);
+        let t = self.fit(title, 158);
+        self.hi.text_c(8 + LW / 2, 19, &t, WHITE);
+        self.hi.window(8, 88, LW, cmds.len() as i32 * 28 + 26);
+        for (k, s) in cmds.iter().enumerate() {
+            let y = 104 + k as i32 * 28;
+            self.hi.text(60, y, s, if k == at { YELLOW } else { WHITE });
+            if k == at {
+                self.hand(56, y, parked);
+            }
+        }
+    }
+    /// The money, under the shop's name.
+    pub fn shop_gil(&mut self) {
+        self.hi.window(8, 48, LW, 36);
+        let (g, gil) = (self.t(50), self.s.gil);
+        self.pair(22, 59, 150, &g, &gil.to_string());
+    }
+    /// FFVI's party under the goods, on a bright strip: whoever can use the
+    /// thing cheers now and then, with better, worse or worn over the head.
+    fn six_shop_party(&mut self, on: Option<i32>, marks: [i32; 4]) {
+        for k in 0..52 {
+            // (the original's colours, top to bottom, over a dark floor)
+            let (a, b) = ([0x64, 0x7c, 0xff], [0x45, 0x5c, 0xf0]);
+            let c = (0..3).fold(0xffu32, |v, i| v << 8 | (a[i] + (b[i] - a[i]) * k / 52) as u32);
+            self.hi.fill(RX + 5, 281 + k, RW - 10, 1, c);
+        }
+        self.hi.fill(RX + 5, 333, RW - 10, 14, 0xff1c2060);
+        for k in 0..self.s.party.len().min(4) {
+            let x = RX + 34 + k as i32 * 104;
+            let p = self.s.party[k].clone();
+            let can = on.is_some_and(|c| slot_of(&self.d, c).is_some() && p.can_equip(&self.d, c));
+            let pose = if p.hp == 0 { "Down_00" } else if can && self.time % 1.0 < 0.5 { "Win_00" } else { "Default_00" };
+            self.figure_of((p.cid, p.job), pose, x + 4, 286);
+            if can && on.is_some_and(|c| p.gear.contains(&c)) {
+                self.put_art("ui_common_shopequipped02", x + 18, 279, 20, 20);
+            } else if marks[k] != 0 {
+                let name = if marks[k] > 0 { "ui_common_shopstatusarrow01" } else { "ui_common_shopstatusarrow02" };
+                self.put_art(name, x + 18, 281, 18, 13);
+            }
         }
     }
 
@@ -247,7 +304,7 @@ impl Game {
             (v.at, v.parked) = (Some(sel), false);
             self.draw_shop(v, false, false);
             let mut more = Vec::new();
-            if n > per {
+            if n > per || self.d.ways.screens == Screens::Six {
                 more.push((Key::Pages, self.t(104)));
             }
             if slot_of(&self.d, v.rows[sel].0).is_some() {
@@ -305,7 +362,13 @@ impl Game {
             }
             self.ok_sound();
             v.parked = true;
-            let q = self.t(if v.selling { 142 } else { 139 });
+            let six = self.d.ways.screens == Screens::Six;
+            let q = match (six, v.selling) {
+                (true, true) => self.own(271),
+                (true, false) => self.own(269),
+                (_, true) => self.t(142),
+                _ => self.t(139),
+            };
             if let Some(n) = self.how_many(v, &q, c, price, Some(most)) {
                 if v.selling {
                     self.s.take(c, n);
@@ -370,10 +433,12 @@ impl Game {
                 if nav & pad::LEFT != 0 {
                     n = (n - 1).max(1);
                 }
-                if nav & pad::UP != 0 {
+                // (FFVI has no tens: case `shops`)
+                let tens = self.d.ways.screens != Screens::Six;
+                if tens && nav & pad::UP != 0 {
                     n = (n + 10).min(most);
                 }
-                if nav & pad::DOWN != 0 {
+                if tens && nav & pad::DOWN != 0 {
                     n = (n - 10).max(1);
                 }
                 if was != n {

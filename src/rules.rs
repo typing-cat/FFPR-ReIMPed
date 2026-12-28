@@ -663,6 +663,9 @@ pub mod relic {
     /// eighths (from the items' own texts: 1/8, 25 %, 50 %).
     pub const MORE_HP: [(i32, i32); 3] = [(245, 1), (286, 2), (288, 4)];
     pub const MORE_MP: [(i32, i32); 3] = [(244, 1), (287, 2), (289, 4)];
+    /// Changing one of these changes the gear with it, by content: Gauntlet,
+    /// Genji Glove, Merit Award (`IsStrongestEquipAfterChangeEquip`).
+    pub const RE_EQUIPS: [i32; 3] = [307, 308, 317];
     pub const MP_HALF: i32 = 291;
     pub const MP_ONE: i32 = 292;
 }
@@ -787,6 +790,16 @@ pub struct Options {
     /// whether time goes on while a target, a spell or an item is chosen.
     pub atb_speed: i32,
     pub atb_active: bool,
+    /// How long the fights' speeches stand (0 to 4, 2 the usual; FFIV to
+    /// FFVI).
+    pub battle_words: i32,
+    /// Fights remember where the hand was; off, it starts at the top.
+    pub cursor_memory: bool,
+    /// Auto-battle stays on for the next fight.
+    pub keep_auto: bool,
+    /// FFVI: changing a relic that goes with the gear (`RE_EQUIPS`) takes all
+    /// gear off instead of putting on the best.
+    pub re_equip_none: bool,
     /// The small map in the corner while walking.
     pub minimap: bool,
     /// Which scale the volumes are on: 1 is the original's (5 and 5 by
@@ -795,7 +808,7 @@ pub struct Options {
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { bgm: 5, se: 5, run: false, fast: false, encounters: true, exp: 2, gil: 2, battle_speed: 1, atb_speed: 2, atb_active: false, minimap: true, levels: 1 }
+        Options { bgm: 5, se: 5, run: false, fast: false, encounters: true, exp: 2, gil: 2, battle_speed: 1, atb_speed: 2, atb_active: false, battle_words: 2, cursor_memory: false, keep_auto: false, re_equip_none: false, minimap: true, levels: 1 }
     }
 }
 
@@ -1158,6 +1171,19 @@ impl State {
     pub fn equip_best(&mut self, d: &Data, who: usize) {
         // (FFVI leaves the relics alone: case `gear-words`)
         let slots = if d.ways.relics { 4 } else { gear_slots(d) };
+        // FFVI takes everything off first; the Genji Glove puts the best two
+        // weapons in both hands, the Gauntlet leaves the left empty (case
+        // `re-equip`).
+        let was = self.party[who].gear;
+        let (genji, gauntlet) = (self.party[who].relic_fn(d, relic::GENJI_GLOVE), self.party[who].relic_fn(d, relic::GAUNTLET));
+        if d.ways.relics {
+            for slot in 0..slots {
+                // (never one that would be lost to a full bag)
+                if self.count(was[slot]) < 99 {
+                    self.equip(d, who, slot, 0);
+                }
+            }
+        }
         for slot in 0..slots {
             let score = |c: i32| match d.kind(c) {
                 Kind::Weapon(w) => d.i("weapon", w, "attack") * 10 + d.i("weapon", w, "accuracy_rate") / 4,
@@ -1169,7 +1195,8 @@ impl State {
                 .items
                 .iter()
                 .map(|i| i.0)
-                .filter(|&c| fits(d, slot, c) && self.party[who].can_equip(d, c))
+                .filter(|&c| self.party[who].can_equip(d, c))
+                .filter(|&c| if d.ways.relics && slot == 1 && (genji || gauntlet) { genji && matches!(d.kind(c), Kind::Weapon(_)) } else { fits(d, slot, c) })
                 // FFIV: the favoured hand takes a weapon, the other a shield.
                 .filter(|&c| !d.ways.either_hand || slot > 1 || matches!(d.kind(c), Kind::Weapon(_)) == (slot == self.party[who].favored_slot(d)))
                 .max_by_key(|&c| score(c));
@@ -1178,6 +1205,11 @@ impl State {
                     self.equip(d, who, slot, b);
                 }
                 continue;
+            }
+            // Setzer's Bandana: what only the story could put on stays, if
+            // nothing better is there (estimated).
+            if d.ways.relics && best.is_none() && was[slot] != 0 && now == 0 && !self.party[who].can_equip(d, was[slot]) {
+                self.equip(d, who, slot, was[slot]);
             }
             if let Some(b) = best {
                 // Bare hands can beat a weapon for high-level monks.

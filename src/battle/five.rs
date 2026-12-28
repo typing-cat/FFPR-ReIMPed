@@ -61,7 +61,7 @@ impl Battle {
             14 => self.pick_target(g, 3, None).map(Act::Jump),
             18 => {
                 let list = self.throwables(g);
-                let c = self.pick_from_bag(g, &list)?;
+                let c = self.pick_from_bag(g, (k, id), &list)?;
                 self.pick_target(g, 3, None).map(|t| Act::Throw { content: c, target: t })
             }
             // Mimic: the last order any hero gave.
