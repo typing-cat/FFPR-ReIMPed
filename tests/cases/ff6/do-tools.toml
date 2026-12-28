@@ -1,0 +1,25 @@
+system = "battle effects"
+about = "Edgar's first tool: how the hero moves, and when things show"
+at = [21, 1]
+party = "5:30"
+checks = ["rests"]
+open = ["picture"]
+steps = """
+item 38 1
+battle 26
+until command 40
+wait 0.3
+log on
+press down
+wait 0.2
+press action
+wait 0.6
+shot list
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 9
+log off
+"""

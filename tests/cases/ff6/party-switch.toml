@@ -1,0 +1,32 @@
+system = "menus"
+about = "Several parties: the hint and the button that plays the next one (the original fades out on it too, but the parties set by hand have no place to return to: ours only)"
+at = [21, 1]
+party = "1:20"
+checks = []
+open = ["picture"]
+steps = """
+original: slot 1 1:20 5:20
+original: slot 2 2:20 6:20
+original: slot 3 7:20 3:20
+ours: slot 1 1 5
+ours: slot 2 2 6
+ours: slot 3 7 3
+flag S3:45 1
+goto 21 7
+original: wait 6
+wait 3
+log on
+shot p0
+press shortcut
+wait 1.5
+shot p1
+press cancel
+wait 1.5
+ours: lt
+wait 3
+shot p2
+ours: lt
+wait 3
+shot p3
+log off
+"""

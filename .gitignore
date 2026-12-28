@@ -12,3 +12,4 @@
 *.wav
 /tools/original/stubs/obj
 __pycache__
+/speed-ff*.txt

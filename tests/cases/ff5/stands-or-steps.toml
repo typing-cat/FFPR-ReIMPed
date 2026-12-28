@@ -1,0 +1,14 @@
+system = "field sprites"
+about  = "People of move type 0 marked idling, with no order from a scene: do they stand still or step in place?"
+at     = [538, 1]
+party  = "1:5 2:5"
+checks = ["stepping"]
+open   = ["people", "picture"]
+steps  = """
+gotocell 538 14 10
+wait 2
+log on
+wait 3
+shot room
+log off
+"""

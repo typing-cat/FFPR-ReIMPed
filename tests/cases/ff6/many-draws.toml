@@ -1,0 +1,24 @@
+system = "battle rules"
+about = "A move drawn from a group: a blow two times in three (1056), a spell once in three (1076), one of three spells (1073), cures and shields (1082, 1083), 24 of each"
+at = [21, 1]
+party = "1:40 2:40 3:40 4:40"
+checks = ["blows"]
+steps = """
+strong
+foes 26 225 0 0
+battle 26
+until command 40
+still
+original: speed 4
+act 11 h3 h3
+log on
+wait 0.5
+log off
+act 1056 f1 h3 24
+act 1076 f1 h1 24
+act 1082 f1 h1 24
+act 1083 f1 h1 24
+act 1073 f1 h2 24
+act 11 h3 h3
+wait 2
+"""

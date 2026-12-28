@@ -58,6 +58,8 @@ that come only the things that changed since the previous frame:
 - `anim`: Animator state changes: state, clip length, loop count, transitions.
 - `cam`: cameras: position, zoom, viewport, background colour.
 - `gone`: something stopped being drawn.
+- `snd`: what the game asks of its sound (`AudioManager`): tunes, sounds and places'
+  sounds started, held, stopped, with their channel, fade and place between left and right.
 - `mark`: your F10 markers. `head` and `end` lines start and stop each file.
 
 So when something appears, moves, flashes or fades, its exact frame and values
@@ -91,11 +93,35 @@ save game is involved, and it works in all six games:
 
     newgame 21 1                 new game on map 21, entry point 1, without the opening
     party 2:7 1:5 5:9            character_status ids and levels; growth is the game's own
+    slot 2 5:9 6:9               fills party 2 of FFVI (1 to 3)
+    entities ev_e_0010           switches a set of the map's people and things on, as SetEntities does
+    op                           which script the original is on, and at which command
+    encounters 0|1               fights on the way off or on (never saved)
+    vehicle TYPE MAP X Y         leaves a vehicle there (types: master/transportation.csv; FFVI 4 = Blackjack)
+    syscall JoinMash             one of the game's script calls by its function's name
+    foehp 500                    in a fight: the foes at 500 HP at most
+    static rampageAbilityList    a list of numbers the script calls keep, by its name
+    owned                        everyone who ever joined: level, most HP, experience
+    colosseum PATH               writes FFVI's bets: thing, formation, prize, secret or not
+    bird PATH                    the view from the air: camera, bent ground, flyers
+    birdlog PATH                 the same for every frame of a flight, until `birdlog` alone
+    getoff                       gets off the ship or chocobo, as the key does
+    script NAME RIDE             FFVI: a scene with that ride in place of its own, ending after it (needs `birdlog`)
+    until ridden                 FFVI: the scene has gone on from its ride
     flag ScenarioFlag1 41 1      the story so far
     item 2 5; gil 500; strong    the bag; 9999 HP
     goto 21 1                    enter again, now that the flags say who is there
     until free 20
     battle 26                    or: script sc_e_0011
+
+One of FFVI's rides (Serpent Trench, mine cart) for `tools/flightpaths.py`, one start of the game each,
+as a second scene doesn't run in the same session; `birdlog`'s columns `ridex ridey` are its place:
+
+    newgame 573 1                or 578 1 for the cart
+    until free 20
+    birdlog PATH
+    script sc_e_0246_2 sc_e_1501_2      or sc_e_0404_1 sc_e_0404_5
+    until ridden 40
 
 `newgame` answers the naming screens by itself. For a comparison with ours,
 write a case instead (`../README.md`): it does all this in both games.
@@ -116,6 +142,18 @@ Keys are pressed through the game's own input layer (`InputListener`): its
 `GetKey`, `GetKeyDown` and `GetKeyUp` answer "yes" for the key being held.
 This works the same way in all six games. The game's window doesn't need to
 be in front.
+
+### Placing the party and looking inside the picture
+
+- `gotocell MAP X Y [DIR] [Z]`, then `cell X Y Z`: cells count from the corner of
+  the map's own range (as `where` tells them), Z is the layer's depth: 349 bottom,
+  249 ground, 149 upper. Only `cell` sets the layer; without it the party meets no walls.
+- `find WORD` also prints a thing's camera layer, drawing order, shader and where
+  people are parted. `draw NAME 0|1` stops drawing whatever has that name, to see
+  which part of the picture it is.
+- The view is 180 dots high. Its width follows the window: 320 in a 16:9 one, 288
+  in a 16:10 one. The games differ in this; `compare.py` and `sidebyside.py` go by
+  the picture's size.
 
 ## Comparing with the rebuild
 

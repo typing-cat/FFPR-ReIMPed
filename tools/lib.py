@@ -31,9 +31,12 @@ def table(n, name):
 
 
 def binary():
-    """Our program for test runs, built when its source is newer."""
-    exe = os.path.join(APP, "target", "fast", "ff1")
-    src = [os.path.join(APP, "Cargo.toml"), *glob.glob(os.path.join(APP, "src", "*.rs"))]
+    """Our program for test runs, built when its source is newer. FFPR_BIN names
+    another one, so a long run isn't disturbed by building."""
+    if os.environ.get("FFPR_BIN"):
+        return os.environ["FFPR_BIN"]
+    exe = os.path.join(APP, "target", "fast", "ffpr-reimped")
+    src = [os.path.join(APP, "Cargo.toml"), *glob.glob(os.path.join(APP, "src", "**", "*.rs"), recursive=True)]
     if not os.path.exists(exe) or max(map(os.path.getmtime, src)) > os.path.getmtime(exe):
         subprocess.run(["cargo", "build", "--profile", "fast", "-q"], cwd=APP, check=True)
     return exe
@@ -43,13 +46,13 @@ def tour(n, orders, at=None, timeout=60, env=None):
     """Plays a tour in ours without a window. Returns (exit code, output);
     -1 when it did not end in time."""
     import tempfile
-    exe = os.path.join(APP, "target", "fast", "ff1")
+    exe = os.environ.get("FFPR_BIN") or os.path.join(APP, "target", "fast", "ffpr-reimped")
     with tempfile.NamedTemporaryFile("w", suffix=".tour", encoding="utf-8") as f:
         f.write("\n".join(orders) + "\n")
         f.flush()
         cmd = [exe, "--play", str(n)] + (["--at", at] if at else [])
         try:
-            r = subprocess.run(cmd, cwd=APP, env={**os.environ, "FF1_TOUR": f.name, **(env or {})}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+            r = subprocess.run(cmd, cwd=APP, env={**os.environ, "FFPR_TOUR": f.name, **(env or {})}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
             return r.returncode, r.stdout.decode("utf-8", "replace")
         except subprocess.TimeoutExpired as e:
             return -1, (e.stdout or b"").decode("utf-8", "replace")

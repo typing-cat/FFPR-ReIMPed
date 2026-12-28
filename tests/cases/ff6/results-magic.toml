@@ -1,0 +1,110 @@
+system = "menus"
+about = "After a won fight with a magicite: gil, experience, spells learnt, new levels"
+at = [21, 1]
+party = "1:6 2:6"
+checks = []
+open = ["picture"]
+steps = """
+item 81 1
+press menu
+wait 1.2
+press down
+wait 0.4
+press action
+wait 0.9
+press action
+wait 0.9
+press action
+wait 0.9
+press down
+wait 0.4
+press down
+wait 0.4
+press down
+wait 0.4
+press down
+wait 0.4
+press down
+wait 0.4
+press down
+wait 0.4
+press right
+wait 0.4
+shot m1
+press action
+wait 0.9
+shot m2
+press menu
+wait 1.5
+battle 254 2
+until command 40
+still
+act 11 h1 h1
+wait 4
+log on
+act 21 h1 f1
+wait 0.4
+foehp 1
+wait 0.6
+shot r01
+wait 0.6
+shot r02
+wait 0.6
+shot r03
+wait 0.6
+shot r04
+wait 0.6
+shot r05
+wait 0.6
+shot r06
+wait 0.6
+shot r07
+wait 0.6
+shot r08
+wait 0.6
+shot r09
+wait 0.6
+shot r10
+wait 0.6
+shot r11
+wait 0.6
+shot r12
+wait 0.6
+shot r13
+wait 0.6
+shot r14
+press action
+wait 0.6
+shot r15
+press action
+wait 0.6
+shot r16
+press action
+wait 0.6
+shot r17
+press action
+wait 0.6
+shot r18
+press action
+wait 0.6
+shot r19
+press action
+wait 0.6
+shot r20
+press action
+wait 0.6
+shot r21
+press action
+wait 0.6
+shot r22
+press action
+wait 0.6
+shot r23
+press action
+wait 0.6
+shot r24
+press action
+wait 0.6
+shot r25
+log off
+"""

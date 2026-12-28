@@ -1,5 +1,5 @@
 //! The running game: picture, input, sound and the small windows every part uses.
-use crate::audio::{self, Mixer, Sounds};
+use crate::audio::{self, How, Mixer, Sounds, OTHER, PLACE};
 use crate::data::{icon_of, Data};
 use crate::field::Field;
 use crate::gfx::{self, Img, Opt, O};
@@ -11,9 +11,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-/// Music and sound loudness at level 10, against the files' own.
-pub const BGM_FULL: f32 = 0.59;
-pub const SE_FULL: f32 = 0.274;
+/// The channels' names in the original.
+const CHANNELS: [&str; 2] = ["Primary", "Secondary"];
 pub const W: i32 = 640;
 pub const H: i32 = 480;
 /// The message window: place, size, inner margin, lines on a page and how
@@ -38,6 +37,8 @@ pub struct Game {
     pub p: Platform,
     pub s: State,
     pub f: Field,
+    /// Not part of the map: it goes on over a change of map.
+    pub shake: crate::field::shake::Shake,
     pub rng: Rng,
     pub sheets: Sheets,
     pub sounds: Sounds,
@@ -56,10 +57,16 @@ pub struct Game {
     pub icons: Option<Sheet>,
     /// Interface pictures by name and size.
     pub arts: std::collections::HashMap<(String, i32, i32), Option<std::rc::Rc<Img>>>,
+    pub art_sizes: std::collections::HashMap<String, (i32, i32)>,
     /// The softened map behind the menus, and the frame it was last used.
     pub veil: Img,
     pub veil_at: u64,
     pub auto_battle: bool,
+    /// The shop's own column, while its Equip shows a member's gear: title,
+    /// commands, the one chosen.
+    pub shop_side: Option<(String, Vec<String>, usize)>,
+    /// Where the hand was in fights, by hero and list ("Cursor Memory").
+    pub fight_mem: std::collections::HashMap<(i32, i32), usize>,
     /// Shops describe gear in words instead of numbers.
     pub show_words: bool,
     pub driver: Option<Box<dyn crate::selftest::Driver>>,
@@ -68,6 +75,8 @@ pub struct Game {
     pub trace_script: String,
     pub trace_msg: String,
     pub frame: u64,
+    /// The picture as it is shown, where that isn't `hi` (`last_look.rs`).
+    pub out: Vec<u32>,
     pub quit: bool,
     /// Milliseconds spent drawing and thinking in the last frames.
     pub work: Vec<f32>,
@@ -84,8 +93,15 @@ pub struct Game {
     /// Numbers the menu just showed, for the self-test.
     /// The small map's paper and signs, once they are needed.
     pub paper: Option<(crate::minimap::Paper, crate::minimap::Signs)>,
+    /// The world in the corner (`None` inside: its pictures are missing).
+    pub world: Option<Option<crate::worldmap::World>>,
+    /// The signs over people and things: talk, get on, get off, "!", the
+    /// other get on, "!" switched off.
+    pub signs: Vec<Option<crate::gfx::Img>>,
     pub shown: Vec<(String, i32)>,
     pub probe: std::collections::HashMap<&'static str, i32>,
+    /// A move is worked out without being shown: no sound, no time.
+    pub hush: bool,
     /// A scene to play at once, for pictures: map, entrance, from the air, script.
     pub jump: Option<(i32, i32, bool, String)>,
     /// A state to go to (a test's `state FILE`).
@@ -96,9 +112,13 @@ pub struct Game {
     /// and script to go on with; and whether the player chose to.
     pub skip_to: Option<(i32, i32, String)>,
     pub skipping: bool,
+    /// The hero fights by themselves (FFVI's Coliseum).
+    pub alone: bool,
+    /// The story goes on after a lost fight: no game over.
+    pub may_lose: bool,
+    /// The last fight was lost: before the title comes what `defeat.rs` does.
+    pub lost: bool,
     asking_skip: bool,
-    /// Event groups this scene has set so far: later ones add to them.
-    pub events_run: Vec<String>,
     /// Where scene messages go: 0 the top, 1 the middle, 2 the bottom
     /// (the script's Msg second number; FFVI's Narshe guards stand above
     /// Terra, under where the window would be).
@@ -106,15 +126,30 @@ pub struct Game {
     /// How the last fight ended, as FFVI's scripts read it (戦闘結果取得):
     /// 1 won, 2 lost, 3 fled.
     pub battle_result: i32,
+    /// A scene to play once the fight is over and the map is back.
+    pub after_fight: Option<String>,
     /// When the current tune began, on the game's clock (scenes timed to
     /// the music keep their pace with no sound device).
-    pub music_began: f32,
+    /// When the tunes of both channels began.
+    pub music_began: [f32; 2],
+    /// The way of travel the field's sounds were last begun for.
+    pub sounded: i32,
+    /// With FFPR_TRACE: the script and command being played.
+    pub at_op: String,
+    /// The question a scene asks: which, how many answers, the one pointed at.
+    pub question: Option<(String, usize, usize)>,
+    /// The message being said asks for an answer.
+    pub answers_next: bool,
+    /// Nobody looks (the story robot): maps aren't drawn.
+    pub blind: bool,
     /// More than one game is ready, so the title screen can go back to the choice.
     pub other_games: bool,
 }
 
 /// Raised (by unwinding) when the window is closed or a test has finished.
 pub struct Stop;
+/// Raised where the way back is too long: a fight left for the title.
+pub struct ToTitle;
 
 impl Game {
     pub fn new(d: Data, p: Platform, dirs: Dirs) -> Game {
@@ -123,6 +158,8 @@ impl Game {
         let s = State::new(&d, Vec::new());
         let settings = crate::save::load_options(&dirs.saves);
         let wide = p.width();
+        let shared = dirs.data.with_file_name("shared").join("effect");
+        let signs = ["talk", "get_on", "get_off", "exclamation_mark", "get_on_02", "exclamation_mark_off"].iter().map(|n| Img::load(&shared.join(format!("icon_{n}.png")))).collect();
         let mut g = Game {
             d,
             p,
@@ -138,15 +175,19 @@ impl Game {
             time: 0.0,
             dt: 1.0 / 60.0,
             icons,
+            art_sizes: Default::default(),
             arts: Default::default(),
             veil: Img::default(),
             veil_at: 0,
             auto_battle: false,
+            shop_side: None,
+            fight_mem: Default::default(),
             show_words: false,
             driver: None,
             trace_script: String::new(),
             trace_msg: String::new(),
             frame: 0,
+            out: Vec::new(),
             quit: false,
             work: Vec::new(),
             began: Instant::now(),
@@ -155,22 +196,35 @@ impl Game {
             screen: "start",
             in_menu: false,
             shut_menu: 0,
-            paper: None,
+            paper: None, world: None,
+            signs,
             shown: Vec::new(),
             probe: Default::default(),
+            hush: false,
             jump: None,
+            shake: Default::default(),
             loading: None,
             begin: None,
             skip_to: None,
             skipping: false,
+            alone: false,
+            may_lose: false,
+            lost: false,
             asking_skip: false,
-            events_run: vec![],
             msg_at: 0,
             battle_result: 0,
-            music_began: 0.0,
+            after_fight: None,
+            music_began: [0.0; 2],
+            sounded: -1,
+            at_op: String::new(),
+            question: None,
+            answers_next: false,
+            blind: false,
             other_games: false,
         };
         g.volumes();
+        g.settings.binds = g.settings.binds.sound();
+        g.p.binds = g.settings.binds.clone();
         g
     }
     /// Gives the window back when the player leaves this game.
@@ -183,29 +237,35 @@ impl Game {
     pub fn volumes(&mut self) {
         let m = self.mixer();
         let mut m = m.lock().unwrap();
-        // Measured against FFI's original at its defaults (Master 100, BGM 5,
-        // SFX 5): its field music plays at 0.59 x level/10 of the files'
-        // own loudness, and its cursor sound at 0.274 x level/10 (after each
-        // sound's own volume from its bank).
-        m.vol_bgm = self.settings.bgm as f32 / 10.0 * BGM_FULL;
-        m.vol_se = self.settings.se as f32 / 10.0 * SE_FULL;
+        // (linear, and nothing more: `AudioManager.SetVolume`)
+        m.vol_bgm = self.settings.master as f32 / 100.0 * self.settings.bgm as f32 / 10.0;
+        m.vol_se = self.settings.master as f32 / 100.0 * self.settings.se as f32 / 10.0;
     }
 
     // ---- frames -----------------------------------------------------
     /// Shows `hi`, waits for the next frame and reads the buttons.
     pub fn end_frame(&mut self) {
-        self.work.push(self.began.elapsed().as_secs_f32() * 1000.0);
         if self.work.len() > 600 {
             self.work.drain(..300);
         }
-        self.p.present(&self.hi.px);
+        crate::trace::digest(self.frame, &self.hi.px, self.s.gil as u64);
+        self.last_look();
+        let ms = self.began.elapsed().as_secs_f32() * 1000.0;
+        crate::fx_lean::next();
+        crate::pace::picture(ms);
+        self.work.push(ms);
+        self.p.present(if self.out.is_empty() { &self.hi.px } else { &self.out });
         gfx::set_scale(2);
         if self.p.width() != self.hi.w {
             self.fit_screen();
         }
         self.began = Instant::now();
         self.frame += 1;
+        for c in &mut self.s.party {
+            c.fit_worn(&self.d);
+        }
         self.time += self.dt;
+        self.shake.run(self.dt);
         self.s.secs += self.dt as f64;
         if let Some(mut dr) = self.driver.take() {
             let go_on = dr.frame(self);
@@ -251,18 +311,39 @@ impl Game {
 
     // ---- sound ------------------------------------------------------
     pub fn se(&mut self, id: i32) {
-        self.se_tag(id, 0, false);
+        self.se_how(id, audio::NO_TAG, How::default());
     }
-    pub fn se_tag(&mut self, id: i32, tag: i32, looped: bool) {
-        if id <= 0 {
-            return;
+    /// A sound at a place between left (-0.5) and right (0.5).
+    pub fn se_side(&mut self, id: i32, side: f32) {
+        self.se_how(id, audio::NO_TAG, How { side, ..How::default() });
+    }
+    /// `tag`: a script's variable, by which it can be stopped.
+    pub fn se_how(&mut self, id: i32, tag: i32, how: How) {
+        if let Some(c) = self.sound(id) {
+            crate::trace::sound("PlaySe", &[&id, &how.fade, &how.seek, &how.side]);
+            self.mixer().lock().unwrap().play(c, id, tag, false, how);
+        }
+    }
+    fn sound(&mut self, id: i32) -> Option<Arc<audio::Clip>> {
+        if id <= 0 || self.hush {
+            return None;
         }
         let file = self.d.se_file(id);
-        if std::env::var_os("FF1_TRACE_SE").is_some() {
+        if std::env::var_os("FFPR_TRACE_SE").is_some() {
             eprintln!("sound {id} {} at {:.2}", file.display(), self.time);
         }
-        if let Some(c) = self.sounds.get(&file, id) {
-            self.mixer().lock().unwrap().play(c, id, tag, looped);
+        self.sounds.get(&file, id)
+    }
+    /// A place's own sound, round and round, in the first or second channel.
+    pub fn place_sound(&mut self, ch: usize, id: i32, fade: f32) {
+        if id > 0 {
+            crate::trace::sound("PlayEnvSe", &[&id, &CHANNELS[ch], &fade]);
+        }
+        if self.mixer().lock().unwrap().place_sound(ch) == id {
+            return;
+        }
+        if let Some(c) = self.sound(id) {
+            self.mixer().lock().unwrap().play_place(ch, c, id, fade);
         }
     }
     /// Confirming plays the menu's "choice" sound: the original's list of
@@ -289,23 +370,100 @@ impl Game {
     pub fn move_sound(&mut self) {
         self.se(2);
     }
-    /// Starts a piece unless it is already playing.
+    /// Starts a place's tune unless it is there already.
     pub fn music(&mut self, bgm: i32) {
-        self.music_with(bgm, 0.0);
+        self.music_at(PLACE, bgm, 0.0, 0.0);
     }
-    pub fn music_with(&mut self, bgm: i32, fade: f32) {
+    /// A tune in the first (a place's) or second channel (a fight's); from
+    /// some seconds in it begins even if it is there already.
+    pub fn music_at(&mut self, ch: usize, bgm: i32, fade: f32, seek: f32) {
         let m = self.mixer();
-        if bgm <= 0 || m.lock().unwrap().music_id == bgm {
+        if bgm > 0 {
+            // (asked for, whether it is there already or not: as the original's log)
+            crate::trace::sound("PlayBgm", &[&bgm, &CHANNELS[ch], &fade, &seek]);
+        }
+        if bgm <= 0 || seek <= 0.0 && m.lock().unwrap().tune(ch) == bgm {
             return;
         }
-        let looped = !matches!(bgm, 80 | 13 | 84);
+        // FFVI's 68 leads into Kefka's own (its script waits for the end).
+        let looped = !matches!(bgm, 80 | 13 | 84) && !(self.d.ways.kefka_tune && bgm == 68);
         let track = self.d.track(bgm);
-        let rate = self.mixer().lock().unwrap().rate;
-        let src = audio::own_file(&self.dirs.music, track).and_then(|p| audio::open_file(&p, rate, looped))
-            .or_else(|| audio::game_track(&self.dirs.data, &self.d.track_name(bgm), rate, looped))
-            .or_else(|| audio::tune(track, rate, looped));
-        m.lock().unwrap().start_music(src, bgm, fade);
-        self.music_began = self.time;
+        let name = self.d.track_name(bgm);
+        let rate = m.lock().unwrap().rate;
+        let own = |t: String| audio::game_track(&self.dirs.data, &t, rate, looped);
+        let src = audio::own_file(&self.dirs.music, track).and_then(|p| audio::open_file(&p, rate, looped)).map(|s| (s, audio::FULL))
+            // (some tunes are there only as arranged for the Pixel Remaster)
+            .or_else(|| if self.settings.first_tunes { own(format!("{name}_original")) } else { None })
+            .or_else(|| own(name.clone()))
+            .or_else(|| audio::tune(track, rate, looped).map(|s| (s, audio::FULL)));
+        m.lock().unwrap().start_tune(ch, src, bgm, fade, seek);
+        self.music_began[ch] = self.time;
+    }
+    /// The setting "BGM Type" has changed: what plays now plays so too, from
+    /// the top (estimated).
+    pub fn other_tunes(&mut self) {
+        for ch in [PLACE, OTHER] {
+            let m = self.mixer();
+            let (tune, held) = { let m = m.lock().unwrap(); (m.tune(ch), m.tune_held(ch)) };
+            if tune != 0 {
+                self.end_tune(ch, 0.0);
+                self.music_at(ch, tune, 0.0, 0.0);
+                if held {
+                    m.lock().unwrap().hold_tune(ch, 0.0);
+                }
+            }
+        }
+    }
+    /// A place's tune and its own sound, or the vehicle's
+    /// (`FieldController.PlayFieldBgmOrTransportationBgm`). On arriving at a
+    /// map without a tune neither begins.
+    pub fn field_sounds(&mut self) {
+        let arrived = self.sounded < 0 || self.sounded == self.s.ride;
+        self.sounded = self.s.ride;
+        let map = self.s.at.map;
+        let ship = if self.s.ride > 1 && self.d.is_world(map) { self.d.i("transportation", self.transport(self.s.ride), "se_id") } else { 0 };
+        let tune = self.field_music();
+        if tune <= 0 && arrived {
+            return;
+        }
+        self.music(tune);
+        if ship > 0 {
+            self.end_place_sound(PLACE, 0.0);
+            self.place_sound(OTHER, ship, 0.0);
+        } else {
+            self.end_place_sound(OTHER, 0.0);
+            // (none named: what a scene began goes on)
+            self.place_sound(PLACE, self.d.i("map", map, "environmental_se_id"), 0.0);
+        }
+    }
+    /// Leaving for another map: the tune goes in a second and the place's
+    /// sound at once, unless the next map has the same (`FieldController.StopBgm`).
+    pub fn sounds_leave(&mut self, map: i32) {
+        let m = self.mixer();
+        let (tune, sound) = (self.d.i("map", map, "bgm_id"), self.d.i("map", map, "environmental_se_id"));
+        if m.lock().unwrap().tune(PLACE) != tune {
+            self.end_tune(PLACE, 1.0);
+        }
+        if m.lock().unwrap().place_sound(PLACE) != sound {
+            self.end_place_sound(PLACE, 0.0);
+        }
+    }
+    pub fn end_tune(&mut self, ch: usize, secs: f32) {
+        crate::trace::sound("Stop", &[&CHANNELS[ch], &secs, &false]);
+        self.mixer().lock().unwrap().stop_tune(ch, secs);
+    }
+    pub fn end_place_sound(&mut self, ch: usize, secs: f32) {
+        let m = self.mixer();
+        let mut m = m.lock().unwrap();
+        if m.place_sound(ch) != 0 {
+            crate::trace::sound("Stop", &[&CHANNELS[ch], &secs]);
+        }
+        m.stop_place(ch, secs);
+    }
+    /// A fight is over: its tune goes, then the place's goes on.
+    pub fn place_goes_on(&mut self) {
+        crate::trace::sound("Resume", &[&CHANNELS[PLACE], &0.5]);
+        self.mixer().lock().unwrap().all_go_on(0.5);
     }
 
     // ---- text and windows ---------------------------------------------
@@ -503,7 +661,9 @@ impl Game {
     }
     /// The same, bare (no window) when asked.
     pub fn say_as(&mut self, text: &str, who: Option<&str>, bare: bool) {
-        for (p, stops) in self.pages_stops(text) {
+        let pages = self.pages_stops(text);
+        let last = pages.len().saturating_sub(1);
+        for (k, (p, stops)) in pages.into_iter().enumerate() {
             let total: usize = p.iter().map(|l| l.chars().count()).sum();
             let mut shown = 0.0f32;
             // The text runs on to the next <PRESS> mark, then waits.
@@ -532,6 +692,10 @@ impl Game {
                 if self.hit(pad::BACK) && shown as usize >= total {
                     break;
                 }
+                // The answers come by themselves once the last words stand.
+                if self.answers_next && k == last && shown as usize >= total {
+                    break;
+                }
             }
             self.f.last_page = Some((who.map(|s| s.to_string()), p));
         }
@@ -542,7 +706,7 @@ impl Game {
         if self.skip_to.is_none() || self.skipping || self.asking_skip || !self.f.event {
             return;
         }
-        let n = match self.d.game { 1 => 377, 2 => 346, 3 => 542, 4 => 444, 5 => 436, _ => 475 };
+        let n = self.d.ways.skip_word;
         let t = self.d.msg(&format!("MSG_SYSTEM_{n}")).to_string();
         let x = crate::field::gw() - 20 - gfx::text_w(&t);
         self.hi.text(x, 444, &t, gfx::WHITE);
@@ -585,6 +749,9 @@ impl Game {
                 self.label(x + 40, y + 18 + i as i32 * 26, t, if i == sel { gfx::YELLOW } else { gfx::WHITE });
             }
             self.finger(x + 36, y + 18 + sel as i32 * 26);
+            if let Some(q) = self.question.as_mut() {
+                q.2 = sel;
+            }
             self.end_frame();
             let n = self.nav();
             if n & pad::UP != 0 {
@@ -607,16 +774,51 @@ impl Game {
     }
     /// Yes or no, below the message that asked; true for yes.
     pub fn yes_no(&mut self) -> bool {
-        let items = vec![self.d.sys(3).to_string(), self.d.sys(4).to_string()];
+        self.pick_answer(&[], 0) == 0
+    }
+    /// One of these answers, or with none given yes or no, below the message
+    /// that asked. Yes and no stand in a small window at its corner (measured
+    /// in FFV, Tule's piano) and Back means no; a list of answers has a window
+    /// as wide as the message at the foot of the screen, and Back does nothing
+    /// there (FFVI, Nikeah's harbour and Zozo's clock).
+    pub fn pick_answer(&mut self, words: &[String], start: usize) -> usize {
         let page = self.f.last_page.take();
-        let y = self.choice_y(items.len());
-        let r = self.choose(MSG_X + MSG_W - 130, y, 130, &items, 0, &mut |g| {
-            g.field_frame();
-            if let Some((w, l)) = &page {
-                g.draw_message(w.as_deref(), l, 999);
+        let list = !words.is_empty();
+        let words = if list { words.to_vec() } else { vec![self.d.sys(3).to_string(), self.d.sys(4).to_string()] };
+        let n = words.len() as i32;
+        let (w, h, top, pitch) = if list { (MSG_W, 26 + 28 * n, 21, 28.4) } else { (170, 24 + 27 * n, 17, 27.0) };
+        let y = if list { H - 26 - h } else if self.msg_at == 0 { MSG_Y + MSG_H + 2 } else { self.msg_y() - 2 - h };
+        let x = MSG_X + MSG_W - w;
+        let line = |i: usize| y + top + (i as f32 * pitch).round() as i32;
+        let mut sel = start.min(words.len() - 1);
+        loop {
+            self.field_frame();
+            if let Some((who, l)) = &page {
+                self.draw_message(who.as_deref(), l, 999);
             }
-        });
-        r == Some(0)
+            self.hi.window(x, y, w, h);
+            for (i, t) in words.iter().enumerate() {
+                self.label(x + 52, line(i), t, if i == sel { gfx::YELLOW } else { gfx::WHITE });
+            }
+            self.finger(x + 46, line(sel));
+            if let Some(q) = self.question.as_mut() {
+                q.2 = sel;
+            }
+            self.end_frame();
+            let dirs = self.nav();
+            if dirs & (pad::UP | pad::DOWN) != 0 {
+                sel = (sel + if dirs & pad::UP != 0 { words.len() - 1 } else { 1 }) % words.len();
+                self.move_sound();
+            }
+            if self.hit(pad::OK) {
+                self.ok_sound();
+                return sel;
+            }
+            if !list && self.hit(pad::BACK) {
+                self.back_sound();
+                return 1;
+            }
+        }
     }
     pub fn ask(&mut self, text: &str) -> bool {
         self.say(text, None);

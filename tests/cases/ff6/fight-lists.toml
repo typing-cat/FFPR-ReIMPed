@@ -1,0 +1,71 @@
+system = "menus"
+about = "The lists of a fight: magic, items, the second page"
+at = [21, 1]
+party = "1:40"
+checks = []
+open = ["picture"]
+steps = """
+item 2 9
+item 4 3
+item 9 2
+item 94 1
+item 15 1
+battle 26 2
+until command 40
+still
+wait 0.5
+log on
+shot a0
+press down
+wait 0.3
+press action
+wait 0.8
+shot a1
+press down
+wait 0.3
+shot a2
+press right
+wait 0.3
+shot a3
+press action
+wait 0.8
+shot a4
+press cancel
+wait 0.6
+press cancel
+wait 0.6
+shot a5
+press down
+wait 0.3
+press action
+wait 0.8
+shot b1
+press down
+wait 0.3
+shot b2
+press right
+wait 0.3
+shot b3
+press action
+wait 0.8
+shot b4
+press cancel
+wait 0.6
+press cancel
+wait 0.6
+shot b5
+press left
+wait 0.5
+shot c1
+press cancel
+wait 0.6
+press right
+wait 0.5
+shot c2
+press cancel
+wait 0.6
+press shortcut
+wait 0.6
+shot c3
+log off
+"""

@@ -1,0 +1,15 @@
+system = "field sprites"
+about  = "Nine people in Narshe walk routes again and again. The recorder slows the original to 14 pictures a second and each instruction costs two of them, so its rounds take longer than ours at 60: compare rests, not times"
+at     = [3, 1]
+party  = "7:20 2:20"
+flags  = "S1:11 S1:12 S1:13"
+checks = []
+open   = ["picture"]
+steps  = """
+gotocell 3 36 45
+wait 2
+log on
+wait 75
+shot town
+log off
+"""

@@ -5,37 +5,66 @@
 mod audio;
 mod battle;
 mod bird;
+mod coliseum;
 mod collection;
+mod compass;
+mod crew;
 mod data;
+mod defeat;
 mod extract;
 mod extract_fx;
+mod extract_opera;
 mod field;
+mod flight;
+mod flight_paths;
 mod fx;
+mod fx_bend;
 mod fx_paint;
+mod fx_lean;
+mod fx_quick;
 mod game;
 mod games;
 mod gfx;
+mod glow;
 mod hca;
 mod jobs;
 mod map;
+mod last_look;
+mod map_page;
+mod bestiary;
+mod buttons;
+mod pace;
+mod settings;
 mod menu;
 mod minimap;
+mod worldmap;
 mod platform;
 mod rng;
+mod robot;
 mod sead;
 mod rules;
 mod save;
 mod script;
+mod speed;
 mod selftest;
 mod title;
 mod trace;
 mod shop;
+mod six_items;
+mod six_light;
+mod six_menu;
+mod six_films;
+mod six_opera;
+mod six_pages;
+mod six_party;
+mod six_sky;
 mod ui;
 mod unity;
 mod water;
+mod ways;
 mod words;
 
-use game::{Dirs, Game, Stop};
+use game::{Dirs, Game, Stop, ToTitle};
 use title::Start;
 use rules::State;
 use script::Flow;
@@ -55,10 +84,28 @@ struct Args {
     lang: String,
     /// Start this game (1-6) straight away, without the choosing screen.
     play: Option<u8>,
+    /// The speed test (`speed.rs`).
+    speed: bool,
 }
 
+#[cfg(not(feature = "public"))]
+const HELP: &str = "\
+ffpr-reimped [--fullscreen] [--lang en|fr|de|it|es|pt] [--play 1-6] [--game <installed game folder>]
+ffpr-reimped extract [--game <folder>]   (every installed game without --game)
+ffpr-reimped extract-effects [--game <folder>]
+ffpr-reimped [--play 1-6] --screenshot <file.png>
+ffpr-reimped [--play 1-6] --self-test <file.json>
+ffpr-reimped --speed 6   (visits the heaviest places by itself and writes speed-ff6.txt)
+";
+#[cfg(feature = "public")]
+const HELP: &str = "\
+ffpr-reimped [--fullscreen] [--lang en|fr|de|it|es|pt] [--game <folder of the installed FINAL FANTASY VI>]
+ffpr-reimped extract [--game <folder>]   (copies the game's files and stops)
+ffpr-reimped --speed 6   (visits the heaviest places by itself and writes speed-ff6.txt)
+";
+
 fn args() -> Args {
-    let mut a = Args { extract_only: false, effects: false, game: None, shot: None, test: None, full: false, lang: "en".into(), play: None, at: None };
+    let mut a = Args { extract_only: false, effects: false, game: None, shot: None, test: None, full: false, lang: "en".into(), play: None, at: None, speed: false };
     let mut it = std::env::args().skip(1);
     while let Some(s) = it.next() {
         match s.as_str() {
@@ -70,9 +117,13 @@ fn args() -> Args {
             "--fullscreen" => a.full = true,
             "--lang" => a.lang = it.next().unwrap_or_else(|| "en".into()),
             "--at" => a.at = it.next().and_then(|s| s.split_once(':').and_then(|(m, p)| Some((m.parse().ok()?, p.parse().ok()?)))),
-            "--play" => a.play = it.next().and_then(|n| n.trim_start_matches("ff").parse().ok()).filter(|n| (1..=6).contains(n)),
+            "--play" => a.play = it.next().and_then(|n| n.trim_start_matches("ff").parse().ok()).filter(|&n| games::plays(n)),
+            "--speed" => {
+                a.speed = true;
+                a.play = it.next().and_then(|n| n.trim_start_matches("ff").parse().ok()).filter(|&n| games::plays(n)).or(a.play);
+            }
             "-h" | "--help" => {
-                println!("ff1 [--fullscreen] [--lang en|fr|de|it|es|pt] [--play 1-6] [--game <installed game folder>]\nff1 extract [--game <folder>]   (every installed game without --game)\nff1 extract-effects [--game <folder>]\nff1 [--play 1-6] --screenshot <file.png>\nff1 [--play 1-6] --self-test <file.json>");
+                print!("{HELP}");
                 std::process::exit(0);
             }
             other => eprintln!("unknown option {other}"),
@@ -83,7 +134,7 @@ fn args() -> Args {
 
 /// The folder that holds `gamedata/`, `saves/` and `music/`.
 fn home() -> PathBuf {
-    if let Some(h) = std::env::var_os("FF1_HOME") {
+    if let Some(h) = std::env::var_os("FFPR_HOME") {
         return h.into();
     }
     let cwd = std::env::current_dir().unwrap_or_default();
@@ -101,7 +152,7 @@ fn home() -> PathBuf {
 
 /// Copies what one game needs out of its install, showing progress.
 fn extract(game: &Path, gamedata: &Path, effects: bool, p: Option<&mut platform::Platform>) -> Result<(), String> {
-    let n = games::which(game).unwrap_or(1);
+    let n = games::which(game).unwrap_or(games::FIRST);
     let name = games::edition(n).name;
     println!("reading {name} from {}", game.display());
     let mut img = gfx::Img::zoned(p.as_ref().map_or(640, |p| p.width()), 480, 640);
@@ -130,6 +181,9 @@ fn extract(game: &Path, gamedata: &Path, effects: bool, p: Option<&mut platform:
 /// Files left by the single-game version (everything straight in `gamedata/`
 /// and `saves/`) are moved or cleared away.
 fn tidy_old_layout(base: &Path) {
+    if !games::plays(1) {
+        return;
+    }
     let data = base.join("gamedata");
     if data.join("format.txt").exists() {
         for d in ["ai", "master", "message", "sprite", "ui", "monster", "effect", "map", "bgm", "se"] {
@@ -154,33 +208,13 @@ fn tidy_old_layout(base: &Path) {
 }
 
 fn main() {
-    // For looking inside one bundle file: `ff1 --list <bundle>`.
+    // For looking inside one bundle file: `ffpr-reimped --list <bundle>`.
     let raw: Vec<String> = std::env::args().collect();
-    if raw.get(1).map(String::as_str) == Some("--list") {
-        if let Some(p) = raw.get(2) {
-            match unity::Bundle::open(Path::new(p)) {
-                Ok(b) => {
-                    // With a third word: print that text file instead.
-                    if let Some(want) = raw.get(3) {
-                        for (path, id) in &b.container {
-                            if let Some(o) = b.get(*id).filter(|o| o.class == 49 && path.contains(want.as_str())) {
-                                if let Ok((_, t)) = b.text(o) {
-                                    println!("{}", String::from_utf8_lossy(t));
-                                }
-                            }
-                        }
-                        return;
-                    }
-                    for (path, id) in &b.container {
-                        println!("{} {}", b.get(*id).map_or(0, |o| o.class), path);
-                    }
-                }
-                Err(e) => eprintln!("{e}"),
-            }
-        }
+    if cfg!(not(feature = "public")) && raw.get(1).map(String::as_str) == Some("--list") {
+        list_bundle(&raw);
         return;
     }
-    let a = args();
+    let mut a = args();
     let base = home();
     tidy_old_layout(&base);
     let gamedata = base.join("gamedata");
@@ -192,50 +226,43 @@ fn main() {
                 found.retain(|f| f.0 != n);
                 found.push((n, g.clone()));
             }
-            None => eprintln!("{} doesn't look like an installed Pixel Remaster game", g.display()),
+            None => eprintln!("{} doesn't look like an {}", g.display(), games::WANTED),
         }
     }
     if a.extract_only {
-        let list: Vec<_> = match &a.game {
-            Some(g) => found.iter().filter(|f| &f.1 == g).cloned().collect(),
-            None => found.clone(),
-        };
-        if list.is_empty() {
-            eprintln!("No Pixel Remaster game was found. Use --game <folder of the installed game>.");
-            std::process::exit(1);
-        }
-        for (_, g) in list {
-            if let Err(e) = extract(&g, &gamedata, a.effects, None) {
-                eprintln!("{e}");
-                std::process::exit(1);
-            }
-        }
-        if let Some((_, g)) = found.first() {
-            if let Err(e) = extract::se_extras(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-        println!("done: {}", gamedata.display());
+        copy_only(&a, &found, &gamedata);
         return;
     }
-    if let Some(p) = std::env::var_os("FF1_CHOOSER_SHOT") {
+    if let Some(p) = std::env::var_os("FFPR_CHOOSER_SHOT") {
         collection::snapshot(&gamedata, Path::new(&p));
         return;
     }
-    let tour = std::env::var_os("FF1_TOUR").and_then(|f| std::fs::read_to_string(f).ok());
-    let quiet = a.shot.is_some() || a.test.is_some() || tour.is_some();
+    let mut tour = std::env::var_os("FFPR_TOUR").and_then(|f| std::fs::read_to_string(f).ok());
+    let story = std::env::var("FFPR_STORY").ok().and_then(|v| v.parse::<u64>().ok());
+    // Played by the program itself, without a window.
+    let alone = a.test.is_some() || tour.is_some() || story.is_some();
+    let quiet = a.shot.is_some() || alone;
+    if a.speed {
+        let n = a.play.unwrap_or(6);
+        let Some((at, places)) = speed::places(n) else {
+            eprintln!("no list of places for this game yet");
+            std::process::exit(1);
+        };
+        speed::begin(base.join(format!("speed-ff{n}.txt")), n);
+        (a.play, a.at, tour) = (Some(n), Some(at), Some(places));
+    }
     // The self-test plays without a window, so it never gets in the player's way.
     // The screen settings are shared by every game; test runs use the plain
-    // 640x480 unless FF1_SIZE (0-2) asks for a wider one.
+    // 640x480 unless FFPR_SIZE (0-2) asks for a wider one.
     let display_file = base.join("saves/display.json");
     let mut display: platform::Display = if quiet { None } else { std::fs::read(&display_file).ok().and_then(|b| serde_json::from_slice(&b).ok()) }.unwrap_or_default();
-    if let Some(k) = std::env::var("FF1_SIZE").ok().and_then(|v| v.parse::<u8>().ok()) {
+    if let Some(k) = std::env::var("FFPR_SIZE").ok().and_then(|v| v.parse::<u8>().ok()) {
         display.size = k.min(2);
     }
-    let opened = if a.test.is_some() || tour.is_some() { Err("self-test".to_string()) } else { platform::Platform::open(a.full, quiet, display) };
+    let opened = if alone { Err("self-test".to_string()) } else { platform::Platform::open(a.full, quiet, display) };
     let mut p = match opened {
         Ok(p) => p,
-        Err(_) if a.test.is_some() || tour.is_some() => platform::Platform::headless(),
+        Err(_) if alone => platform::Platform::headless(),
         Err(e) if quiet => {
             eprintln!("{e}; drawing off-screen");
             platform::Platform::headless()
@@ -247,75 +274,25 @@ fn main() {
     };
     p.display = display;
     if !quiet {
+        fx_lean::free();
         let _ = std::fs::create_dir_all(base.join("saves"));
         p.display_file = Some(display_file);
     }
     // Tests play the first game unless told otherwise, and copy only that one.
-    let pick = a.play.or(quiet.then_some(1));
-    for (n, g) in &found {
-        if pick.is_some_and(|k| k != *n) {
-            continue;
-        }
-        let own = games::own_dir(&gamedata, *n);
-        if !extract::is_ready(&own) || !extract::effects_ready(&own) {
-            let fresh = !extract::is_ready(&own);
-            if let Err(e) = extract(g, &gamedata, !fresh, Some(&mut p)) {
-                eprintln!("{e}");
-            }
-        }
-    }
-    // The menus' faces, for copies made before they were taken.
-    for (n, g) in &found {
-        let own = games::own_dir(&gamedata, *n);
-        if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !extract::faces_ready(&own) {
-            if let Err(e) = extract::run_faces(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-    }
-    // The ending's staff roll, for copies made before it was taken.
-    for (n, g) in &found {
-        let own = games::own_dir(&gamedata, *n);
-        if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !extract::roll_ready(&own) {
-            if let Err(e) = extract::run_roll(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-    }
-    // Where monsters stand in battle, for copies made before it was taken.
-    for (n, g) in &found {
-        let own = games::own_dir(&gamedata, *n);
-        if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !extract::extras_ready(&own) {
-            if let Err(e) = extract::run_extras(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-    }
-    // The lettered music versions, for copies made before they were taken.
-    for (n, g) in &found {
-        let own = games::own_dir(&gamedata, *n);
-        if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !extract::music_ready(&own) {
-            if let Err(e) = extract::run_music(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-    }
-    // Where sounds loop and how loud they are: read once from any install.
-    if !extract::se_extras_ready(&gamedata) && games::ready(&gamedata).len() > 0 {
-        if let Some((_, g)) = found.first() {
-            if let Err(e) = extract::se_extras(g, &gamedata) {
-                eprintln!("{e}");
-            }
-        }
-    }
+    let pick = a.play.or(quiet.then_some(games::FIRST));
+    copy_missing(&found, pick, &gamedata, &mut p);
     if games::ready(&gamedata).is_empty() {
-        eprintln!("No Pixel Remaster game was found. Install one on Steam, or start with --game <folder of the installed game>.");
+        eprintln!("No {} was found. Install it on Steam, or start with --game <folder of the installed game>.", games::WANTED);
         std::process::exit(1);
     }
     let mut last = std::fs::read_to_string(base.join("saves/last_game.txt")).ok().and_then(|s| s.trim().parse().ok());
+    // The game to start anew, at its title.
+    let mut again: Option<u8> = None;
+    // Whoever plays by itself plays on there.
+    let mut kept = None;
     loop {
         let ready = games::ready(&gamedata);
-        let n = match pick {
+        let n = match pick.or(again.take()) {
             Some(n) if ready.contains(&n) => n,
             Some(n) => {
                 eprintln!("{} has not been copied from an installed game", games::edition(n).name);
@@ -328,7 +305,7 @@ fn main() {
             },
         };
         last = Some(n);
-        if !quiet {
+        if !quiet && !a.speed {
             let _ = std::fs::create_dir_all(base.join("saves"));
             let _ = std::fs::write(base.join("saves/last_game.txt"), n.to_string());
         }
@@ -348,32 +325,51 @@ fn main() {
         }
         if quiet || a.at.is_some() {
             // Test runs never touch the player's own saves.
-            dirs.saves = std::env::temp_dir().join(format!("ff1-test-{}", std::process::id()));
-            p.unthrottled = a.test.is_some() || tour.is_some();
+            dirs.saves = std::env::temp_dir().join(format!("ffpr-test-{}", std::process::id()));
+            p.unthrottled = alone;
         }
         let mut g = Game::new(d, p, dirs);
-        if let Some(s) = &a.shot {
-            g.driver = Some(Box::new(selftest::Shot { path: s.clone(), frames: 0 }));
-        }
-        g.begin = a.at;
-        if let Some(t) = &tour {
-            // The same tour plays the same way every time.
-            g.rng = rng::Rng::new(20_261_225);
-            g.driver = Some(Box::new(selftest::Tour::new(t)));
-        }
-        if let Some(t) = &a.test {
-            g.rng = rng::Rng::new(20_261_220);
-            g.driver = Some(Box::new(selftest::Test::new(t.clone())));
+        if let Some((driver, dice)) = kept.take() {
+            (g.driver, g.rng) = (driver, dice);
+        } else {
+            g.begin = a.at;
+            if let Some(s) = &a.shot {
+                g.driver = Some(Box::new(selftest::Shot { path: s.clone(), frames: 0 }));
+            }
+            if let Some(t) = &tour {
+                // The same tour plays the same way every time (`FFPR_SEED`: another).
+                let dice = std::env::var("FFPR_SEED").ok().and_then(|v| v.parse::<u64>().ok()).map_or(0, |v| v << 32);
+                g.rng = rng::Rng::new(20_261_225 ^ dice);
+                g.driver = Some(Box::new(selftest::Tour::new(t)));
+            }
+            if let Some(n) = story {
+                g.rng = rng::Rng::new(20_261_225);
+                g.driver = Some(Box::new(robot::Robot::new(n)));
+            }
+            if let Some(t) = &a.test {
+                g.rng = rng::Rng::new(20_261_220);
+                g.driver = Some(Box::new(selftest::Test::new(t.clone())));
+            }
         }
         g.other_games = pick.is_none() && ready.len() > 1;
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| play(&mut g)));
-        if quiet {
+        if quiet || a.speed {
             let _ = std::fs::remove_dir_all(&g.dirs.saves);
+        }
+        if a.speed {
+            speed::end();
         }
         match r {
             // Back to the choosing screen.
             Ok(()) => {
-                g.mixer().lock().unwrap().stop_music(0.3);
+                g.mixer().lock().unwrap().leave(0.3);
+                p = g.into_platform();
+            }
+            Err(e) if e.is::<ToTitle>() => {
+                again = Some(n);
+                save::save_options(&g.dirs.saves, &g.settings);
+                kept = Some((g.driver.take(), std::mem::replace(&mut g.rng, rng::Rng::new(1))));
+                g.mixer().lock().unwrap().leave(0.3);
                 p = g.into_platform();
             }
             Err(e) => {
@@ -384,6 +380,111 @@ fn main() {
                 }
                 return;
             }
+        }
+    }
+}
+
+/// `--list <bundle>`: what is inside one bundle file.
+fn list_bundle(raw: &[String]) {
+    if let Some(p) = raw.get(2) {
+        match unity::Bundle::open(Path::new(p)) {
+            Ok(b) => {
+                // `records`: everything in it, as it is laid out.
+                if raw.get(3).is_some_and(|w| w == "records") {
+                    for o in &b.objs {
+                        println!("{} class {} {:?}", o.id, o.class, b.record(o));
+                    }
+                    return;
+                }
+                // With a third word: print that text file instead (with a
+                // fourth: write each one that fits into this folder, as it is).
+                if let Some(want) = raw.get(3) {
+                    for (path, id) in &b.container {
+                        if let Some(o) = b.get(*id).filter(|o| o.class == 49 && path.contains(want.as_str())) {
+                            if let (Ok((_, t)), Some(out)) = (b.text(o), raw.get(4)) {
+                                let _ = std::fs::write(Path::new(out).join(path.rsplit('/').next().unwrap_or("x")), t);
+                            } else if let Ok((_, t)) = b.text(o) {
+                                println!("{}", String::from_utf8_lossy(t));
+                            }
+                        }
+                    }
+                    return;
+                }
+                for (path, id) in &b.container {
+                    println!("{} {}", b.get(*id).map_or(0, |o| o.class), path);
+                }
+            }
+            Err(e) => eprintln!("{e}"),
+        }
+    }
+}
+
+/// `--extract`: copies the games and stops.
+fn copy_only(a: &Args, found: &[(u8, PathBuf)], gamedata: &Path) {
+    let list: Vec<_> = match &a.game {
+        Some(g) => found.iter().filter(|f| &f.1 == g).cloned().collect(),
+        None => found.to_vec(),
+    };
+    if list.is_empty() {
+        eprintln!("No {} was found. Use --game <folder of the installed game>.", games::WANTED);
+        std::process::exit(1);
+    }
+    for (_, g) in &list {
+        if let Err(e) = extract(g, gamedata, a.effects, None) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+    }
+    copy_later(&list, None, gamedata);
+    println!("done: {}", gamedata.display());
+}
+
+/// Copies what isn't there yet from the installed games.
+fn copy_missing(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, p: &mut platform::Platform) {
+    for (n, g) in found {
+        if pick.is_some_and(|k| k != *n) {
+            continue;
+        }
+        let own = games::own_dir(gamedata, *n);
+        if !extract::is_ready(&own) || !extract::effects_ready(&own) {
+            let fresh = !extract::is_ready(&own);
+            if let Err(e) = extract(g, gamedata, !fresh, Some(&mut *p)) {
+                eprintln!("{e}");
+            }
+        }
+    }
+    copy_later(found, pick, gamedata);
+}
+
+/// What is copied apart from the rest, where it isn't there yet.
+fn copy_later(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path) {
+    // For copies made before these were taken: the menus' faces, the ending's
+    // staff roll, where monsters stand in battle, FFVI's opera, the lettered
+    // music versions, the arrows at the Serpent Trench's forks.
+    type Later = (fn(&Path) -> bool, fn(&Path, &Path) -> Result<(), String>);
+    let later: [Later; 6] = [
+        (extract::faces_ready, extract::run_faces),
+        (extract::roll_ready, extract::run_roll),
+        (extract::extras_ready, extract::run_extras),
+        (extract::opera_ready, extract::run_opera),
+        (extract::music_ready, extract::run_music),
+        (extract::arrows_ready, extract::run_arrows),
+    ];
+    for (k, (there, take)) in later.into_iter().enumerate() {
+        for (n, g) in found.iter().filter(|f| k != 3 || f.0 == 6) {
+            let own = games::own_dir(gamedata, *n);
+            if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !there(&own) {
+                if let Err(e) = take(g, gamedata) {
+                    eprintln!("{e}");
+                }
+            }
+        }
+    }
+    // Where sounds loop and how loud they are.
+    let own: Vec<u8> = found.iter().map(|f| f.0).filter(|&n| extract::is_ready(&games::own_dir(gamedata, n))).collect();
+    if !own.is_empty() && !extract::se_extras_ready(gamedata, &own) {
+        if let Err(e) = extract::se_extras(found, gamedata) {
+            eprintln!("{e}");
         }
     }
 }
@@ -417,12 +518,13 @@ impl Game {
     fn play_on(&mut self, mut flow: Flow) {
         loop {
             match flow {
+                Flow::Title if std::mem::take(&mut self.lost) => flow = self.after_defeat(),
                 Flow::Title => break,
                 Flow::Reload => flow = self.resume(),
                 Flow::Go => flow = self.field_loop(),
             }
         }
-        self.mixer().lock().unwrap().stop_music(0.5);
+        self.mixer().lock().unwrap().leave(0.5);
     }
     /// A new game that starts anywhere (`--at MAP:POINT`), for tests: the game's
     /// first party under its own names, and no opening scene.
@@ -441,7 +543,8 @@ impl Game {
         self.arrive(map, point)
     }
     fn new_game(&mut self) -> Flow {
-        self.mixer().lock().unwrap().stop_music(0.6);
+        self.mixer().lock().unwrap().leave(0.6);
+        self.sounded = -1;
         // Where the story begins and the event that opens it, from the game's own table.
         let (map, script) = self.d.init("INT_START_MAP_ID");
         let map = map.max(1);
@@ -462,13 +565,16 @@ impl Game {
         self.run_script(&name, map)
     }
     fn resume(&mut self) -> Flow {
+        self.shake = Default::default();
         let at = self.s.at;
         let m = std::rc::Rc::new(map::Map::load(&self.d, at.map).unwrap_or_else(|e| panic!("{e}")));
         self.f.fade = (0xff000000, 1.0);
+        // The map's own script says which sets of people stand here.
+        self.s.events.clear();
         self.put_on_map(m, at);
         self.f.fade = (0xff000000, 1.0);
         self.f.fade_to = (1.0, 1.0);
-        self.music(self.field_music());
+        self.field_sounds();
         let r = self.map_script();
         if let Flow::Go = r {
             self.fade_in(0.4);

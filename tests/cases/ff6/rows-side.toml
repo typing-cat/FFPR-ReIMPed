@@ -1,0 +1,16 @@
+system = "battle layout"
+about  = "The party in both rows (1st and 3rd in front, 2nd and 4th behind): side"
+at     = [21, 1]
+party  = "1:20 5:20 6:20 7:20"
+checks = ["foes", "party"]
+open   = ["picture"]
+steps  = """
+row 5 back
+row 7 back
+log on
+battle 455
+until command 40
+wait 0.5
+shot places
+log off
+"""

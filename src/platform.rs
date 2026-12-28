@@ -20,6 +20,8 @@ pub const DIRS: u32 = 15;
 /// Small map on or off, the pause menu, and the two quick settings.
 pub const MINI: u32 = 2048;
 pub const PAUSE: u32 = 4096;
+/// Puts a fight on hold.
+pub const HALT: u32 = 32768;
 pub const WALKRUN: u32 = 8192;
 pub const FIGHTS: u32 = 16384;
 
@@ -192,11 +194,17 @@ pub struct Platform {
     shown: u64,
     /// The last button came from a pad, so the screens show pad buttons.
     pub pad_used: bool,
+    /// Which button does what, as the player set it.
+    pub binds: crate::buttons::Binds,
+    /// A settings page waits for a button; the one pressed: a key or not,
+    /// and its number.
+    pub listens: bool,
+    pub heard: Option<(bool, u32)>,
     /// Screen size and window kind.
     pub display: Display,
     /// Where the display settings are kept (none in test runs).
     pub display_file: Option<std::path::PathBuf>,
-    /// Test runs only: the sound is written here (FF1_WAV), a frame's worth
+    /// Test runs only: the sound is written here (FFPR_WAV), a frame's worth
     /// each frame, to measure how loud it is.
     wav: Option<(std::fs::File, u32)>,
 }
@@ -214,7 +222,7 @@ unsafe extern "C" fn fill(user: P, out: *mut u8, len: c_int) {
 impl Platform {
     pub fn headless() -> Platform {
         let mixer = Arc::new(Mutex::new(Mixer::new(44100)));
-        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], shown: 0, pad_used: cfg!(target_arch = "aarch64"), display: Display::default(), display_file: None, wav: std::env::var_os("FF1_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
+        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: cfg!(target_arch = "aarch64"), display: Display::default(), display_file: None, wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
     }
 
     /// The width pictures are drawn at.
@@ -289,7 +297,7 @@ impl Platform {
             if (api.Init)(0x20) != 0 {
                 return Err(format!("can't open a screen: {}", err()));
             }
-            let t = CString::new("ff1").unwrap();
+            let t = CString::new("FFPR-ReIMPed").unwrap();
             // Full screen, or a window that can be resized (and borderless).
             let flags = if full { 0x1001 } else { 0x20 | if display.window == BORDERLESS { 0x10 } else { 0 } };
             let (w, h) = (display.width(), 480);
@@ -423,7 +431,15 @@ impl Platform {
                         }
                         continue;
                     }
-                    if let Some(k) = key(sc) {
+                    if on && b[13] == 0 && self.listens {
+                        self.heard.get_or_insert((true, sc));
+                        continue;
+                    }
+                    // (a key held down says so again and again)
+                    if on && b[13] != 0 {
+                        continue;
+                    }
+                    if let Some(k) = self.binds.key(sc) {
                         self.pad_used = false;
                         self.set(k, on);
                     }
@@ -438,12 +454,14 @@ impl Platform {
                     }
                 }
                 t @ (0x651 | 0x652) => {
+                    if t == 0x651 && self.listens {
+                        self.heard.get_or_insert((false, b[12] as u32));
+                        continue;
+                    }
                     let k = match b[12] {
-                        0 => OK,
-                        1 => BACK,
-                        2 => AUTO | MAP,
-                        3 | 6 => MENU,
-                        4 => MINI,
+                        n @ 0..=3 => self.binds.letter(n as u32),
+                        6 => MENU | HALT,
+                        4 => MINI | HALT,
                         9 => PGUP,
                         10 => PGDN,
                         11 => UP,
@@ -456,7 +474,12 @@ impl Platform {
                     self.set(k, t == 0x651);
                 }
                 t @ (0x603 | 0x604) if self.joy_only => {
-                    let k = [OK, BACK, AUTO | MAP, MENU, PGUP, PGDN, MINI, MENU].get(b[12] as usize).copied().unwrap_or(0);
+                    if t == 0x603 && self.listens {
+                        self.heard.get_or_insert((false, b[12] as u32));
+                        continue;
+                    }
+                    let n = b[12] as u32;
+                    let k = if n < 4 { self.binds.letter(n) } else { [PGUP, PGDN, MINI | HALT, MENU | HALT].get(n as usize - 4).copied().unwrap_or(0) };
                     self.pad_used = true;
                     self.set(k, t == 0x603);
                 }
@@ -520,25 +543,4 @@ impl Drop for Platform {
             unsafe { (a.Quit)() };
         }
     }
-}
-
-/// The original's default keyboard layout, plus Shift and Escape as extras.
-fn key(sc: u32) -> Option<u32> {
-    Some(match sc {
-        26 | 82 => UP,
-        22 | 81 => DOWN,
-        4 | 80 => LEFT,
-        7 | 79 => RIGHT,
-        40 | 88 => OK,
-        42 | 225 | 229 | 41 => BACK,
-        43 => MENU,
-        20 => AUTO | MAP,
-        44 => MINI,
-        29 | 75 | 31 => PGUP,
-        32 | 78 => PGDN,
-        27 => PGDN | PAUSE,
-        58 => WALKRUN,
-        60 => FIGHTS,
-        _ => return None,
-    })
 }

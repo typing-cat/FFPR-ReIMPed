@@ -1,0 +1,107 @@
+system = "battle effects"
+about = "Shadow throws one thing of each kind: what flies, how long, when it strikes"
+at = [21, 1]
+party = "4:40"
+checks = []
+open = ["picture"]
+steps = """
+strong
+foes 26 225 -40 -10 359 25 30
+item 101 1
+item 159 1
+item 165 1
+item 171 1
+item 123 1
+item 163 1
+item 26 1
+battle 26
+until command 40
+still
+wait 0.3
+log on
+press down
+wait 0.2
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 0.7
+shot 1
+wait 1.5
+until command 40
+wait 0.3
+press down
+wait 0.2
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 0.7
+shot 2
+wait 1.5
+until command 40
+wait 0.3
+press down
+wait 0.2
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 0.7
+shot 3
+wait 1.5
+until command 40
+wait 0.3
+press down
+wait 0.2
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 0.7
+shot 4
+wait 1.5
+until command 40
+wait 0.3
+press down
+wait 0.2
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 0.7
+shot 5
+wait 1.5
+until command 40
+wait 0.3
+press down
+wait 0.2
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 0.7
+shot 6
+wait 1.5
+until command 40
+wait 0.3
+press down
+wait 0.2
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 0.7
+shot 7
+wait 1.5
+until command 40
+wait 0.3
+log off
+"""

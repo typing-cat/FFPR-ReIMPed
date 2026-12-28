@@ -22,6 +22,7 @@
     <Compile Include="Plugin.cs" />
     <Compile Include="Driver.cs" />
     <Compile Include="State.cs" />
+    <Compile Include="Sounds.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(GameDir)' != ''">

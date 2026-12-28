@@ -1,0 +1,38 @@
+system = "menus"
+about = "Who has taken a magicite has Magic among the battle commands"
+at = [21, 1]
+party = "2:20"
+checks = []
+open = ["picture"]
+steps = """
+item 62 1
+press menu
+wait 1.2
+press down
+wait 0.25
+press action
+wait 0.8
+press action
+wait 1
+press action
+wait 1
+press action
+wait 1
+press menu
+wait 1.5
+strong
+battle 1
+wait 2.5
+still
+log on
+wait 8
+shot m1
+press down
+wait 0.3
+press down
+wait 0.3
+press action
+wait 0.8
+shot m2
+log off
+"""

@@ -28,6 +28,13 @@ impl Table {
         }
         t
     }
+    /// Changes a number, for the test tours.
+    pub fn put(&mut self, id: i32, col: &str, v: i32) {
+        if let (Some(&r), Some(&c)) = (self.rows.get(&id), self.cols.get(col)) {
+            self.num[r][c] = v;
+            self.txt[r][c] = v.to_string();
+        }
+    }
     pub fn has(&self, id: i32) -> bool {
         self.rows.contains_key(&id)
     }
@@ -54,7 +61,9 @@ pub struct Data {
     pub root: PathBuf,
     /// Which game, 1 to 6.
     pub game: u8,
-    tables: HashMap<String, Table>,
+    /// How this game differs from the others.
+    pub ways: &'static crate::ways::Ways,
+    pub tables: HashMap<String, Table>,
     msg: HashMap<String, String>,
     /// The FFI number of a menu word -> this game's own key for it.
     words: HashMap<i32, String>,
@@ -64,6 +73,10 @@ pub struct Data {
     pub ja_jobs: Vec<(i32, String)>,
     /// Name tags in the texts, such as (CECIL) -> the character it stands for.
     pub name_tags: HashMap<String, i32>,
+    /// `serial_misc_assets.json`: the special cases the original keeps outside
+    /// its tables (FFVI's Veldt, the look of story foes and more).
+    pub misc: serde_json::Value,
+    pub extra: serde_json::Value,
     empty: Table,
 }
 
@@ -125,7 +138,7 @@ impl Data {
         // Menu words: the other games number them differently, so each is
         // found by its English text (the first key that has it).
         let mut words = HashMap::new();
-        if game != 1 {
+        if !crate::ways::of(game).ff1_words {
             let mut by_text: HashMap<String, String> = HashMap::new();
             let en = std::fs::read_to_string(root.join("message").join("system_en.txt")).unwrap_or_default();
             let mut keys: Vec<(String, String)> = en.trim_start_matches('\u{feff}').lines().filter_map(|l| l.split_once('\t')).map(|(k, v)| (k.to_string(), v.trim_end().to_string())).filter(|(k, _)| k.starts_with("MSG_SYSTEM_")).collect();
@@ -140,11 +153,11 @@ impl Data {
                 };
             }
         }
-        let mut d = Data { root: root.to_path_buf(), game, tables, msg, words, ja_names: vec![], ja_jobs: vec![], name_tags: HashMap::new(), empty: Table::default() };
+        let mut d = Data { root: root.to_path_buf(), game, ways: crate::ways::of(game), tables, msg, words, ja_names: vec![], ja_jobs: vec![], name_tags: HashMap::new(), misc: std::fs::read(root.join("misc.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(), extra: std::fs::read(root.join("battle/battle_extra_data.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(), empty: Table::default() };
         let mut ja = HashMap::new();
-        for f in ["system", "story_cha"] {
+        for f in ["system", "story_cha", "story_mes"] {
             for l in std::fs::read_to_string(root.join("message").join(format!("{f}_ja.txt"))).unwrap_or_default().lines() {
-                if let Some((k, v)) = l.split_once('\t') {
+                if let Some((k, v)) = l.split_once('\t').filter(|p| !p.1.trim().is_empty()) {
                     ja.entry(k.to_string()).or_insert_with(|| v.trim().to_string());
                 }
             }
@@ -169,16 +182,26 @@ impl Data {
         let j = d.t("job");
         d.ja_jobs = j.ids.iter().filter_map(|&id| ja.get(j.s(id, "mes_id_name")).filter(|n| !n.is_empty()).map(|n| (id, n.clone()))).collect();
         d.name_tags = tags;
+        crate::rules::set_most_gil(d.constant("MAX_GIL", 999_999));
         Ok(d)
     }
     pub fn t(&self, name: &str) -> &Table {
         self.tables.get(name).unwrap_or(&self.empty)
+    }
+    /// The rows of one of the misc file's lists.
+    pub fn misc_rows(&self, list: &str) -> impl Iterator<Item = &serde_json::Value> {
+        self.misc[list].as_array().into_iter().flatten()
     }
     pub fn i(&self, table: &str, id: i32, col: &str) -> i32 {
         self.t(table).i(id, col)
     }
     pub fn s(&self, table: &str, id: i32, col: &str) -> &str {
         self.t(table).s(id, col)
+    }
+    /// Whether a map is one of the worlds walked in small: those are named
+    /// Map_10010, Map_10020 … in every game (FFVI has two, FFV five).
+    pub fn is_world(&self, map: i32) -> bool {
+        self.s("map", map, "map_name").get(..6).is_some_and(|n| n.eq_ignore_ascii_case("map_10"))
     }
     pub fn constant(&self, key: &str, default: i32) -> i32 {
         let t = self.t("game_constant_int");
@@ -204,7 +227,7 @@ impl Data {
     }
     /// A numbered interface text.
     pub fn sys(&self, n: i32) -> &str {
-        if self.game != 1 {
+        if !self.ways.ff1_words {
             return match self.words.get(&n) {
                 Some(k) if !k.is_empty() => self.msg.get(k).map_or("", |s| s.as_str()),
                 // A word this game doesn't have: the English one.
@@ -240,14 +263,19 @@ impl Data {
         let t = self.t("content");
         t.ids.iter().copied().find(|&i| t.i(i, "type_id") == 4 && t.i(i, "type_value") == ability).unwrap_or(0)
     }
+    pub fn content_of_item(&self, item: i32) -> i32 {
+        let t = self.t("content");
+        t.ids.iter().copied().find(|&i| t.i(i, "type_id") == 1 && t.i(i, "type_value") == item).unwrap_or(0)
+    }
     pub fn ability_name(&self, ability: i32) -> String {
         let c = self.content_of_ability(ability);
         // FFVI names a summon's attack in battle (Ramuh: "Judgment Bolt").
         let b = self.s("content", c, "mes_id_battle");
-        if self.game == 6 && !b.is_empty() && b != "None" {
+        if self.ways.summon_names && !b.is_empty() && b != "None" {
             return strip(self.msg(b));
         }
-        strip(self.name(c))
+        // Moves without a name of their own show none.
+        Some(strip(self.name(c))).filter(|n| n != "None").unwrap_or_default()
     }
     pub fn price(&self, content: i32) -> i32 {
         match self.kind(content) {
@@ -279,6 +307,11 @@ impl Data {
     pub fn cond_group(&self, group: i32) -> Vec<i32> {
         self.group("condition_group", group, "condition_id")
     }
+    /// The first condition of a type.
+    pub fn cond_of_type(&self, ty: i32) -> Option<i32> {
+        let t = self.t("condition");
+        t.ids.iter().copied().filter(|&i| t.i(i, "condition_type") == ty).min()
+    }
     pub fn attributes(&self, group: i32) -> Vec<(i32, i32)> {
         let t = self.t("attribute_group");
         t.ids.iter().filter(|&&i| t.i(i, "group_id") == group).map(|&i| (t.i(i, "attribute_id"), t.i(i, "type_id"))).collect()
@@ -286,12 +319,16 @@ impl Data {
     pub fn species(&self, group: i32) -> Vec<i32> {
         self.group("species_group", group, "species_id")
     }
-    fn group(&self, table: &str, group: i32, col: &str) -> Vec<i32> {
+    pub fn group(&self, table: &str, group: i32, col: &str) -> Vec<i32> {
         if group == 0 {
             return Vec::new();
         }
         let t = self.t(table);
         t.ids.iter().filter(|&&i| t.i(i, "group_id") == group).map(|&i| t.i(i, col)).collect()
+    }
+    /// The rows of a list in `battle/battle_extra_data.json` (FFVI).
+    pub fn extra_rows(&self, list: &str) -> impl Iterator<Item = &serde_json::Value> {
+        self.extra.get(list).and_then(|v| v.as_array()).into_iter().flatten()
     }
     /// A function group: up to three (function, v1, v2, v3).
     pub fn functions(&self, group: i32) -> Vec<[i32; 4]> {

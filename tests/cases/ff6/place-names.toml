@@ -1,0 +1,146 @@
+system = "menus"
+about = "The name of a place on arriving, one of every kind the data has (title_type 1 to 5)"
+at = [21, 1]
+party = "1:20"
+checks = []
+open = ["picture"]
+steps = """
+log on
+goto 19 1
+original: wait 2.4
+wait 0.4
+wait 0.4
+shot n0a
+wait 0.4
+shot n0b
+wait 0.4
+shot n0c
+wait 0.4
+shot n0d
+wait 0.4
+shot n0e
+wait 0.4
+shot n0f
+original: wait 1.5
+wait 1.5
+goto 21 7
+original: wait 2.4
+wait 0.4
+wait 0.4
+shot n1a
+wait 0.4
+shot n1b
+wait 0.4
+shot n1c
+wait 0.4
+shot n1d
+wait 0.4
+shot n1e
+wait 0.4
+shot n1f
+original: wait 1.5
+wait 1.5
+goto 3 1
+original: wait 2.4
+wait 0.4
+wait 0.4
+shot n2a
+wait 0.4
+shot n2b
+wait 0.4
+shot n2c
+wait 0.4
+shot n2d
+wait 0.4
+shot n2e
+wait 0.4
+shot n2f
+original: wait 1.5
+wait 1.5
+goto 4 1
+original: wait 2.4
+wait 0.4
+wait 0.4
+shot n3a
+wait 0.4
+shot n3b
+wait 0.4
+shot n3c
+wait 0.4
+shot n3d
+wait 0.4
+shot n3e
+wait 0.4
+shot n3f
+original: wait 1.5
+wait 1.5
+goto 8 1
+original: wait 2.4
+wait 0.4
+wait 0.4
+shot n4a
+wait 0.4
+shot n4b
+wait 0.4
+shot n4c
+wait 0.4
+shot n4d
+wait 0.4
+shot n4e
+wait 0.4
+shot n4f
+original: wait 1.5
+wait 1.5
+goto 3 3
+original: wait 2.4
+wait 0.4
+wait 0.4
+shot n5a
+wait 0.4
+shot n5b
+wait 0.4
+shot n5c
+wait 0.4
+shot n5d
+wait 0.4
+shot n5e
+wait 0.4
+shot n5f
+original: wait 1.5
+wait 1.5
+goto 421 1
+original: wait 2.4
+wait 0.4
+wait 0.4
+shot n6a
+wait 0.4
+shot n6b
+wait 0.4
+shot n6c
+wait 0.4
+shot n6d
+wait 0.4
+shot n6e
+wait 0.4
+shot n6f
+original: wait 1.5
+wait 1.5
+goto 401 1
+original: wait 2.4
+wait 0.4
+wait 0.4
+shot n7a
+wait 0.4
+shot n7b
+wait 0.4
+shot n7c
+wait 0.4
+shot n7d
+wait 0.4
+shot n7e
+wait 0.4
+shot n7f
+original: wait 1.5
+wait 1.5
+log off
+"""

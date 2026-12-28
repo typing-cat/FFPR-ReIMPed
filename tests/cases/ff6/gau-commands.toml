@@ -1,0 +1,15 @@
+system = "battle rules"
+about = "Gau's commands off the Veldt: which are grey"
+at = [21, 1]
+party = "12:30 5:30"
+checks = []
+open = ["picture"]
+steps = """
+item 2 5
+battle 26
+until command 40
+wait 0.3
+shot first
+wait 6
+shot later
+"""

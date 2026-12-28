@@ -1,4 +1,5 @@
 //! Pieces shared by the menus: the hand, the button bar, sliders, party pictures.
+use crate::ways::Screens;
 use crate::game::{Game, H, W};
 use crate::gfx::{self, Img, Opt, CYAN, GREY, O, WHITE, YELLOW};
 use crate::map::Sheet;
@@ -13,6 +14,10 @@ pub enum Key {
     Menu,
     X,
     Pages,
+    /// The right one of the two that turn pages.
+    Next,
+    /// The left one.
+    Prev,
     Dirs,
     Pause,
     Mini,
@@ -73,18 +78,19 @@ impl Game {
                     }
                     50
                 }
-                Key::Pause | Key::Mini => self.cap(x, y, if k == Key::Pause { "RT" } else { "SELECT" }, true),
+                Key::Pause | Key::Mini | Key::Next | Key::Prev => self.cap(x, y, match k { Key::Mini => "SELECT", Key::Prev => "LT", _ => "RT" }, true),
                 Key::Dirs | Key::Sides => {
                     self.hi.fill(x + 7, y, 7, 20, 0xffc8ccc8);
                     self.hi.fill(x, y + 7, 21, 7, 0xffc8ccc8);
                     21
                 }
                 _ => {
-                    let (t, c) = match k {
-                        Key::Ok => ("A", 0xff40d030),
-                        Key::Back => ("B", 0xfff04038),
-                        Key::Menu => ("Y", 0xffffd828),
-                        _ => ("X", 0xff38a0f8),
+                    let t = self.p.binds.letter_of(match k { Key::Ok => 0, Key::Back => 1, Key::Menu => 3, _ => 2 });
+                    let c = match t {
+                        "A" => 0xff40d030,
+                        "B" => 0xfff04038,
+                        "Y" => 0xffffd828,
+                        _ => 0xff38a0f8,
                     };
                     self.hi.disc(x + 10, y + 10, 10, 0xffa8b0b0);
                     self.hi.disc(x + 10, y + 10, 9, 0xff141818);
@@ -95,26 +101,29 @@ impl Game {
                 }
             }
         } else {
-            let t: &[&str] = match k {
-                Key::Ok => &["Enter"],
-                Key::Back => &["Backspace"],
-                Key::Menu => &["Tab"],
-                Key::X => &["Q"],
-                Key::Pages => &["Z", "X"],
-                Key::Members => &["2", "3"],
-                Key::Dirs => &["W", "A", "S", "D"],
-                Key::Pause => &["X"],
-                Key::Mini => &["Space"],
-                Key::Sides => &["<>"],
+            // (places in `buttons.rs`' `DEEDS`)
+            let deeds: &[usize] = match k {
+                Key::Ok => &[0],
+                Key::Back => &[1],
+                Key::Menu => &[3],
+                Key::X => &[2],
+                Key::Pages => &[10, 11],
+                Key::Next | Key::Pause => &[11],
+                Key::Prev => &[10],
+                Key::Members => &[8, 9],
+                Key::Dirs => &[4, 6, 5, 7],
+                Key::Mini => &[12],
+                Key::Sides => return self.cap(x, y, "<>", false),
             };
             let mut cx = x;
-            for t in t {
-                cx += self.cap(cx, y, t, false) + 3;
+            for &d in deeds {
+                let t = self.p.binds.key_of(d);
+                cx += self.cap(cx, y, &t, false) + 3;
             }
             cx - x - 3
         }
     }
-    fn cap(&mut self, x: i32, y: i32, t: &str, dark: bool) -> i32 {
+    pub fn cap(&mut self, x: i32, y: i32, t: &str, dark: bool) -> i32 {
         let w = (gfx::text_w_k(t, 1) + 10).max(20);
         let (edge, face, ink) = if dark { (0xffa8b0b0, 0xff202828, 0xfff0f4f0) } else { (0xff687068, 0xffdce0dc, 0xff202020) };
         self.hi.fill(x + 1, y, w - 2, 20, edge);
@@ -146,7 +155,9 @@ impl Game {
     pub fn bar_ok(&mut self, more: &[(Key, String)]) {
         let mut v = more.to_vec();
         if self.in_menu && !v.iter().any(|x| matches!(x.0, Key::Menu)) {
-            v.insert(0, (Key::Menu, self.t(105)));
+            // (what X and the page keys do stands before it: `items-sort`)
+            let at = v.iter().take_while(|x| matches!(x.0, Key::X | Key::Pages)).count();
+            v.insert(at, (Key::Menu, self.t(105)));
         }
         v.push((Key::Ok, self.t(184)));
         v.push((Key::Back, self.t(2)));
@@ -169,7 +180,27 @@ impl Game {
     }
     /// A member's figure: `who` is (character, job).
     pub fn figure_of(&mut self, who: (i32, i32), pose: &str, x: i32, y: i32) {
-        let Some(s) = self.member_sheet(who.0, who.1) else { return };
+        if let Some(s) = self.member_sheet(who.0, who.1) {
+            self.pose(&s, pose, x, y);
+        }
+    }
+    /// A member as they look now: some conditions change that (`Ways::forms`).
+    pub fn member(&mut self, c: &crate::rules::Char, pose: &str, x: i32, y: i32) {
+        let look = self.look(c);
+        if let Some(s) = self.sheets.get(&look) {
+            self.pose(&s, pose, x, y);
+        }
+    }
+    /// The name of a member's pictures (`SetKappaCharacter`: an imp has its own).
+    pub fn look(&self, c: &crate::rules::Char) -> String {
+        match self.d.ways.forms.iter().find(|f| c.cond.contains(&f.0)) {
+            Some(f) => f.1.to_string(),
+            None => self.d.char_asset(c.cid, c.job).map(|i| self.d.s("character_asset", i, "asset_name").to_string()).unwrap_or_default(),
+        }
+    }
+    fn pose(&mut self, s: &Sheet, pose: &str, x: i32, y: i32) {
+        // In menus one stands side-on: in FFVI's sheets that is a pose of its own.
+        let pose = if pose == "Default_00" && s.rects.contains_key("Idle_00") { "Idle_00" } else { pose };
         if let Some(&(sx, sy, w, h)) = s.rects.get(pose).or_else(|| s.rects.get("Default_00")) {
             self.hi.stretch(&s.img, sx, sy, w, h, x, y, w * 2, h * 2, O);
         }
@@ -187,9 +218,16 @@ impl Game {
         self.label(x, y, &n, c);
     }
     /// What gear adds, as a line of numbers; the usual description for the rest.
+    /// Gear's numbers, or its words once "View Description" was pressed.
+    pub fn gear_about(&self, content: i32) -> String {
+        if self.show_words && self.d.ways.screens == Screens::Six { self.d.info(content).to_string() } else { self.about(content) }
+    }
     pub fn about(&self, content: i32) -> String {
         use crate::data::Kind;
+        let six = self.d.ways.screens == Screens::Six;
         let v: Vec<(i32, i32)> = match self.d.kind(content) {
+            Kind::Weapon(w) if six => return self.six_bonuses("weapon", w),
+            Kind::Armor(a) if six => return self.six_bonuses("armor", a),
             Kind::Weapon(w) => vec![(84, self.d.i("weapon", w, "attack")), (85, self.d.i("weapon", w, "accuracy_rate")), (87, self.d.i("weapon", w, "evasion_rate") - self.d.i("weapon", w, "weight"))],
             Kind::Armor(a) => vec![(86, self.d.i("armor", a, "defense")), (87, self.d.i("armor", a, "evasion_rate") - self.d.i("armor", a, "weight"))],
             _ => return self.d.info(content).to_string(),
@@ -278,7 +316,7 @@ impl Game {
     pub fn note_close(&mut self, text: &str) {
         let behind = self.hi.clone();
         // FFI's says "Close", FFIII's "Back" (originals).
-        let close = self.t(if self.d.game == 3 { 2 } else { 1 });
+        let close = self.t(if self.d.ways.closes_back { 2 } else { 1 });
         let mut t = 0.0;
         loop {
             self.hi.restore(&behind);
@@ -343,25 +381,25 @@ impl Game {
 
     // ---- the left column of the menu ------------------------------------
     pub fn menu_words(&self) -> Vec<(String, bool)> {
-        let can_save = self.d.i("map", self.s.at.map, "save_availability") != 0 || self.s.at.map == 1;
+        let can_save = self.d.i("map", self.s.at.map, "save_availability") != 0 || self.d.is_world(self.s.at.map);
         let w = |n: i32| crate::data::strip(self.d.msg(&format!("MSG_SYSTEM_{n:03}")));
-        if self.d.game == 2 {
+        if self.d.ways.screens == Screens::Two {
             // FFII's own list, with Key Terms after Formation (greyed while
             // there is nothing to look up, as in the original at Altair).
             return [44, 45, 46, 47, 48, 49, 50, 51, 52, 344].iter().map(|&n| (w(n), n != 49 && (n != 52 || can_save))).collect();
         }
-        if self.d.game == 3 {
+        if self.d.ways.screens == Screens::Three {
             // FFIII's: Jobs after Equip, greyed until a crystal gives jobs
             // (original, Altar Cave).
             return [248, 249, 250, 247, 251, 256, 252, 255, 253, 540].iter().map(|&n| (w(n), n != 247 && (n != 253 || can_save))).collect();
         }
-        if self.d.game == 5 {
+        if self.d.ways.screens == Screens::Five {
             // FFV's: Jobs and Abilities after Equip, greyed until the first
             // crystal (original, on the world map at the start).
             let jobs = !self.s.jobs.is_empty();
             return [131, 132, 133, 129, 130, 134, 135, 136, 137, 138, 434].iter().map(|&n| (w(n), (jobs || (n != 129 && n != 130)) && (n != 138 || can_save))).collect();
         }
-        if self.d.game == 6 {
+        if self.d.ways.screens == Screens::Six {
             // FFVI's: Abilities for Magic, Formation for Order (original,
             // Narshe; Relics are kept in Equip there).
             return [133, 134, 135, 137, 138, 140, 141, 142, 473].iter().map(|&n| (w(n), n != 142 || can_save)).collect();
@@ -402,8 +440,12 @@ impl Game {
         self.left_column_row(row, parked)
     }
     pub fn left_column_row(&mut self, sel: usize, parked: bool) {
+        if let Some((title, cmds, at)) = self.shop_side.clone() {
+            self.shop_gil();
+            return self.shop_column(&title, &cmds, at, true);
+        }
         let items = self.menu_words();
-        let four = self.d.game != 1;
+        let four = self.d.ways.screens != Screens::One;
         // FFIV's menu: the commands alone in their window, time and money
         // below it on the dark (owner's screenshots, 2026-12-22).
         // FFIV's rows sit closer, as in the owner's screenshots.
@@ -425,11 +467,11 @@ impl Game {
         }
         let t = self.s.secs as i64;
         let (a, b) = (self.t(51), self.t(50));
-        let y = if self.d.game == 6 { 328 } else if four { 352 } else { 326 };
+        let y = if self.d.ways.screens == Screens::Six { 328 } else if four { 352 } else { 326 };
         self.pair(20, y, 156, &a, &format!("{:02}:{:02}", t / 3600, t / 60 % 60));
         self.hi.rule(16, y + 19, 164);
         let gil = self.s.gil;
-        let y = if self.d.game == 6 {
+        let y = if self.d.ways.screens == Screens::Six {
             // FFVI counts steps between the time and the money.
             let st = crate::data::strip(self.d.msg("MSG_SYSTEM_145"));
             self.pair(20, y + 28, 156, &st, &self.s.steps.to_string());
@@ -447,11 +489,11 @@ impl Game {
     }
     /// Whether the game counts magic in MP (FFI and FFIII count charges).
     pub fn mp_game(&self) -> bool {
-        !matches!(self.d.game, 1 | 3)
+        !self.d.ways.charges
     }
     /// Places for members in the menu: FFIV's party has five.
     pub fn slots(&self) -> usize {
-        if self.d.game == 4 { 5 } else { 4 }
+        self.d.ways.places
     }
     fn row_h(&self) -> i32 {
         if self.slots() == 5 { 78 } else { 97 }
@@ -517,7 +559,7 @@ impl Game {
             self.party_panel5(hand);
             return self.location_line();
         }
-        if matches!(self.d.game, 2 | 5 | 6) {
+        if self.d.ways.panel {
             self.party_panel2(hand);
             return self.location_line();
         }
@@ -532,13 +574,13 @@ impl Game {
             for (a, b, w, h) in [(0, 0, 70, 2), (0, 68, 70, 2), (0, 0, 2, 70), (68, 0, 2, 70)] {
                 self.hi.fill(RX + 14 + a, y + 13 + b, w, h, edge);
             }
-            self.figure_of((c.cid, c.job), if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 17, y + 14);
+            self.member(&c, if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 17, y + 14);
             let job = self.job_name(c.job);
-            if self.d.game == 3 {
+            if self.d.ways.screens == Screens::Three {
                 // FFIII writes the class small, and its job level at the right.
                 self.hi.text_s(RX + 94, y + 14, &job, 0xffc8ccf0, 1);
                 // (Job levels are not counted yet: every job stays at 1.)
-                if c.cond.is_empty() {
+                if !c.cond.iter().any(|&k| self.d.i("condition", k, "icon_id") > 0) {
                     let jl = crate::data::strip(self.d.msg("MSG_SYSTEM_304"));
                     self.hi.text_s(RX + 94, y + 60, &jl, CYAN, 1);
                     self.hi.text_r(RX + 200, y + 56, "1", WHITE);
@@ -572,10 +614,7 @@ impl Game {
             }
             self.hi.text(x, y + 78, &words[3], CYAN);
             self.hi.text_r(RX + RW - 14, y + 78, &c.next_exp(&self.d).to_string(), WHITE);
-            let st = self.ailments(&c);
-            if !st.is_empty() {
-                self.hi.text(RX + 94, y + 56, &st, gfx::RED);
-            }
+            self.signs(&c, RX + 94, y + 56);
         }
         if let Some((k, parked)) = hand {
             self.hand(RX + 91, 48 + k as i32 * 97, parked);
@@ -605,15 +644,13 @@ impl Game {
             let c = self.s.party[k].clone();
             let fx = RX + 13 + if self.front(s) { FRAME_W - 66 } else { 0 };
             if !self.face(c.cid, fx, y + 5, 64) {
-                self.figure_of((c.cid, c.job), "Default_00", fx, y + 3);
+                self.member(&c, "Default_00", fx, y + 3);
             }
             let job = self.job_name(c.job);
             self.hi.text_s(RX + 104, y + 6, &job, 0xffc8ccf0, 1);
             self.hi.text(RX + 104, y + 22, &c.name, if on { YELLOW } else { WHITE });
-            let st = self.ailments(&c);
-            if !st.is_empty() {
-                self.hi.text(RX + 104, y + 44, &st, gfx::RED);
-            }
+            // (its level stands right under the name)
+            self.signs(&c, RX + 106 + gfx::text_w(&c.name), y + 19);
             let x = RX + 196;
             let col = if c.hp == 0 { gfx::RED } else if c.hp * 4 <= c.mhp { YELLOW } else { WHITE };
             self.hi.text(x, y + 6, &words[0], CYAN);
@@ -650,33 +687,33 @@ impl Game {
             let on = hand.is_some_and(|h| h.0 == k) || (hand.is_none() && k == 0 && k < self.s.party.len());
             let edge = if on { 0xfff0f4ff } else { 0xff4050c0 };
             // FFVI: the back row's face stands further right.
-            let rx = RX + if self.d.game == 6 && self.s.party.get(k).is_some_and(|c| c.back) { 12 } else { 0 };
+            let rx = RX + if self.d.ways.row_by_order && self.s.party.get(k).is_some_and(|c| c.back) { 12 } else { 0 };
             for (a, b, w, h) in [(0, 0, 66, 2), (0, 78, 66, 2), (0, 0, 2, 80), (64, 0, 2, 80)] {
                 self.hi.fill(rx + 12 + a, y + 2 + b, w, h, edge);
             }
-            if self.d.game == 5 {
+            if self.d.ways.screens == Screens::Five {
                 // The class band runs across empty places too.
                 self.hi.fill(RX + 96, y + 3, RW - 104, 18, 0x50000020);
             }
             let Some(c) = self.s.party.get(k).cloned() else { continue };
-            let six = self.d.game == 6;
+            let six = self.d.ways.screens == Screens::Six;
             // FFV: the member's battle figure in the frame, the class on a
             // darker band, level and "Next" (original, world map).
-            let five = self.d.game == 5;
+            let five = self.d.ways.screens == Screens::Five;
             let pic = if five {
                 None
             } else if six {
                 // FFVI's faces go by the member's look (the soldiers share
                 // one): bc_ff6_p019 has face fa_ff6_p019.
-                let a = self.d.char_asset(c.cid, c.job).map(|i| self.d.s("character_asset", i, "asset_name").to_string()).unwrap_or_default();
+                let a = self.look(&c);
                 a.strip_prefix("bc_ff6_p").and_then(|n| self.art(&format!("face/fa_ff6_p{n}_default_00"), 60, 60)).map(|i| (i, rx + 15, y + 12))
             } else {
                 self.art(&format!("face/fa_ff2_p{:03}_default_00", c.cid), 56, 72).map(|i| (i, RX + 17, y + 6))
             };
             match pic {
                 Some((i, px, py)) => self.hi.blit(&i, px, py),
-                None if five => self.figure_of((c.cid, c.job), if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 23, y + 18),
-                None => self.figure_of((c.cid, c.job), "Default_00", RX + 13, y + 10),
+                None if five => self.member(&c, if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 23, y + 18),
+                None => self.member(&c, "Default_00", RX + 13, y + 10),
             }
             let ny = if five {
                 let job = self.job_name(c.job);
@@ -691,25 +728,24 @@ impl Game {
                 y + 10
             };
             self.hi.text(RX + 100, ny, &c.name, if hand.is_some_and(|h| h.0 == k) { YELLOW } else { WHITE });
-            let st = self.ailments(&c);
-            if !st.is_empty() {
-                self.hi.text(RX + 100, ny + 24, &st, gfx::RED);
-            }
+            self.signs(&c, RX + 100, ny + 24);
             let x = RX + 196;
             // FFV's numbers start under the class band.
             let hy = if five { y + 26 } else { y + 10 };
-            let col = if c.hp == 0 { gfx::RED } else if c.hp * 4 <= c.mhp { YELLOW } else { WHITE };
+            let col = if six { crate::six_menu::hp_colour(&c) } else if c.hp == 0 { gfx::RED } else if c.hp * 4 <= c.mhp { YELLOW } else { WHITE };
             self.hi.text(x, hy, &words[0], CYAN);
             self.hi.text_r(x + 110, hy, &c.hp.to_string(), col);
             self.hi.text(x + 114, hy, "/", WHITE);
-            self.hi.text_r(x + 180, hy, &c.mhp.to_string(), WHITE);
+            // (all of a fallen hero's numbers are grey in FFVI)
+            let rest = if six && c.hp == 0 { GREY } else { WHITE };
+            self.hi.text_r(x + 180, hy, &c.mhp.to_string(), rest);
             self.shown.push((format!("hp{k}"), c.hp));
             // FFVI leaves MP out for members without any (Wedge, Biggs).
-            if !six || c.mmp > 0 {
+            if !six || self.six_shows_mp(&c) {
                 self.hi.text(x, hy + 22, &words[1], CYAN);
-                self.hi.text_r(x + 110, hy + 22, &c.mp.to_string(), WHITE);
+                self.hi.text_r(x + 110, hy + 22, &c.mp.to_string(), rest);
                 self.hi.text(x + 114, hy + 22, "/", WHITE);
-                self.hi.text_r(x + 180, hy + 22, &c.mmp.to_string(), WHITE);
+                self.hi.text_r(x + 180, hy + 22, &c.mmp.to_string(), rest);
             }
             if six || five {
                 // Level, and the experience still needed at the right.
@@ -725,17 +761,22 @@ impl Game {
             self.hand(RX + 12, 48 + k as i32 * 97, parked);
         }
     }
-    /// "Current Location: …" under the party.
-    fn location_line(&mut self) {
-        let mut area = self.area_name(self.s.at.map);
+    /// A place's name with the part it belongs to: "Tule – Pub".
+    pub fn place_name(&self, map: i32) -> String {
+        let mut area = self.area_name(map);
         // The place's own part follows: "Altar Cave – B3" (originals).
-        let k = self.d.s("map", self.s.at.map, "map_title").to_string();
+        let k = self.d.s("map", map, "map_title").to_string();
         if !area.is_empty() && !k.is_empty() && k != "None" {
             let part = crate::data::strip(&self.fill_text(self.d.msg(&k)));
             if !part.is_empty() && !part.starts_with("MSG_") && part != area {
                 area = format!("{area} – {part}");
             }
         }
+        area
+    }
+    /// "Current Location: …" under the party.
+    pub fn location_line(&mut self) {
+        let area = self.place_name(self.s.at.map);
         if !area.is_empty() {
             let a = self.t(228);
             let w = gfx::text_w(&a) + gfx::text_w(&area) + 24;
@@ -745,14 +786,14 @@ impl Game {
             self.hi.text(x + gfx::text_w(&a) + 24, 417, &area, WHITE);
         }
     }
-    pub fn ailments(&self, c: &crate::rules::Char) -> String {
-        use crate::rules::{cond_kind, Cond};
-        let v: Vec<String> = c.cond.iter().filter_map(|&k| match cond_kind(k)? {
-            Cond::Ko => Some(self.t(39)),
-            Cond::Stone => Some(self.t(33)),
-            Cond::Poison => Some(self.t(34)),
-            _ => None,
-        }).collect();
-        v.join(" ")
+    /// The signs of what ails a member, side by side: conditions with a sign
+    /// that last outside a fight (`SettingCondition`: `icon_id`, `system_type`
+    /// 1). Being knocked out has none of its own (case `imp-fallen`).
+    pub fn signs(&mut self, c: &crate::rules::Char, x: i32, y: i32) {
+        let n = |k: i32, f: &str| self.d.i("condition", k, f);
+        let v: Vec<i32> = c.cond.iter().filter(|&&k| n(k, "system_type") == 1).map(|&k| n(k, "icon_id")).filter(|&i| i > 0).collect();
+        for (k, i) in v.into_iter().enumerate() {
+            self.icon_s(&format!("UI_Condition_Icon{i:02}"), x + k as i32 * 22, y, 20);
+        }
     }
 }

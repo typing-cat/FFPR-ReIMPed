@@ -1,0 +1,11 @@
+system = "speed"
+about  = "The burning house: every fire of a kind shows the same film (heaviest map)"
+at     = [414, 1]
+party  = "1:7"
+open   = ["picture"]
+steps  = """
+wait 2
+shot fire
+wait 0.5
+shot later
+"""

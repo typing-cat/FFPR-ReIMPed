@@ -1,0 +1,143 @@
+system = "menus"
+about = "The order of the last battle"
+at = [584, 1]
+party = "1:20 2:20 5:20 6:20"
+checks = []
+open = ["picture"]
+steps = """
+party 7:20 8:20 4:20 3:20
+wait 1
+party 1:20 2:20 5:20 6:20
+wait 1
+original: script sc_e_0256_1
+original: wait 4
+original: press action
+original: wait 2.5
+original: press action
+original: wait 2.5
+original: press action
+original: wait 2.5
+original: press action
+original: wait 2.5
+original: press action
+original: wait 2.5
+original: press action
+original: wait 6
+original: press action
+original: wait 0.5
+original: press down
+original: wait 0.5
+original: press down
+original: wait 0.5
+original: press action
+original: wait 0.5
+original: press menu
+original: wait 1
+original: press up
+original: wait 0.5
+original: press up
+original: wait 0.5
+original: press right
+original: wait 0.5
+original: press action
+original: wait 0.5
+original: press down
+original: wait 0.5
+original: press down
+original: wait 0.5
+original: press right
+original: wait 0.5
+original: press right
+original: wait 0.5
+original: press action
+original: wait 0.5
+original: press up
+original: wait 0.5
+original: press right
+original: wait 0.5
+original: press action
+original: wait 0.5
+original: press down
+original: wait 0.5
+original: press right
+original: wait 0.5
+original: press action
+original: wait 0.5
+original: press menu
+original: wait 1.5
+original: popup yes
+original: wait 6
+ours: slot 1 1
+ours: slot 2 2
+ours: slot 3 6
+log on
+goto 571 1
+wait 5
+flag S2:100 1
+wait 1
+script sc_e_1002_5
+wait 14
+shot l0
+press action
+wait 4
+shot l1
+press action
+wait 0.5
+shot m0
+press right
+wait 0.5
+shot m1
+press action
+wait 0.5
+shot m2
+press down
+wait 0.5
+shot m3
+press action
+wait 0.5
+shot m4
+press down
+wait 0.5
+shot m5
+press action
+wait 0.5
+shot m6
+press menu
+wait 1.2
+shot m7
+original: popup no
+ours: back
+wait 1
+shot m8
+press cancel
+wait 0.5
+shot o0
+press left
+wait 0.5
+shot o1
+press right
+wait 0.5
+shot o2
+press right
+wait 0.5
+shot o3
+press left
+wait 0.5
+shot o4
+press action
+wait 0.5
+shot o5
+press pagedown
+wait 0.5
+shot o6
+press menu
+wait 1.2
+shot n0
+original: popup yes
+ours: left
+ours: wait 24
+ours: ok
+wait 5
+shot n1
+log off
+"""

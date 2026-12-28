@@ -1,0 +1,91 @@
+system = "menus"
+about = "Every line of the settings page"
+at = [21, 1]
+party = "1:20"
+checks = []
+open = ["picture"]
+steps = """
+log on
+press menu
+wait 1.2
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press action
+wait 1
+shot s01
+press down
+wait 0.3
+shot s02
+press down
+wait 0.3
+shot s03
+press down
+wait 0.3
+shot s04
+press down
+wait 0.3
+shot s05
+press down
+wait 0.3
+shot s06
+press down
+wait 0.3
+shot s07
+press down
+wait 0.3
+shot s08
+press down
+wait 0.3
+shot s09
+press down
+wait 0.3
+shot s10
+press down
+wait 0.3
+shot s11
+press down
+wait 0.3
+shot s12
+press down
+wait 0.3
+shot s13
+press down
+wait 0.3
+shot s14
+press down
+wait 0.3
+shot s15
+press down
+wait 0.3
+shot s16
+press down
+wait 0.3
+shot s17
+press down
+wait 0.3
+shot s18
+press down
+wait 0.3
+shot s19
+press down
+wait 0.3
+shot s20
+press down
+wait 0.3
+shot s21
+press down
+wait 0.3
+shot s22
+press down
+wait 0.3
+shot s23
+log off
+"""

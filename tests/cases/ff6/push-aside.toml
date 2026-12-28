@@ -1,0 +1,42 @@
+system = "maps"
+about  = "Narshe: the hero leans on resting walkers (82 twice, 81 twice), who step aside and go back; then on 81, who waits right in front of the hero"
+at     = [3, 1]
+party  = "7:20 2:20"
+flags  = "S1:11 S1:12 S1:13"
+checks = []
+open   = ["picture"]
+steps  = """
+gotocell 3 36 37
+log on
+gotocell 3 36 37
+wait 9
+original: press right 2.5
+ours: hold right 150
+wait 4
+shot roof
+gotocell 3 38 37
+wait 9
+original: press left 2.5
+ours: hold left 150
+wait 4
+shot left
+gotocell 3 42 42
+wait 7.5
+original: press up 2.5
+ours: hold up 150
+wait 4
+shot below
+gotocell 3 43 41
+wait 7.5
+original: press left 2.5
+ours: hold left 150
+wait 4
+shot right
+gotocell 3 39 41
+wait 9
+original: press right 2.5
+ours: hold right 150
+wait 8
+shot swap
+log off
+"""

@@ -48,9 +48,10 @@ impl Game {
     pub fn title(&mut self) -> Start {
         self.screen = "title";
         self.f = Default::default();
+        self.shake = Default::default();
         // FFI's title tune; the other games' title tunes aren't known yet, so
         // they stay quiet rather than play a wrong one.
-        if self.d.game == 1 {
+        if self.d.ways.title_tune {
             self.music(69);
         }
         let slots: Vec<usize> = (0..=crate::save::SLOTS).chain([crate::save::QUICK]).collect();
@@ -110,7 +111,7 @@ impl Game {
                         }
                         self.screen = "title";
                     }
-                    (_, 1) if self.d.game != 1 => {
+                    (_, 1) if !self.d.ways.new_party => {
                         // The later games start with their own heroes, named as the game
                         // names them; FFIII's four have no names, so the player gives them.
                         let ideas: Vec<String> = (1..=60).map(|n| self.d.msg(&format!("MSG_NAME_LIST_{n:02}")).to_string()).filter(|s| !s.starts_with("MSG_")).collect();
@@ -118,7 +119,7 @@ impl Game {
                         let mut back = false;
                         // FFII and FFIII name their four heroes on one screen, as FFI
                         // does its party; FFIII's start without names.
-                        if self.d.game == 2 || self.d.game == 3 {
+                        if self.d.ways.names_first {
                             let mut p: Vec<Char> = self
                                 .d
                                 .init_list("INIT_PARTY_")
@@ -140,7 +141,7 @@ impl Game {
                             if name.is_empty() || name.starts_with("MSG_") || name == "None" {
                                 let first = ideas.get(k * 5 % ideas.len().max(1)).cloned().unwrap_or_default();
                                 self.hi.clear(0xff000000);
-                                match self.name_entry(&first, &ideas) {
+                                match self.name_entry(None, &first, &ideas) {
                                     Some(n) => name = n,
                                     None => {
                                         back = true;
@@ -177,7 +178,7 @@ impl Game {
         self.hi.window(176, 8, 456, 36);
         self.hi.text(188, 19, head, WHITE);
         // Without a help line the main window runs down to the key bar (FFII's naming).
-        if help.is_empty() && self.d.game != 1 {
+        if help.is_empty() && !self.d.ways.new_party {
             self.hi.window(8, 48, 624, 388);
             return;
         }
@@ -291,7 +292,7 @@ impl Game {
                     }
                 } else {
                     self.ok_sound();
-                    if let Some(n) = self.name_entry(&names[sel / 2], &ideas) {
+                    if let Some(n) = self.name_entry(None, &names[sel / 2], &ideas) {
                         names[sel / 2] = n;
                     }
                 }
@@ -311,7 +312,7 @@ impl Game {
             let nl = self.t(110);
             for (k, c) in party.iter().take(n).enumerate() {
                 let (x, y) = (20 + (k as i32 % 2) * 308, 58 + (k as i32 / 2) * 146);
-                self.figure_of((c.cid, c.job), "Default_00", x + 24, y + 36);
+                self.member(c, "Default_00", x + 24, y + 36);
                 self.hi.text(x + 134, y + 34, &nl, CYAN);
                 self.hi.slot(x + 134, y + 52, 154, 30);
                 self.hi.text(x + 146, y + 60, &c.name, if sel == k { YELLOW } else { WHITE });
@@ -324,7 +325,7 @@ impl Game {
                 self.finger(20 + (sel as i32 % 2) * 308 + 132, 58 + (sel as i32 / 2) * 146 + 60);
             }
             // FFIII offers names from its list; FFII's heroes have their own.
-            let suggest = self.d.game == 3 && !ideas.is_empty();
+            let suggest = self.d.ways.offers_names && !ideas.is_empty();
             let mut b = vec![];
             if suggest && sel < n {
                 b.push((Key::X, self.t(193)));
@@ -385,7 +386,7 @@ impl Game {
                     if self.confirm_names(&who, None, &names) {
                         return true;
                     }
-                } else if let Some(nm) = self.name_entry(&party[sel].name, ideas) {
+                } else if let Some(nm) = self.name_entry(None, &party[sel].name, ideas) {
                     party[sel].name = nm;
                 }
             }
@@ -470,8 +471,9 @@ impl Game {
             }
         }
     }
-    /// Typing a name with the buttons, in a window over the dimmed party.
-    pub fn name_entry(&mut self, now: &str, ideas: &[String]) -> Option<String> {
+    /// Typing a name with the buttons, in a window over the dimmed party;
+    /// `who` (character, job) stands beside it (FFVI: case `name-page`).
+    pub fn name_entry(&mut self, who: Option<(i32, i32)>, now: &str, ideas: &[String]) -> Option<String> {
         let keys: Vec<char> = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-'. ".chars().collect();
         let cols = 13usize;
         let rows = keys.len().div_ceil(cols) + 1;
@@ -489,6 +491,9 @@ impl Game {
             self.hi.slot(54, 108, 180, 30);
             let shown: String = name.iter().collect();
             self.hi.text(66, 116, &format!("{shown}_"), YELLOW);
+            if let Some(who) = who {
+                self.figure_of(who, "Default_00", 500, 82);
+            }
             for (k, c) in keys.iter().enumerate() {
                 let (x, y) = (76 + (k % cols) as i32 * 40, 162 + (k / cols) as i32 * 34);
                 let on = cy * cols + cx == k;

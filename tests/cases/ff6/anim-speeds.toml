@@ -1,0 +1,43 @@
+system = "field sprites"
+about  = "A scene whose people laugh at three times the speed, three and ten times over (sc_e_0498)"
+at     = [21, 1]
+party  = "7:20 2:20 1:20"
+checks = []
+open   = ["people", "picture"]
+steps  = """
+goto 171 1
+original: entities ev_e_0498
+wait 2
+log on
+script sc_e_0498
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+log off
+"""
