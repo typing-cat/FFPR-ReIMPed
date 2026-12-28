@@ -20,6 +20,8 @@ pub const DIRS: u32 = 15;
 /// Small map on or off, the pause menu, and the two quick settings.
 pub const MINI: u32 = 2048;
 pub const PAUSE: u32 = 4096;
+/// Puts a fight on hold.
+pub const HALT: u32 = 32768;
 pub const WALKRUN: u32 = 8192;
 pub const FIGHTS: u32 = 16384;
 
@@ -458,8 +460,8 @@ impl Platform {
                     }
                     let k = match b[12] {
                         n @ 0..=3 => self.binds.letter(n as u32),
-                        6 => MENU,
-                        4 => MINI,
+                        6 => MENU | HALT,
+                        4 => MINI | HALT,
                         9 => PGUP,
                         10 => PGDN,
                         11 => UP,
@@ -477,7 +479,7 @@ impl Platform {
                         continue;
                     }
                     let n = b[12] as u32;
-                    let k = if n < 4 { self.binds.letter(n) } else { [PGUP, PGDN, MINI, MENU].get(n as usize - 4).copied().unwrap_or(0) };
+                    let k = if n < 4 { self.binds.letter(n) } else { [PGUP, PGDN, MINI | HALT, MENU | HALT].get(n as usize - 4).copied().unwrap_or(0) };
                     self.pad_used = true;
                     self.set(k, t == 0x603);
                 }

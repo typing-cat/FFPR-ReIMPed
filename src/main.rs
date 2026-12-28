@@ -60,7 +60,7 @@ mod water;
 mod ways;
 mod words;
 
-use game::{Dirs, Game, Stop};
+use game::{Dirs, Game, Stop, ToTitle};
 use title::Start;
 use rules::State;
 use script::Flow;
@@ -247,9 +247,13 @@ fn main() {
         std::process::exit(1);
     }
     let mut last = std::fs::read_to_string(base.join("saves/last_game.txt")).ok().and_then(|s| s.trim().parse().ok());
+    // The game to start anew, at its title.
+    let mut again: Option<u8> = None;
+    // Whoever plays by itself plays on there.
+    let mut kept = None;
     loop {
         let ready = games::ready(&gamedata);
-        let n = match pick {
+        let n = match pick.or(again.take()) {
             Some(n) if ready.contains(&n) => n,
             Some(n) => {
                 eprintln!("{} has not been copied from an installed game", games::edition(n).name);
@@ -286,23 +290,27 @@ fn main() {
             p.unthrottled = alone;
         }
         let mut g = Game::new(d, p, dirs);
-        if let Some(s) = &a.shot {
-            g.driver = Some(Box::new(selftest::Shot { path: s.clone(), frames: 0 }));
-        }
-        g.begin = a.at;
-        if let Some(t) = &tour {
-            // The same tour plays the same way every time (`FF1_SEED`: another).
-            let dice = std::env::var("FF1_SEED").ok().and_then(|v| v.parse::<u64>().ok()).map_or(0, |v| v << 32);
-            g.rng = rng::Rng::new(20_261_225 ^ dice);
-            g.driver = Some(Box::new(selftest::Tour::new(t)));
-        }
-        if let Some(n) = story {
-            g.rng = rng::Rng::new(20_261_225);
-            g.driver = Some(Box::new(robot::Robot::new(n)));
-        }
-        if let Some(t) = &a.test {
-            g.rng = rng::Rng::new(20_261_220);
-            g.driver = Some(Box::new(selftest::Test::new(t.clone())));
+        if let Some((driver, dice)) = kept.take() {
+            (g.driver, g.rng) = (driver, dice);
+        } else {
+            g.begin = a.at;
+            if let Some(s) = &a.shot {
+                g.driver = Some(Box::new(selftest::Shot { path: s.clone(), frames: 0 }));
+            }
+            if let Some(t) = &tour {
+                // The same tour plays the same way every time (`FF1_SEED`: another).
+                let dice = std::env::var("FF1_SEED").ok().and_then(|v| v.parse::<u64>().ok()).map_or(0, |v| v << 32);
+                g.rng = rng::Rng::new(20_261_225 ^ dice);
+                g.driver = Some(Box::new(selftest::Tour::new(t)));
+            }
+            if let Some(n) = story {
+                g.rng = rng::Rng::new(20_261_225);
+                g.driver = Some(Box::new(robot::Robot::new(n)));
+            }
+            if let Some(t) = &a.test {
+                g.rng = rng::Rng::new(20_261_220);
+                g.driver = Some(Box::new(selftest::Test::new(t.clone())));
+            }
         }
         g.other_games = pick.is_none() && ready.len() > 1;
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| play(&mut g)));
@@ -313,6 +321,13 @@ fn main() {
             // Back to the choosing screen.
             Ok(()) => {
                 g.mixer().lock().unwrap().stop_music(0.3);
+                p = g.into_platform();
+            }
+            Err(e) if e.is::<ToTitle>() => {
+                again = Some(n);
+                save::save_options(&g.dirs.saves, &g.settings);
+                kept = Some((g.driver.take(), std::mem::replace(&mut g.rng, rng::Rng::new(1))));
+                g.mixer().lock().unwrap().leave(0.3);
                 p = g.into_platform();
             }
             Err(e) => {
@@ -464,7 +479,7 @@ impl Game {
                 Flow::Go => flow = self.field_loop(),
             }
         }
-        self.mixer().lock().unwrap().stop_music(0.5);
+        self.mixer().lock().unwrap().leave(0.5);
     }
     /// A new game that starts anywhere (`--at MAP:POINT`), for tests: the game's
     /// first party under its own names, and no opening scene.

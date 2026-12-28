@@ -288,7 +288,7 @@ impl Tour {
             "lt" => pad::PGUP,
             "rt" => pad::PGDN,
             "pause" => pad::PAUSE,
-            "mini" => pad::MINI,
+            "mini" => pad::MINI | pad::HALT,
             _ => 0,
         }
     }

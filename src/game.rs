@@ -146,6 +146,8 @@ pub struct Game {
 
 /// Raised (by unwinding) when the window is closed or a test has finished.
 pub struct Stop;
+/// Raised where the way back is too long: a fight left for the title.
+pub struct ToTitle;
 
 impl Game {
     pub fn new(d: Data, p: Platform, dirs: Dirs) -> Game {

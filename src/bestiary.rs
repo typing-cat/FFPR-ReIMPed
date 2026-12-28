@@ -107,8 +107,8 @@ impl Game {
                 let y = 48 + 16 + (k - top) as i32 * STEP;
                 let ink = if k == sel { YELLOW } else if known[k] { WHITE } else { GREY };
                 let t = if known[k] { self.beast_name(e.rows[0]) } else { self.own(360) };
-                self.hi.text(26, y, &format!("{:03}", e.number), ink);
-                self.hi.text(64, y, &t, ink);
+                self.hi.text(24, y, &format!("{:03}", e.number), ink);
+                self.hi.text(58, y, &t, ink);
                 if k == sel {
                     self.hand(24, y, false);
                 }

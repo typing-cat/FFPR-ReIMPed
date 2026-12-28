@@ -334,6 +334,7 @@ impl Battle {
             flags: Vec::new(),
             keep_music: false,
             death_at: (-1.0, 0),
+            caption: Default::default(),
             said: vec![String::new(); n],
             shared: false,
             aims: 1,

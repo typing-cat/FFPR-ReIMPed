@@ -174,6 +174,11 @@ impl Mixer {
         self.music_pitch = self.old_pitch;
         true
     }
+    /// Ends the music for good, with the tune kept from before a fight.
+    pub fn leave(&mut self, secs: f32) {
+        self.old = None;
+        self.stop_music(secs);
+    }
     pub fn fade_to(&mut self, v: f32, secs: f32) {
         self.target = v;
         self.rate_g = 1.0 / (secs.max(0.01) * self.rate as f32);

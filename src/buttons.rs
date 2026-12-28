@@ -23,7 +23,7 @@ const DEEDS: [(u32, u32); 15] = [
     (pad::PGDN, 32),
     (pad::PGUP, 29),
     (pad::PGDN | pad::PAUSE, 27),
-    (pad::MINI, 44),
+    (pad::MINI | pad::HALT, 44),
     (pad::WALKRUN, 58),
     (pad::FIGHTS, 60),
 ];

@@ -195,7 +195,7 @@ impl Battle {
             if was != *sel {
                 g.move_sound();
             }
-            if p.key.is_some() && g.hit(pad::MENU) {
+            if p.key.is_some() && g.hit(pad::MENU) && !g.hit(pad::HALT) {
                 g.ok_sound();
                 break Left::Key;
             }

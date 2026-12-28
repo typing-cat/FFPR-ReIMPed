@@ -1540,3 +1540,12 @@ impl Game {
         }
     }
 }
+
+impl Story {
+    /// The fight was on hold: what goes by the game's clock goes on from there.
+    pub(super) fn held_up(&mut self, secs: f32) {
+        if self.since > 0.0 {
+            self.since += secs as f64;
+        }
+    }
+}

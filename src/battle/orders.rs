@@ -248,6 +248,9 @@ impl Battle {
         // 53 dots of this screen in 0.26 s at every hero's turn).
         let mut slid = 0.0f32;
         let mut run_held = 0.0f32;
+        // One shoulder button was pressed here (1); both, or one that was
+        // down already (2: letting go does nothing).
+        let mut turn = 2u8;
         if let Some(was) = resumed {
             (sel, page, run_held) = (was.1, was.2, was.3);
             slid = SLIDE_SECS;
@@ -323,6 +326,17 @@ impl Battle {
             } else {
                 run_held = 0.0;
             }
+            // Another hero's turn first ("Skip Turn"): Menu, or one of the
+            // two shoulder buttons let go.
+            if atb {
+                let held = [pad::PGUP, pad::PGDN].map(|b| g.held(b));
+                let past = turn == 1 && held == [false; 2];
+                turn = if held == [true; 2] || turn == 2 && held != [false; 2] { 2 } else { u8::from(held != [false; 2]) };
+                if past || g.hit(pad::MENU) && !g.hit(pad::HALT) {
+                    g.back_sound();
+                    break None;
+                }
+            }
             if g.hit(pad::BACK) {
                 g.back_sound();
                 break None;
@@ -344,6 +358,7 @@ impl Battle {
                     let a = self.six_order(g, k, six[sel].0);
                     self.offered.0.clear();
                     self.aimed.clear();
+                    turn = 2;
                     if a.is_some() {
                         break a;
                     }
