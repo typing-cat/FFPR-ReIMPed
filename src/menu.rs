@@ -351,10 +351,9 @@ impl Game {
     /// FFIV's items: Use, Key Items and Sort along the top, the bag in two
     /// columns with "name : count" (owner's screenshot 20261222-204549).
     /// Returns the item chosen to use.
-    fn items4(&mut self, tab: &mut usize, sel: &mut usize, used: bool) -> Option<i32> {
+    fn items4(&mut self, tab: &mut usize, sel: &mut usize) -> Option<i32> {
         const PER: usize = 12;
-        // (after using something the hand stays in the list: FFVI, `healing`)
-        let mut inside = used && self.d.ways.screens == Screens::Six && self.s.items.iter().any(|i| !self.d.is_key_item(i.0));
+        let mut inside = false;
         loop {
             self.screen = "items";
             let key = *tab == 1;
@@ -384,8 +383,7 @@ impl Game {
             }
             for (k, &(c, m)) in items.iter().enumerate().skip(top * 2).take(PER * 2) {
                 let (x, y) = (RX + 40 + (k % 2) as i32 * 200, 62 + (k / 2 - top) as i32 * 24);
-                // (FFVI's gear is white: case `menus`)
-                let usable = if self.d.ways.screens == Screens::Six { key || !matches!(self.d.kind(c), Kind::Item(_)) || self.six_item_works(c) } else { matches!(self.d.kind(c), Kind::Item(v) if self.d.i("item", v, "menu_function_group_id") > 0) };
+                let usable = matches!(self.d.kind(c), Kind::Item(v) if self.d.i("item", v, "menu_function_group_id") > 0);
                 let col = if inside && k == *sel { YELLOW } else if usable { WHITE } else { GREY };
                 self.row_name(x, y, c, col);
                 if !key {
@@ -468,11 +466,13 @@ impl Game {
     }
 
     fn items_menu(&mut self) -> Flow {
-        let (mut sel, mut tab, mut used) = (0, 0, false);
+        if self.d.ways.screens == Screens::Six {
+            return self.six_items();
+        }
+        let (mut sel, mut tab) = (0, 0);
         loop {
             self.screen = "items";
-            let Some(c) = self.items4(&mut tab, &mut sel, used) else { return Flow::Go };
-            used = true;
+            let Some(c) = self.items4(&mut tab, &mut sel) else { return Flow::Go };
             if let Some(f) = self.use_item(c) {
                 return f;
             }
@@ -480,9 +480,6 @@ impl Game {
     }
     /// Uses an item from the menu; a flow when it leaves the menu (tents).
     fn use_item(&mut self, c: i32) -> Option<Flow> {
-        if self.d.ways.screens == Screens::Six {
-            return self.six_item(c);
-        }
         {
             let Kind::Item(v) = self.d.kind(c) else { return None };
             let fg = self.d.i("item", v, "menu_function_group_id");
@@ -1101,7 +1098,6 @@ impl Game {
             2 => [60, 59, 61, 65, 66],
             3 => [264, 263, 265, 269, 270],
             5 => [146, 145, 147, 151, 152],
-            6 => [149, 151, 150, 155, 156],
             _ => [149, 148, 150, 154, 155],
         }
     }

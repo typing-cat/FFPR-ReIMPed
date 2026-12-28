@@ -114,6 +114,8 @@ pub struct Char {
     /// FFVI: how the spells are sorted: by kind, as learnt, cheapest or
     /// dearest first.
     pub spell_order: u8,
+    /// The order the player gave them (`spell_order` 4).
+    pub spells_by_hand: Vec<i32>,
     /// FFVI: how far each spell is learnt from magicite, out of 100.
     pub learning: std::collections::BTreeMap<i32, i32>,
     /// FFVI: what worn gear adds to `mhp` and `mmp`, which include it.

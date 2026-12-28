@@ -407,6 +407,8 @@ namespace AnimLogger
                     }
                 }
                 cl.SetEnableCorps(c.Id, true);
+                // As joining does: the lists of who can wear a thing go by it.
+                new UserDataClient().AddReleaseJob(c.JobId);
                 c.UpdateParameter();
                 c.Parameter.currentHP = c.Parameter.ConfirmedMaxHp();
                 c.Parameter.currentMP = c.Parameter.ConfirmedMaxMp();

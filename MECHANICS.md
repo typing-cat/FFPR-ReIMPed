@@ -734,6 +734,11 @@ PipeWire. Our build was then toured to the same point.
     every page. Then a page for each hero with a new level (Lv, HP and MP before and after, the magicite's bonus), then the
     things found with their counts. The key says "Next", on the last page "Close". The windows are at the right when the party
     stands at the left.
+  - FFVI, Items (`ItemListController`, `ItemEquipmentController`; `six_items.rs`; cases `items-sort`, `gear-pages`): the list changes
+    to Key Items only once that is pressed; key items are grey. Sort offers Custom (OK picks up, OK elsewhere swaps), Items (things,
+    weapons, armour), Weapons (weapons, armour, things) and Armor (armour, weapons, things): things by `sort_id`, gear by the highest first.
+    OK on gear opens its pages: the figures, whether Bushido, Runic and both hands work with it, what it teaches, the elements;
+    then everyone who has joined so far and can wear it, in the party or not. Spells are sorted by hand the same way (`spells-sort`).
   - FFVI, forming one, two or three parties (`PartySettingMenuController`; `six_party.rs`; cases `party-page`, `party-done`,
     `party-three`, `party-opera`): everyone in two rows of seven above, the parties' four places each below, the unused parties
     dark. OK picks up what is at the hand, an empty place too, and swaps it with the next place OK is pressed at. The right
@@ -971,7 +976,8 @@ Fights use the same figures.
 
 **Relics that change the gear** (case `re-equip`). Putting on or taking off a Gauntlet, Genji Glove or Merit Award takes all gear off and
 puts the best on (`IsStrongestEquipAfterChangeEquip`; the setting Re-Equip can leave it off): with the Genji Glove the two strongest
-weapons, with the Gauntlet one and an empty left hand. Attack is capped at 255 before the Gauntlet doubles it.
+weapons, with the Gauntlet one and an empty left hand. Attack is capped at 255 before the Gauntlet doubles it. The Gauntlet
+does nothing for the Ultima Weapon, rods and other light weapons (`EquipmentAbilityData.IsTwoHanded`, contents 122, 159–161, 163, 165–167, 169–183).
 
 **Hands (FFVI)** (case `hands`). Either hand takes a weapon or a shield; a second weapon (without the Genji Glove) or a second shield
 puts the first back in the bag. Gear is listed by `sort_id`, highest first (`ItemFilters.GetEquipItems`), in the menu and in a fight.

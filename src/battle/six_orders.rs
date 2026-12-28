@@ -113,16 +113,23 @@ pub(crate) fn button(g: &mut Game, b: u32, x: i32, y: i32, c: u32) {
     }
 }
 
+/// Runic asks for a blade that takes magic in, by content number: swords,
+/// daggers and spears but the Ultima Weapon, and the Magus Rod
+/// (`BlockMagicSwordData`).
+pub fn is_runic_blade(content: i32) -> bool {
+    matches!(content, 94..=121 | 123..=144 | 154)
+}
+/// Bushido's blades (`KillingSwordData`).
+pub fn is_bushido_blade(content: i32) -> bool {
+    matches!(content, 101 | 102 | 104..=121 | 137..=144)
+}
+
 impl Battle {
-    /// Runic asks for a blade that takes magic in, by content number: swords,
-    /// daggers and spears but the Ultima Weapon, and the Magus Rod
-    /// (`BlockMagicSwordData`).
     pub(super) fn six_runes(&self, g: &Game, hero: usize) -> bool {
-        g.s.party[hero].gear.iter().any(|c| matches!(c, 94..=121 | 123..=144 | 154))
+        g.s.party[hero].gear.iter().any(|&c| is_runic_blade(c))
     }
-    /// Bushido's blades (`KillingSwordData`).
     pub(super) fn six_bushido(&self, g: &Game, hero: usize) -> bool {
-        g.s.party[hero].gear.iter().any(|c| matches!(c, 101 | 102 | 104..=121 | 137..=144))
+        g.s.party[hero].gear.iter().any(|&c| is_bushido_blade(c))
     }
     /// Blitz: the buttons of the technique picked, pressed in turn, then OK.
     /// A wrong one starts over; OK too early spoils it.  Where a diagonal is
