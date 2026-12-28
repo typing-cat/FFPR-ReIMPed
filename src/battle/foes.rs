@@ -748,6 +748,11 @@ impl Battle {
             Some(v) => Act::Cast { ab: v / 10, target: if v % 10 == 1 { i } else { self.foes_up().first().copied().unwrap_or(i) }, level: -1 },
             None => act,
         };
+        // `use CONTENT` in a tour: the next hero to act uses that thing on a foe.
+        let act = match hero.and_then(|_| g.probe.remove("use")) {
+            Some(content) => Act::Item { content, target: self.foes_up().first().copied().unwrap_or(i) },
+            None => act,
+        };
         // The story robot offers Gau (monsters 549 and 550) dried meat.
         let act = match self.foes_up().into_iter().find(|&k| hero.is_some() && g.probe.contains_key("feed") && matches!(self.units[k].monster, 549 | 550)) {
             Some(k) if g.s.items.iter().any(|i| i.0 == 24) => Act::Item { content: 24, target: k },

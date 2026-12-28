@@ -17,10 +17,10 @@ As of 2026-12-24. What is open now is in `../STATUS.md`; the fixed problems are 
 ## Equipment, espers and items
 
 The tables are listed in [EQUIPMENT.md](EQUIPMENT.md). Ours against them:
-- **Weapons:** attack, hit, stats and elements are used. `trigger_ability_id` (rods casting) and the `process_prog` routines (ADD_MAGIC, ASSASIN_WEAPON, HAWK_EYE, THIEFS_KNIFE, SWORD_THAT_CUTS_IRON, DICE, CHEAT_DICE) are not made. Throwable weapons can be thrown.
+- **Weapons:** attack, hit, stats and elements are used. `trigger_ability_id` (rods used as items, which then break) and the `process_prog` routines are made since 2026-12-27. Throwable weapons can be thrown.
 - **Armour:** defence, magic defence, evasion, stats and resistances are used. FFVI's parts are 2 shield, 3 helmet, 4 armour, 5 relic; ours has two relic places (gear slots 5 and 6), as the original does.
 - **Relics:** those that change a command (function 61) work, and so do the function-62 relics and those without a function group listed under #33 above (amounts estimated, see MECHANICS.md).
-- **Equipment that teaches** (`learning` type 4, e.g. Paladin's Shield → Ultima) is not made.
+- **Equipment that teaches** (`learning` type 4, e.g. Paladin's Shield → Ultima) is made since 2026-12-26.
 - **Espers:** see BATTLE.md, Espers. Checked in tours: Ramuh's Judgment Bolt costs 25 MP; two Peepers give 1 AP and Ramuh's list shows Thunder 10 %, Thundara 2 %, Poison 5 %.
 - **Items:** the 50 items' battle and menu function groups are used. Tools (`machine_flag`) are kept; scrolls and other throwables are used up. Drinks (`drink_flag`) have no rule of their own in ours.
 

@@ -831,10 +831,38 @@ impl Battle {
         }
         None
     }
+    /// Gear whose spell was used may break (`destroy_rate`, by
+    /// `BattleActExection.FixedItemUse`: FFVI's rods and three shields always
+    /// do): one from the bag, else the one in hand.
+    fn wear_out(&mut self, g: &mut Game, i: usize, content: i32) {
+        let rate = match g.d.kind(content) {
+            Kind::Weapon(w) => g.d.i("weapon", w, "destroy_rate"),
+            Kind::Armor(a) => g.d.i("armor", a, "destroy_rate"),
+            _ => 0,
+        };
+        if rate <= 0 || g.rng.range(0, 99) >= rate || g.s.take(content, 1) {
+            return;
+        }
+        let Some(h) = self.units[i].hero else { return };
+        if let Some(p) = g.s.party[h].gear.iter().position(|&c| c == content) {
+            g.s.party[h].gear[p] = 0;
+            if g.d.ways.battle == Rules::Six {
+                six_sums::gear(&g.d, &g.s.party[h], &mut self.units[i]);
+                self.six_refresh(&g.d, i);
+            }
+            if std::env::var_os("FF1_TRACE").is_some() {
+                eprintln!("  {content} breaks in hand");
+            }
+        }
+    }
     /// Uses a thing from the bag, or the spell some gear holds.
     fn use_item(&mut self, g: &mut Game, i: usize, content: i32, target: usize) -> Option<Outcome> {
         let Kind::Item(it) = g.d.kind(content) else {
-            // Gear that holds a spell.
+            // Gear that holds a spell, unless a comrade has just broken it.
+            let worn = self.units[i].hero.is_some_and(|h| g.s.party[h].gear.contains(&content));
+            if !worn && g.s.count(content) == 0 {
+                return None;
+            }
             let ab = match g.d.kind(content) {
                 Kind::Weapon(w) => g.d.i("weapon", w, "trigger_ability_id"),
                 Kind::Armor(a) => g.d.i("armor", a, "trigger_ability_id"),
@@ -842,6 +870,7 @@ impl Battle {
             };
             if ab > 0 {
                 self.cast(g, i, ab, target, Some(g.d.plain_name(content)));
+                self.wear_out(g, i, content);
             }
             return None;
         };
