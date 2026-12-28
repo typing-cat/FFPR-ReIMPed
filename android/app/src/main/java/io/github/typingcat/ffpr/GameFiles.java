@@ -104,7 +104,7 @@ final class GameFiles {
                 + (ONE ? " of FINAL FANTASY VI (Pixel Remaster), \"FINAL FANTASY VI PR\"" : "") + ":\n\n"
                 + "\u2022 a copy of it from your PC's Steam folder, or\n"
                 + "\u2022 a copy made on this device, if the game is installed here in an app like GameNative.\n\n"
-                + "The app copies what it needs" + (ONE ? " (about 1.2 GB)" : "") + ". This is needed once.")
+                + "The app copies what it needs" + (ONE ? " (about 1.2 GB)" : "") + ", which can take several minutes. This is needed once.")
             .setPositiveButton("Choose the folder", (d, w) -> pick())
             .setNeutralButton("It's in GameNative", (d, w) -> inside())
             .setNegativeButton("Close", (d, w) -> app.finish())
@@ -118,7 +118,7 @@ final class GameFiles {
             .setMessage("Android doesn't let apps look into GameNative's folders, so GameNative has to copy the game out:\n\n"
                 + "1. In GameNative, open the game's menu and choose \"Open container\".\n"
                 + "2. Open drive A: and copy " + data + ". The rest isn't needed.\n"
-                + "3. Open drive D:, which is this device's Download folder, and paste it. Wait until it is done.\n"
+                + "3. Open drive D:, which is this device's Download folder, and paste it. This can take a very long time: keep GameNative open until it is done.\n"
                 + "4. Come back here and choose that folder in Download.\n\n"
                 + (ONE ? "This needs about 3 GB of free space. " : "") + "The copy can be deleted afterwards; the app will ask.")
             .setPositiveButton("Choose the folder", (d, w) -> pick())

@@ -29,6 +29,9 @@ impl Game {
             if (-99..=-1).contains(&p.who) && self.f.ent(p.who).is_none() {
                 self.spawn_actor(p.who);
             }
+            // Whoever gets a part is there from its first line on, hidden
+            // before or not (`PuppetCore.Ready`, all six games).
+            appear(self, p.who);
         }
         let mut job = Job { code: run.code.clone(), pups, route: false };
         if i[0] != 0 {

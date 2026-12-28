@@ -687,7 +687,7 @@ impl Battle {
                 _ => (foes[0], heroes),
             };
             let spots: Vec<(usize, fx::Spot)> = at.iter().map(|&i| (i, self.spot(&g.d, i))).collect();
-            self.show = g.effect(id).map(|e| fx::Show::new(e, (by, self.caster_spot(&g.d, by)), &spots, how == 2 || how == 4, 77));
+            self.show = g.effect(id).map(|e| fx::Show::new(e, (by, self.spot(&g.d, by)), &spots, how == 2 || how == 4, 77));
         }
         g.probe.insert("fx_on", self.show.is_some() as i32);
         if let Some(mut s) = self.show.take() {
@@ -731,7 +731,7 @@ impl Battle {
     /// Tells a playing effect where its figures stand by now.
     pub(super) fn show_stands(&self, g: &Game, s: &mut fx::Show) {
         let cid = self.units.get(s.from).and_then(|u| u.hero).map_or(0, |h| g.s.party[h].cid);
-        s.stand(cid, self.caster_spot(&g.d, s.from), s.targets.iter().map(|&t| self.spot(&g.d, t)).collect());
+        s.stand(cid, self.spot(&g.d, s.from), s.targets.iter().map(|&t| self.spot(&g.d, t)).collect());
     }
     pub(super) fn spot(&self, d: &Data, i: usize) -> fx::Spot {
         let u = &self.units[i];
@@ -741,24 +741,12 @@ impl Battle {
             let f = |k: &str| d.i("monster_asset", a, k) as f32;
             (face, mouth) = ([f("face_x_position") * u.way(), f("face_y_position")], [f("mouth_x_position") * u.way(), f("mouth_y_position")]);
         }
-        // In Magitek armor the figure stands where its rider sits, 24 above
-        // the machine's foot (the original's Slime at Ymir: its root, 6 up
-        // from the spot, is 30 above the target machine's foot).
-        let up = if u.hero.is_some() && self.mech.is_some() { RIDER_UP } else { 0.0 };
-        fx::Spot { x: u.x as f32 + u.shift - fx::MIDDLE.0, y: fx::MIDDLE.1 - u.y as f32 + up, w: u.w as f32, h: u.h as f32, face, mouth }
-    }
-    /// The spot an effect starts from when this one does it.  In Magitek
-    /// armor that is the machine's gun port, 14 dots above its foot: the
-    /// beams start there (anim logs of the original at Narshe:
-    /// EF_FF6_FireBeam_A00 at the machine's foot + (-11, +14)).  As a
-    /// target the machine is met at its foot (Ymir's Slime in the original:
-    /// its quad stands on the target machine's foot).
-    pub(super) fn caster_spot(&self, d: &Data, i: usize) -> fx::Spot {
-        let mut s = self.spot(d, i);
-        if self.units[i].hero.is_some() && self.mech.is_some() {
-            s.y += 14.0 - RIDER_UP;
-        }
-        s
+        // In Magitek armor the figure is its rider, 32 dots wide and 24 above
+        // the machine's foot, both when it acts and when it is met (the
+        // original's Fire Beam at Narshe: its root at the foot + (-16, +24),
+        // the beam itself 5 further right and 10 down; its Slime at Ymir).
+        let (up, w) = if u.hero.is_some() && self.mech.is_some() { (RIDER_UP, 32.0) } else { (0.0, u.w as f32) };
+        fx::Spot { x: u.x as f32 + u.shift - fx::MIDDLE.0, y: fx::MIDDLE.1 - u.y as f32 + up, w, h: u.h as f32, face, mouth }
     }
     /// Names and health along the bottom.
     fn panel(&mut self, g: &mut Game) {

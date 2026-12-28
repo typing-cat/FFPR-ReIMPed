@@ -33,6 +33,10 @@ pub const RX: i32 = 190;
 pub const RW: i32 = 442;
 /// The width of FFIV's face frames in the party panel.
 pub const FRAME_W: i32 = 82;
+/// FFVI's faces are 40 dots square: twice that keeps them even.
+pub const SIX_FACE: i32 = 80;
+/// Their frame in the menu.
+pub const SIX_FRAME_W: i32 = 96;
 /// Width of the left column.
 pub const LW: i32 = 178;
 
@@ -686,17 +690,18 @@ impl Game {
             }
             let on = hand.is_some_and(|h| h.0 == k) || (hand.is_none() && k == 0 && k < self.s.party.len());
             let edge = if on { 0xfff0f4ff } else { 0xff4050c0 };
-            // FFVI: the back row's face stands further right.
-            let rx = RX + if self.d.ways.row_by_order && self.s.party.get(k).is_some_and(|c| c.back) { 12 } else { 0 };
-            for (a, b, w, h) in [(0, 0, 66, 2), (0, 78, 66, 2), (0, 0, 2, 80), (64, 0, 2, 80)] {
-                self.hi.fill(rx + 12 + a, y + 2 + b, w, h, edge);
+            // FFVI's frame is wider than the face (40 dots, drawn at twice
+            // that): the back row's stands at its right.
+            let six = self.d.ways.screens == Screens::Six;
+            let (fw, fh) = if six { (SIX_FRAME_W, SIX_FACE + 4) } else { (66, 80) };
+            for (a, b, w, h) in [(0, 0, fw, 2), (0, fh - 2, fw, 2), (0, 0, 2, fh), (fw - 2, 0, 2, fh)] {
+                self.hi.fill(RX + 12 + a, y + 2 + b, w, h, edge);
             }
             if self.d.ways.screens == Screens::Five {
                 // The class band runs across empty places too.
                 self.hi.fill(RX + 96, y + 3, RW - 104, 18, 0x50000020);
             }
             let Some(c) = self.s.party.get(k).cloned() else { continue };
-            let six = self.d.ways.screens == Screens::Six;
             // FFV: the member's battle figure in the frame, the class on a
             // darker band, level and "Next" (original, world map).
             let five = self.d.ways.screens == Screens::Five;
@@ -706,7 +711,7 @@ impl Game {
                 // FFVI's faces go by the member's look (the soldiers share
                 // one): bc_ff6_p019 has face fa_ff6_p019.
                 let a = self.look(&c);
-                a.strip_prefix("bc_ff6_p").and_then(|n| self.art(&format!("face/fa_ff6_p{n}_default_00"), 60, 60)).map(|i| (i, rx + 15, y + 12))
+                a.strip_prefix("bc_ff6_p").and_then(|n| self.art(&format!("face/fa_ff6_p{n}_default_00"), SIX_FACE, SIX_FACE)).map(|i| (i, RX + 14 + if c.back { SIX_FRAME_W - 4 - SIX_FACE } else { 0 }, y + 4))
             } else {
                 self.art(&format!("face/fa_ff2_p{:03}_default_00", c.cid), 56, 72).map(|i| (i, RX + 17, y + 6))
             };
@@ -715,6 +720,7 @@ impl Game {
                 None if five => self.member(&c, if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 23, y + 18),
                 None => self.member(&c, "Default_00", RX + 13, y + 10),
             }
+            let tx = RX + if six { 18 + SIX_FRAME_W } else { 100 };
             let ny = if five {
                 let job = self.job_name(c.job);
                 self.hi.text_s(RX + 100, y + 6, &job, 0xffc8ccf0, 1);
@@ -722,13 +728,13 @@ impl Game {
             } else if six {
                 // FFVI writes the class small over the name.
                 let job = self.job_name(c.job);
-                self.hi.text_s(RX + 100, y + 6, &job, 0xffc8ccf0, 1);
+                self.hi.text_s(tx, y + 6, &job, 0xffc8ccf0, 1);
                 y + 22
             } else {
                 y + 10
             };
-            self.hi.text(RX + 100, ny, &c.name, if hand.is_some_and(|h| h.0 == k) { YELLOW } else { WHITE });
-            self.signs(&c, RX + 100, ny + 24);
+            self.hi.text(tx, ny, &c.name, if hand.is_some_and(|h| h.0 == k) { YELLOW } else { WHITE });
+            self.signs(&c, tx, ny + 24);
             let x = RX + 196;
             // FFV's numbers start under the class band.
             let hy = if five { y + 26 } else { y + 10 };

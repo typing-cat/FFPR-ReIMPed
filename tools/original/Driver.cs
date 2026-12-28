@@ -231,6 +231,7 @@ namespace AnimLogger
             try
             {
                 if (_held != IntPtr.Zero && Time.unscaledTime >= _release && Time.frameCount >= _releaseFrame) LetGo();
+                global::AnimLogger.State.EndBeforeFight();
                 if (Time.unscaledTime >= _nextPoll) { _nextPoll = Time.unscaledTime + 0.2f; Poll(); }
                 if (!Armed) return;
                 AnimLogger.State.BirdFrame(PlayerAt());
@@ -423,6 +424,7 @@ namespace AnimLogger
                     Out("script " + a(1) + " started");
                     break;
                 }
+                case "nofight": global::AnimLogger.State.NoFight = true; Out("nofight"); break;
                 case "getoff":
                     Out(global::AnimLogger.State.GetOff());
                     break;

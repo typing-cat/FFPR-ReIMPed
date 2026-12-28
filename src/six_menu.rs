@@ -8,7 +8,7 @@ use crate::gfx::{self, CYAN, GREEN, GREY, RED, WHITE, YELLOW};
 use crate::platform as pad;
 use crate::rules::*;
 use crate::script::Flow;
-use crate::ui::{Key, BAR_Y, RW, RX};
+use crate::ui::{Key, BAR_Y, RW, RX, SIX_FACE};
 
 /// `command` rows.
 const ITEMS: i32 = 3;
@@ -886,7 +886,7 @@ impl Game {
             let c = self.s.party[w].clone();
             self.member_head(w);
             self.hi.window(RX, 48, RW, 388);
-            if !self.six_face(&c, RX + 110, 56) {
+            if !self.six_face(&c, RX + 106, 52) {
                 self.member(&c, "Default_00", RX + 116, 56);
             }
             self.signs(&c, RX + 16, 64);
@@ -947,7 +947,7 @@ impl Game {
     pub fn six_face(&mut self, c: &Char, x: i32, y: i32) -> bool {
         let a = self.look(c);
         let Some(n) = a.strip_prefix("bc_ff6_p") else { return false };
-        match self.art(&format!("face/fa_ff6_p{n}_default_00"), 72, 72) {
+        match self.art(&format!("face/fa_ff6_p{n}_default_00"), SIX_FACE, SIX_FACE) {
             Some(i) => {
                 self.hi.blit(&i, x, y);
                 true

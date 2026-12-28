@@ -5,9 +5,9 @@ checkboxes here and the "Now:" line in `STATUS.md`.
 
 - [x] 1 Groundwork (2026-12-28: all 990 baseline pieces identical)
 - [x] 2 The app starts on Android (2026-12-28: self-test, menu, turning, background and return, in the emulator)
-- [x] 3 Getting the game's files on the phone (2026-12-28: all 11785 files as on the PC, byte for byte, in the emulator; the four apps still to be tried on the owner's phone)
+- [x] 3 Getting the game's files on the phone (2026-12-28: all 11785 files as on the PC, byte for byte, in the emulator; copying out of GameNative and playing on the owner's phone: works, but copying takes very long, which the app now says)
 - [ ] 4 The 2nd display, on Linux and Windows first
-- [ ] 5 Vertical and horizontal, touch
+- [ ] 5 Vertical and horizontal, touch (done early: the picture stays clear of the camera and the status bar)
 - [ ] 6 Gamepads
 - [ ] 7 Dual-screen handhelds
 - [ ] 8 Release

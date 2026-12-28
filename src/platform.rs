@@ -227,6 +227,21 @@ pub struct Platform {
     glass: Option<((i32, i32), std::path::PathBuf)>,
 }
 
+/// What a camera or the system's bars cover at the left, top, right and
+/// bottom of the screen (tests: FFPR_COVERED=0,110,0,0).
+fn covered() -> (i32, i32, i32, i32) {
+    #[cfg(target_os = "android")]
+    return crate::android::covered();
+    #[cfg(not(target_os = "android"))]
+    {
+        static ASKED: std::sync::OnceLock<(i32, i32, i32, i32)> = std::sync::OnceLock::new();
+        *ASKED.get_or_init(|| {
+            let v: Vec<i32> = std::env::var("FFPR_COVERED").unwrap_or_default().split(',').filter_map(|n| n.parse().ok()).collect();
+            if let [l, t, r, b] = v[..] { (l, t, r, b) } else { (0, 0, 0, 0) }
+        })
+    }
+}
+
 fn glass() -> Option<((i32, i32), std::path::PathBuf)> {
     let v = std::env::var("FFPR_GLASS").ok()?;
     let (size, file) = v.split_once(':')?;
@@ -430,7 +445,9 @@ impl Platform {
                 let mut screen = (0, 0);
                 (api.GetRendererOutputSize)(s.ren, &mut screen.0, &mut screen.1);
                 let second = if under.is_some() { self.second } else { layout::Second::Off };
-                let at = layout::places(&layout::Ask { screen, main_w: w, second, upright: PHONE && screen.1 > screen.0, ..Default::default() });
+                let upright = PHONE && screen.1 > screen.0;
+                let free = layout::clear_of(covered(), upright);
+                let at = layout::places(&layout::Ask { screen, free, main_w: w, second, upright, ..Default::default() });
                 (api.RenderClear)(s.ren);
                 (api.RenderCopy)(s.ren, s.tex, std::ptr::null(), &at.main);
                 if let (Some(px), Some(to)) = (under, at.second) {
