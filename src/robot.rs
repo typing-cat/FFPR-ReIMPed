@@ -819,7 +819,13 @@ impl Driver for Robot {
         // A chocobo leads nowhere the feet don't.
         if g.s.ride == 5 && g.d.is_world(at.0) {
             self.dull += 1;
-            Test::press(g, pad::OK);
+            if !g.d.ways.birds_seat {
+                Test::press(g, pad::OK);
+            } else if g.can_dismount() {
+                Test::press(g, pad::BACK);
+            } else {
+                g.p.held |= if self.dull % 60 < 15 { pad::OK | pad::LEFT } else { pad::OK };
+            }
             return true;
         }
         if g.f.gimmicks.iter().any(|k| k.2 >= 3.0) {

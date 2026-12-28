@@ -10,6 +10,7 @@ mod people;
 mod ride;
 pub mod shake;
 mod six;
+mod six_bird;
 pub mod wash;
 mod touch;
 mod walk;
@@ -426,6 +427,8 @@ pub struct Field {
     pub chart: Option<crate::minimap::Chart>,
     /// The view from the air (ChangeView 1), with the map's sky.
     pub bird: bool,
+    /// FFVI's chocobo seen from above, not from behind.
+    pub from_above: bool,
     /// How far the camera has tilted from the air towards the flat map, and
     /// where it is heading (ChangeView with its second number 1).
     pub tilt: f32,
@@ -893,6 +896,9 @@ impl Game {
         }
         if self.many_parties() && self.s.next_slot().is_some() && self.hit(pad::AUTO) {
             return Some(self.next_party());
+        }
+        if self.s.ride == 5 && self.d.ways.birds_seat && self.six_view() {
+            return self.ride_bird();
         }
         if self.hit(pad::PGUP) || self.hit(pad::PGDN) {
             // Another member takes the lead.

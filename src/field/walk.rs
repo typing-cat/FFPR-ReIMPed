@@ -20,7 +20,7 @@ impl Game {
         self.can_step_from((self.s.at.x, self.s.at.y), dir)
     }
     /// Whether the party, standing on a tile, could step off it one way.
-    fn can_step_from(&self, from: (i32, i32), dir: usize) -> Step {
+    pub(super) fn can_step_from(&self, from: (i32, i32), dir: usize) -> Step {
         let m = self.map();
         let Some((nx, ny)) = m.norm(from.0 + DX[dir], from.1 + DY[dir]) else { return Step::No };
         if m.world {

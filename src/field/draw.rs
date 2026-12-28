@@ -520,7 +520,7 @@ impl Game {
         let t = self.d.msg("MSG_SYSTEM_CS_0_036").to_string();
         let x = gw() - 20 - gfx::text_w(&t);
         // In flight the way down stands below it (FFVI: "Disembark").
-        let up = if self.s.ride == 3 && self.six_view() { 24 } else { 0 };
+        let up = if (self.s.ride == 3 || self.s.ride == 5 && self.d.ways.birds_seat) && self.six_view() { 24 } else { 0 };
         self.hi.text(x, 444 - up, &t, gfx::WHITE);
         self.key_cap(crate::ui::Key::Pause, x - 34, 441 - up);
         if up > 0 {
@@ -775,17 +775,20 @@ impl Game {
             // the bird's front in the same picture (frame log of the guards in
             // Figaro Castle: FieldRideOnEntity, RideOnCharacterVisual,
             // OverlayVisual).  The rider keeps still, whatever the bird does.
-            let k = if bird.anims.contains_key(e.facing()) { e.facing() } else { "Default" };
-            let Some(af) = step_frame(bird, k, e).or_else(|| rest_frame(bird, k)) else { return };
+            let saddled = man && self.saddled();
+            let facing = if saddled { "WalkB" } else { e.facing() };
+            let k = if saddled { self.bird_key() } else if bird.anims.contains_key(facing) { facing } else { "Default" };
+            let running = |s| run_frame(s, k, self.time).filter(|_| saddled);
+            let Some(af) = running(bird).or_else(|| step_frame(bird, k, e)).or_else(|| rest_frame(bird, k)) else { return };
             draw_frame(lo, bird, af, x, y, o);
             self.trace_frame(e, "chocobo", af, x, y, o.alpha);
-            let rf = rest_frame(s, e.facing()).unwrap_or(f);
+            let rf = rest_frame(s, facing).unwrap_or(f);
             let (rx, ry, w, h) = rf.rect;
             let px = (x + rf.ox).round() as i32 + (16 - w) / 2;
-            let py = (y - rf.oy).round() as i32 + 16 - h - 13;
+            let py = (y - rf.oy).round() as i32 + 16 - h - if saddled { 9 } else { 13 };
             lo.part(&s.img, rx, ry, w, (h - 8).max(0), px, py, Opt { flip: rf.flip != o.flip, alpha: (o.alpha as f32 * rf.alpha) as u32, ..o });
             self.trace_rect(e, "rider", rf, (px, py, w, h - 8), o.alpha);
-            if let Some(ff) = step_frame(front, k, e).or_else(|| rest_frame(front, k)) {
+            if let Some(ff) = running(front).or_else(|| step_frame(front, k, e)).or_else(|| rest_frame(front, k)) {
                 draw_frame(lo, front, ff, x, y, o);
             }
             return;
@@ -908,4 +911,9 @@ pub(super) fn shadow(lo: &mut gfx::Img, lens: &crate::flight::Lens, s: &gfx::Img
     let (Some((x, y, k)), Some(a), Some(b)) = (lens.project(dx, dy, 0.0, lo.w), lens.place(u + 4.0, 0.0, 0.0, lo.w), lens.place(u - 4.0, 0.0, 0.0, lo.w)) else { return };
     let (w, h) = ((rw as f32 * k).round() as i32, ((b.1 - a.1) * rh as f32 / (8.0 * lens.wide)).round() as i32);
     lo.stretch(s, rx, ry, rw, rh, (x - w as f32 / 2.0).round() as i32, (y - h as f32 / 2.0).round() as i32, w, h, Opt { alpha: 140, ..O });
+}
+
+/// A picture of something that moves by the clock, not by its steps.
+fn run_frame<'a>(s: &'a Sheet, key: &str, time: f32) -> Option<&'a crate::map::Frame> {
+    s.anims.get(key).map(|a| a.frame(time, -1))
 }

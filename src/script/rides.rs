@@ -90,6 +90,7 @@ impl Game {
         }
         if op.i[1] < -1000 && bird {
             (self.s.mount, self.s.ride) = (op.i[0], 5);
+            self.f.from_above = false;
         } else if op.i[1] < -1000 && armor {
             self.s.armor = op.i[0];
             // Seated only: Biggs and Wedge show once a SetPos
@@ -190,6 +191,7 @@ impl Game {
         // "Get on the vehicle: chocobo" (FFV, Bartz on Boko at the start).
         if name.starts_with("乗り物に乗る") && name.contains("チョコボ") && self.s.chocobo.is_some() {
             self.s.ride = 5;
+            self.f.from_above = false;
             // It stands where the scene put it; its rider is there too.
             if let Some((x, y)) = self.s.chocobo.filter(|_| self.d.ways.birds_seat && self.s.chocobo_map == self.s.at.map) {
                 (self.s.at.x, self.s.at.y) = (x, y);

@@ -1,0 +1,44 @@
+system = "own systems"
+# (A ride begun by a scene of the test doesn't answer Cancel in the original: the last three pictures are ours alone.)
+about  = "Riding: ahead with OK, turning, the other view, and off again with Cancel"
+at     = [1, 2]
+party  = "1:7 2:7"
+checks = []
+open   = ["picture"]
+steps  = """
+gotocell 1 85 111
+original: until free 20
+wait 1
+script sc_chocobo_20071_1_2
+wait 2
+shot seated
+original: press action 0.6
+ours: hold ok 36
+wait 0.5
+shot north
+original: press right 0.6
+ours: hold right 36
+shot turning
+wait 0.3
+original: press action 0.6
+ours: hold ok 36
+wait 0.5
+shot east
+press pageup
+wait 1.5
+shot above
+original: press right 0.4
+ours: hold right 24
+wait 0.5
+shot above-right
+press pageup
+wait 1.5
+shot behind
+press cancel
+wait 0.5
+shot off1
+wait 1
+shot off2
+wait 2.5
+shot off3
+"""

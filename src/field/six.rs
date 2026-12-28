@@ -179,7 +179,7 @@ impl Game {
         let up = self.f.fly.up;
         let man = self.f.men.first().map_or((0.0, 0.0), |e| (e.x, e.y));
         let ahead = self.f.fly.ahead();
-        let out = if self.f.cam.is_some() { 0.0 } else { crate::flight::BEHIND * up };
+        let out = if self.f.cam.is_some() { 0.0 } else if self.saddled() { crate::flight::BIRD_BEHIND } else { crate::flight::BEHIND * up };
         let north = crate::flight::AFOOT * (1.0 - up);
         let at = self.f.cam.unwrap_or(man);
         let mut at = (at.0 * 16.0 + 8.0 + ahead.0 * out, at.1 * 16.0 + 8.0 + ahead.1 * out - north);
@@ -237,8 +237,8 @@ impl Game {
             let (dx, dy) = spot(e.x, e.y);
             let wide = if m.world && e.obj.w > 1 { (e.obj.w - 1) as f32 * 8.0 } else { 0.0 };
             // (its people stand on the ground while nothing flies: case `chocobo-off`)
-            let flies = e.obj.i("birdview_puppet") != 0 && (self.f.fly.hangs() > 0.0 || e.obj.kind() != 6);
-            let foot = if flies { 0.0 } else { stand };
+            let flies = e.obj.i("birdview_puppet") != 0 && !self.saddled() && (self.f.fly.hangs() > 0.0 || e.obj.kind() != 6);
+            let foot = if flies || man && self.saddled() { 0.0 } else { stand };
             let Some((sx, sy, k)) = lens.project(dx + wide, dy + foot, 0.0, lo.w) else { continue };
             if sx < -80.0 || sx > lo.w as f32 + 80.0 || sy < -80.0 || sy > lo.h as f32 + 80.0 {
                 continue;
@@ -249,7 +249,7 @@ impl Game {
             if let (true, Some(sky)) = (building, &self.f.sky) {
                 o.tint = lens.haze(sky, lens.depth(dx, dy));
             }
-            if !flies && !building && ((k - 1.0).abs() < 0.15 || e.sheet.is_none()) {
+            if !flies && !building && ((k - 1.0).abs() < 0.15 || e.sheet.is_none() || self.saddled() && (man || e.obj.i("birdview_puppet") != 0)) {
                 let (x, y) = ((sx - 8.0).round(), (sy - 16.0).round());
                 if man && e.id == LEADER && self.s.ride != 1 {
                     self.draw_ride(&mut lo, e, x, y);
