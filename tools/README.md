@@ -24,6 +24,8 @@ The program tests itself too: `ffpr-reimped --play N --self-test FILE` (new game
 fight, menu), and `FFPR_TOUR=FILE ffpr-reimped --play N [--at MAP:POINT]` plays a list of
 orders without a window, as fast as it can (all orders: `Tour` in
 `src/selftest.rs`). `FFPR_TRACE=1` prints scripts and whatever isn't handled.
+`FFPR_GLASS=1080x2400:FILE.png` (with `SDL_VIDEODRIVER=dummy`, not in a tour) plays on a window of that size
+and saves what is on it every second: for how displays and touch buttons are placed (`src/layout.rs`).
 Use `cargo build --profile fast` for testing: built in seconds, nearly as fast.
 
 

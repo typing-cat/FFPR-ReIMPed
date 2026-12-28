@@ -254,7 +254,7 @@ impl Game {
         crate::fx_lean::next();
         crate::pace::picture(ms);
         self.work.push(ms);
-        self.p.present(if self.out.is_empty() { &self.hi.px } else { &self.out });
+        self.p.present(if self.out.is_empty() { &self.hi.px } else { &self.out }, None);
         gfx::set_scale(2);
         if self.p.width() != self.hi.w {
             self.fit_screen();
