@@ -20,6 +20,8 @@ mod flight_paths;
 mod fx;
 mod fx_bend;
 mod fx_paint;
+mod fx_lean;
+mod fx_quick;
 mod game;
 mod games;
 mod gfx;
@@ -31,6 +33,7 @@ mod last_look;
 mod map_page;
 mod bestiary;
 mod buttons;
+mod pace;
 mod settings;
 mod menu;
 mod minimap;
@@ -42,6 +45,7 @@ mod sead;
 mod rules;
 mod save;
 mod script;
+mod speed;
 mod selftest;
 mod title;
 mod trace;
@@ -80,10 +84,12 @@ struct Args {
     lang: String,
     /// Start this game (1-6) straight away, without the choosing screen.
     play: Option<u8>,
+    /// The speed test (`speed.rs`).
+    speed: bool,
 }
 
 fn args() -> Args {
-    let mut a = Args { extract_only: false, effects: false, game: None, shot: None, test: None, full: false, lang: "en".into(), play: None, at: None };
+    let mut a = Args { extract_only: false, effects: false, game: None, shot: None, test: None, full: false, lang: "en".into(), play: None, at: None, speed: false };
     let mut it = std::env::args().skip(1);
     while let Some(s) = it.next() {
         match s.as_str() {
@@ -96,8 +102,12 @@ fn args() -> Args {
             "--lang" => a.lang = it.next().unwrap_or_else(|| "en".into()),
             "--at" => a.at = it.next().and_then(|s| s.split_once(':').and_then(|(m, p)| Some((m.parse().ok()?, p.parse().ok()?)))),
             "--play" => a.play = it.next().and_then(|n| n.trim_start_matches("ff").parse().ok()).filter(|n| (1..=6).contains(n)),
+            "--speed" => {
+                a.speed = true;
+                a.play = it.next().and_then(|n| n.trim_start_matches("ff").parse().ok()).filter(|n| (1..=6).contains(n)).or(a.play);
+            }
             "-h" | "--help" => {
-                println!("ff1 [--fullscreen] [--lang en|fr|de|it|es|pt] [--play 1-6] [--game <installed game folder>]\nff1 extract [--game <folder>]   (every installed game without --game)\nff1 extract-effects [--game <folder>]\nff1 [--play 1-6] --screenshot <file.png>\nff1 [--play 1-6] --self-test <file.json>");
+                println!("ff1 [--fullscreen] [--lang en|fr|de|it|es|pt] [--play 1-6] [--game <installed game folder>]\nff1 extract [--game <folder>]   (every installed game without --game)\nff1 extract-effects [--game <folder>]\nff1 [--play 1-6] --screenshot <file.png>\nff1 [--play 1-6] --self-test <file.json>\nff1 --speed 6   (visits the heaviest places by itself and writes speed-ff6.txt)");
                 std::process::exit(0);
             }
             other => eprintln!("unknown option {other}"),
@@ -185,7 +195,7 @@ fn main() {
         list_bundle(&raw);
         return;
     }
-    let a = args();
+    let mut a = args();
     let base = home();
     tidy_old_layout(&base);
     let gamedata = base.join("gamedata");
@@ -208,11 +218,20 @@ fn main() {
         collection::snapshot(&gamedata, Path::new(&p));
         return;
     }
-    let tour = std::env::var_os("FF1_TOUR").and_then(|f| std::fs::read_to_string(f).ok());
+    let mut tour = std::env::var_os("FF1_TOUR").and_then(|f| std::fs::read_to_string(f).ok());
     let story = std::env::var("FF1_STORY").ok().and_then(|v| v.parse::<u64>().ok());
     // Played by the program itself, without a window.
     let alone = a.test.is_some() || tour.is_some() || story.is_some();
     let quiet = a.shot.is_some() || alone;
+    if a.speed {
+        let n = a.play.unwrap_or(6);
+        let Some((at, places)) = speed::places(n) else {
+            eprintln!("no list of places for this game yet");
+            std::process::exit(1);
+        };
+        speed::begin(base.join(format!("speed-ff{n}.txt")), n);
+        (a.play, a.at, tour) = (Some(n), Some(at), Some(places));
+    }
     // The self-test plays without a window, so it never gets in the player's way.
     // The screen settings are shared by every game; test runs use the plain
     // 640x480 unless FF1_SIZE (0-2) asks for a wider one.
@@ -236,6 +255,7 @@ fn main() {
     };
     p.display = display;
     if !quiet {
+        fx_lean::free();
         let _ = std::fs::create_dir_all(base.join("saves"));
         p.display_file = Some(display_file);
     }
@@ -266,7 +286,7 @@ fn main() {
             },
         };
         last = Some(n);
-        if !quiet {
+        if !quiet && !a.speed {
             let _ = std::fs::create_dir_all(base.join("saves"));
             let _ = std::fs::write(base.join("saves/last_game.txt"), n.to_string());
         }
@@ -314,8 +334,11 @@ fn main() {
         }
         g.other_games = pick.is_none() && ready.len() > 1;
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| play(&mut g)));
-        if quiet {
+        if quiet || a.speed {
             let _ = std::fs::remove_dir_all(&g.dirs.saves);
+        }
+        if a.speed {
+            speed::end();
         }
         match r {
             // Back to the choosing screen.

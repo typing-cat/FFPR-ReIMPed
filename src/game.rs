@@ -245,12 +245,15 @@ impl Game {
     // ---- frames -----------------------------------------------------
     /// Shows `hi`, waits for the next frame and reads the buttons.
     pub fn end_frame(&mut self) {
-        self.work.push(self.began.elapsed().as_secs_f32() * 1000.0);
         if self.work.len() > 600 {
             self.work.drain(..300);
         }
         crate::trace::digest(self.frame, &self.hi.px, self.s.gil as u64);
         self.last_look();
+        let ms = self.began.elapsed().as_secs_f32() * 1000.0;
+        crate::fx_lean::next();
+        crate::pace::picture(ms);
+        self.work.push(ms);
         self.p.present(if self.out.is_empty() { &self.hi.px } else { &self.out });
         gfx::set_scale(2);
         if self.p.width() != self.hi.w {

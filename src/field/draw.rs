@@ -106,6 +106,9 @@ impl Game {
             if !near || e.alpha <= 0.0 || (e.fx == "spark" && !e.forced) {
                 continue;
             }
+            if e.shares() && !march {
+                continue; // (filmed below)
+            }
             let here = fx::Spot { x: 0.0, y: 0.0, w: 0.0, h: 0.0, ..fx::Spot::default() };
             let show = e.show.get_or_insert_with(|| Rc::new(RefCell::new(Show::new(film.clone(), (0, here), &[(0, here)], false, seed.wrapping_mul(31) + i as u32))));
             let on = show.borrow_mut().step(dt);
@@ -113,6 +116,7 @@ impl Game {
                 e.forced = false;
             }
         }
+        self.film_kinds(dt);
         self.film_near();
     }
     /// Films the effects that lie over the whole map as near pictures.
@@ -136,19 +140,12 @@ impl Game {
                 })
                 .collect();
         }
-        let mut films = std::mem::take(&mut self.f.films);
-        let mut scene = fx::Scene { sheet: true, ..Default::default() };
-        for (i, f) in films.iter_mut().enumerate() {
-            let (Some((show, sheet)), true) = (f, self.near_on(&m, i)) else { continue };
-            show.step(self.dt);
-            show.scene(0, &mut scene);
-            for v in &mut scene.v {
-                (v.x, v.y) = (v.x + 256.0 - fx::MIDDLE.0, v.y + 256.0 - fx::MIDDLE.1);
+        let on: Vec<bool> = (0..m.near.len()).map(|i| self.near_on(&m, i)).collect();
+        for (f, _) in self.f.films.iter_mut().zip(on).filter(|(_, on)| *on) {
+            if let Some((show, _)) = f {
+                show.step(self.dt);
             }
-            sheet.px.fill(0);
-            crate::fx_paint::paint(&scene, sheet, None);
         }
-        self.f.films = films;
     }
     /// Whether one of the map's near pictures shows now.
     fn near_on(&self, m: &crate::map::Map, i: usize) -> bool {
@@ -159,6 +156,7 @@ impl Game {
     pub fn field_shot(&mut self, w: i32, h: i32, party: bool) -> gfx::Img {
         let keep = std::mem::replace(&mut self.lo, gfx::Img::new(w, h));
         self.lo.clear(0xff000000);
+        self.film_kinds(0.0); // (this view may show more)
         let men = if party { vec![] } else { std::mem::take(&mut self.f.men) };
         if !party {
             // The view stays where the party is.
@@ -449,7 +447,17 @@ impl Game {
                 // dots over the tile's middle (measured, maps 328 and 539).
                 let up = self.d.ways.bird_feet;
                 let at = (e.0 * 16.0 + 8.0 - cx as f32, e.1 * 16.0 + 8.0 - up - cy as f32);
-                m.draw_pane(&mut lo, n, cx, cy, self.time, (0.0, 0.0), Some((at, self.f.hole.0)), self.f.films.get(i).and_then(|f| Some(&f.as_ref()?.1)));
+                // What it films is painted now, only as much as the view shows.
+                let mut film = self.f.films.get_mut(i).and_then(Option::as_mut);
+                if let Some((show, sheet)) = &mut film {
+                    let mut scene = fx::Scene { sheet: true, ..Default::default() };
+                    show.scene(0, &mut scene);
+                    for v in &mut scene.v {
+                        (v.x, v.y) = (v.x + 256.0 - fx::MIDDLE.0, v.y + 256.0 - fx::MIDDLE.1);
+                    }
+                    crate::fx_paint::paint_only(&scene, sheet, &m.pane_seen((lo.w, lo.h), n, (cx, cy), self.time));
+                }
+                m.draw_pane(&mut lo, n, cx, cy, self.time, (0.0, 0.0), Some((at, self.f.hole.0)), film.map(|f| &f.1));
             }
         }
         self.draw_sign(&mut lo, cx, cy);
@@ -657,13 +665,16 @@ impl Game {
         draw_frame(lo, s, a.frame(self.time, -1), x, y - air * RISE, O);
     }
     /// What the map's colours are changed to now.
-    fn tone(&self) -> gfx::Tone {
+    pub(super) fn tone(&self) -> gfx::Tone {
         let brown = if self.f.sepia { 1.0 } else { self.f.looks[1].0 };
         gfx::Tone { brown: (brown.clamp(0.0, 1.0) * 255.0) as u32, wash: self.f.wash.seen().then_some(self.f.wash) }
     }
     pub(super) fn draw_ent(&self, lo: &mut gfx::Img, e: &Ent, x: f32, y: f32, o: Opt) {
         let o = if e.dark.0 > 0.0 { Opt { tint: (0xff000000, (e.dark.0 * 256.0) as u32), ..o } } else { o };
         match e.fx {
+            "lasting" if e.shares() && !self.f.march => {
+                return self.draw_filmed(lo, e, x + e.obj.off.0 + 8.0, y + e.obj.off.1 + 8.0);
+            }
             "lasting" | "spark" => {
                 let Some(show) = e.show.as_ref().filter(|_| e.alpha > 0.0) else { return };
                 let mut scene = Scene::default();

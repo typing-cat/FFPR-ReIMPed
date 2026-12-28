@@ -266,13 +266,15 @@ pub struct Tour {
     /// Says where the party stands, in dots, on every frame while holding.
     trace: bool,
     left: u64,
+    /// The place being measured.
+    paced: Option<String>,
 }
 impl Tour {
     pub fn new(text: &str) -> Tour {
         let orders: std::collections::VecDeque<Vec<String>> = text.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|v| !v.is_empty()).collect();
         // (counting many of a kind takes longer than a tour may)
         let told = orders.iter().filter(|o| o[0] == "act").count() as u64;
-        Tour { robot: None, orders, wait: 0, hold: (0, 0), trace: false, left: 30_000 + told * 300 }
+        Tour { robot: None, orders, wait: 0, hold: (0, 0), trace: false, left: 30_000 + told * 300, paced: None }
     }
     fn button(n: &str) -> u32 {
         match n {
@@ -413,7 +415,22 @@ impl Driver for Tour {
                     self.orders.push_front(vec!["await".into(), a(1).into(), (left - 1).to_string()]);
                 }
             }
-            "say" => println!("{}", o[1..].join(" ")),
+            "say" => {
+                if let Some(p) = crate::pace::told() {
+                    println!("{p}");
+                }
+                println!("{}", o[1..].join(" "));
+            }
+            // `pace NAME` measures from here to the next `pace` (`speed.rs`).
+            "pace" => {
+                if let Some(l) = self.paced.take().and_then(|n| crate::pace::row(&n)) {
+                    crate::speed::note(&l);
+                }
+                if o.len() > 1 {
+                    self.paced = Some(o[1..].join(" "));
+                    crate::pace::begin();
+                }
+            }
             // Waits for it to end and says how long it took to draw.
             "ends" => {
                 if g.probe.get("fx_on") == Some(&1) {

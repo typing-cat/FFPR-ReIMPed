@@ -858,6 +858,7 @@ impl Store {
         self.dir.join(format!("{name}.json"))
     }
     pub fn get(&mut self, name: &str) -> Option<Arc<Effect>> {
+        crate::pace::effect(name);
         if let Some(e) = self.ready.get(name) {
             return e.clone();
         }
@@ -2242,6 +2243,7 @@ fn grown(p: &System, o: &Dot) -> V3 {
 
 // ---- drawing -----------------------------------------------------------------
 /// A run of triangles that share one look.
+#[derive(Clone)]
 pub struct Batch {
     pub look: Look,
     pub tris: std::ops::Range<usize>,
