@@ -85,11 +85,12 @@ impl Game {
                     21
                 }
                 _ => {
-                    let (t, c) = match k {
-                        Key::Ok => ("A", 0xff40d030),
-                        Key::Back => ("B", 0xfff04038),
-                        Key::Menu => ("Y", 0xffffd828),
-                        _ => ("X", 0xff38a0f8),
+                    let t = self.p.binds.letter_of(match k { Key::Ok => 0, Key::Back => 1, Key::Menu => 3, _ => 2 });
+                    let c = match t {
+                        "A" => 0xff40d030,
+                        "B" => 0xfff04038,
+                        "Y" => 0xffffd828,
+                        _ => 0xff38a0f8,
                     };
                     self.hi.disc(x + 10, y + 10, 10, 0xffa8b0b0);
                     self.hi.disc(x + 10, y + 10, 9, 0xff141818);
@@ -100,28 +101,29 @@ impl Game {
                 }
             }
         } else {
-            let t: &[&str] = match k {
-                Key::Ok => &["Enter"],
-                Key::Back => &["Backspace"],
-                Key::Menu => &["Tab"],
-                Key::X => &["Q"],
-                Key::Pages => &["Z", "X"],
-                Key::Next => &["X"],
-                Key::Prev => &["Z"],
-                Key::Members => &["2", "3"],
-                Key::Dirs => &["W", "A", "S", "D"],
-                Key::Pause => &["X"],
-                Key::Mini => &["Space"],
-                Key::Sides => &["<>"],
+            // (places in `buttons.rs`' `DEEDS`)
+            let deeds: &[usize] = match k {
+                Key::Ok => &[0],
+                Key::Back => &[1],
+                Key::Menu => &[3],
+                Key::X => &[2],
+                Key::Pages => &[10, 11],
+                Key::Next | Key::Pause => &[11],
+                Key::Prev => &[10],
+                Key::Members => &[8, 9],
+                Key::Dirs => &[4, 6, 5, 7],
+                Key::Mini => &[12],
+                Key::Sides => return self.cap(x, y, "<>", false),
             };
             let mut cx = x;
-            for t in t {
-                cx += self.cap(cx, y, t, false) + 3;
+            for &d in deeds {
+                let t = self.p.binds.key_of(d);
+                cx += self.cap(cx, y, &t, false) + 3;
             }
             cx - x - 3
         }
     }
-    fn cap(&mut self, x: i32, y: i32, t: &str, dark: bool) -> i32 {
+    pub fn cap(&mut self, x: i32, y: i32, t: &str, dark: bool) -> i32 {
         let w = (gfx::text_w_k(t, 1) + 10).max(20);
         let (edge, face, ink) = if dark { (0xffa8b0b0, 0xff202828, 0xfff0f4f0) } else { (0xff687068, 0xffdce0dc, 0xff202020) };
         self.hi.fill(x + 1, y, w - 2, 20, edge);

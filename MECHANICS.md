@@ -1008,6 +1008,10 @@ puts the first back in the bag. Gear is listed by `sort_id`, highest first (`Ite
 There, "Change Equipment" (menu button in the Items list) changes what the hands hold and takes no turn (case `change-gear`). The
 fight's Items list leaves out what is for Throw or Tools; above it are the hands, whose gear may be used if it holds a spell.
 
+**Buttons** (`ConfigKeysSettingController`, `KeyConfigSetting`; case `button-pages`; ours: `src/buttons.rs`). The pad's A, B, X and Y and
+every key can be given another task; whatever had the button takes the old one, and it is kept at once. Restoring asks with the hand on Yes.
+Ours: Escape, or a button of the other device, stops the waiting.
+
 **Settings that change the picture** (`PostProcessLite`; case `picture-look`; ours: `src/last_look.rs`). Brightness b (0 to 100)
 multiplies the finished colours by 0.25 + 0.75 b/50 up to 50 and by 1 + 1.5 (b - 50)/50 above. "Classic": the field is smoothed, red is
 0.3 its own and 0.7 that of the dot to the left, blue the same to the right, and every second line of 240 has 0.85 of its light. In the

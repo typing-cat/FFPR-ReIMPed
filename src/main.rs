@@ -29,6 +29,7 @@ mod jobs;
 mod map;
 mod last_look;
 mod map_page;
+mod buttons;
 mod settings;
 mod menu;
 mod minimap;

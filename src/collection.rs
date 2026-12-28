@@ -162,6 +162,8 @@ pub fn choose(p: &mut Platform, gamedata: &Path, last: Option<u8>) -> Option<u8>
     let n = cards.len();
     let mut sel = cards.iter().position(|c| Some(c.n) == last).unwrap_or(0);
     // Where the carousel is turned to; it eases toward `sel`, going round.
+    // Each game keeps its own buttons; here they are the usual ones.
+    p.binds = Default::default();
     let mut pos = sel as f32;
     let beep = |p: &mut Platform, c: &Option<Arc<Clip>>| {
         if let Some(c) = c {
