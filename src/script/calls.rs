@@ -178,7 +178,7 @@ impl Game {
             n if self.d.ways.screens == Screens::Two && n.starts_with("OP") => self.opening_line(n),
             n if n.contains("オープニングメッセージ") => self.opening_words(n),
             _ => {
-                if std::env::var_os("FF1_TRACE").is_some() {
+                if std::env::var_os("FFPR_TRACE").is_some() {
                     eprintln!("not handled: SysCall {name}");
                 }
             }

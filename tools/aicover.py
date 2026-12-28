@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from runall import table
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BIN = os.environ.get("FF1_BIN", os.path.join(APP, "target/fast/ff1"))
+BIN = os.environ.get("FFPR_BIN", os.path.join(APP, "target/fast/ffpr-reimped"))
 ASKS = ("Is", "Damaged", "Check")
 
 
@@ -94,7 +94,7 @@ def fight(n, party, seed, way, places, wanted):
     with tempfile.NamedTemporaryFile("w", suffix=".t") as f:
         f.write("\n".join(steps) + "\n")
         f.flush()
-        env = dict(os.environ, FF1_TOUR=f.name, FF1_COVER="1", FF1_SEED=str(seed))
+        env = dict(os.environ, FFPR_TOUR=f.name, FFPR_COVER="1", FFPR_SEED=str(seed))
         try:
             out = subprocess.run([BIN, "--play", str(n), "--at", "21:1" if n == 6 else "1:1"], env=env, capture_output=True, timeout=120).stderr
         except subprocess.TimeoutExpired as e:

@@ -111,11 +111,11 @@ pub fn sound(what: &str, a: &[&dyn std::fmt::Display]) {
 }
 
 /// For `tools/baseline.py`: a checksum of every picture so far, printed every
-/// 60 frames when FF1_DIGEST is set, so two builds can be told apart.
+/// 60 frames when FFPR_DIGEST is set, so two builds can be told apart.
 pub fn digest(frame: u64, px: &[u32], more: u64) {
     use std::cell::Cell;
     thread_local! {
-        static SUM: Cell<Option<u64>> = Cell::new(std::env::var_os("FF1_DIGEST").map(|_| 0xcbf2_9ce4_8422_2325));
+        static SUM: Cell<Option<u64>> = Cell::new(std::env::var_os("FFPR_DIGEST").map(|_| 0xcbf2_9ce4_8422_2325));
     }
     let Some(mut sum) = SUM.get() else { return };
     for two in px.chunks(2) {

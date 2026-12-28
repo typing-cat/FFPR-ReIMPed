@@ -24,7 +24,7 @@ impl Battle {
         if let Some(&k) = g.probe.get("opening").filter(|&&k| (1..=5).contains(&k)) {
             self.opening = k as u8;
         }
-        if std::env::var_os("FF1_TOUR").is_some() {
+        if std::env::var_os("FFPR_TOUR").is_some() {
             eprintln!("tour: opening {} (allowed {allowed:?})", self.opening);
         }
         for u in self.units.iter_mut().filter(|u| u.hero.is_some()) {

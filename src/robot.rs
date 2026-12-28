@@ -1,4 +1,4 @@
-//! Plays the story by itself: `FF1_STORY=<frames>` starts a new game and walks
+//! Plays the story by itself: `FFPR_STORY=<frames>` starts a new game and walks
 //! about by the game's own rules, preferring what it hasn't tried since the
 //! story last moved on. It says each flag, map and scene as it comes, so a
 //! place where the story can't go on shows as one where nothing new happens.
@@ -100,8 +100,8 @@ fn tag(e: &crate::field::Ent) -> i32 {
 
 impl Robot {
     pub fn new(frames: u64) -> Robot {
-        let patience = std::env::var("FF1_PATIENCE").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
-        let seed = std::env::var("FF1_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+        let patience = std::env::var("FFPR_PATIENCE").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
+        let seed = std::env::var("FFPR_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
         Robot { left: frames, rng: crate::rng::Rng::new(seed * 2), flags: BTreeSet::new(), states: HashSet::new(), ever: HashMap::new(), lately: HashMap::new(), seen: HashMap::new(), taken: HashMap::new(), came: (-1, -1), queued: 0, from: -1, sides: HashMap::new(), goal: None, still: 0, at: (0, 0, 0), waiting: (0, String::new()), asked: HashMap::new(), reply: None, last: None, dull: 0, patience, map: -1, script: String::new(), acted: 0, turn: 0, via: None, stuck: 0, swapped: 0, doors: HashMap::new(), first: true, caught: true, rest: 0, stood: HashMap::new(), compass: None }
     }
     /// A floor that comes and goes (the Cave to the Sealed Gate): each time it
@@ -556,7 +556,7 @@ impl Robot {
             *self.sides.entry((map, aim, l)).or_insert(0) += 1;
         }
         self.dull += 1;
-        if std::env::var_os("FF1_TRACE").is_some() {
+        if std::env::var_os("FFPR_TRACE").is_some() {
             println!("[{}]     {aim:?} of {count}, {d} steps from {},{},{}", g.frame, g.s.at.x, g.s.at.y, g.f.men[0].layer);
         }
         (self.still, self.acted) = (0, 0);
@@ -745,7 +745,7 @@ impl Driver for Robot {
             self.stand(g, "THE END, and a new game begins");
             return false;
         }
-        if g.frame % 3000 == 0 && std::env::var_os("FF1_TRACE").is_some() {
+        if g.frame % 3000 == 0 && std::env::var_os("FFPR_TRACE").is_some() {
             println!("[{}]     . {} event {} at {},{} still {} {} {} foes {:?}", g.frame, g.screen, g.f.event, g.s.at.x, g.s.at.y, self.still, g.trace_script, g.at_op, g.probe.get("foe_hp"));
         }
         if self.left == 0 {

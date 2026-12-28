@@ -94,12 +94,12 @@ impl Game {
         }
         while let Some((n, m)) = next.take() {
             let Some(code) = Code::load(self, &n, m) else {
-                if std::env::var_os("FF1_TRACE").is_some() {
+                if std::env::var_os("FFPR_TRACE").is_some() {
                     eprintln!("script {n} is missing");
                 }
                 break;
             };
-            if std::env::var_os("FF1_TRACE").is_some() {
+            if std::env::var_os("FFPR_TRACE").is_some() {
                 eprintln!("script {n}");
             }
             if self.d.ways.jobs {
@@ -178,14 +178,14 @@ impl Game {
     fn run_code(&mut self, code: Rc<Code>) -> End {
         let mut run = Run { code: code.clone(), pc: 0, stack: vec![], queue: vec![], answer: 0, local: [0; 32] };
         let mut guard = 0u32;
-        let traced = std::env::var_os("FF1_TRACE").is_some() || self.probe.contains_key("undying");
+        let traced = std::env::var_os("FFPR_TRACE").is_some() || self.probe.contains_key("undying");
         loop {
             let Some(op) = code.ops.get(run.pc) else { return End::Done };
             // The player chose to skip: on with the scene the script named.
             if self.skipping {
                 return self.skip_scene();
             }
-            if std::env::var_os("FF1_OPS").is_some() {
+            if std::env::var_os("FFPR_OPS").is_some() {
                 eprintln!("op {} {} {:?} at frame {}", run.pc, op.name, &op.i[..3], self.frame);
             }
             if traced {
@@ -354,7 +354,7 @@ impl Game {
                 "SysCall" if op.s[0].starts_with("光の道ポリライン") => self.f.lines_held = op.s[0].ends_with("停止"),
                 "SysCall" => end = self.sys_call(&op.s[0]),
                 other => {
-                    if std::env::var_os("FF1_TRACE").is_some() {
+                    if std::env::var_os("FFPR_TRACE").is_some() {
                         eprintln!("not handled: {other}");
                     }
                 }

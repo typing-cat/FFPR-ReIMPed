@@ -6,11 +6,11 @@
   Both take games (1 to 6) and kinds (robot scripts maps fights selftest) to do only those.
 
 What is kept, for each piece: the trace (scripts, flags, blows), each sound asked
-for, and a checksum of every picture (FF1_DIGEST). Runs count frames, never
+for, and a checksum of every picture (FFPR_DIGEST). Runs count frames, never
 seconds, and the dice start the same, so the same program always gives the
 same output. --quick takes the robots and a sixth of the rest.
 Kept in reference/baseline (never in git), with the program that made it: to
-see a difference, play the piece named with both. FF1_BIN names the program.
+see a difference, play the piece named with both. FFPR_BIN names the program.
 """
 import os
 import re
@@ -28,7 +28,7 @@ from lib import APP, binary, data, scripts, table  # noqa: E402
 KEPT = os.path.normpath(os.path.join(APP, "..", "reference", "baseline"))
 KINDS = ("robot", "scripts", "maps", "fights", "selftest")
 WORKERS = int(os.environ.get("WORKERS") or max(2, (os.cpu_count() or 4) - 4))
-ENV = {"FF1_TRACE": "1", "FF1_TRACE_SE": "1", "FF1_DIGEST": "1"}
+ENV = {"FFPR_TRACE": "1", "FFPR_TRACE_SE": "1", "FFPR_DIGEST": "1"}
 HERO = ["strong", "undying", "auto 1", "frail"]
 
 
@@ -43,7 +43,7 @@ def pieces(games, kinds):
     for n in games:
         if "robot" in kinds:
             for seed in (1, 2):
-                yield f"ff{n}/robot-{seed}", n, None, {"FF1_STORY": "60000", "FF1_SEED": str(seed)}, 900
+                yield f"ff{n}/robot-{seed}", n, None, {"FFPR_STORY": "60000", "FFPR_SEED": str(seed)}, 900
         if "selftest" in kinds:
             yield f"ff{n}/selftest", n, "selftest", {}, 600
         lists = []
@@ -65,14 +65,14 @@ def pieces(games, kinds):
 def play(exe, piece):
     name, n, orders, env, secs = piece
     env = {**os.environ, **ENV, **env}
-    env.pop("FF1_SHOTS", None)
+    env.pop("FFPR_SHOTS", None)
     cmd = [exe, "--play", str(n)]
     with tempfile.TemporaryDirectory(prefix="baseline-") as tmp:
         if orders == "selftest":
             cmd += ["--self-test", os.path.join(tmp, "out.json")]
         elif orders:
-            env["FF1_TOUR"] = os.path.join(tmp, "tour")
-            with open(env["FF1_TOUR"], "w", encoding="utf-8") as f:
+            env["FFPR_TOUR"] = os.path.join(tmp, "tour")
+            with open(env["FFPR_TOUR"], "w", encoding="utf-8") as f:
                 f.write("\n".join(orders) + "\n")
             cmd += ["--at", "1:1"]
         try:
@@ -111,7 +111,7 @@ def main():
     exe, began, bad, slow = binary(), time.time(), [], []
     with tempfile.TemporaryDirectory(prefix="baseline-bin-") as own, ThreadPoolExecutor(WORKERS) as pool:
         # a copy, so building meanwhile disturbs nothing
-        exe = shutil.copy2(exe, os.path.join(own, "ff1"))
+        exe = shutil.copy2(exe, os.path.join(own, "ffpr-reimped"))
         if args[0] == "record":
             os.makedirs(KEPT, exist_ok=True)
             shutil.copy2(exe, os.path.join(KEPT, "program"))

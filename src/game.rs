@@ -134,7 +134,7 @@ pub struct Game {
     pub music_began: [f32; 2],
     /// The way of travel the field's sounds were last begun for.
     pub sounded: i32,
-    /// With FF1_TRACE: the script and command being played.
+    /// With FFPR_TRACE: the script and command being played.
     pub at_op: String,
     /// The question a scene asks: which, how many answers, the one pointed at.
     pub question: Option<(String, usize, usize)>,
@@ -329,7 +329,7 @@ impl Game {
             return None;
         }
         let file = self.d.se_file(id);
-        if std::env::var_os("FF1_TRACE_SE").is_some() {
+        if std::env::var_os("FFPR_TRACE_SE").is_some() {
             eprintln!("sound {id} {} at {:.2}", file.display(), self.time);
         }
         self.sounds.get(&file, id)

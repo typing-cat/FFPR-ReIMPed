@@ -1,4 +1,4 @@
-# Final Fantasy Pixel Remaster I–VI — rebuilt for small Linux handhelds
+# FFPR-ReIMPed: Final Fantasy Pixel Remaster I–VI, rebuilt for small Linux handhelds
 
 A rebuild of the six FINAL FANTASY Pixel Remaster games in Rust, on one shared
 engine, made for 640×480 (4:3) at 60 frames a second on low-end ARM Linux
@@ -15,19 +15,25 @@ carousel of title logos alone on a plain white page: left and right turn it, OK 
 middle. Only games whose files were fully copied are shown. Back (B) on a game's title
 screen returns to that choice.
 
+## Two versions
+
+- **The public one, FINAL FANTASY VI alone** (`ffpr-reimped-ffvi-…`): it doesn't look for, read or copy any other Pixel
+  Remaster game. This is the one to use; how: [docs/PUBLIC.md](docs/PUBLIC.md).
+- **The developer's** (`ffpr-reimped-dev-…`): all six games, for working on them. This page is about it.
+
+Both come from the same code (`tools/cross/build.sh release`); the public one is built with
+`--features public`, which leaves only FFVI in the list of games (`src/games.rs`).
+
 ## Where it stands
 
-This is unfinished. FINAL FANTASY I is mostly complete. The other five start,
+**FINAL FANTASY VI can be played from start to end**, and each of its systems was checked against the original;
+only its speed on a real H700 hasn't been measured yet. FINAL FANTASY I is mostly complete. II to V start,
 play their openings, maps, scenes and fights, and still have many bugs:
 
-- **FFVI** has active-time battles, each hero's own commands and its own damage
-  rules. Known faults: the world map's sea is black, chocobos aren't drawn
-  under their riders, and some story commands do nothing yet.
-- **FFV** has its jobs, ABP, abilities and active-time battles.
+- **FFV** has its jobs, ABP, abilities and active-time battles; its damage sums are the old game's.
 - **FFIV** lacks its active-time battles, **FFIII** its jobs, and **FFII** its
   growth by use and its keywords.
-- Outside FFVI, monsters and heroes stand a little off the original's places in
-  battle.
+- In I to V, monsters and heroes stand a little off the original's places in battle.
 
 Work goes game by game from VI back to I, one system at a time, each checked
 against the original running beside it. [docs/STATUS.md](docs/STATUS.md) says
@@ -42,10 +48,10 @@ scene?".
 
 1. Install any of the FINAL FANTASY Pixel Remaster games on Steam, or copy
    their install folders somewhere you can reach.
-2. Start `ff1`. It looks for the games in the usual Steam folders. For a game
-   somewhere else: `ff1 --game "/path/to/FINAL FANTASY IV PR"`.
+2. Start `ffpr-reimped`. It looks for the games in the usual Steam folders. For a game
+   somewhere else: `ffpr-reimped --game "/path/to/FINAL FANTASY IV PR"`.
    On a handheld, copy the game folders over once and run
-   `ff1 extract --game <folder>` for each (or plain `ff1 extract` to copy
+   `ffpr-reimped extract --game <folder>` for each (or plain `ffpr-reimped extract` to copy
    every game found); the game folders can be deleted again afterwards.
    Everything needed then lives in `gamedata/`: one folder per game
    (`ff1/` … `ff6/`, about 100–500 MB each) and `shared/` (about 700 MB) for
@@ -66,12 +72,12 @@ scene?".
 SDL2 must be installed (it is on almost every Linux handheld system); the
 game loads it when it starts, so the same file runs with or without a screen.
 
-On Windows, run `ff1.exe` with `SDL2.dll` beside it (the Windows download
+On Windows, run `ffpr-reimped.exe` with `SDL2.dll` beside it (the Windows download
 comes with both). It looks for the games in Steam's own folders, including
 libraries on other drives, and keeps `gamedata/` and `saves/` next to itself.
 
-[Downloads](https://github.com/typing-cat/ff1-reimpl/releases): `ff1-aarch64` (ARM64 Linux handhelds), `ff1-x86_64` (Linux PCs),
-`ff1-windows-x86_64.zip` (Windows 10 or newer).
+[Downloads](https://github.com/typing-cat/FFPR-ReIMPed/releases), for each version: `…-aarch64` (ARM64 Linux handhelds),
+`…-x86_64` (Linux PCs), `…-windows-x86_64.zip` (Windows 10 or newer).
 
 ## Controls
 
@@ -104,22 +110,21 @@ at save points.
 
 The programs of a release, from a Linux PC:
 
-    tools/cross/build.sh linux
-    tools/cross/build.sh arm
-    tools/cross/build.sh windows
+    tools/cross/build.sh linux              (or arm, windows; add `public` for FFVI alone)
+    tools/cross/build.sh release            (both versions for all three systems, into dist/)
 
 The ARM program needs glibc 2.17 or newer. Ready-made programs are on the
-[releases page](https://github.com/typing-cat/ff1-reimpl/releases).
+[releases page](https://github.com/typing-cat/FFPR-ReIMPed/releases).
 
 ## Checking it
 
-- `ff1 --play N --self-test result.json` plays by itself: starts a new game,
+- `ffpr-reimped --play N --self-test result.json` plays by itself: starts a new game,
   gets through the opening and naming, walks, fights a battle and checks the
   menu shows the real numbers. It never saves.
-- `ff1 --screenshot shot.png` starts the game, runs about two seconds and
-  saves a picture. `ff1 --list <bundle file>` lists what is inside one of the
+- `ffpr-reimped --screenshot shot.png` starts the game, runs about two seconds and
+  saves a picture. `ffpr-reimped --list <bundle file>` lists what is inside one of the
   games' bundles.
-- `ff1 --speed 6` shows in a minute and a half how well a machine copes: it
+- `ffpr-reimped --speed 6` shows in a minute and a half how well a machine copes: it
   visits FFVI's heaviest maps and effects by itself and writes the times to
   `speed-ff6.txt`.
 - Everything else (batch checks, side-by-side comparison with the original) is

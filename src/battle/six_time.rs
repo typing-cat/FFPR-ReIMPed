@@ -229,7 +229,7 @@ impl Battle {
                 k.vital = 0.0;
             }
             if harm != 0 {
-                if std::env::var_os("FF1_TRACE").is_some() {
+                if std::env::var_os("FFPR_TRACE").is_some() {
                     eprintln!("  time {:.1} {} {harm}", self.clock, self.units[i].name);
                 }
                 self.hurt(i, harm);

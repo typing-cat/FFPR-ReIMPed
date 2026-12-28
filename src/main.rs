@@ -90,18 +90,18 @@ struct Args {
 
 #[cfg(not(feature = "public"))]
 const HELP: &str = "\
-ff1 [--fullscreen] [--lang en|fr|de|it|es|pt] [--play 1-6] [--game <installed game folder>]
-ff1 extract [--game <folder>]   (every installed game without --game)
-ff1 extract-effects [--game <folder>]
-ff1 [--play 1-6] --screenshot <file.png>
-ff1 [--play 1-6] --self-test <file.json>
-ff1 --speed 6   (visits the heaviest places by itself and writes speed-ff6.txt)
+ffpr-reimped [--fullscreen] [--lang en|fr|de|it|es|pt] [--play 1-6] [--game <installed game folder>]
+ffpr-reimped extract [--game <folder>]   (every installed game without --game)
+ffpr-reimped extract-effects [--game <folder>]
+ffpr-reimped [--play 1-6] --screenshot <file.png>
+ffpr-reimped [--play 1-6] --self-test <file.json>
+ffpr-reimped --speed 6   (visits the heaviest places by itself and writes speed-ff6.txt)
 ";
 #[cfg(feature = "public")]
 const HELP: &str = "\
-ff1 [--fullscreen] [--lang en|fr|de|it|es|pt] [--game <folder of the installed FINAL FANTASY VI>]
-ff1 extract [--game <folder>]   (copies the game's files and stops)
-ff1 --speed 6   (visits the heaviest places by itself and writes speed-ff6.txt)
+ffpr-reimped [--fullscreen] [--lang en|fr|de|it|es|pt] [--game <folder of the installed FINAL FANTASY VI>]
+ffpr-reimped extract [--game <folder>]   (copies the game's files and stops)
+ffpr-reimped --speed 6   (visits the heaviest places by itself and writes speed-ff6.txt)
 ";
 
 fn args() -> Args {
@@ -134,7 +134,7 @@ fn args() -> Args {
 
 /// The folder that holds `gamedata/`, `saves/` and `music/`.
 fn home() -> PathBuf {
-    if let Some(h) = std::env::var_os("FF1_HOME") {
+    if let Some(h) = std::env::var_os("FFPR_HOME") {
         return h.into();
     }
     let cwd = std::env::current_dir().unwrap_or_default();
@@ -208,7 +208,7 @@ fn tidy_old_layout(base: &Path) {
 }
 
 fn main() {
-    // For looking inside one bundle file: `ff1 --list <bundle>`.
+    // For looking inside one bundle file: `ffpr-reimped --list <bundle>`.
     let raw: Vec<String> = std::env::args().collect();
     if cfg!(not(feature = "public")) && raw.get(1).map(String::as_str) == Some("--list") {
         list_bundle(&raw);
@@ -233,12 +233,12 @@ fn main() {
         copy_only(&a, &found, &gamedata);
         return;
     }
-    if let Some(p) = std::env::var_os("FF1_CHOOSER_SHOT") {
+    if let Some(p) = std::env::var_os("FFPR_CHOOSER_SHOT") {
         collection::snapshot(&gamedata, Path::new(&p));
         return;
     }
-    let mut tour = std::env::var_os("FF1_TOUR").and_then(|f| std::fs::read_to_string(f).ok());
-    let story = std::env::var("FF1_STORY").ok().and_then(|v| v.parse::<u64>().ok());
+    let mut tour = std::env::var_os("FFPR_TOUR").and_then(|f| std::fs::read_to_string(f).ok());
+    let story = std::env::var("FFPR_STORY").ok().and_then(|v| v.parse::<u64>().ok());
     // Played by the program itself, without a window.
     let alone = a.test.is_some() || tour.is_some() || story.is_some();
     let quiet = a.shot.is_some() || alone;
@@ -253,10 +253,10 @@ fn main() {
     }
     // The self-test plays without a window, so it never gets in the player's way.
     // The screen settings are shared by every game; test runs use the plain
-    // 640x480 unless FF1_SIZE (0-2) asks for a wider one.
+    // 640x480 unless FFPR_SIZE (0-2) asks for a wider one.
     let display_file = base.join("saves/display.json");
     let mut display: platform::Display = if quiet { None } else { std::fs::read(&display_file).ok().and_then(|b| serde_json::from_slice(&b).ok()) }.unwrap_or_default();
-    if let Some(k) = std::env::var("FF1_SIZE").ok().and_then(|v| v.parse::<u8>().ok()) {
+    if let Some(k) = std::env::var("FFPR_SIZE").ok().and_then(|v| v.parse::<u8>().ok()) {
         display.size = k.min(2);
     }
     let opened = if alone { Err("self-test".to_string()) } else { platform::Platform::open(a.full, quiet, display) };
@@ -325,7 +325,7 @@ fn main() {
         }
         if quiet || a.at.is_some() {
             // Test runs never touch the player's own saves.
-            dirs.saves = std::env::temp_dir().join(format!("ff1-test-{}", std::process::id()));
+            dirs.saves = std::env::temp_dir().join(format!("ffpr-test-{}", std::process::id()));
             p.unthrottled = alone;
         }
         let mut g = Game::new(d, p, dirs);
@@ -337,8 +337,8 @@ fn main() {
                 g.driver = Some(Box::new(selftest::Shot { path: s.clone(), frames: 0 }));
             }
             if let Some(t) = &tour {
-                // The same tour plays the same way every time (`FF1_SEED`: another).
-                let dice = std::env::var("FF1_SEED").ok().and_then(|v| v.parse::<u64>().ok()).map_or(0, |v| v << 32);
+                // The same tour plays the same way every time (`FFPR_SEED`: another).
+                let dice = std::env::var("FFPR_SEED").ok().and_then(|v| v.parse::<u64>().ok()).map_or(0, |v| v << 32);
                 g.rng = rng::Rng::new(20_261_225 ^ dice);
                 g.driver = Some(Box::new(selftest::Tour::new(t)));
             }

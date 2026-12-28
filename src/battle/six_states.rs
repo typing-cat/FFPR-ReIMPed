@@ -125,7 +125,7 @@ impl Battle {
         if !self.six_game || !barred(&g.d, &self.units[i], ab) {
             return false;
         }
-        if std::env::var_os("FF1_TRACE").is_some() {
+        if std::env::var_os("FFPR_TRACE").is_some() {
             eprintln!("  {} can't do {ab} now", self.units[i].name);
         }
         let of_scripts = matches!(g.d.i("ability", ab, "type_id"), 34 | 35);

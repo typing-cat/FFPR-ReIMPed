@@ -309,7 +309,7 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code, route: bool) {
                 let way = g.find_way(who, from, (i[0], i[1], end));
                 if way.is_empty() { g.find_way(who, from, (i[0], i[1], None)) } else { way }
             });
-            if way.is_empty() && who != 0 && std::env::var_os("FF1_TRACE").is_some() && g.f.ent(who).is_some_and(|e| (e.tx(), e.ty()) != (i[0], i[1])) {
+            if way.is_empty() && who != 0 && std::env::var_os("FFPR_TRACE").is_some() && g.f.ent(who).is_some_and(|e| (e.tx(), e.ty()) != (i[0], i[1])) {
                 let from = pos_of(g, who);
                 eprintln!("no way on map {}: {who} from {},{} to {},{}", g.s.at.map, from.0, from.1, i[0], i[1]);
             }

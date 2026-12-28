@@ -133,7 +133,7 @@ impl Battle {
             if !self.landed || !self.units[at].up() || self.units[at].hidden || g.rng.range(0, 100) >= per {
                 continue;
             }
-            if std::env::var_os("FF1_TRACE").is_some() {
+            if std::env::var_os("FFPR_TRACE").is_some() {
                 eprintln!("  weapon {w} brings {ab}");
             }
             let (fx, fg, power) = (g.d.i("ability", ab, "battle_effect_asset_id"), g.d.i("ability", ab, "battle_function_group_id"), g.d.i("ability", ab, "standard_value"));
@@ -163,7 +163,7 @@ impl Battle {
                 _ => continue,
             };
             if !u.safe.contains(&bar) && g.rng.range(0, 100) < 25 {
-                if std::env::var_os("FF1_TRACE").is_some() {
+                if std::env::var_os("FFPR_TRACE").is_some() {
                     eprintln!("  weapon {w} fells {}", u.name);
                 }
                 return Some(true);
@@ -190,7 +190,7 @@ impl Battle {
         };
         let w: Vec<i32> = odds.iter().map(|o| o.1).collect();
         let ab = odds[g.rng.weighted(&w)].0;
-        if std::env::var_os("FF1_TRACE").is_some() {
+        if std::env::var_os("FFPR_TRACE").is_some() {
             eprintln!("  Umaro's own way: {ab}");
         }
         if ab == 1 {
@@ -242,7 +242,7 @@ impl Battle {
         if out || !self.units[t].has(DOG) || !self.units[t].up() || g.rng.range(0, 99) >= 50 {
             return false;
         }
-        if std::env::var_os("FF1_TRACE").is_some() {
+        if std::env::var_os("FFPR_TRACE").is_some() {
             eprintln!("  the dog keeps off {}", self.units[i].name);
         }
         if self.units[i].hero.is_none() {
@@ -290,7 +290,7 @@ impl Battle {
         for k in self.heroes_up() {
             let hit = before.get(k).is_some_and(|b| self.units[k].hp < b.0) || self.landed && act == Act::Attack(k);
             if blow && hit && self.units[k].has(COUNTERS) && self.units[k].can_act() && self.units[i].up() && !self.units[i].hidden && g.rng.range(0, 99) < 75 {
-                if std::env::var_os("FF1_TRACE").is_some() {
+                if std::env::var_os("FFPR_TRACE").is_some() {
                     eprintln!("  {} strikes back", self.units[k].name);
                 }
                 self.six_attack(g, k, i);

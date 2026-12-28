@@ -65,7 +65,7 @@ def run(n, items, orders, end, secs, start=START, first=()):
         left = end - time.time()
         if left < 3:
             return
-        code, out = tour(n, [*first, *todo, "say ITEM -"], start, timeout=min(secs * len(items) + 5, left), env={"FF1_TRACE": "1"})
+        code, out = tour(n, [*first, *todo, "say ITEM -"], start, timeout=min(secs * len(items) + 5, left), env={"FFPR_TRACE": "1"})
         got = split(out)
         ended = "-" in got
         got.pop("-", None)
@@ -126,7 +126,7 @@ def main():
     pace = "--pace" in args
     if pace:
         args.remove("--pace")
-        os.environ["FF1_PACE"] = "1"
+        os.environ["FFPR_PACE"] = "1"
         WORKERS = 3
     opt = {}
     for k in ("--part", "--secs", "--wait"):
