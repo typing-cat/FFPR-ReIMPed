@@ -92,7 +92,7 @@ impl Char {
         // (`OwnedCharacterData.HasTwohand`, `GetTwoHandedMagnification`; the cap
         // comes before the doubling: 356 in case `re-equip`)
         f[0] = f[0].min(255);
-        let most = if weapons == 1 && self.gear[1] == 0 && self.relic_fn(d, relic::GAUNTLET) {
+        let most = if weapons == 1 && self.gear[..2].contains(&0) && self.relic_fn(d, relic::GAUNTLET) {
             f[0] *= 2;
             510
         } else {
@@ -108,12 +108,7 @@ impl Char {
     /// Magic evasion some blades give besides (function 62 names an ability,
     /// whose function 67 tells how much: `GetAbilityEvasionRateValue`).
     pub fn six_ward(&self, d: &Data) -> i32 {
-        let of = |g: i32| match d.kind(g) {
-            Kind::Weapon(w) => d.functions(d.i("weapon", w, "wear_function_group_id")),
-            _ => Vec::new(),
-        };
-        let abilities = self.gear.iter().flat_map(|&g| of(g)).filter(|f| f[0] == 62).map(|f| f[1]);
-        abilities.flat_map(|a| d.functions(d.i("ability", a, "menu_function_group_id"))).filter(|f| f[0] == 67).map(|f| f[1]).sum()
+        self.gear.iter().map(|&g| if let Kind::Weapon(w) = d.kind(g) { weapon_ward(d, w) } else { 0 }).sum()
     }
     /// The battle commands, relics' changes among them (function 61: Dragoon
     /// Boots make Attack Jump, Brigand's Glove Steal Mug …). The first
@@ -238,6 +233,27 @@ impl Game {
         }
         let t = self.own(if self.settings.re_equip_none { 194 } else { 193 });
         self.told_over(&t);
+    }
+    /// All that a piece of gear adds, in the original's order (case `hands`).
+    pub fn six_bonuses(&self, table: &str, id: i32) -> String {
+        const ADDS: [(i32, &str); 9] = [
+            (201, "attack"),
+            (202, "defense"),
+            (203, "evasion_rate"),
+            (204, "ability_defense"),
+            (205, "ability_evasion_rate"),
+            (197, "strength"),
+            (198, "agility"),
+            (199, "vitality"),
+            (200, "magic"),
+        ];
+        let ward = if table == "weapon" { weapon_ward(&self.d, id) } else { 0 };
+        ADDS.iter()
+            .map(|&(n, k)| (n, self.d.i(table, id, k) + if k == "ability_evasion_rate" { ward } else { 0 }))
+            .filter(|a| a.1 != 0)
+            .map(|(n, v)| format!("{} {}{}", self.own(n), if v > 0 { "+" } else { "-" }, v.abs()))
+            .collect::<Vec<_>>()
+            .join(" ")
     }
     /// A notice over the page, until it's closed.
     fn told_over(&mut self, t: &str) {
@@ -905,4 +921,10 @@ fn step(sel: usize, n: usize, cols: usize, nav: u32) -> usize {
         (sel + 1) % n
     };
     to.min(n - 1)
+}
+
+/// The magic evasion a weapon's powers add (functions 62, then 67).
+fn weapon_ward(d: &Data, weapon: i32) -> i32 {
+    let abilities = d.functions(d.i("weapon", weapon, "wear_function_group_id")).into_iter().filter(|f| f[0] == 62).map(|f| f[1]);
+    abilities.flat_map(|a| d.functions(d.i("ability", a, "menu_function_group_id"))).filter(|f| f[0] == 67).map(|f| f[1]).sum()
 }

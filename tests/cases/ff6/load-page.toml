@@ -1,0 +1,28 @@
+system = "menus"
+about = "The load page, looked at only"
+at = [21, 1]
+party = "1:20 2:20"
+checks = []
+open = ["picture"]
+steps = """
+log on
+press menu
+wait 1.2
+press up
+wait 0.4
+shot a0
+press action
+wait 0.8
+wait 1
+shot a1
+press down
+wait 0.3
+shot a2
+press down
+wait 0.3
+shot a3
+press cancel
+wait 0.8
+shot a4
+log off
+"""

@@ -132,6 +132,7 @@ impl Battle {
         const ALL_KEYS: u32 = N | E | S | W | L | R;
         let Some(want) = BLITZES.get((ab - FIRST_BLITZ) as usize) else { return Some(ab) };
         self.flowing = false;
+        self.aimed.clear();
         let (mut done, mut since) = (0usize, 0.0f32);
         loop {
             self.draw(g);
@@ -177,8 +178,11 @@ impl Battle {
         let mut rest: [Option<usize>; 3] = [None; 3];
         let mut part = [0.0f32; 3];
         loop {
+            self.low = Low::List;
             self.draw(g);
+            self.low = Low::Row;
             self.draw_reels(g, &at, &part);
+            self.six_side(g);
             g.end_frame();
             for r in 0..3 {
                 if rest[r] == Some(at[r]) {
@@ -236,10 +240,9 @@ impl Battle {
         const H1: i32 = 100;
         const SW: i32 = 86;
         const SH: i32 = 43;
-        // (as wide as our own row of windows, which it covers)
-        g.hi.window(6, TOP, 632, 136);
+        g.hi.window(4, TOP, 510, 136);
         for r in 0..3 {
-            let (x, y) = (132 + r as i32 * 150, TOP + 18);
+            let (x, y) = (82 + r as i32 * 144, TOP + 18);
             g.hi.fill(x, y, W1, H1, 0xfff0f0f0);
             for k in -1..=2i32 {
                 let sym = REELS[r][on(at[r], (k + 16) as usize)];

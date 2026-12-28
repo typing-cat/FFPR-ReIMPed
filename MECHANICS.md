@@ -722,6 +722,13 @@ PipeWire. Our build was then toured to the same point.
   - FFVI: Abilities for Magic and Formation for Order. Its column shows
     Time, Steps and Gil.
 
+  - FFVI, Formation (case `formation`): only the right arrow opens it from the column. There left and right change the row of
+    whoever the hand is at, while nobody is picked up; OK picks up, OK on the same hero again changes the row, on another swaps
+    the two. A small arrow by the face points where it would move.
+  - FFVI, files (case `load-page`): the column stays beside them; three to a page in the files' order, the hand on the newest;
+    each with its number, date and time, leader, party, place, time played and a faded picture of the place. Afterwards the
+    column's hand is on Items. Not seen (estimated): empty files, the autosave, the page opened from the title.
+
   The arrow key in the button bar carries the menu's own word for the
   order entry. While the menu is open, the bar starts with "Close Menu".
   Items always has the Use / Key Items / Sort tabs.
@@ -842,7 +849,8 @@ See `docs/ff6/BATTLE.md`.
 - **Last-gasp attacks.** Who attacks with 1/8 of their HP or less: 1 in 16, once 25.6 s have gone since the fight began or since their last one; not with condition types 34, 604, 13, 14, 33, 12, 630 or 501. Moves 228 to 238 by character, 239 for Gogo; Gau and Umaro have none (`BattleProgressATBFF6.CheckAndChangeDyingSpecialAbility`).
 - **Known on joining,** at any level (the original's own list, cases `own-*`): Strago's Aqua Breath, Revenge Blast and Stone;
   Gau's Rages Zaghrem, Angel Whisper, Wererat, Belmodar, Silver Lobo, Hornet, Cartagra, Exocite and Magitek Armor. Mog knows
-  no dance. Items is grey while the bag holds none.
+  no dance. Items is grey while the bag is empty; with gear alone in it, it opens and says "You don't have any items that can be used
+  in battle." (case `only-gear`).
 - **Commands.** Bushido is a plain list; what is chosen then charges ("How FFVI's heroes move"). Blitz, Slot, Dance: "FFVI's orders".
 - **Scenes.** The dizzy sway, the ride times and the staff roll's pace are estimated (see mechanics.json).
 
@@ -943,6 +951,11 @@ Fights use the same figures.
 **Relics that change the gear** (case `re-equip`). Putting on or taking off a Gauntlet, Genji Glove or Merit Award takes all gear off and
 puts the best on (`IsStrongestEquipAfterChangeEquip`; the setting Re-Equip can leave it off): with the Genji Glove the two strongest
 weapons, with the Gauntlet one and an empty left hand. Attack is capped at 255 before the Gauntlet doubles it.
+
+**Hands (FFVI)** (case `hands`). Either hand takes a weapon or a shield; a second weapon (without the Genji Glove) or a second shield
+puts the first back in the bag. Gear is listed by `sort_id`, highest first (`ItemFilters.GetEquipItems`), in the menu and in a fight.
+There, "Change Equipment" (menu button in the Items list) changes what the hands hold and takes no turn (case `change-gear`). The
+fight's Items list leaves out what is for Throw or Tools; above it are the hands, whose gear may be used if it holds a spell.
 
 **Settings that change fights.** Battle Messages divides how long 88 listed speeches stand by 0.5, 0.75, 1, 1.25 or 1.5
 (`battle_description_message_speed`, `battleMessageSpeedTable`). Cursor Memory is off at first: every turn starts at the first command.
@@ -1154,6 +1167,11 @@ where the pointer starts: 1, 2 and 4 on our side, the rest on the foes', on the 
   tools don't share. For FFII to FFV ours does the same when a spell is spread by choice (`estimated`).
 - 13 as "by chance" is `estimated`.
 - A foe that is aimed at answers with its script even when nothing about it changes.
+
+**Where the pointer goes (FFVI's code, `BattleTargetSelectController`; case `long-lists`; the other games not checked).** Up and down step
+through the list and round. Away from the party: the foe three places of the formation on, then six; else all of them if the move
+allows it, else the next higher place, else the first. Towards the party: three, then six places back; else over to the party, or to
+the next lower place if only foes may be aimed at.
 
 ## Battle effects' reactions (all games), read from the original (2026-12-25)
 

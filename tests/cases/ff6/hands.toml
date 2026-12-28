@@ -1,0 +1,59 @@
+system = "menus"
+about = "What each hand may hold"
+at = [21, 1]
+party = "2:20"
+checks = []
+open = ["picture"]
+steps = """
+item 95 1
+item 101 1
+item 209 1
+item 120 1
+item 197 1
+log on
+press menu
+wait 1.2
+press down
+wait 0.3
+press down
+wait 0.3
+press action
+wait 0.8
+press action
+wait 0.8
+press action
+wait 0.8
+shot a1
+press action
+wait 0.8
+shot a2
+press cancel
+wait 0.7
+press down
+wait 0.3
+press action
+wait 0.8
+shot a3
+press down
+wait 0.3
+shot a4
+press action
+wait 0.8
+shot a5
+press up
+wait 0.4
+press action
+wait 0.8
+shot a6
+press down
+wait 0.3
+press down
+wait 0.3
+press down
+wait 0.3
+shot a7
+press action
+wait 0.8
+shot a8
+log off
+"""

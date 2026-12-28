@@ -20,6 +20,7 @@ mod six_asked;
 mod six_control;
 mod six_hits;
 mod six_jump;
+mod six_lists;
 mod six_lore;
 mod six_moves;
 pub(crate) mod six_orders;
@@ -46,6 +47,7 @@ use crate::rules::*;
 use crate::ui::Key;
 pub use draw::*;
 use setup::*;
+use six_lists::Low;
 use six_sums::*;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -566,6 +568,13 @@ pub struct Battle {
     /// FFVI: a move made right after a hero's own (Dualcast's second
     /// spell, a controlled monster's move): whose turn, who moves, what.
     twin: Vec<(usize, usize, Act)>,
+    /// FFVI: the command being given (`command`; 0 changing equipment), what
+    /// the bottom windows show, the commands offered and the one chosen, and
+    /// who is pointed at.
+    asked: i32,
+    low: Low,
+    offered: (Vec<(String, bool)>, usize),
+    aimed: Vec<usize>,
     /// What was stolen since a test's last move.
     took: Vec<i32>,
     /// FFVI: what the Golem still takes for the party, and the elements a

@@ -1,0 +1,57 @@
+system = "menus"
+about = "The magicite above the spells of a fight"
+at = [21, 1]
+party = "1:40"
+checks = []
+open = ["picture"]
+steps = """
+item 2 9
+item 62 1
+log on
+press menu
+wait 1.2
+press down
+wait 0.4
+press action
+wait 0.8
+press action
+wait 0.8
+press action
+wait 0.8
+shot a0
+press action
+wait 0.8
+shot a1
+press menu
+wait 1.5
+battle 26 2
+until command 40
+still
+wait 0.5
+press down
+wait 0.4
+press action
+wait 0.8
+shot b0
+press up
+wait 0.5
+shot b1
+press up
+wait 0.5
+shot b2
+press action
+wait 0.8
+shot b3
+press cancel
+wait 0.7
+press right
+wait 0.4
+shot b4
+press pageup
+wait 0.5
+shot b5
+press cancel
+wait 0.7
+shot b6
+log off
+"""

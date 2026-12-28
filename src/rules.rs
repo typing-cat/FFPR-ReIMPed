@@ -418,7 +418,7 @@ impl Char {
     /// Elements this equipment protects from.
     pub fn resists(&self, d: &Data) -> Vec<i32> {
         let mut v = Vec::new();
-        for s in 1..6 {
+        for s in 0..6 {
             if let Kind::Armor(a) = d.kind(self.gear[s]) {
                 v.extend(d.attributes(d.i("armor", a, "resistance_attribute")).into_iter().filter(|x| x.1 == 2).map(|x| x.0));
             }
@@ -428,10 +428,10 @@ impl Char {
     /// Elements the armour gives as this kind (`attribute_group.type_id`:
     /// 1 weak, 2 half, 3 none, 4 taken in as health).
     pub fn elements(&self, d: &Data, kind: i32) -> Vec<i32> {
-        (1..6).filter_map(|s| match d.kind(self.gear[s]) { Kind::Armor(a) => Some(d.attributes(d.i("armor", a, "resistance_attribute"))), _ => None }).flatten().filter(|x| x.1 == kind).map(|x| x.0).collect()
+        (0..6).filter_map(|s| match d.kind(self.gear[s]) { Kind::Armor(a) => Some(d.attributes(d.i("armor", a, "resistance_attribute"))), _ => None }).flatten().filter(|x| x.1 == kind).map(|x| x.0).collect()
     }
     pub fn resists_cond(&self, d: &Data) -> Vec<i32> {
-        (1..6)
+        (0..6)
             .filter_map(|s| match d.kind(self.gear[s]) {
                 Kind::Armor(a) => Some(d.cond_group(d.i("armor", a, "resistance_condition"))),
                 _ => None,
@@ -688,6 +688,21 @@ impl Char {
     pub fn has_on(&self, d: &Data, armor: i32) -> bool {
         d.ways.relics && self.gear.iter().any(|&g| d.kind(g) == Kind::Armor(armor))
     }
+    /// Takes a piece of gear in its place; what the other hand gives up for
+    /// it: in FFVI one weapon and one shield at most, but for the Genji Glove
+    /// (case `hands`).
+    pub fn hold(&mut self, d: &Data, slot: usize, content: i32) -> i32 {
+        self.gear[slot] = content;
+        if !d.ways.relics || slot > 1 || content == 0 {
+            return 0;
+        }
+        let (other, kind) = (self.gear[1 - slot], slot_of(d, content));
+        if other == 0 || slot_of(d, other) != kind || kind == Some(0) && self.relic_fn(d, relic::GENJI_GLOVE) {
+            return 0;
+        }
+        self.gear[1 - slot] = 0;
+        other
+    }
     /// FFVI: whether a worn relic's `wear_function_group` has function 62
     /// with this value (Genji Glove 252, Gold Hairpin 291 …).
     pub fn relic_fn(&self, d: &Data, v: i32) -> bool {
@@ -736,12 +751,22 @@ fn gear_de<'de, D: serde::Deserializer<'de>>(de: D) -> Result<[i32; 6], D::Error
     }
     Ok(g)
 }
+/// Where FFVI's lists put a piece of gear: the highest `sort_id` first
+/// (`ItemFilters.GetEquipItems`; cases `change-gear`, `re-equip`).
+pub fn gear_order(d: &Data, content: i32) -> i32 {
+    -match d.kind(content) {
+        Kind::Weapon(w) => d.i("weapon", w, "sort_id"),
+        Kind::Armor(a) => d.i("armor", a, "sort_id"),
+        _ => 0,
+    }
+}
 pub fn fits(d: &Data, slot: usize, content: i32) -> bool {
     if d.ways.relics && slot == 5 {
         return slot_of(d, content) == Some(4);
     }
-    if d.ways.either_hand && slot < 2 {
-        return matches!(slot_of(d, content), Some(0 | 1));
+    // (FFVI too: either hand holds a weapon or a shield, case `hands`)
+    if (d.ways.either_hand || d.ways.relics) && slot < 2 {
+        return matches!(slot_of(d, content), Some(0 | 1)) && !is_empty_gear(d, content);
     }
     slot_of(d, content) == Some(slot)
 }
@@ -1162,7 +1187,10 @@ impl State {
         if old != 0 {
             self.give(old, 1);
         }
-        self.party[who].gear[slot] = content;
+        let other = self.party[who].hold(d, slot, content);
+        if other != 0 {
+            self.give(other, 1);
+        }
         for row in d.misc["equipment_recovery_conditions"].as_array().into_iter().flatten().filter(|r| r["equipment_content_id"] == content) {
             self.party[who].cond.retain(|&c| !row["recovery_condition_ids"].as_array().is_some_and(|l| l.iter().any(|v| *v == c)));
         }
@@ -1196,7 +1224,7 @@ impl State {
                 .iter()
                 .map(|i| i.0)
                 .filter(|&c| self.party[who].can_equip(d, c))
-                .filter(|&c| if d.ways.relics && slot == 1 && (genji || gauntlet) { genji && matches!(d.kind(c), Kind::Weapon(_)) } else { fits(d, slot, c) })
+                .filter(|&c| if d.ways.relics && slot == 1 && (genji || gauntlet) { genji && matches!(d.kind(c), Kind::Weapon(_)) } else { fits(d, slot, c) && (!d.ways.relics || slot > 1 || slot_of(d, c) == Some(slot)) })
                 // FFIV: the favoured hand takes a weapon, the other a shield.
                 .filter(|&c| !d.ways.either_hand || slot > 1 || matches!(d.kind(c), Kind::Weapon(_)) == (slot == self.party[who].favored_slot(d)))
                 .max_by_key(|&c| score(c));
