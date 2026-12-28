@@ -1,0 +1,87 @@
+system = "FFVI's own"
+about = "A dance chosen by the menu, away from its ground: the ground changes, he dances on by himself, stumbles"
+at = [21, 1]
+party = "11:40"
+checks = []
+open = ["picture"]
+steps = """
+strong
+original: learn 11 164
+ours: learn 164 0
+foes 26 128 0 0
+battle 26
+wait 2.5
+still
+until command 60
+wait 0.5
+press down
+wait 0.3
+press action
+wait 0.6
+shot list
+press action
+wait 0.5
+press action
+log on
+wait 1.4
+shot d01
+wait 1.4
+shot d02
+wait 1.4
+shot d03
+wait 1.4
+shot d04
+wait 1.4
+shot d05
+wait 1.4
+shot d06
+wait 1.4
+shot d07
+wait 1.4
+shot d08
+wait 1.4
+shot d09
+wait 1.4
+shot d10
+wait 1.4
+shot d11
+wait 1.4
+shot d12
+wait 1.4
+shot d13
+wait 1.4
+shot d14
+wait 1.4
+shot d15
+wait 1.4
+shot d16
+wait 1.4
+shot d17
+wait 1.4
+shot d18
+wait 1.4
+shot d19
+wait 1.4
+shot d20
+wait 1.4
+shot d21
+wait 1.4
+shot d22
+wait 1.4
+shot d23
+wait 1.4
+shot d24
+wait 1.4
+shot d25
+wait 1.4
+shot d26
+wait 1.4
+shot d27
+wait 1.4
+shot d28
+wait 1.4
+shot d29
+wait 1.4
+shot d30
+log off
+"""

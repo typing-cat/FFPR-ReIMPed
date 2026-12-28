@@ -1,0 +1,39 @@
+system = "maps"
+about  = "One map of every area, part 3 of 3: roofs, layers, effects, water, who stands where"
+at     = [84, 1]
+party  = "5:7 2:7"
+checks = []
+open   = ["picture"]   # walkers, water and flames are at another moment
+steps  = """
+wait 2
+goto 84 1
+wait 2.5
+shot m84
+goto 188 1
+wait 2.5
+shot m188
+goto 315 1
+wait 2.5
+shot m315
+goto 606 1
+wait 2.5
+shot m606
+goto 607 1
+wait 2.5
+shot m607
+goto 640 1
+wait 2.5
+shot m640
+goto 612 1
+wait 2.5
+shot m612
+goto 614 1
+wait 2.5
+shot m614
+goto 616 1
+wait 2.5
+shot m616
+goto 618 1
+wait 2.5
+shot m618
+"""

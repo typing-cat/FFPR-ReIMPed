@@ -1,0 +1,46 @@
+system = "battle effects"
+about = "Sonic Dive: the party up, how long in the air, down one by one and back"
+at = [21, 1]
+party = "1:40 2:40 3:40 4:40"
+checks = []
+open = ["picture"]
+steps = """
+strong
+foes 26 225 -40 -10 359 25 30
+battle 26
+until command 40
+still
+act 11 h3 h3
+wait 4
+log on
+act 103 h1 heroes
+wait 1
+shot dive-1
+wait 1
+shot dive-2
+wait 1
+shot dive-3
+wait 1
+shot dive-4
+wait 1
+shot dive-5
+wait 6.6
+shot fall-1
+shot fall-2
+shot fall-3
+shot fall-4
+shot fall-5
+shot fall-6
+shot fall-7
+shot fall-8
+shot fall-9
+shot fall-10
+shot fall-11
+shot fall-12
+shot fall-13
+shot fall-14
+shot fall-15
+shot fall-16
+wait 3
+log off
+"""

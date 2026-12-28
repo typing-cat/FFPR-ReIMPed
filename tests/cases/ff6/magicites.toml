@@ -1,0 +1,70 @@
+system = "menus"
+about = "Several magicites and many spells: how the lists are laid out, and Sort"
+at = [21, 1]
+party = "1:99 14:20 13:20"
+checks = []
+open = ["picture"]
+steps = """
+item 88 1
+item 70 1
+item 64 1
+item 62 1
+item 75 1
+original: learn 1 35
+original: learn 1 52
+original: learn 1 80
+original: learn 1 74
+ours: learn 35 0
+ours: learn 52 0
+ours: learn 80 0
+ours: learn 74 0
+log on
+press menu
+wait 1.2
+press down
+wait 0.25
+press action
+wait 0.8
+press action
+wait 0.8
+shot a1
+press action
+wait 0.6
+press right
+wait 0.4
+shot a2
+press down
+wait 0.4
+shot a3
+press cancel
+wait 0.6
+press down
+wait 0.4
+shot b1
+press action
+wait 0.6
+shot b2
+press shortcut
+wait 0.8
+shot b3
+press shortcut
+wait 0.8
+shot b4
+press action
+wait 0.8
+shot b5
+press right
+wait 0.5
+shot b6
+press cancel
+wait 0.8
+press cancel
+wait 0.8
+press r
+wait 0.8
+shot c1
+press r
+wait 0.8
+shot d1
+log off
+"""

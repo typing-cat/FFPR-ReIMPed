@@ -1,0 +1,25 @@
+system = "menus"
+about = "Brightness and the Classic display"
+at = [21, 1]
+party = "1:20 2:20 5:20"
+checks = []
+open = ["picture"]
+steps = """
+log on
+look 20 0
+wait 0.5
+shot dark
+look 80 0
+wait 0.5
+shot light
+look 50 1
+wait 0.5
+shot classic
+press menu
+wait 1.5
+shot menu
+look 50 0
+wait 0.5
+shot plain
+log off
+"""

@@ -1,0 +1,137 @@
+system = "menus"
+about = "The pages of a piece of gear, from the bag: figures, elements, who can wear it"
+at = [21, 1]
+party = "1:20 2:20 5:20 6:20"
+checks = []
+open = ["picture"]
+steps = """
+original: party 3:10 4:10 7:20 8:20 9:20 10:20 11:20 12:20 13:20 14:20 1:20
+original: party 1:20 2:20 5:20 6:20
+item 107 1
+item 122 1
+item 207 1
+item 215 1
+item 268 1
+item 307 1
+item 329 1
+item 137 1
+item 2 1
+log on
+press menu
+wait 1.2
+press action
+wait 0.8
+press action
+wait 0.8
+press action
+wait 1
+shot a0
+press shortcut
+wait 0.8
+shot a1
+press pagedown
+wait 0.8
+shot a2
+press shortcut
+wait 0.5
+shot a3
+press r
+wait 0.8
+shot a4
+press r
+wait 0.8
+shot a5
+press l
+wait 0.8
+shot a6
+press action
+wait 0.5
+shot a7
+press down
+wait 0.5
+shot a8
+press right
+wait 0.5
+shot a9
+press cancel
+wait 0.8
+shot a10
+press right
+wait 0.4
+press action
+wait 0.8
+shot b0
+press r
+wait 0.8
+shot b1
+press cancel
+wait 0.8
+shot b2
+press down
+wait 0.4
+press action
+wait 0.8
+shot c0
+press r
+wait 0.8
+shot c1
+press cancel
+wait 0.8
+shot c2
+press left
+wait 0.4
+press action
+wait 0.8
+shot d0
+press r
+wait 0.8
+shot d1
+press cancel
+wait 0.8
+shot d2
+press down
+wait 0.4
+press action
+wait 0.8
+shot e0
+press r
+wait 0.8
+shot e1
+press cancel
+wait 0.8
+shot e2
+press right
+wait 0.4
+press action
+wait 0.8
+shot f0
+press r
+wait 0.8
+shot f1
+press cancel
+wait 0.8
+shot f2
+press down
+wait 0.4
+press action
+wait 0.8
+shot g0
+press r
+wait 0.8
+shot g1
+press cancel
+wait 0.8
+shot g2
+press left
+wait 0.4
+press action
+wait 0.8
+shot h0
+press r
+wait 0.8
+shot h1
+press cancel
+wait 0.8
+shot h2
+log off
+"""

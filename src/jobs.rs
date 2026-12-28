@@ -166,7 +166,7 @@ impl Char {
         v
     }
     pub fn has_support(&self, d: &Data, ab: i32) -> bool {
-        d.game == 5 && self.supports(d).contains(&ab)
+        d.ways.jobs && self.supports(d).contains(&ab)
     }
     /// The battle commands in order: the job's own, and in each free
     /// place a set command (support abilities show nothing there).
@@ -221,7 +221,7 @@ impl Char {
     }
     /// Equipment a support ability allows on top of the job's own.
     pub fn may_wear(&self, d: &Data, content: i32) -> bool {
-        if d.game != 5 {
+        if !d.ways.jobs {
             return false;
         }
         let s = self.supports(d);

@@ -1,0 +1,15 @@
+system = "field sprites"
+about  = "People whose move type is written as text (\"1\") in the data, idling: do they step in place, as type 1 does?"
+at     = [105, 1]
+party  = "1:5 2:5"
+flags  = "S1:72"
+checks = ["stepping"]
+open   = ["people", "picture"]
+steps  = """
+gotocell 105 21 15
+wait 6
+log on
+wait 3
+shot room
+log off
+"""

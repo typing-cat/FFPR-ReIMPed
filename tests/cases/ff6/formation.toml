@@ -1,0 +1,50 @@
+system = "menus"
+about = "The Formation page: changing places and rows"
+at = [21, 1]
+party = "1:20 2:20 5:20 6:20"
+checks = []
+open = ["picture"]
+steps = """
+log on
+press menu
+wait 1.2
+shot a0
+press left
+wait 0.4
+shot a1
+press left
+wait 0.4
+press right
+wait 0.4
+shot a2
+press down
+wait 0.3
+press down
+wait 0.3
+press down
+wait 0.3
+press down
+wait 0.3
+press action
+wait 0.8
+shot b0
+press action
+wait 0.8
+shot b1
+press down
+wait 0.3
+shot b2
+press action
+wait 0.8
+shot b3
+press left
+wait 0.4
+shot b4
+press right
+wait 0.4
+shot b5
+press cancel
+wait 0.8
+shot b6
+log off
+"""

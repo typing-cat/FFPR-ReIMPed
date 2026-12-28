@@ -36,7 +36,7 @@
 //   hooks               how often the game asked each input hook so far (which way a screen reads keys)
 //   newgame [MAP POINT]  a new game from the title, no save touched, starting there
 //                        without the opening scenes
-//   party, strong, gil, item, goto, gotocell, battle, get, flags, guards: see State.cs
+//   party, strong, gil, item, goto, gotocell, battle, endbattle, foes, row, get, flags, guards: see State.cs
 //                       (put the game at any point of the story)
 //   cell X Y [Z]        put the party on a cell of the map (FieldEntity.Init, as a landing does);
 //                       Z the level (349 bottom, 249 ground, 149 upper; default: where it is)
@@ -48,7 +48,10 @@
 //   until menu [S]      get past the title's first screen to its menu
 //   until battle [S]    wait until a battle runs
 //   until state NAME [S]  wait until `state` says NAME
+//   script NAME RIDE    FFVI: with that ride in place of its own, ending after it (needs `birdlog`)
+//   until ridden [S]    FFVI: wait until the ride along the Trench or in the mine cart is over
 //   until free [S]      wait until the party can walk (state Player) for half a second
+//   getoff              get off the ship or chocobo
 //   quit                close the game
 using System;
 using System.Collections.Generic;
@@ -102,7 +105,10 @@ namespace AnimLogger
             Patch(h, typeof(InputSystemManager), "GetAnyKey", nameof(SysAnyPost));
             Patch(h, typeof(Last.Management.SaveSlotManager), "Save", null, nameof(NoSave));
             Patch(h, typeof(Last.Management.SaveSlotManager), "SaveSlot", null, nameof(NoSave));
+            // (the settings, which their pages save by themselves)
+            Patch(h, typeof(Last.Management.SystemConfigManager), "Save", null, nameof(NoSave));
             AnimLogger.State.Init(h);
+            Sounds.Init(h);
         }
 
         static void Patch(Harmony h, Type t, string name, string post, string pre = null)
@@ -227,6 +233,7 @@ namespace AnimLogger
                 if (_held != IntPtr.Zero && Time.unscaledTime >= _release && Time.frameCount >= _releaseFrame) LetGo();
                 if (Time.unscaledTime >= _nextPoll) { _nextPoll = Time.unscaledTime + 0.2f; Poll(); }
                 if (!Armed) return;
+                AnimLogger.State.BirdFrame(PlayerAt());
                 Step();
             }
             catch (Exception e) { Plugin.L.LogError("Driver: " + e); Out("error " + e.Message); _now = null; _cond = null; }
@@ -331,6 +338,17 @@ namespace AnimLogger
                         for (int j = 0; j < times; j++) _taps.Enqueue((k, 0f));
                     }
                     break;
+                // Answers a Yes / No box that doesn't listen to the driver's keys (party forming's "Proceed?").
+                case "popup":
+                    foreach (var box in UnityEngine.Object.FindObjectsOfType<Last.UI.KeyInput.CommonPopup>())
+                    {
+                        if (!box.gameObject.activeInHierarchy) continue;
+                        var act = a(1) == "no" ? box.OnNegativeAction : box.OnPositiveAction;
+                        Out("popup " + a(1) + ": " + (act == null ? "no action" : box.messageText?.text));
+                        act?.Invoke();
+                        break;
+                    }
+                    break;
                 case "shot": Core.I.ShotTo(WinPath(Png(rest(1)))); _untilFrame = Time.frameCount + 2; break;
                 case "burst":
                     if (a(1) == "off") Core.I.BurstStop();
@@ -344,6 +362,16 @@ namespace AnimLogger
                 case "where": Out(Where()); break;
                 case "find": Out(Find(rest(1))); break;
                 case "cameras": Out(Cameras()); break;
+                // draw NAME 0|1: stops or resumes drawing everything of that name,
+                // to see which part of the picture it is
+                case "draw":
+                {
+                    int k = 0;
+                    foreach (var r in UnityEngine.Object.FindObjectsOfType<Renderer>())
+                        if (r.name.IndexOf(a(1), StringComparison.OrdinalIgnoreCase) >= 0) { r.forceRenderingOff = num(2, 0) == 0; k++; }
+                    Out("draw " + a(1) + ": " + k);
+                    break;
+                }
                 case "hooks":
                 {
                     var sb = new StringBuilder("hooks:");
@@ -355,11 +383,26 @@ namespace AnimLogger
                 case "layers": _layers = a(1) == "listener" ? 1 : a(1) == "system" ? 2 : 3; Out("layers " + _layers); break;
                 case "echo": Out(rest(1)); break;
                 case "quit": Out("quitting"); Application.Quit(); break;
-                case "startat": case "party": case "strong": case "gil": case "item": case "goto": case "gotocell":
-                case "battle": case "get": case "flags": case "guards":
+                case "startat": case "party": case "slot": case "op": case "syscall": case "static": case "owned": case "foehp": case "endbattle": case "still": case "foes": case "row": case "colosseum": case "bird": case "birdlog": case "strong": case "wound": case "gil": case "look": case "se": case "echoes": case "tune": case "quiet": case "item": case "equip": case "command": case "learn": case "goto": case "gotocell": case "vehicle": case "encounters":
+                case "battle": case "get": case "flags": case "guards": case "presets":
                     Out(AnimLogger.State.Run(w[0].ToLowerInvariant(), w, rest));
                     _until = Time.unscaledTime + 0.3f;
                     break;
+                case "act":
+                {
+                    // Once nobody moves any more, with everyone well again.
+                    _deadline = Time.unscaledTime + 60;
+                    float calm = -1;
+                    _cond = () =>
+                    {
+                        if (!AnimLogger.State.Calm()) { calm = -1; return false; }
+                        if (calm < 0) calm = Time.unscaledTime;
+                        if (Time.unscaledTime - calm < 0.5f) return false;
+                        Out(AnimLogger.State.Run("act", w, rest));
+                        return true;
+                    };
+                    break;
+                }
                 case "cell": Out(PlaceAt((int)num(1, 0), (int)num(2, 0), w.Length > 3 ? num(3, 0) : (float?)null)); break;
                 case "flag":
                 {
@@ -375,8 +418,20 @@ namespace AnimLogger
                     var fm = UnityEngine.Object.FindObjectOfType<FieldMap>();
                     var proc = fm != null && fm.fieldController != null ? fm.fieldController.eventHandle?.TryCast<Last.Map.EventProcedure>() : null;
                     if (proc == null) { Out("script: no event procedure"); break; }
+                    global::AnimLogger.State.Instead = a(2);
                     proc.EventRunScript(a(1), null);
                     Out("script " + a(1) + " started");
+                    break;
+                }
+                case "getoff":
+                    Out(global::AnimLogger.State.GetOff());
+                    break;
+                case "entities":
+                {
+                    var fc = UnityEngine.Object.FindObjectOfType<FieldMap>()?.fieldController;
+                    if (fc == null) { Out("entities: not on a map"); break; }
+                    fc.SetEventEntityGroup(a(1));
+                    Out("entities " + a(1) + " set");
                     break;
                 }
                 case "state": Out("state " + State()); break;
@@ -394,6 +449,7 @@ namespace AnimLogger
                     else if (what == "scene") _cond = () => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
                     else if (what == "map") _cond = () => MapId() > 0 && PlayerAt() != null;
                     else if (what == "state") _cond = () => State().IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
+                    else if (what == "ridden") _cond = global::AnimLogger.State.Ridden;
                     else if (what == "started")
                     {
                         // New Game, and through whatever it asks first (names, a choice of heroes).
@@ -584,7 +640,8 @@ namespace AnimLogger
             foreach (var t in UnityEngine.Object.FindObjectsOfType<Transform>())
             {
                 if (n >= 40) break;
-                if (!t.gameObject.activeInHierarchy) continue;
+                // figures kept in store stand far off the map
+                if (!t.gameObject.activeInHierarchy || t.position.x > 20000) continue;
                 string tex = "";
                 try
                 {
@@ -601,6 +658,23 @@ namespace AnimLogger
                 if (t.parent != null) sb.Append(" in ").Append(t.parent.name);
                 var r = t.GetComponent<Renderer>();
                 if (r != null) sb.Append(" bounds ").Append(V(r.bounds.min)).Append(" to ").Append(V(r.bounds.max)).Append(r.enabled ? "" : " (off)");
+                // what decides who covers whom: the cameras' layer, the shader
+                // and its place in the drawing order
+                try
+                {
+                    var m = r != null ? r.sharedMaterial : null;
+                    if (m != null) sb.Append(" layer ").Append(t.gameObject.layer).Append(" queue ").Append(m.renderQueue).Append(" shader ").Append(m.shader.name);
+                    // people are drawn in two parts: where the border lies, and
+                    // the piece of the sheet
+                    if (m != null && m.HasProperty("_AlphaThreshold"))
+                    {
+                        foreach (var q in new[] { "_AlphaThreshold", "_IsUpper", "_MinV", "_MaxV" }) sb.Append(' ').Append(q).Append(' ').Append(m.GetFloat(q).ToString("0.####", Inv));
+                        var sr = r.TryCast<SpriteRenderer>();
+                        if (sr != null && sr.sprite != null) sb.Append(" sprite ").Append(sr.sprite.name).Append(' ').Append(sr.sprite.rect.height.ToString(Inv));
+                        else if (m.mainTexture != null) sb.Append(" sheet ").Append(m.mainTexture.height);
+                    }
+                }
+                catch { }
             }
             return sb.ToString();
         }
@@ -610,7 +684,8 @@ namespace AnimLogger
             var sb = new StringBuilder("cameras:");
             foreach (var c in Camera.allCameras)
                 sb.Append("\n  ").Append(c.name).Append(" pos ").Append(V(c.transform.position)).Append(c.orthographic ? " ortho " + c.orthographicSize.ToString("0.###", Inv) : " fov " + c.fieldOfView.ToString("0.#", Inv))
-                  .Append(" px ").Append(c.pixelWidth).Append('x').Append(c.pixelHeight).Append(" depth ").Append(c.depth.ToString(Inv));
+                  .Append(" px ").Append(c.pixelWidth).Append('x').Append(c.pixelHeight).Append(" depth ").Append(c.depth.ToString(Inv))
+                  .Append(" sees ").Append(c.cullingMask.ToString("X8")).Append(" clear ").Append(c.clearFlags.ToString()).Append(c.targetTexture != null ? " to " + c.targetTexture.name : "");
             return sb.ToString();
         }
 

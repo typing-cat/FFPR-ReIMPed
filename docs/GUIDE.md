@@ -23,6 +23,14 @@ All six games run on one engine, here and in the original. So:
 - A later game's list starts shorter: tick what the shared fix already covers,
   after running its checks, never by assumption.
 
+**The code is tidied once**, as soon as FFVI can be played from start to end
+(system 2 closed) and before FFV is begun: see *Tidying the code*. FFVI's
+remaining systems go on after it. Each later game ends with a short pass, by the
+same rules, over the code that game added.
+
+**The skill is brought up to date once**, when FFVI's last system is closed and
+before FFV is begun: see *Updating the skill*.
+
 ## The four steps, for every system
 
 1. **List.** Everything the game's data holds for the system: scripts, maps,
@@ -73,6 +81,76 @@ a frame clearly slower, it isn't finished.
 | **II** | growth by use for weapons, spells and stats; keywords asked and shown; the changing fourth hero; rows |
 | **I** | classes and promotion; spells by level charges; ship, canoe, airship; the later dungeons' floors |
 
+## Tidying the code
+
+**Why:** `script.rs`, `battle.rs` and `field.rs` mix shared commands, one game's
+special cases and single scenes' effects in very long functions.
+
+**Steps**, in this order:
+
+1. **Split by subject.** Each of the three becomes a folder of smaller files. For
+   scripts: loading, interpreter loop, puppets, and the commands for people,
+   screen, sound, party and story.
+2. **Break up the giant functions** (`run_code`, `sys_call` and the like): one
+   small function per command; the main loop only chooses between them.
+3. **Separate the games.** Shared code stays common; each game's special cases go
+   into its own file.
+4. **Replace bare numbers and `game == N` checks** with the game's data (condition
+   types, for example) or named settings per game. The riskiest, so it is last.
+
+**Rules:**
+
+- Tidying changes no behaviour. A bug found on the way is noted in `STATUS.md`
+  and fixed in its own commit, never in the same one.
+- One small step per commit, pushed when checked.
+- Before starting, record a baseline for all six games: self-tests, scene
+  replays, fights, and fixed-seed runs with screenshots (kept in `../reference/`,
+  never in git). The tool is
+  `tools/baseline.py`. Compare after every step. Steps 1 to 3 must match it exactly; in
+  step 4 every difference must be explained. A bug's own commit renews the
+  baseline where it changes it.
+- Speed must not get worse.
+
+**Done when** no function is longer than about 150 lines without a stated reason,
+no shared file holds code for a single scene, and the baseline still matches.
+
+**From now on:** new code goes into the right file from the start: what one
+game alone does into its own file (`six*.rs`, `five.rs` …), a difference no table
+names into a setting in `src/ways.rs`. Shared code never asks which game it is,
+and holds no bare condition numbers.
+
+## Updating the skill
+
+**Why:** someone starting on another Pixel Remaster game, with no memory of this
+project, can then use the skill instead of finding out again what we know. The skill is
+`pixel-remaster-reimplementation`. It is updated, never deleted or made anew.
+
+**Steps**, in this order:
+
+1. **Back up and read.** Copy the skill's folder to a place outside the skills folder.
+   Read all of it, and its `TO-ADD.md`. List what is outdated, there twice, missing,
+   or true for one game only.
+2. **Put it in order.** A short `SKILL.md` that says which page answers what; shared
+   pages by topic; one page per game, with only its differences and what hasn't been
+   studied; general scripts without hardcoded paths, each with a line on its use.
+3. **Write the rules.** Work through the list and `TO-ADD.md`, by the rules below.
+4. **Try it.** The checks under *Closed when*.
+5. **Report** to the owner: what changed, what was removed, what is unknown for each
+   game, and where the backup is.
+
+**Rules:**
+
+- Each rule names its source and the games it was checked in. What was read only
+  in FFVI is marked "FFVI only"; a guess is marked `estimated`.
+- Wrong or outdated statements are corrected or removed.
+- Mistakes that cost time are written down too.
+- Link to `MECHANICS.md` instead of copying it.
+- Nothing taken from the games goes into it. The skill isn't published.
+
+**Closed when** every script has run once, all links work, ten rules from different
+pages were checked against code or data, and five questions about FFV were
+answered using only the skill, with any gaps fixed.
+
 ## Finding out how the original does it
 
 Take the first of these that answers the question:
@@ -118,12 +196,23 @@ All tools and the words a case can use: `../tools/README.md`.
 
 ## A session
 
-1. Read `STATUS.md`. Take the first system not closed of the first game not closed.
+1. Read `STATUS.md`. Take the first system not closed of the first game not closed,
+   or the tidying or the skill if its turn has come (*Order*); each has its own steps and rules.
 2. Do its next step. Write counts, not impressions.
 3. After each fix: `sidebyside.py ours`, the self-tests of all six games
-   (`ff1 --play N --self-test FILE`), and the step 2 run of this system.
-4. New rules go into `MECHANICS.md`, numbers into `mechanics.json`.
+   (`ffpr-reimped --play N --self-test FILE`), and the step 2 run of this system.
+4. New rules go into `MECHANICS.md`, numbers into `mechanics.json`. What would help
+   with another Pixel Remaster game gets one line in `TO-ADD.md`, in the skill's folder.
 5. Before stopping, update `STATUS.md`: counts, what is open, what comes next.
+
+**Staying on course:**
+
+- Before each push, write in the commit message which system the change belongs to
+  and how it helps close it. If it belongs to another system, it should have been a
+  line in `STATUS.md`, unless it stops the game from being played.
+- Don't start a second topic while the first is unpushed.
+- The reviewer also answers: does this change belong to the current system?
+- Keep the "Now:" line in `STATUS.md` and the checkboxes of the running pull request up to date (VI: #68).
 
 **Don't:** fix by eye what can be measured · fix one scene when the data shows
 forty like it · call something done without the run that shows it · write

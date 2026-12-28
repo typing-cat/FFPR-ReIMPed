@@ -1,0 +1,63 @@
+system = "menus"
+about = "The spells put in order by hand"
+at = [21, 1]
+party = "1:40"
+checks = []
+open = ["picture"]
+steps = """
+log on
+press menu
+wait 1.2
+press down
+wait 0.4
+press action
+wait 0.8
+press action
+wait 0.8
+press action
+wait 0.8
+shot a0
+press shortcut
+wait 0.8
+shot a1
+press down
+wait 0.5
+shot a2
+press action
+wait 0.8
+shot a3
+press action
+wait 0.5
+shot a4
+press right
+wait 0.5
+shot a5
+press down
+wait 0.5
+shot a6
+press action
+wait 0.5
+shot a7
+press right
+wait 0.5
+shot a8
+press action
+wait 0.5
+shot a9
+press action
+wait 0.5
+shot a10
+press cancel
+wait 0.8
+shot a11
+press cancel
+wait 0.8
+shot a12
+press shortcut
+wait 0.8
+shot a13
+press cancel
+wait 0.8
+shot a14
+log off
+"""

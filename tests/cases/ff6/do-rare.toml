@@ -1,0 +1,96 @@
+system = "FFVI's own"
+about = "Trance and Revert, Gil Toss, Pray, Shock: how the hero moves, when things show"
+at = [21, 1]
+party = "1:40 11:40 6:40 4:40"
+checks = ["rests"]
+open = ["picture"]
+steps = """
+strong
+gil 900000
+foes 26 128 0 0
+battle 26
+until command 60
+still
+act 11 h3 h3
+wait 4
+log on
+act 6 h1 h1
+wait 0.6
+shot trance1
+wait 0.6
+shot trance2
+wait 0.6
+shot trance3
+wait 0.6
+shot trance4
+wait 4
+act 7 h1 h1
+wait 0.6
+shot revert1
+wait 0.6
+shot revert2
+wait 0.6
+shot revert3
+wait 0.6
+shot revert4
+wait 4
+act 15 h2 foes
+wait 0.6
+shot gil1
+wait 0.6
+shot gil2
+wait 0.6
+shot gil3
+wait 0.6
+shot gil4
+wait 4
+act 18 h3 heroes
+wait 0.2
+shot pray01
+wait 0.2
+shot pray02
+wait 0.2
+shot pray03
+wait 0.2
+shot pray04
+wait 0.2
+shot pray05
+wait 0.2
+shot pray06
+wait 0.2
+shot pray07
+wait 0.2
+shot pray08
+wait 0.2
+shot pray09
+wait 0.2
+shot pray10
+wait 0.2
+shot pray11
+wait 0.2
+shot pray12
+wait 0.2
+shot pray13
+wait 0.2
+shot pray14
+wait 0.2
+shot pray15
+wait 0.2
+shot pray16
+wait 0.2
+shot pray17
+wait 0.2
+shot pray18
+wait 3
+act 19 h4 foes
+wait 0.6
+shot shock1
+wait 0.6
+shot shock2
+wait 0.6
+shot shock3
+wait 0.6
+shot shock4
+wait 4
+log off
+"""

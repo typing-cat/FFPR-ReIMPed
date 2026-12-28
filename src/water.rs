@@ -23,19 +23,14 @@ fn low(v: f32) -> i32 {
 /// Hands strips of a picture `w` dots wide to every core; `job` gets a
 /// strip's first row and its dots.
 pub fn strips(px: &mut [u32], w: usize, job: impl Fn(i32, &mut [u32]) + Sync) {
-    let hands = std::thread::available_parallelism().map_or(1, |n| n.get()).min(4);
-    let tall = (px.len() / w).div_ceil(hands * 3);
+    // (a small sheet needs lower ones, or a single helper has most of the work)
+    let tall = (px.len() / w.max(1) / 15).clamp(3, crate::fx_paint::STRIP);
     let queue = std::sync::Mutex::new(px.chunks_mut(tall * w).enumerate());
     let work = || loop {
         let Some((k, part)) = queue.lock().unwrap().next() else { return };
         job((k * tall) as i32, part);
     };
-    std::thread::scope(|s| {
-        for _ in 1..hands {
-            s.spawn(work);
-        }
-        work();
-    });
+    crate::crew::all(&work);
 }
 /// Adds up a slowly growing distance without losing its small part.
 fn drift(time: f32, speed: f32, turn: f64) -> f32 {
@@ -45,6 +40,7 @@ fn drift(time: f32, speed: f32, turn: f64) -> f32 {
 // ---- the sea --------------------------------------------------------------
 
 /// How the sea looks and moves.
+#[derive(Clone)]
 struct Mood {
     base: [f32; 3],
     add: [f32; 3],
@@ -58,11 +54,13 @@ struct Mood {
     wave: f32,
     pace: f32,
     river: f32,
+    /// The bright spot on the screen: where (sideways, upwards) and how wide.
+    sun: (f32, f32, f32),
 }
 const CALM: Mood =
-    Mood { base: [0.0314, 0.0510, 0.3490], add: [0.3255, 0.3255, 1.0], shine: 0.74, foam: 0.72, sway: 0.08, glitter: 0.025, push: (4.0, 4.0), dir: 4.0, wave: 0.016, pace: 0.005, river: 1.0 };
+    Mood { base: [0.0314, 0.0510, 0.3490], add: [0.3255, 0.3255, 1.0], shine: 0.74, foam: 0.72, sway: 0.08, glitter: 0.025, push: (4.0, 4.0), dir: 4.0, wave: 0.016, pace: 0.005, river: 1.0, sun: (0.994, 0.672, 1.86) };
 const WILD: Mood =
-    Mood { base: [0.0431, 0.0510, 0.1333], add: [0.0, 0.0, 1.0], shine: 0.1, foam: 0.6, sway: 0.04, glitter: 0.1, push: (2.0, 6.0), dir: 5.57, wave: 0.05, pace: 0.005, river: 0.0 };
+    Mood { base: [0.0431, 0.0510, 0.1333], add: [0.0, 0.0, 1.0], shine: 0.1, foam: 0.6, sway: 0.04, glitter: 0.1, push: (2.0, 6.0), dir: 5.57, wave: 0.05, pace: 0.005, river: 0.0, sun: (0.994, 0.672, 1.86) };
 
 /// The sun's share on the even sea: what it is in the middle of the screen.
 const EVEN_SUN: f32 = 0.85;
@@ -79,12 +77,25 @@ pub struct Sea {
     gain: [Vec<[i32; 3]>; 2],
     river: Vec<f32>,
     guide: Img,
+    moods: [Mood; 2],
 }
 impl Sea {
-    pub fn load(far: &Path) -> Option<Sea> {
+    /// `guide` is the map's own light map; `props` may change the colours
+    /// (FFVI's two worlds, FFIV's underworld lava).
+    pub fn load(far: &Path, guide: &str, props: &Value) -> Option<Sea> {
+        let own = |k: &str| props.as_array().into_iter().flatten().find(|q| q["name"] == k).map(|q| &q["value"]);
+        let num = |k: &str, or: f32| own(k).and_then(|v| v.as_f64()).map_or(or, |v| v as f32);
+        let colour = |k: &str, or: [f32; 3]| own(k).and_then(|v| u32::from_str_radix(v.as_str()?.trim_start_matches('#'), 16).ok()).map_or(or, |c| [ch(c, 0), ch(c, 1), ch(c, 2)]);
+        let moods = [CALM, WILD].map(|m| Mood {
+            base: colour("ocean_surface_base_color", m.base),
+            add: colour("ocean_surface_add_color", m.add),
+            foam: num("ocean_whitecap_intensity", m.foam),
+            sun: (num("ocean_subsolar_point_x", m.sun.0), num("ocean_subsolar_point_y", m.sun.1), num("ocean_subsolar_radius", m.sun.2)),
+            ..m
+        });
         let get = |n: &str, side: i32| upright(&far.join(n)).filter(|i| i.w == side && i.h == side);
         let waves = get("bg_far_sea_tex.png", 128)?;
-        let gain = [&CALM, &WILD].map(|m| {
+        let gain = [&moods[0], &moods[1]].map(|m| {
             let dot = |p: &u32| std::array::from_fn(|i| ((m.add[i] * m.shine + ch(*p, i) * ch(*p, 3) * m.foam) * 255.0 * 256.0) as i32);
             waves.px.iter().map(dot).collect()
         });
@@ -94,7 +105,8 @@ impl Sea {
             grain: noise.px.iter().map(|p| (p >> 16 & 255) as i32).collect(),
             gain,
             river: get("bg_far_river_tex.png", 128)?.px.iter().map(|p| ch(*p, 0) + ch(*p, 1) + ch(*p, 2)).collect(),
-            guide: get("map_10010_water_controller.png", 512)?,
+            guide: get(&guide.rsplit('/').next().unwrap_or("").to_lowercase(), 512)?,
+            moods,
         })
     }
     /// Noise between its dots; `x`, `y` in dots.
@@ -105,6 +117,22 @@ impl Sea {
         let (fx, fy) = (x - xi as f32, y - yi as f32);
         let n = |a: i32, b: i32| self.noise[(((yi + b) & 127) * 128 + ((xi + a) & 127)) as usize];
         (n(0, 0) * (1.0 - fx) + n(1, 0) * fx) * (1.0 - fy) + (n(0, 1) * (1.0 - fx) + n(1, 1) * fx) * fy
+    }
+    /// Rivers have a pattern and a glitter of their own; `wet` tells how much of
+    /// a dot is river.
+    fn river(&self, o: &mut [i32; 3], wet: f32, (x, up): (i32, i32), slow: f32, sun: f32) {
+        let (px, py) = (x as f32 + 0.5, up as f32 + 0.5);
+        let n1 = self.soft(0.25 * (px - 256.0 * slow), 0.25 * (py + 256.0 * slow));
+        let n2 = self.soft(2.0 * (px + 32.0 * slow), 2.0 * (py - 32.0 * slow));
+        let g = (n1 * n2 - 0.25).max(0.0) * 4.0;
+        let sum = self.river[((up & 127) * 128 + (x & 127)) as usize];
+        let foam = g * (sum / 3.0 * g - sum / 6.0) + sum / 6.0;
+        let lit = 4.0 * sun;
+        let c = [0.2266 * 0.19 * lit, 0.2266 * 0.19 * lit + 0.147, 0.582 * 0.19 * lit + 0.392];
+        for i in 0..3 {
+            let r = ((c[i] + foam * lit).clamp(0.0, 1.0) * 255.0) as i32;
+            o[i] += ((r - o[i]) as f32 * wet) as i32;
+        }
     }
     /// `land` tells which tiles hide the sea altogether, by their place on the
     /// screen's own net of tiles.
@@ -117,9 +145,42 @@ impl Sea {
     pub fn draw_even(&self, dst: &mut Img, camx: i32, camy: i32, time: f32, rough: bool) {
         self.paint(dst, camx, camy, time, rough, &|_, _| false, true);
     }
+    /// The sea round a place (map dots) as far as `r`, to be asked dot by dot:
+    /// for a view that turns and tilts.
+    pub fn round(&self, at: (f32, f32), r: f32, time: f32, rough: bool) -> Round<'_> {
+        let (m, gain) = (&self.moods[usize::from(rough)], &self.gain[usize::from(rough)]);
+        let turn = std::f64::consts::TAU;
+        let (gx, gy) = (((at.0 - r) as i32 - 12).div_euclid(STEP), ((5.0 - at.1 - r) as i32 - 12).div_euclid(STEP));
+        let side = (2.0 * r) as usize / STEP as usize + 4;
+        // The swell runs slanting; its sine is put together from one across
+        // and one upwards.
+        let phase = drift(time, m.pace / m.wave, turn);
+        let run = |from: i32, off: i32, k: f32, more: f32| -> Vec<(f32, f32)> { (0..side as i32).map(|i| (((from + i) * STEP + off) as f32 / 4096.0 * k / m.wave + more).sin_cos()).collect() };
+        let (across, upwards) = (run(gx, 4, m.dir.cos(), phase), run(gy, 20, m.dir.sin(), 0.0));
+        let mut net = Vec::with_capacity(side * side);
+        for (j, u) in upwards.iter().enumerate() {
+            for (i, a) in across.iter().enumerate() {
+                let k = self.guide.px[((gy + j as i32 + 2 & 511) * 512 + (gx + i as i32 & 511)) as usize];
+                let wave = 0.5 + 0.5 * (a.0 * u.1 + a.1 * u.0);
+                net.push((wave * (1.0 - (ch(k, 3) - 0.2) * 1.25), ch(k, 1) * ch(k, 3) * m.river));
+            }
+        }
+        let sway = 16.0 * drift(time, m.sway, turn).sin();
+        let shift = drift(time, m.glitter * 128.0, 128.0);
+        let mut pattern = Vec::with_capacity(128 * 128);
+        for up in 0..128 {
+            for x in 0..128 {
+                let (px, py) = (x as f32 + sway + 0.5, up as f32 + sway + 0.5);
+                let n = self.soft(px + shift, py + shift) - 0.5;
+                let (tx, ty) = (low(px - n * m.push.0) & 127, low(py - n * m.push.1) & 127);
+                pattern.push(gain[(ty << 7 | tx) as usize]);
+            }
+        }
+        Round { sea: self, m, pattern, net, gx, gy, side, slow: drift(time, 1.0 / 20.0, 1024.0) }
+    }
     #[allow(clippy::too_many_arguments)]
     fn paint(&self, dst: &mut Img, camx: i32, camy: i32, time: f32, rough: bool, land: &(dyn Fn(i32, i32) -> bool + Sync), even: bool) {
-        let m = if rough { &WILD } else { &CALM };
+        let m = &self.moods[usize::from(rough)];
         let gain = &self.gain[usize::from(rough)];
         let (w, h) = (dst.w, dst.h);
         // The picture's top row in the sea's own upward count, which starts
@@ -165,8 +226,8 @@ impl Sea {
             let (gj, gf) = (gv as usize, gv.fract());
             let (n0, n1) = (&net[gj * gw..(gj + 1) * gw], &net[(gj + 1) * gw..(gj + 2) * gw]);
             let at = |i: usize| (n0[i].0 * (1.0 - gf) + n1[i].0 * gf, n0[i].1 * (1.0 - gf) + n1[i].1 * gf);
-            let sy = 1.0 - (y as f32 + 0.5) / h as f32 - 0.672;
-            let far = 1.0 - sy * sy / 1.86;
+            let sy = 1.0 - (y as f32 + 0.5) / h as f32 - m.sun.1;
+            let far = 1.0 - sy * sy / m.sun.2;
             // Places in the pattern count in 1/65536 of a dot.
             let whole = |v: f32| (v.rem_euclid(128.0) * 65536.0) as i32;
             let (su, sv) = (whole(camx as f32 + sway + 0.5), whole(up + sway));
@@ -184,29 +245,18 @@ impl Sea {
                 let (a, b) = (at(cell), at(cell + 1));
                 for x in x0..x1 {
                     let part = ((camx + x - 12 - i * STEP) as f32 + 0.5) / STEP as f32;
-                    let sx = (x as f32 + 0.5) / w as f32 - 0.994;
-                    let sun = if even { EVEN_SUN } else { far - sx * sx / 1.86 };
+                    let sx = (x as f32 + 0.5) / w as f32 - m.sun.0;
+                    let sun = if even { EVEN_SUN } else { far - sx * sx / m.sun.2 };
                     let n = (line[x as usize] * (256 - uf) + line[x as usize + 1] * uf >> 8) - 32640;
                     let tx = su.wrapping_add(x << 16).wrapping_sub(n * hu >> 8) >> 16 & 127;
                     let ty = sv.wrapping_sub(n * hv >> 8) >> 16 & 127;
                     let g = &gain[(ty << 7 | tx) as usize];
-                    let lum = ((a.0 + (b.0 - a.0) * part + sun) * 256.0) as i32;
+                    // Never darker than the sea's own ground colour (the
+                    // ruined world's far corners).
+                    let lum = ((a.0 + (b.0 - a.0) * part + sun).max(0.0) * 256.0) as i32;
                     let mut o = [0, 1, 2].map(|i| (base[i] + (g[i] * lum >> 8) >> 8).clamp(0, 255));
                     if any && (a.1 > 0.0 || b.1 > 0.0) {
-                        // Rivers have a pattern and a glitter of their own.
-                        let wet = a.1 + (b.1 - a.1) * part;
-                        let (px, py) = ((camx + x) as f32 + 0.5, up);
-                        let n1 = self.soft(0.25 * (px - 256.0 * slow), 0.25 * (py + 256.0 * slow));
-                        let n2 = self.soft(2.0 * (px + 32.0 * slow), 2.0 * (py - 32.0 * slow));
-                        let g = (n1 * n2 - 0.25).max(0.0) * 4.0;
-                        let sum = self.river[((top - y & 127) * 128 + (camx + x & 127)) as usize];
-                        let foam = g * (sum / 3.0 * g - sum / 6.0) + sum / 6.0;
-                        let lit = 4.0 * sun;
-                        let c = [0.2266 * 0.19 * lit, 0.2266 * 0.19 * lit + 0.147, 0.582 * 0.19 * lit + 0.392];
-                        for i in 0..3 {
-                            let r = ((c[i] + foam * lit).clamp(0.0, 1.0) * 255.0) as i32;
-                            o[i] += ((r - o[i]) as f32 * wet) as i32;
-                        }
+                        self.river(&mut o, a.1 + (b.1 - a.1) * part, (camx + x, top - y), slow, sun);
                     }
                     row[x as usize] = 0xff000000 | (o[0] as u32) << 16 | (o[1] as u32) << 8 | o[2] as u32;
                 }
@@ -219,6 +269,44 @@ impl Sea {
                 row(y0 + j as i32, r, &mut line);
             }
         });
+    }
+}
+
+/// See `Sea::round`.
+pub struct Round<'a> {
+    sea: &'a Sea,
+    m: &'a Mood,
+    pattern: Vec<[i32; 3]>,
+    /// Light of swell and shallows, and rivers, on every eighth dot.
+    net: Vec<(f32, f32)>,
+    gx: i32,
+    gy: i32,
+    side: usize,
+    slow: f32,
+}
+impl Round<'_> {
+    /// The sun's share at a place of the original's picture (0 to 1, upwards).
+    pub fn sun(&self, x: f32, y: f32) -> f32 {
+        let (x, y) = (x - self.m.sun.0, y - self.m.sun.1);
+        1.0 - (x * x + y * y) / self.m.sun.2
+    }
+    /// The sea's colour at a dot of the map.
+    pub fn dot(&self, wx: i32, wy: i32, sun: f32) -> u32 {
+        let up = 5 - wy;
+        let (cx, cy) = (wx - 12 - self.gx * STEP, up - 12 - self.gy * STEP);
+        let most = self.side as i32 - 2;
+        let (i, j) = (cx.div_euclid(STEP).clamp(0, most) as usize, cy.div_euclid(STEP).clamp(0, most) as usize);
+        let (fx, fy) = ((cx.rem_euclid(STEP) as f32 + 0.5) / STEP as f32, (cy.rem_euclid(STEP) as f32 + 0.5) / STEP as f32);
+        let n = |a: usize, b: usize| self.net[(j + b) * self.side + i + a];
+        let four = [n(0, 0), n(1, 0), n(0, 1), n(1, 1)];
+        let mix = |v: [f32; 4]| (v[0] * (1.0 - fx) + v[1] * fx) * (1.0 - fy) + (v[2] * (1.0 - fx) + v[3] * fx) * fy;
+        let lum = ((mix(four.map(|v| v.0)) + sun).max(0.0) * 256.0) as i32;
+        let g = &self.pattern[((up & 127) << 7 | wx & 127) as usize];
+        let mut o: [i32; 3] = std::array::from_fn(|i| ((self.m.base[i] * 65280.0) as i32 + (g[i] * lum >> 8) >> 8).clamp(0, 255));
+        if four.iter().any(|v| v.1 > 0.0) {
+            self.sea.river(&mut o, mix(four.map(|v| v.1)), (wx, up), self.slow, sun);
+        }
+        0xff000000 | (o[0] as u32) << 16 | (o[1] as u32) << 8 | o[2] as u32
     }
 }
 
@@ -235,7 +323,16 @@ pub struct Look {
     cut: f32,
     glint: f32,
     mirror: f32,
+    /// The water's own colour in place of the pattern's.
     own: Option<[f32; 3]>,
+    /// How much of the water shows at all (`_WaterColor`'s alpha).
+    part: f32,
+    /// What is left of the ground's colour and light under water.
+    colour: f32,
+    light: f32,
+    /// Falling water: how fast and far the ground trembles, how fast its
+    /// streaks run and how long they are.
+    fall: [f32; 4],
     blend: f32,
     pat_speed: f32,
     pat_scale: f32,
@@ -244,7 +341,7 @@ pub struct Look {
 }
 impl Look {
     /// Reads the settings of a map's water; the lowest layer can have its own.
-    pub fn read(props: &Value, bottom: bool) -> Look {
+    pub fn read(props: &Value, bottom: bool, dims: bool) -> Look {
         let all: HashMap<&str, &Value> = props.as_array().into_iter().flatten().filter_map(|q| Some((q["name"].as_str()?, &q["value"]))).collect();
         let f = |k: &str, or: f32| all.get(k).and_then(|v| v.as_f64()).map_or(or, |v| v as f32);
         let colour = |k: &str| {
@@ -253,6 +350,10 @@ impl Look {
             let n = u32::from_str_radix(v.trim_start_matches('#'), 16).ok()?;
             Some([ch(n, 0), ch(n, 1), ch(n, 2)])
         };
+        // The later shader darkens the ground first; its defaults per game
+        // are those of MapWaterLayerProperty's constructor. I, II and IV
+        // have the older shader without this step.
+        let (grey, dim) = if dims { (0.78, 0.45) } else { (1.0, 1.0) };
         let own = all.get("use_custom_water_color").and_then(|v| v.as_bool()).unwrap_or(false);
         Look {
             speed: f("noise_speed", 0.05),
@@ -264,11 +365,32 @@ impl Look {
             glint: f("highlight_intensity", 25.0),
             mirror: f("reflection_intensity", 0.25),
             own: own.then(|| colour("custom_water_color").unwrap_or([0.01, 0.02, 0.2])),
+            part: 1.0,
+            colour: f("base_color_saturation", grey),
+            light: f("base_color_brightness", dim),
+            fall: [f("falling_fluctuation_speed", 0.4), f("falling_fluctuation_height", 4.0), f("falling_speed", 0.04), f("falling_splash_length", 0.16)],
             blend: f("water_blend_ratio", 0.2),
             pat_speed: f("condensing_pattern_speed", 1.0),
             pat_scale: f("condensing_pattern_scale", 4.0),
             pat: f("condensing_pattern_intensity", 0.05),
             pat_colour: colour("condensing_pattern_color").unwrap_or([1.0; 3]),
+        }
+    }
+}
+
+impl Look {
+    /// One of the settings the command Water names (colours 0 to 255).
+    pub fn set(&mut self, name: &str, v: f32) {
+        let mut colour = |i: usize| self.own.get_or_insert([0.0; 3])[i] = v / 255.0;
+        match name {
+            "_WaterColor:R" => colour(0),
+            "_WaterColor:G" => colour(1),
+            "_WaterColor:B" => colour(2),
+            "_WaterColor:A" => self.part = v / 255.0,
+            "_HighlightIntensity" => self.glint = v,
+            "_FluctuationMagnification" => self.bend = v,
+            "_CondensingPatternIntensity" => self.pat = v,
+            _ => {}
         }
     }
 }
@@ -299,26 +421,48 @@ impl Pool {
             pattern: get("water_condensing_pattern.png")?.px.iter().map(|p| std::array::from_fn(|i| ch(*p, i))).collect(),
         })
     }
-    /// Draws the water of one layer.  `wet` lists its tiles in view.
-    pub fn draw(&self, dst: &mut Img, sheet: &Img, l: &Look, wet: &[Wet], cam: (i32, i32), time: f32) {
+    /// Draws the water of one layer.  `wet` lists its tiles in view, `now` gives
+    /// a dot of the sheet its colour of the moment (glow.rs).
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw(&self, dst: &mut Img, sheet: &Img, now: &(dyn Fn(u32) -> u32 + Sync), l: &Look, wet: &[Wet], apart: Option<&[(i32, i32, (i32, i32))]>, cam: (i32, i32), time: f32) {
         let (w, h) = (dst.w, dst.h);
-        // What the water's tiles say about every dot: how clear it is and how
-        // open to the sky.
-        let mut mask = vec![(0u8, 0u8); (w * h) as usize];
+        // What the water's tiles say about every dot: whether there is water
+        // (alpha), how open to the sky it is (blue), where it falls (green)
+        // and where there is none after all (red).
+        let mut mask = vec![0u32; (w * h) as usize];
+        let mut dry = false;
         let span = |at: i32, max: i32| (at.max(0)..(at + 16).min(max)).map(move |v| (v, v - at));
-        for t in wet {
-            for (y, sy) in span(t.y, h) {
-                for (x, sx) in span(t.x, w) {
-                    let p = sheet.px[((t.mask.1 + sy) * sheet.w + t.mask.0 + sx) as usize];
+        // The water's tiles stand on their ground's, unless told apart.
+        let own: Vec<(i32, i32, (i32, i32))>;
+        let masks = match apart {
+            Some(m) => m,
+            None => {
+                own = wet.iter().map(|t| (t.x, t.y, t.mask)).collect();
+                &own
+            }
+        };
+        for &(tx, ty, at) in masks {
+            for (y, sy) in span(ty, h) {
+                for (x, sx) in span(tx, w) {
+                    let p = now(sheet.px[((at.1 + sy) * sheet.w + at.0 + sx) as usize]);
                     if p >> 24 > 0 {
-                        mask[(y * w + x) as usize] = ((p >> 24) as u8, p as u8);
+                        mask[(y * w + x) as usize] = p;
+                        dry |= p >> 16 & 255 > 0;
                     }
                 }
             }
         }
         let sky = |x: f32, y: f32| {
             let (x, y) = ((low(x) - 65536).clamp(0, w - 1), (low(y) - 65536).clamp(0, h - 1));
-            mask[(y * w + x) as usize].1 as f32 / 255.0
+            ch(mask[(y * w + x) as usize], 2)
+        };
+        // Red, smoothed between dots: the water's edge beside it is soft.
+        let red = |x: f32, y: f32| {
+            let (x, y) = (x - 0.5, y - 0.5);
+            let (x0, y0) = (x.floor(), y.floor());
+            let (fx, fy) = (x - x0, y - y0);
+            let at = |i: i32, j: i32| ch(mask[((y0 as i32 + j).clamp(0, h - 1) * w + (x0 as i32 + i).clamp(0, w - 1)) as usize], 0);
+            (at(0, 0) * (1.0 - fx) + at(1, 0) * fx) * (1.0 - fy) + (at(0, 1) * (1.0 - fx) + at(1, 1) * fx) * fy
         };
         let t3 = time * 3.0;
         // Whole-picture shifts of the noise this frame.
@@ -331,15 +475,16 @@ impl Pool {
         let (tiny_x, tiny_y) = (128.0 / sheet.w as f32, 128.0 / sheet.h as f32);
         let (view_x, view_y) = (w as f32 / sheet.w as f32, h as f32 / sheet.h as f32);
         let lead = l.bend * l.pat_speed;
+        let (fall, sway, run) = (drift(t3, l.fall[0] * 128.0 * 32.0, 1024.0), drift(t3, l.fall[0] * 128.0, 1024.0), drift(t3, l.fall[2] * 128.0 * 8.0, 1024.0));
         let few = wet.len() < 24;
         let job = |y0: i32, part: &mut [u32]| {
             let y1 = y0 + part.len() as i32 / w;
             for (t, y, sy) in wet.iter().flat_map(|t| span(t.y, h).map(move |(y, sy)| (t, y, sy))).filter(|r| r.1 >= y0 && r.1 < y1) {
                 let wy = -(y + cam.1) - 1;
                 for (x, sx) in span(t.x, w) {
-                    let (clear, _) = mask[(y * w + x) as usize];
-                    let bed = sheet.px[((t.ground.1 + sy) * sheet.w + t.ground.0 + sx) as usize];
-                    if clear == 0 || bed >> 24 < 255 {
+                    let sign = mask[(y * w + x) as usize];
+                    let bed = now(sheet.px[((t.ground.1 + sy) * sheet.w + t.ground.0 + sx) as usize]);
+                    if sign >> 24 == 0 || sign >> 16 & 255 > 0 || bed >> 24 < 255 {
                         continue;
                     }
                     let wx = x + cam.0;
@@ -358,11 +503,13 @@ impl Pool {
                             *c += (p >> (16 - 8 * i) & 255) as f32 * k / 255.0;
                         }
                     }
+                    let mean = (c[0] + c[1] + c[2]) / 3.0;
+                    let c = c.map(|v| (mean + (v - mean) * l.colour) * l.light);
                     let (px, py) = (wx as f32 + 0.5, wy as f32 + 0.5);
                     // Colour of the water and its web of light.
                     let pat = &self.pattern[pick((px + dx * tiny_x * lead) * l.pat_scale, (py + dy * tiny_y * lead) * l.pat_scale)];
                     let tone = l.own.unwrap_or([pat[0], pat[1], pat[2]]);
-                    let k = clear as f32 / 255.0 * l.blend;
+                    let k = ch(sign, 3) * l.blend;
                     let web = noise(wx, wy).max(0.0) * 2.0 * pat[3] * l.pat;
                     // Ripples: the sky mirrored in them and bright glints.
                     let (qpx, qpy) = (px + dx * tiny_x, py + dy * tiny_y);
@@ -377,7 +524,33 @@ impl Pool {
                             more += hit * l.glint * sky(x as f32 + 0.5, y as f32 + 0.5 - 3.0 * dy * view_y);
                         }
                     }
-                    let o: [u32; 3] = std::array::from_fn(|i| ((c[i] + (tone[i] - c[i]) * k + l.pat_colour[i] * web + more).clamp(0.0, 1.0) * 255.0) as u32);
+                    let mut o: [f32; 3] = std::array::from_fn(|i| c[i] + (tone[i] - c[i]) * k + l.pat_colour[i] * web + more);
+                    // Falling water: the ground trembles up and down in its
+                    // tile and streaks of light run down it.
+                    let green = ch(sign, 1);
+                    if green > 0.0 {
+                        let a = noise(low(px * 32.0) - 65536, low(py * 32.0 + fall) - 65536);
+                        let b = noise(low(px + sway) - 65536, wy);
+                        let up = (15.5 - sy as f32 + 2.0 * a * l.fall[1]).clamp(0.0, 15.0) as i32;
+                        let (gx, gy) = (t.ground.0 + sx, t.ground.1 + 15 - up);
+                        let bed = sheet.px[(gy * sheet.w + gx) as usize];
+                        let n = noise(low((px + 2.0 * b * tiny_x) * 8.0) - 65536, low(run + py * l.fall[3] * 8.0) - 65536) + 0.5;
+                        let pat = &self.pattern[pick((gx as f32 + 0.5) * tiny_x, (sheet.h as f32 - gy as f32 - 0.5) * tiny_y)];
+                        let tone = l.own.unwrap_or([pat[0], pat[1], pat[2]]);
+                        let k = if l.own.is_some() { l.blend } else { l.blend * noise(wx, wy).max(0.0) * 2.0 * pat[3] * l.pat };
+                        let f = (n - 0.6).max(0.0);
+                        for i in 0..3 {
+                            let bed = ch(bed, i);
+                            let base = bed + (tone[i] - bed) * k;
+                            let v = if l.own.is_some() { base + (f * l.pat_colour[i] * k * 8.0 + n - 0.6).max(0.0) } else { base + (tone[i] - base) * 0.2 + f * 2.0 };
+                            o[i] += (v - o[i]) * green;
+                        }
+                    }
+                    let much = if dry { l.part * (1.0 - red(x as f32 + 0.5, y as f32 + 0.5 - 3.0 * dy * view_y)) } else { l.part };
+                    let o: [u32; 3] = std::array::from_fn(|i| {
+                        let bed = ch(bed, i);
+                        ((bed + (o[i].clamp(0.0, 1.0) - bed) * much) * 255.0) as u32
+                    });
                     part[((y - y0) * w + x) as usize] = 0xff000000 | o[0] << 16 | o[1] << 8 | o[2];
                 }
             }

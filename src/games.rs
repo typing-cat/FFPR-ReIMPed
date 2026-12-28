@@ -1,4 +1,5 @@
-//! The six Pixel Remaster games this program can play, and where to find them.
+//! The six Pixel Remaster games this program can play, and where to find them
+//! (the public release: FFVI alone).
 //!
 //! All six run on one engine, so one program plays them all. Each game's own
 //! tables, maps, menus and music go in `gamedata/ffN/`. Things the games share
@@ -19,7 +20,10 @@ pub struct Edition {
     pub numeral: &'static str,
 }
 
-pub const ALL: [Edition; 6] = [
+/// The games this program plays. The public release has FFVI alone: it doesn't
+/// know the others' folders, so it can't look for them, read them or play them.
+#[cfg(not(feature = "public"))]
+pub const ALL: &[Edition] = &[
     Edition { n: 1, folder: "FINAL FANTASY PR", data: "FINAL FANTASY_Data", name: "FINAL FANTASY", numeral: "I" },
     Edition { n: 2, folder: "FINAL FANTASY II PR", data: "FINAL FANTASY II_Data", name: "FINAL FANTASY II", numeral: "II" },
     Edition { n: 3, folder: "FINAL FANTASY III PR", data: "FINAL FANTASY III_Data", name: "FINAL FANTASY III", numeral: "III" },
@@ -27,9 +31,25 @@ pub const ALL: [Edition; 6] = [
     Edition { n: 5, folder: "FINAL FANTASY V PR", data: "FINAL FANTASY V_Data", name: "FINAL FANTASY V", numeral: "V" },
     Edition { n: 6, folder: "FINAL FANTASY VI PR", data: "FINAL FANTASY VI_Data", name: "FINAL FANTASY VI", numeral: "VI" },
 ];
+#[cfg(feature = "public")]
+pub const ALL: &[Edition] = &[Edition { n: 6, folder: "FINAL FANTASY VI PR", data: "FINAL FANTASY VI_Data", name: "FINAL FANTASY VI", numeral: "VI" }];
+
+/// Whether this program plays that game.
+pub fn plays(n: u8) -> bool {
+    ALL.iter().any(|e| e.n == n)
+}
+
+/// The game a test plays when none is named.
+pub const FIRST: u8 = ALL[0].n;
+
+/// What to say when no install was found.
+#[cfg(not(feature = "public"))]
+pub const WANTED: &str = "installed Pixel Remaster game";
+#[cfg(feature = "public")]
+pub const WANTED: &str = "installed FINAL FANTASY VI Pixel Remaster";
 
 pub fn edition(n: u8) -> Edition {
-    ALL[(n.clamp(1, 6) - 1) as usize]
+    ALL.iter().find(|e| e.n == n).copied().unwrap_or(ALL[0])
 }
 
 /// The usual places Steam keeps games.
@@ -88,7 +108,7 @@ pub fn which(game: &Path) -> Option<u8> {
     let dir = bundle_dir(game)?;
     let names: Vec<String> = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.file_name().to_string_lossy().to_lowercase()).collect();
     // Every game carries all six sound banks, but only its own music.
-    (1..=6).find(|n| names.iter().any(|f| f.starts_with(&format!("ff{n}_bgm_assets_all"))))
+    ALL.iter().map(|e| e.n).find(|n| names.iter().any(|f| f.starts_with(&format!("ff{n}_bgm_assets_all"))))
 }
 
 /// Every installed game found in the usual Steam folders, in order.
@@ -127,5 +147,5 @@ pub fn resolve(p: &Path) -> PathBuf {
 
 /// The games whose files have been extracted and are ready to play.
 pub fn ready(gamedata: &Path) -> Vec<u8> {
-    (1..=6).filter(|&n| crate::extract::is_ready(&own_dir(gamedata, n))).collect()
+    ALL.iter().map(|e| e.n).filter(|&n| crate::extract::is_ready(&own_dir(gamedata, n))).collect()
 }

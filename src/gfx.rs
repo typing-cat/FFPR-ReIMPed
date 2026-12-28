@@ -22,11 +22,32 @@ pub struct Opt {
     pub add: bool,
     /// mix towards a colour: (rgb, 0..=256)
     pub tint: (u32, u32),
+    /// The colour of the map it stands on, if it takes that on.
+    pub tone: Tone,
 }
-pub const O: Opt = Opt { flip: false, alpha: 256, add: false, tint: (0, 0) };
+pub const O: Opt = Opt { flip: false, alpha: 256, add: false, tint: (0, 0), tone: Tone { brown: 0, wash: None } };
+
+/// How a map's colours are changed: brown memories, then a wash of colour.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub struct Tone {
+    /// 0..=255
+    pub brown: u32,
+    pub wash: Option<crate::field::wash::Wash>,
+}
+impl Tone {
+    pub fn none(&self) -> bool {
+        self.brown == 0 && self.wash.is_none()
+    }
+    /// A dot in the map's colours; its alpha stays.
+    pub fn of(&self, c: u32) -> u32 {
+        let p = if self.brown > 0 { mix(c, brown_dot(c), self.brown + (self.brown >> 7)) } else { c };
+        let p = self.wash.map_or(p, |w| w.dot(p));
+        c & 0xff000000 | p & 0xffffff
+    }
+}
 
 #[inline]
-fn mix(d: u32, s: u32, a: u32) -> u32 {
+pub fn mix(d: u32, s: u32, a: u32) -> u32 {
     let ia = 256 - a;
     let rb = ((d & 0xff00ff) * ia + (s & 0xff00ff) * a) >> 8 & 0xff00ff;
     let g = ((d & 0xff00) * ia + (s & 0xff00) * a) >> 8 & 0xff00;
@@ -134,6 +155,16 @@ impl Img {
             }
         }
     }
+    /// Multiplies the picture by a colour: all of it, or only where it differs
+    /// from `before`.
+    pub fn multiply(&mut self, before: Option<&Img>, c: [f32; 3]) {
+        let k = c.map(|v| (v.clamp(0.0, 1.0) * 256.0).round() as u32);
+        let by = |p: u32| 0xff000000 | ((p >> 16 & 255) * k[0] >> 8) << 16 | ((p >> 8 & 255) * k[1] >> 8) << 8 | (p & 255) * k[2] >> 8;
+        match before {
+            None => self.px.iter_mut().for_each(|p| *p = by(*p)),
+            Some(b) => self.px.iter_mut().zip(&b.px).filter(|(p, b)| p != b).for_each(|(p, _)| *p = by(*p)),
+        }
+    }
     pub fn blit(&mut self, s: &Img, x: i32, y: i32) {
         self.part(s, 0, 0, s.w, s.h, x, y, O);
     }
@@ -148,7 +179,8 @@ impl Img {
         if x0 >= x1 {
             return;
         }
-        let plain = o.alpha >= 256 && !o.add && o.tint.1 == 0;
+        let toned = !o.tone.none();
+        let plain = o.alpha >= 256 && !o.add && o.tint.1 == 0 && !toned;
         for yy in y0..y1 {
             let d = &mut self.px[(yy * self.w + x0) as usize..(yy * self.w + x1) as usize];
             let r = ((sy + yy - y) * s.w + sx) as usize;
@@ -164,6 +196,7 @@ impl Img {
                     *p = c;
                     continue;
                 }
+                let c = if toned { o.tone.of(c) } else { c };
                 let c = if o.tint.1 > 0 { mix(c, o.tint.0, o.tint.1) } else { c };
                 let a = (a + (a >> 7)) * o.alpha >> 8;
                 *p = if o.add { add(*p, c, a) } else { mix(*p, c, a) };
@@ -190,6 +223,7 @@ impl Img {
         }
         let x = if w == self.w { x } else { x + self.ox };
         let (dx, dy) = ((sw << 16) / w, (sh << 16) / h);
+        let toned = !o.tone.none();
         for yy in y.max(0)..(y + h).min(self.h) {
             let r = (sy + ((yy - y) * dy >> 16)) * s.w + sx;
             for xx in x.max(0)..(x + w).min(self.w) {
@@ -199,6 +233,7 @@ impl Img {
                 if a == 0 {
                     continue;
                 }
+                let c = if toned { o.tone.of(c) } else { c };
                 let c = if o.tint.1 > 0 { mix(c, o.tint.0, o.tint.1) } else { c };
                 let a = (a + (a >> 7)) * o.alpha >> 8;
                 let p = &mut self.px[(yy * self.w + xx) as usize];
@@ -207,9 +242,13 @@ impl Img {
         }
     }
     pub fn double_to(&self, d: &mut Img) {
+        self.double_to_rows(d, 0);
+    }
+    /// Twice the size, from that row of a picture twice as wide on.
+    pub fn double_to_rows(&self, d: &mut Img, top: i32) {
         let w = self.w as usize;
         for (y, row) in self.px.chunks_exact(w).enumerate() {
-            let o = y * 2 * w * 2;
+            let o = (y * 2 + top as usize) * w * 2;
             let (a, b) = d.px[o..o + w * 4].split_at_mut(w * 2);
             for (q, p) in a.chunks_exact_mut(2).zip(row) {
                 q[0] = *p;
@@ -398,6 +437,15 @@ impl Img {
             }
         }
     }
+    /// A round mark with a tick in it, 14 dots wide.
+    pub fn tick(&mut self, x: i32, y: i32, c: u32) {
+        for (r, w) in [6, 10, 12, 14, 14, 14, 14, 14, 14, 12, 10, 6].into_iter().enumerate() {
+            self.fill(x + 7 - w / 2, y + r as i32, w, 1, c);
+        }
+        for (dx, dy) in [(3, 5), (4, 6), (5, 7), (6, 6), (7, 5), (8, 4), (9, 3)] {
+            self.fill(x + dx, y + dy, 1, 2, WHITE);
+        }
+    }
     /// A slanting arrow, up for better and down for worse.
     pub fn slant(&mut self, x: i32, y: i32, up: bool, c: u32) {
         let at = |v: i32| if up { y + 12 - v } else { y + v };
@@ -521,6 +569,13 @@ fn glyph(c: char) -> (Glyph, u8) {
     if c == '©' {
         return (Glyph { cols: [0x3E, 0x5D, 0x55, 0x55, 0x3E], w: 5 }, 0);
     }
+    // Signs the letters lack: the Blitz hint's arrows, a song's note.
+    if let Some(k) = "←→↑↓♪".chars().position(|x| x == c) {
+        let cols = [[0x08, 0x1C, 0x2A, 0x08, 0x08], [0x08, 0x08, 0x2A, 0x1C, 0x08], [0x04, 0x02, 0x7F, 0x02, 0x04], [0x10, 0x20, 0x7F, 0x20, 0x10], [0x60, 0x60, 0x3F, 0x02, 0x04]][k];
+        return (Glyph { cols, w: 5 }, 0);
+    }
+    // Full-width letters are the plain ones.
+    let c = if ('！'..='～').contains(&c) { char::from_u32(c as u32 - 0xFEE0).unwrap_or(c) } else { c };
     let (b, a) = plain(c);
     let i = (b as usize).wrapping_sub(32);
     let g = FONT.get(i).copied().unwrap_or(FONT[31]);
@@ -658,11 +713,68 @@ pub fn grey(img: &mut Img) {
     }
 }
 
+/// ScreenEffect 3 at strength `k` (0 to 1): the rows swing sideways along a
+/// wave that runs down the picture, and the green light alone is blurred.
+/// Measured on the original (sc_e_0017_1, 2026-12-25): 0.2333 a row, 3 dots
+/// each way, two waves a second.
+pub fn ripple(img: &mut Img, time: f32, k: f32) {
+    let (w, h) = (img.w as usize, img.h as usize);
+    let mut row = vec![0u32; w];
+    let phase = std::f32::consts::TAU * (time * 2.0).fract();
+    for (y, line) in img.px.chunks_mut(w).enumerate() {
+        let dx = ((y as f32 * 0.2333 - phase).sin() * 3.0 * k).round() as i32;
+        if dx != 0 {
+            row.copy_from_slice(line);
+            for (x, p) in line.iter_mut().enumerate() {
+                *p = row[(x as i32 - dx).clamp(0, w as i32 - 1) as usize];
+            }
+        }
+    }
+    let part = (k.clamp(0.0, 1.0) * 256.0) as u32;
+    if part == 0 {
+        return;
+    }
+    // Five dots across, then five down.
+    let near = |i: usize, d: usize, max: usize| (i + d).saturating_sub(2).min(max - 1);
+    let g = |p: u32| p >> 8 & 255;
+    let mut across = vec![0u16; w * h];
+    for (line, out) in img.px.chunks(w).zip(across.chunks_mut(w)) {
+        for (x, o) in out.iter_mut().enumerate() {
+            *o = (0..5).map(|d| g(line[near(x, d, w)])).sum::<u32>() as u16;
+        }
+    }
+    for y in 0..h {
+        for x in 0..w {
+            let soft = (0..5).map(|d| across[near(y, d, h) * w + x] as u32).sum::<u32>() / 25;
+            let p = &mut img.px[y * w + x];
+            let v = (g(*p) * (256 - part) + soft * part) >> 8;
+            *p = *p & 0xffff00ff | v << 8;
+        }
+    }
+}
+
+/// Mixes another picture of the same size in, `k` 0 to 1.
+pub fn mix_in(img: &mut Img, with: &[u32], k: f32) {
+    let k = (k.clamp(0.0, 1.0) * 255.0) as u32;
+    for (p, q) in img.px.iter_mut().zip(with) {
+        *p = mix(*p, *q, k);
+    }
+}
+
+/// A dot moved as far as from one colour to another.
+pub fn shift(p: u32, from: u32, to: u32) -> u32 {
+    let c = |at: u32| ((p >> at & 255) + (to >> at & 255)).saturating_sub(from >> at & 255).min(255) << at;
+    0xff000000 | c(16) | c(8) | c(0)
+}
+
 /// Sepia as FFIV's memory scenes show it (ScreenEffect 1), read off the
 /// original's screenshots: a colour's brightness L (0-255) becomes
 /// 0.795 L + 45.3, which then takes the tint the original shows at that
 /// brightness (dark brown through tan to pale yellow).
 pub fn sepia(img: &mut Img) {
+    img.px.iter_mut().for_each(|p| *p = brown_dot(*p));
+}
+fn brown_dot(p: u32) -> u32 {
     static LUT: std::sync::OnceLock<[u32; 256]> = std::sync::OnceLock::new();
     let lut = LUT.get_or_init(|| {
         // brightness after toning, and the colour shown there
@@ -684,8 +796,5 @@ pub fn sepia(img: &mut Img) {
             0xff000000 | c(0) << 16 | c(1) << 8 | c(2)
         })
     });
-    for p in img.px.iter_mut() {
-        let l = ((*p >> 16 & 255) * 77 + (*p >> 8 & 255) * 150 + (*p & 255) * 29) >> 8;
-        *p = lut[l as usize];
-    }
+    lut[(((p >> 16 & 255) * 77 + (p >> 8 & 255) * 150 + (p & 255) * 29) >> 8) as usize]
 }

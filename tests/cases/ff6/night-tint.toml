@@ -1,0 +1,16 @@
+system = "scene scripts"
+about  = "The blue night of Mobliz after Phunbaba (ColorFade that multiplies): what it colours"
+at     = [442, 1]
+party  = "1:7 2:7"
+checks = []
+open   = ["picture"]
+steps  = """
+wait 2
+shot before
+script sc_e_0759
+wait 2
+shot night
+goto 181 1
+wait 3
+shot elsewhere
+"""

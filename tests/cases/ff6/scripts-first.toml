@@ -1,0 +1,27 @@
+system = "monster scripts"
+about  = "First attacks: how soon after the start, and whether a turn's own move comes with them (Dullahan, Flame Eater, Ultros)"
+at     = [21, 1]
+party  = "1:60 2:60 3:60 4:60"
+checks = []
+steps  = """
+log on
+battle 456
+until battle 20
+wait 16
+shot dullahan
+endbattle
+until free 30
+battle 450
+until battle 20
+wait 20
+shot flame
+endbattle
+until free 30
+battle 475
+until battle 20
+wait 16
+shot ultros
+endbattle
+until free 30
+log off
+"""

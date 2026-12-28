@@ -1,0 +1,41 @@
+system = "menus"
+about = "The status page's figures: bare hands, two weapons, one in both hands, relics"
+at = [21, 1]
+party = "2:20 5:20 4:20 6:20"
+checks = []
+open = ["picture"]
+steps = """
+equip 2 1 94
+equip 2 2 96
+equip 2 5 308
+equip 5 1 120
+equip 5 5 307
+equip 6 3 230
+equip 6 4 259
+equip 6 5 309
+equip 6 6 300
+log on
+press menu
+wait 1.2
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press action
+wait 0.8
+press action
+wait 0.8
+shot f1
+press r
+wait 0.8
+shot f2
+press r
+wait 0.8
+shot f3
+press r
+wait 0.8
+shot f4
+log off
+"""

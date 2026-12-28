@@ -1,0 +1,55 @@
+system = "battle effects"
+about = "Battlefields that run past or have a second picture before them: train, mine cart, clouds, factory"
+at = [21, 1]
+party = "1:20"
+checks = []
+open = ["picture"]
+steps = """
+log on
+battle 26 16
+until command 40
+still
+wait 0.5
+shot 16a
+wait 0.4
+shot 16b
+endbattle
+until free 40
+battle 26 45
+until command 40
+still
+wait 0.5
+shot 45a
+wait 0.4
+shot 45b
+endbattle
+until free 40
+battle 26 8
+until command 40
+still
+wait 0.5
+shot 08a
+wait 0.4
+shot 08b
+endbattle
+until free 40
+battle 26 32
+until command 40
+still
+wait 0.5
+shot 32a
+wait 0.4
+shot 32b
+endbattle
+until free 40
+battle 26 34
+until command 40
+still
+wait 0.5
+shot 34a
+wait 0.4
+shot 34b
+endbattle
+until free 40
+log off
+"""

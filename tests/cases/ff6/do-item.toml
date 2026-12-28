@@ -1,0 +1,27 @@
+system = "battle effects"
+about = "An item used on oneself: how the hero moves, and when things show"
+at = [21, 1]
+party = "1:30"
+checks = []
+open = ["picture"]
+steps = """
+item 2 9
+battle 26
+until command 40
+wait 0.3
+log on
+press down
+wait 0.2
+press down
+wait 0.2
+press action
+wait 0.6
+shot list
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 9
+log off
+"""

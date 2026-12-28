@@ -1,0 +1,99 @@
+system = "menus"
+about = "Forming three parties"
+at = [584, 1]
+party = "1:20 2:20 5:20 6:20"
+checks = []
+open = ["picture"]
+steps = """
+party 7:20 8:20 4:20 3:20
+wait 1
+party 1:20 2:20 5:20 6:20
+wait 1
+script sc_e_0256_1
+wait 4
+log on
+shot b0
+press action
+wait 2.5
+press action
+wait 2.5
+press action
+wait 2.5
+press action
+wait 2.5
+press action
+wait 2.5
+press action
+wait 6
+shot t0
+press action
+wait 0.5
+shot u0
+press down
+wait 0.5
+shot u1
+press down
+wait 0.5
+shot u2
+press action
+wait 0.5
+shot u3
+press menu
+wait 1
+shot u4
+press up
+wait 0.5
+shot u5
+press up
+wait 0.5
+shot u6
+press right
+wait 0.5
+shot u7
+press action
+wait 0.5
+shot u8
+press down
+wait 0.5
+shot u9
+press down
+wait 0.5
+shot u10
+press right
+wait 0.5
+shot u11
+press right
+wait 0.5
+shot u12
+press action
+wait 0.5
+shot u13
+press up
+wait 0.5
+shot u14
+press right
+wait 0.5
+shot u15
+press action
+wait 0.5
+shot u16
+press down
+wait 0.5
+shot u17
+press right
+wait 0.5
+shot u18
+press action
+wait 0.5
+shot u19
+press menu
+wait 1.5
+shot v0
+original: popup yes
+ours: left
+ours: wait 24
+ours: ok
+wait 6
+shot v1
+log off
+"""

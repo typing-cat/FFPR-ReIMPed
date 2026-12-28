@@ -28,6 +28,7 @@
 //   fx     a particle system with live particles (screen box of its particles)
 //   anim   an Animator state         cam a camera
 //   gone   an object from earlier frames is no longer drawn
+//   snd    a call that starts, stops or changes a sound or tune (Sounds.cs)
 //   mark   F10 marker                end recording stopped
 using System;
 using System.Collections.Generic;
@@ -281,6 +282,13 @@ namespace AnimLogger
             Line("{\"k\":\"mark\",\"n\":" + _marks + ",\"frame\":" + Time.frameCount + ",\"t\":" + F(Time.unscaledTime - _startUnscaled, 4) + "}");
             _w.Flush();
             Plugin.L.LogInfo("AnimLogger marker " + _marks + " at frame " + Time.frameCount);
+        }
+
+        internal void Sound(string what, List<string> args)
+        {
+            if (_w == null) return;
+            for (int i = 0; i < args.Count; i++) args[i] = Q(args[i]);
+            Line("{\"k\":\"snd\",\"t\":" + F(Time.unscaledTime - _startUnscaled, 4) + ",\"do\":" + Q(what) + ",\"a\":[" + string.Join(",", args) + "]}");
         }
 
         void Frame()

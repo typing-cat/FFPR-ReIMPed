@@ -1,0 +1,35 @@
+system = "menus"
+about = "Gau's Rage page as he joins, and Sabin's Blitz"
+at = [21, 1]
+party = "12:20 6:40"
+checks = []
+open = ["picture"]
+steps = """
+log on
+press menu
+wait 1.2
+press down
+wait 0.25
+press action
+wait 0.8
+press action
+wait 0.8
+shot a1
+press action
+wait 0.8
+shot a2
+press down
+wait 0.4
+shot a3
+press cancel
+wait 0.8
+press r
+wait 0.8
+press action
+wait 0.8
+shot b1
+press down
+wait 0.4
+shot b2
+log off
+"""

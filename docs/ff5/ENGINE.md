@@ -18,8 +18,8 @@ FFV runs on the shared engine (`src/`). These parts are FFV's own:
 |---|---|
 | Jobs, ABP, job levels, abilities, support abilities, Jobs and Abilities menus | `src/jobs.rs` |
 | FFV stats: job stats added, HP/MP = base × (stat + 32) / 32, the shared growth table | `src/rules.rs` (`from_status`, `table_group`) |
-| Active-time battle (shared with FFVI), FFV commands and orders, FFV formulas, Blue Magic learning, Catch/Release, ABP at the end | `src/battle.rs` (`five_commands`, `five_order`, `five_physical`, `five_magic`, `blue_learn`) |
-| Monster scripts with FFV's extra lines | `src/battle.rs` (`six_script`) |
+| Active-time battle (shared with FFVI), FFV commands and orders, FFV formulas, Blue Magic learning, Catch/Release, ABP at the end | `src/battle/` (`five_commands`, `five_order`, `five_physical`, `five_magic`, `blue_learn`) |
+| Monster scripts with FFV's extra lines | `src/battle/foes.rs` (`six_script`) |
 | Spells known party-wide; shops teach the party | `src/jobs.rs` (`learn_magic`), `src/shop.rs` |
-| FFV SysCalls | `src/script.rs` (`five_sys_call` and the shared list) |
+| FFV SysCalls | `src/script/five.rs` (`five_sys_call`), `src/script/calls.rs` (the shared list) |
 | The tune's speed (PitchBGM, BGMテンポアップ) | `src/audio.rs` (`music_pitch`) |

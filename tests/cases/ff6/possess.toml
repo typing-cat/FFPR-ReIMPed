@@ -1,0 +1,65 @@
+system = "FFVI's own"
+about = "Possess: the flight into the foe, what falls and what stays"
+at = [21, 1]
+party = "4:40 11:40"
+checks = ["rests"]
+open = ["picture"]
+steps = """
+strong
+foes 26 128 0 0 2 8 -5
+battle 26
+until command 60
+still
+log on
+wait 1
+act 20 h1 f2
+wait 0.2
+shot p01
+wait 0.2
+shot p02
+wait 0.2
+shot p03
+wait 0.2
+shot p04
+wait 0.2
+shot p05
+wait 0.2
+shot p06
+wait 0.2
+shot p07
+wait 0.2
+shot p08
+wait 0.2
+shot p09
+wait 0.2
+shot p10
+wait 0.2
+shot p11
+wait 0.2
+shot p12
+wait 0.2
+shot p13
+wait 0.2
+shot p14
+wait 0.2
+shot p15
+wait 0.2
+shot p16
+wait 0.2
+shot p17
+wait 0.2
+shot p18
+wait 0.2
+shot p19
+wait 0.2
+shot p20
+wait 0.2
+shot p21
+wait 0.2
+shot p22
+wait 0.2
+shot p23
+wait 0.2
+shot p24
+log off
+"""

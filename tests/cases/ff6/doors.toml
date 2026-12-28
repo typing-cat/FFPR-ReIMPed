@@ -1,0 +1,29 @@
+system = "maps"
+about  = "Things that happen once: a wall opened by a switch stays open when the party takes the stairs to the next floor and back, and is shut again once the cave was left (Phoenix Cave)"
+at     = [498, 2]
+party  = "5:7 2:7"
+checks = []
+open   = ["picture"]   # lava and flames are at another moment
+steps  = """
+# The number is set as the switch's script does: a script the original's driver
+# starts itself keeps the maps' own scripts from running afterwards.
+wait 2.5
+shot wall0
+original: flag AreaLocalVariable 2 1
+ours: script sc_e_0795
+walk down 1
+wait 3
+shot below
+walk up 1
+wait 3
+shot wall1
+goto 408 1
+wait 2.5
+shot isles
+goto 498 2
+wait 2.5
+shot wall2
+goto 445 3
+wait 2.5
+shot house
+"""

@@ -1,0 +1,58 @@
+system = "menus"
+about = "What the menu says of gear, and Optimal"
+at = [21, 1]
+party = "2:20"
+checks = []
+open = ["picture"]
+steps = """
+item 101 1
+item 231 1
+item 259 1
+item 308 1
+item 120 1
+log on
+press menu
+wait 1.2
+press action
+wait 0.8
+press action
+wait 0.8
+shot a1
+press right
+wait 0.4
+shot a2
+press down
+wait 0.4
+shot a3
+press right
+wait 0.4
+shot a4
+press menu
+wait 1.5
+press menu
+wait 1.2
+press down
+wait 0.25
+press down
+wait 0.25
+press action
+wait 0.8
+press action
+wait 0.8
+press right
+wait 0.3
+press action
+wait 0.8
+shot b1
+press left
+wait 0.3
+press action
+wait 0.8
+press action
+wait 0.8
+shot b2
+press down
+wait 0.4
+shot b3
+log off
+"""

@@ -1,0 +1,72 @@
+system = "menus"
+about = "Locke takes a magicite: the page, his Magic in the menu, in the status page and in a fight"
+at = [21, 1]
+party = "2:20 6:20 3:20 1:20"
+checks = []
+open = ["picture"]
+steps = """
+item 62 1
+log on
+press menu
+wait 1.2
+shot a0
+press down
+wait 0.25
+press action
+wait 0.8
+press action
+wait 1
+shot a1
+press action
+wait 1
+shot a2
+press action
+wait 1
+shot a3
+press shortcut
+wait 1
+shot b1
+press cancel
+wait 0.8
+press cancel
+wait 0.8
+shot b2
+press down
+wait 0.5
+shot b3
+press r
+wait 0.8
+shot c1
+press action
+wait 0.8
+shot c2
+press cancel
+wait 0.8
+press r
+wait 0.8
+shot c3
+press r
+wait 0.8
+shot c4
+press menu
+wait 1.5
+press menu
+wait 1.2
+press down
+wait 0.25
+press down
+wait 0.25
+press down
+wait 0.25
+press action
+wait 0.8
+press action
+wait 1
+shot d1
+press r
+wait 0.8
+shot d2
+press menu
+wait 1.5
+log off
+"""

@@ -5,11 +5,11 @@ rebuild names it anywhere in its code, so gaps show up before a scene does.
   python3 -I tools/sweep.py [GAME ...]      (GAME 1..6; all by default)
 
 What it sweeps, from app/gamedata/ffN:
-  scene scripts   map/**/sc_*.json and ev_*.json mnemonics     (src/script.rs)
-  battle scripts  ai/sc_b_*.json mnemonics and their SysCalls  (src/battle.rs)
-  monster AI      ai/sc_ai_*.json mnemonics                    (src/battle.rs)
+  scene scripts   map/**/sc_*.json and ev_*.json mnemonics     (src/script/)
+  battle scripts  ai/sc_b_*.json mnemonics and their SysCalls  (src/battle/story.rs)
+  monster AI      ai/sc_ai_*.json mnemonics                    (src/battle/)
   functions       master/function_group.csv function ids used by abilities and
-                  items, against the numbers apply() matches   (src/battle.rs)
+                  items, against the numbers apply() matches   (src/battle/)
 
 "Handled" means the name appears as a quoted match arm in the code (or, for
 functions, as a number arm in apply()). That is a first check, not proof that
@@ -33,6 +33,9 @@ def arms(path):
     names = set()
     for m in re.finditer(r'((?:"[^"\n]+"\s*\|\s*)*"[^"\n]+")\s*(?:if [^\n]*?)?=>', src):
         names.update(re.findall(r'"([^"\n]+)"', m.group(1)))
+    # ("Act" | "LoopAct", Ev::Turn) => …
+    for m in re.finditer(r'\(((?:"[^"\n]+"\s*\|\s*)*"[^"\n]+"), [^\n]*?\) =>', src):
+        names.update(re.findall(r'"([^"\n]+)"', m.group(1)))
     # names kept in arrays (SIDE_OPS, SIDE_CALLS ...) and matches!(..)
     for m in re.finditer(r'&\[(&?"[^\]]+)\]', src):
         names.update(re.findall(r'"([^"\n]+)"', m.group(1)))
@@ -45,7 +48,7 @@ def literals():
     """Every quoted string in the code: a SysCall handled by its start
     ("メンバー加入：" for any member joining) counts too."""
     out = set()
-    for f in glob.glob(os.path.join(APP, "src", "*.rs")):
+    for f in glob.glob(os.path.join(APP, "src", "**", "*.rs"), recursive=True):
         out.update(x for x in re.findall(r'"([^"\n\\]{3,})"', open(f, encoding="utf-8").read()))
     return out
 
@@ -54,12 +57,20 @@ def tests():
     """Words the code looks for inside a name (name.contains("加入"),
     name.starts_with("控えに移動")): any name holding one counts."""
     out = set()
-    for f in glob.glob(os.path.join(APP, "src", "*.rs")):
+    for f in glob.glob(os.path.join(APP, "src", "**", "*.rs"), recursive=True):
         src = open(f, encoding="utf-8").read()
         out.update(re.findall(r'name\.(?:contains|starts_with|ends_with)\("([^"\n]+)"\)', src))
     return {t for t in out if len(t) >= 2}
 
 
+# Names the search below can't find, looked up by hand.
+SETTLED = {
+    6: {"魔大陸遠景１のみ表示", "魔大陸遠景２のみ表示",  # any 遠景…のみ表示: script/calls.rs, `far`
+        "BattleInteractive", "ExecBattleAI", "BattleSleepEnemy",  # a script stops the fight by itself in ours: battle/story.rs
+        "PauseEscapeManipulate", "ResumeEscapeManipulate",  # likewise: nobody flees meanwhile
+        "sc_b_0036のイベント起動",  # only in a split copy of sc_b_0036, which ours plays whole
+        "LoadSE", "SyncAI"},  # sounds load when played; scripts end their turn by themselves
+}
 TESTS = None
 
 
@@ -96,13 +107,19 @@ def mnemonics(files):
 
 
 def apply_numbers():
-    src = open(os.path.join(APP, "src/battle.rs"), encoding="utf-8").read()
-    a = src.index("fn apply(")
-    body = src[a:src.index("\n    fn ", a + 10)]
-    nums = set()
-    for m in re.finditer(r'^\s*((?:\d+\s*\|\s*)*\d+)\s*(?:if [^\n]*?)?=>', body, re.M):
-        nums.update(int(x) for x in re.findall(r"\d+", m.group(1)))
+    nums = {15, 52}      # Defend and Steal, commands of their own
+    for path, name in (("src/battle/blows.rs", "fn apply("), ("src/battle/six_moves.rs", "fn six_effect("), ("src/battle/six_moves.rs", "fn six_once(")):
+        src = open(os.path.join(APP, path), encoding="utf-8").read()
+        a = src.index(name)
+        body = src[a:src.index("\n    }\n", a + 10)]
+        for m in re.finditer(r'^\s*((?:\d+\s*\|\s*)*\d+)\s*(?:if [^\n]*?)?=>', body, re.M):
+            nums.update(int(x) for x in re.findall(r"\d+", m.group(1)))
     return nums
+
+
+# FFVI's other commands of their own: Row and Skip 18, Jump's fall 41
+# (Battle::six_goes_on), Throw 51, Mimic 59.
+OWN_FUNCTIONS = {6: {18, 41, 51, 59}}
 
 
 def functions(game):
@@ -128,8 +145,8 @@ def functions(game):
     return used
 
 
-def section(out, title, used, where, handled, note="", lits=()):
-    gaps = [(k, used[k]) for k in used if k and not handled_by(k, handled, lits)]
+def section(out, title, used, where, handled, note="", lits=(), settled=()):
+    gaps = [(k, used[k]) for k in used if k and k not in settled and not handled_by(k, handled, lits)]
     gaps.sort(key=lambda kv: (-len(where[kv[0]]), kv[0]))
     known = len(used) - len(gaps)
     out.append(f"### {title}\n")
@@ -149,9 +166,9 @@ def section(out, title, used, where, handled, note="", lits=()):
 
 def main():
     games = [int(a) for a in sys.argv[1:]] or [1, 2, 3, 4, 5, 6]
-    scene_ok = set().union(*(arms(os.path.relpath(f, APP)) for f in glob.glob(os.path.join(APP, "src", "*.rs"))))
+    scene_ok = set().union(*(arms(os.path.relpath(f, APP)) for f in glob.glob(os.path.join(APP, "src", "**", "*.rs"), recursive=True)))
     lits = literals()
-    battle_ok = arms("src/battle.rs")
+    battle_ok = set().union(*(arms(os.path.relpath(f, APP)) for f in glob.glob(os.path.join(APP, "src", "battle", "*.rs"))))
     fn_ok = apply_numbers()
     out = ["# Data sweep: what the original's files use that the rebuild doesn't name", "",
            "Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has it as a match arm; that is a first check, not proof that it behaves as in the original.", ""]
@@ -160,21 +177,22 @@ def main():
         base = os.path.join(APP, "gamedata", f"ff{n}")
         if not os.path.isdir(base):
             continue
+        done = SETTLED.get(n, ())
         out.append(f"## FF{['', 'I', 'II', 'III', 'IV', 'V', 'VI'][n]}\n")
         scenes = glob.glob(os.path.join(base, "map", "**", "sc_*.json"), recursive=True) + glob.glob(os.path.join(base, "map", "**", "ev_*.json"), recursive=True)
         u, w, c, cw = mnemonics(scenes)
-        g1 = section(out, f"Scene scripts ({len(scenes)} files)", u, w, scene_ok)
-        g1s = section(out, "Scene scripts' SysCalls", c, cw, scene_ok, lits=lits)
+        g1 = section(out, f"Scene scripts ({len(scenes)} files)", u, w, scene_ok, settled=done)
+        g1s = section(out, "Scene scripts' SysCalls", c, cw, scene_ok, lits=lits, settled=done)
         bs = glob.glob(os.path.join(base, "ai", "sc_b_*.json"))
         u, w, c, cw = mnemonics(bs)
-        g2 = section(out, f"Battle scripts ({len(bs)} files)", u, w, battle_ok) if bs else 0
-        g2s = section(out, "Battle scripts' SysCalls", c, cw, battle_ok, lits=lits) if bs else 0
+        g2 = section(out, f"Battle scripts ({len(bs)} files)", u, w, battle_ok, settled=done) if bs else 0
+        g2s = section(out, "Battle scripts' SysCalls", c, cw, battle_ok, lits=lits, settled=done) if bs else 0
         ai = glob.glob(os.path.join(base, "ai", "sc_ai_*.json"))
         u, w, c, cw = mnemonics(ai)
-        g3 = section(out, f"Monster AI ({len(ai)} files)", u, w, battle_ok) if ai else 0
+        g3 = section(out, f"Monster AI ({len(ai)} files)", u, w, battle_ok, settled=done) if ai else 0
         fu = functions(n)
         fw = {k: {"ability/item"} for k in fu}
-        g4 = section(out, "Battle functions (function_group ids used by abilities and items)", fu, fw, fn_ok)
+        g4 = section(out, "Battle functions (function_group ids used by abilities and items)", fu, fw, fn_ok | OWN_FUNCTIONS.get(n, set()))
         summary.append(f"FF{n}: scene {g1} (+{g1s} SysCalls), battle scripts {g2} (+{g2s} SysCalls), AI {g3}, functions {g4} not handled")
     out.append("## Summary\n")
     out.extend(f"- {s}" for s in summary)

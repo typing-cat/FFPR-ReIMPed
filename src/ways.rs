@@ -1,0 +1,273 @@
+//! How the six games differ where no table of theirs says so: one named
+//! setting for each difference, so that shared code never asks which game it is.
+//! Files that belong to one game (`six*`, `five`, `story` …) may ask.
+
+/// Whose rules a fight follows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Rules {
+    One,
+    /// FFII, FFIII and FFIV as far as they are done.
+    Classic,
+    Five,
+    Six,
+}
+
+/// Whose menu screens.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Screens {
+    One,
+    Two,
+    Three,
+    Four,
+    Five,
+    Six,
+}
+
+pub struct Ways {
+    /// Whose rules of battle (MECHANICS.md).
+    pub battle: Rules,
+    /// Fights run by gauges, not rounds; a scene's countdown runs on in them.
+    pub gauges: bool,
+    /// What strengthens in battle adds up, four times at most.
+    pub stacks: bool,
+    /// The tune of a fight that names none (0: the one playing goes on).
+    pub fight_tune: i32,
+    /// After a fight meant to be lost the party wakes fully healed.
+    pub lost_heals: bool,
+    /// Magic is counted in charges for each level, not in MP.
+    pub charges: bool,
+    /// `exp_table` holds totals, and each level rolls its own growth.
+    pub total_exp: bool,
+    /// People grow by what they do.
+    pub no_levels: bool,
+    /// Jobs with abilities to set, and magic the whole party owns.
+    pub jobs: bool,
+    /// Two places for relics, whose powers count.
+    pub relics: bool,
+    /// Magicite is held, teaches magic and adds to each level.
+    pub magicite: bool,
+    /// First moves that no table names (Lores, Rages, Terra's magic).
+    pub own_lists: bool,
+    /// Weapon and shield go in either hand, best in the favoured one.
+    pub either_hand: bool,
+    /// More than four people: the others wait to be chosen, at the party's level.
+    pub waiting: bool,
+    /// The party can split into two or three.
+    pub parties: bool,
+    /// Requests name who joins and leaves by name.
+    pub people_named: bool,
+    /// Who leaves puts their gear in the bag.
+    pub leaver_gear: bool,
+    /// Places for members in the menu.
+    pub places: usize,
+    /// Airships of its own numbers (4, 5), boarded and left in scenes.
+    pub two_airships: bool,
+    /// A chocobo seats people on any map, and runs off once left.
+    pub birds_seat: bool,
+    /// One can walk where only the ship lands.
+    pub walks_docks: bool,
+    /// The camera looks one tile above whoever it follows.
+    pub looks_up: bool,
+    /// How far above their tile's lower edge people stand (read off the
+    /// originals' `SerialOffset`: feet 5, 4, 4, 6, 6 and 0 dots below its
+    /// middle). Things stand on the edge itself.
+    pub feet: f32,
+    /// The same seen from the air.
+    pub bird_feet: f32,
+    /// What lies over the bottom level is a roof, lifted while the party is
+    /// under it (only FFI's scripts speak of roofs).
+    pub roofs: bool,
+    /// Only a figure's lowest quarter stands behind things.
+    pub low_body: bool,
+    /// The number of the picture over each kind of shop (`sign_type`), 0 for
+    /// none, and how the pictures' files begin (`GpsIconList`).
+    pub signs: [i32; 10],
+    pub sign_file: &'static str,
+    /// Conditions that give a hero other pictures, and whose: (condition, pictures).
+    pub forms: &'static [(i32, &'static str)],
+    /// The signs over people keep their own height.
+    pub high_signs: bool,
+    /// The water's shader darkens the ground under it first.
+    pub dims_water: bool,
+    /// The title has its tune (69).
+    pub title_tune: bool,
+    /// A new game begins with choosing four heroes.
+    pub new_party: bool,
+    /// The four heroes are named on one screen at the start.
+    pub names_first: bool,
+    /// Naming offers names from a list.
+    pub offers_names: bool,
+    /// The menus' words are found by FFI's own numbers.
+    pub ff1_words: bool,
+    /// A summon's attack has a name of its own.
+    pub summon_names: bool,
+    /// The tune of a night's rest where the scene names none.
+    pub sleep_tune: i32,
+    /// After a lost fight the leader stands alone in the dark first.
+    pub alone_after: bool,
+    /// Tune 68 leads into the next and doesn't loop.
+    pub kefka_tune: bool,
+    /// The message for "Skip".
+    pub skip_word: i32,
+    /// A window's button says "Back", not "Close".
+    pub closes_back: bool,
+    /// Whose menu screens: their lay-out and words.
+    pub screens: Screens,
+    /// The menu shows its party in panels with faces.
+    pub panel: bool,
+    /// Choosing someone twice in the order changes their row.
+    pub row_by_order: bool,
+}
+
+/// What most of them share.
+const COMMON: Ways = Ways {
+    battle: Rules::Classic,
+    gauges: false,
+    stacks: false,
+    fight_tune: 0,
+    lost_heals: false,
+    charges: false,
+    total_exp: false,
+    no_levels: false,
+    jobs: false,
+    relics: false,
+    magicite: false,
+    own_lists: false,
+    either_hand: false,
+    waiting: false,
+    parties: false,
+    people_named: false,
+    leaver_gear: false,
+    places: 4,
+    two_airships: false,
+    birds_seat: false,
+    walks_docks: false,
+    looks_up: false,
+    feet: 4.0,
+    bird_feet: 4.0,
+    roofs: false,
+    low_body: false,
+    signs: [0; 10],
+    sign_file: "",
+    forms: &[],
+    high_signs: false,
+    dims_water: false,
+    title_tune: false,
+    new_party: false,
+    names_first: false,
+    offers_names: false,
+    ff1_words: false,
+    summon_names: false,
+    sleep_tune: 0,
+    alone_after: false,
+    kefka_tune: false,
+    skip_word: 377,
+    closes_back: false,
+    screens: Screens::One,
+    panel: false,
+    row_by_order: false,
+};
+
+static WAYS: [Ways; 6] = [
+    Ways {
+        battle: Rules::One,
+        stacks: true,
+        fight_tune: 77,
+        charges: true,
+        total_exp: true,
+        walks_docks: true,
+        feet: 3.0,
+        bird_feet: 3.0,
+        title_tune: true,
+        new_party: true,
+        ff1_words: true,
+        sleep_tune: 84,
+        roofs: true,
+        signs: [0, 3, 4, 2, 5, 6, 1, 0, 0, 0],
+        sign_file: "ui_ff1_minimapicon",
+        ..COMMON
+    },
+    Ways {
+        stacks: true,
+        lost_heals: true,
+        no_levels: true,
+        leaver_gear: true,
+        names_first: true,
+        skip_word: 346,
+        screens: Screens::Two,
+        panel: true,
+        signs: [0, 3, 4, 2, 5, 0, 1, 0, 6, 0],
+        sign_file: "ui_ff2_minimapicon",
+        ..COMMON
+    },
+    Ways {
+        charges: true,
+        dims_water: true,
+        names_first: true,
+        offers_names: true,
+        skip_word: 542,
+        closes_back: true,
+        screens: Screens::Three,
+        signs: [0, 2, 3, 5, 4, 0, 1, 0, 0, 0],
+        sign_file: "ui_ff3_minimapicon",
+        ..COMMON
+    },
+    Ways {
+        either_hand: true,
+        places: 5,
+        feet: 2.0,
+        bird_feet: 2.0,
+        skip_word: 444,
+        screens: Screens::Four,
+        signs: [0, 3, 4, 2, 0, 0, 1, 0, 0, 0],
+        sign_file: "ui_ff4_minimapicon",
+        ..COMMON
+    },
+    Ways {
+        battle: Rules::Five,
+        gauges: true,
+        jobs: true,
+        feet: 2.0,
+        bird_feet: 2.0,
+        skip_word: 436,
+        screens: Screens::Five,
+        panel: true,
+        signs: [0, 3, 4, 2, 5, 0, 1, 0, 6, 0],
+        sign_file: "ui_ff5_minimapicon",
+        ..COMMON
+    },
+    Ways {
+        battle: Rules::Six,
+        gauges: true,
+        relics: true,
+        magicite: true,
+        own_lists: true,
+        waiting: true,
+        parties: true,
+        people_named: true,
+        two_airships: true,
+        birds_seat: true,
+        looks_up: true,
+        feet: 8.0,
+        bird_feet: 18.0,
+        low_body: true,
+        high_signs: true,
+        dims_water: true,
+        summon_names: true,
+        alone_after: true,
+        kefka_tune: true,
+        skip_word: 475,
+        screens: Screens::Six,
+        panel: true,
+        row_by_order: true,
+        signs: [0, 3, 4, 2, 0, 0, 1, 5, 6, 7],
+        sign_file: "ui_ff6_minimapicon",
+        forms: &[(13, "bc_ff6_p016")],
+        ..COMMON
+    },
+];
+
+/// The settings of a game, 1 to 6.
+pub fn of(game: u8) -> &'static Ways {
+    &WAYS[usize::from(game.clamp(1, 6)) - 1]
+}

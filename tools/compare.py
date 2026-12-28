@@ -28,16 +28,26 @@ Checks (each prints PASS, FAIL or SKIP with the numbers):
   people         who stands around the hero as the log ends: as many, each
                  within a tile (people wander)
   party          where the heroes stand in battle, their feet
+  feet           many fights in one log: every monster's foot, fight by fight
+  rests          every spot where a hero stands still for a second in one
+                 battle log is one where somebody stops in the other: scenes
+                 that move people about
+  tunes          which tunes and which sounds of a place begin, one after
+                 the other, in the same channels
+  sounds         the same of every other sound
   picture        screenshots taken at the same step look alike, block by
                  block (tools/sidebyside.py gives these; windows, minimap
                  and button hints are left out)
   on-target      where a part laid on a hero in armor stands: Slime's mud
                  figure from its target machine's foot (#65)
 """
+import difflib
 import json
+import re
 import subprocess
 import sys
 import threading
+from collections import Counter
 from compression import zstd
 
 
@@ -100,7 +110,7 @@ def o_rider(o):
 
 def o_figure(o):
     p = o.get("path", "")
-    return o.get("k") == "spr" and p.endswith("VisualInstanceHead") and "Minimap" not in p
+    return o.get("k") == "spr" and p.endswith("VisualInstanceHead") and "Minimap" not in p and "OverlayVisual" not in p and "RideOnCharacterVisual" not in p   # a mount and its rider are one
 
 
 def u_armor(o):
@@ -285,6 +295,64 @@ def people(orig, ours):
     report("people", not left and not missing, f"original {len(a)}, ours {len(b)}; missing in ours {missing}, only in ours {left} (tiles from the hero)")
 
 
+def stepping(orig, ours):
+    """Who steps in place and who stands still, of those near the hero who stay on their tile."""
+    def who(path, pick, hero, up):
+        me, seen = None, {}
+        for t, st in frames(path):
+            for o in st.values():
+                if not pick(o) or not visible(o):
+                    continue
+                x, y = o["pos"][0] / 16, o["pos"][1] / 16 * up
+                if hero(o):
+                    me = (x, y)
+                else:
+                    seen.setdefault(o["id"], []).append((t, x, y, name(o)))
+        out = {}
+        for l in seen.values() if me else ():
+            # (a step shifts a figure by a dot in some of the games)
+            if l[-1][0] - l[0][0] < 1 or any(max(abs(p[1] - l[0][1]), abs(p[2] - l[0][2])) > 0.2 for p in l):
+                continue
+            at = (l[0][1] - me[0], l[0][2] - me[1])
+            if abs(at[0]) <= 9 and abs(at[1]) <= 4.2:
+                out[round(at[0], 1), round(at[1], 1)] = sum(a[3] != b[3] for a, b in zip(l, l[1:])) / (l[-1][0] - l[0][0]) > 1
+        return out
+
+    a = who(orig, lambda o: o_figure(o) and "Field" in o["path"], lambda o: "FieldPlayer" in o["path"], -1)
+    b = who(ours, u_figure, lambda o: o["path"].startswith("player/"), 1)
+    pairs = [(p, s, [z for q, z in b.items() if max(abs(p[0] - q[0]), abs(p[1] - q[1])) < 0.6]) for p, s in a.items()]
+    pairs = [(p, s, z[0]) for p, s, z in pairs if len(z) == 1]
+    if not pairs:
+        return report("stepping", None, "nobody stands near the hero in both")
+    bad = [(p, "steps" if s else "stands") for p, s, z in pairs if s != z]
+    report("stepping", not bad, f"{len(pairs)} figures in both, {sum(s for _, s, _ in pairs)} step in place in the original; otherwise in ours: {bad} (tiles from the hero, the original)")
+
+
+def shaking(orig, ours):
+    """How far the picture jumps about, for a log in which the view otherwise stays."""
+    def reach(places):
+        # around each place where it rests: a log may go on to the next map
+        most = [0, 0]
+        for rest, n in Counter(tuple(p[:2]) for p in places).most_common(8):
+            near = [p for p in places if max(abs(p[0] - rest[0]), abs(p[1] - rest[1])) <= 4] if n > 9 else [rest]
+            for k in (0, 1):
+                most[k] = max(most[k], max(p[k] for p in near) - min(p[k] for p in near))
+        return most
+
+    with read(orig) as f:
+        a = [json.loads(l)["pos"] for l in f if '"k":"cam"' in l and "/CameraFieldMain" in l]
+    b = []
+    for _, st in frames(ours):
+        # what stands where, less where it shows
+        o = min((o for o in st.values() if o.get("path", "").startswith(("npc/", "player/")) and "scr" in o), key=lambda o: o["id"], default=None)
+        if o:
+            b.append((o["pos"][0] - o["scr"][0], o["pos"][1] - o["scr"][1]))
+    if not a or not b:
+        return report("shaking", None, "no view in one log")
+    a, b = reach(a), reach(b)
+    report("shaking", all(abs(x - y) <= 1 for x, y in zip(a, b)) and max(a) > 0, f"the view covers {a[0]:g}x{a[1]:g} dots in the original, {b[0]:g}x{b[1]:g} in ours")
+
+
 def cells(png, w, h):
     """A picture as rows of colours, one for every 4x4 dots of the field."""
     raw = subprocess.run(["magick", png, "-scale", f"{w}x{h}!", "-depth", "8", "rgb:-"], stdout=subprocess.PIPE, check=True).stdout
@@ -294,15 +362,18 @@ def cells(png, w, h):
 def picture(orig_png, ours_png, battle):
     """How much of the original's picture ours shows: the share of 4x4-dot
     cells that differ clearly, at the shift that fits best. The original shows
-    320x180 dots of a map, ours 240 high; the middles match."""
-    a = cells(orig_png, 80, 45)
-    size = subprocess.run(["magick", "identify", "-format", "%w %h", ours_png], stdout=subprocess.PIPE, text=True, check=True).stdout.split()
-    wide = round(60 * int(size[0]) / int(size[1]))
+    180 rows of a map, 320 dots wide in a 16:9 window and 288 in a 16:10 one
+    (the games differ in this); ours is 240 high; the middles match."""
+    def across(png, high):
+        w, h = map(int, subprocess.run(["magick", "identify", "-format", "%w %h", png], stdout=subprocess.PIPE, text=True, check=True).stdout.split())
+        return round(high * w / h)
+    seen, wide = across(orig_png, 45), across(ours_png, 60)
+    a = cells(orig_png, seen, 45)
     b = cells(ours_png, wide, 60)
-    x0 = (wide - 80) // 2
+    x0 = (wide - seen) // 2
     # left out: the minimap corner, a map's name, button hints, battle windows
-    spots = [(x, y) for y in range(3, 42) for x in range(2, 78)
-             if not (x >= 58 and y < 17) and not (y >= 31 and (battle or x >= 54)) and not (y < 9 and 14 <= x < 66 and not battle)]
+    spots = [(x, y) for y in range(3, 42) for x in range(2, seen - 2)
+             if not (x >= seen - 22 and y < 17) and not (y >= 31 and (battle or x >= seen - 26)) and not (y < 9 and 14 <= x < seen - 14 and not battle)]
     best = (1.0, 0, 0)
     for dy in range(-9, 10):         # at a map's edge the taller view stops elsewhere
         for dx in (-1, 0, 1):
@@ -326,12 +397,104 @@ def pictures(pairs, battle):
 
 def battle_top(orig):
     """Where the battle picture starts in the log's rows. The camera's height
-    differs from game to game; the effects' quad is always 2 rows above it."""
+    differs from game to game; the effects' quad (256 rows) has the same
+    middle as the picture (216 rows)."""
     with read(orig) as f:
         for l in f:
             if "FxQuadParent/FxQuad2" in l and '"scr"' in l:
-                return json.loads(l)["scr"][1] + 2
+                x, y = json.loads(l)["scr"][:2]
+                if x < 1000:      # else put aside, before the fight opens
+                    return y + 20
     return 504
+
+
+def stays(log, pick):
+    """Where each one of a log stood still, on the screen: {(x, foot): seconds}."""
+    now, out = {}, {}
+    for t, st in frames(log):
+        for o in st.values():
+            r = pick(o)
+            if r is None or not 0 <= r[0] <= 320:
+                continue
+            key = o.get("id") if "id" in o else (o.get("side"), o.get("slot"))
+            if now.get(key, (None,))[0] != r:
+                now[key] = (r, t)
+            out[r] = max(out.get(r, 0.0), t - now[key][1])
+    return out
+
+
+def rests(orig, ours):
+    def theirs(o):
+        if o.get("k") == "mesh" and "scr" in o and o.get("path", "").endswith("BattlePlayer(Clone)/CharaObject/Mesh"):
+            x, y, w, h = bat(o)
+            return round(x + w / 2), round(y + h)
+
+    def mine(o):
+        # (a foe drawn from a hero's sheet is named by its pose)
+        if o.get("k") == "body" and (o["side"] == "hero" or re.search(r"_\d\d$", o["name"])):
+            x, y, w, h = o["scr"]
+            return round(x + w / 2), y + h
+    a, b = stays(orig, theirs), stays(ours, mine)
+
+    def lone(one, other):
+        return sorted(r for r, s in one.items() if s >= 1.0 and not any(v >= 0.25 and abs(q[0] - r[0]) <= 2 and abs(q[1] - r[1]) <= 2 for q, v in other.items()))
+    no, nu = lone(a, b), lone(b, a)
+    n = sum(s >= 1.0 for s in a.values())
+    if n:
+        report("rests", not no and not nu, f"{n} resting places in the original; only there {no}, only in ours {nu}")
+    else:
+        report("rests", None, "no hero stands still in the original's log")
+
+
+def fights(log, pick):
+    """Per fight of a log: where each foe stood longest, {foe: (x, foot, name)}."""
+    out, now, last = [], {}, 0.0
+    for t, st in frames(log):
+        seen = [r for r in map(pick, st.values()) if r and 0 <= r[1][0] <= 320]
+        if seen and t - last > 0.4 and now:
+            out.append(now)
+            now = {}
+        last = t if seen else last
+        for key, at in seen:
+            c = now.setdefault(key, {})
+            c[at] = c.get(at, 0) + 1
+    if now:
+        out.append(now)
+    # (whoever only passes by, or slides in and is hidden, stands nowhere)
+    return [{k: max(c, key=c.get) for k, c in f.items() if max(c.values()) >= 5} for f in out]
+
+
+def feet(orig, ours):
+    """Many fights in one log: the feet of every foe, fight by fight."""
+    def theirs(o):
+        if o.get("k") == "mesh" and "scr" in o and ("BattleEnemy" in o.get("path", "") or "EnemyParty" in o.get("path", "")) and o["path"].endswith("CharaObject/Mesh"):
+            x, y, w, h = bat(o)
+            return o["id"], (round(x + w / 2), round(y + h), o.get("tex", ""))
+        return None
+
+    def mine(o):
+        if o.get("k") == "body" and o["side"] == "foe":
+            x, y, w, h = o["scr"]
+            return o["slot"], (round(x + w / 2), y + h, o["name"])
+        return None
+    a, b = fights(orig, theirs), fights(ours, mine)
+    if len(a) < 2:
+        return
+    n, off = 0, []
+    for i, (p, q) in enumerate(zip(a, b)):
+        left, done = list(q.values()), set()
+        for r in sorted(p.values()):
+            if len(p) > len(q) and any(abs(r[0] - v[0]) + abs(r[1] - v[1]) <= 2 for v in done):
+                continue    # two in one place: only one of them shows (Chadarnook)
+            done.add(r[:2])
+            n += 1
+            near = min(left, key=lambda v: abs(v[0] - r[0]) + abs(v[1] - r[1]), default=None)
+            if near and abs(near[0] - r[0]) <= 2 and abs(near[1] - r[1]) <= 2:
+                left.remove(near)
+            else:
+                off.append(f"fight {i + 1}: {r[2]} at {r[0]},{r[1]}" + (f", ours nearest {near[2]} at {near[0]},{near[1]}" if near else ""))
+        off += [f"fight {i + 1}: only in ours {v[2]} at {v[0]},{v[1]}" for v in left]
+    report("feet", not off and len(a) == len(b), f"{len(a)} fights in the original, {len(b)} in ours, {n} monsters; off: {'; '.join(off) or 'none'}")
 
 
 def battle_checks(orig, ours):
@@ -446,6 +609,119 @@ def battle_checks(orig, ours):
         report("on-target", None, "no Slime on a machine in one log")
 
 
+def left(path):
+    """What each told move left (`left ABILITY WHO AT h1 HP/MAX MP/MAX [conditions] …`): by move, a list of
+    (harm to the target, MP it lost, conditions it got)."""
+    out = {}
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for l in f:
+            m = re.search(r"\bleft (\d+ \w+) (\w+) (.*)", l)
+            if not m:
+                continue
+            for who, hp, top, mp, mtop, ids in re.findall(r"(\w\d) (-?\d+)/(\d+) (-?\d+)/(\d+) \[([\d,]*)\]", m[3]):
+                if who == m[2] or {"h": "heroes", "f": "foes"}[who[0]] == m[2]:
+                    out.setdefault(f"{m[1]} {m[2]}", []).append((int(top) - int(hp), int(mtop) - int(mp), frozenset(filter(None, ids.split(",")))))
+    return out
+
+
+def blows(orig, ours):
+    """The same move many times in both: how often it does anything, how hard, and which conditions it leaves.
+    Three standard errors (and one in a hundred) are allowed; a kind done fewer than 8 times isn't judged."""
+    a, b = left(orig), left(ours)
+    res = []
+    for k in a.keys() & b.keys():
+        x, y = a[k], b[k]
+        if min(len(x), len(y)) < 8:
+            continue
+        def rate(v, f):
+            return sum(map(f, v)) / len(v)
+        def far(p, q):
+            m = (p * len(x) + q * len(y)) / (len(x) + len(y))
+            return abs(p - q) > 3 * (m * (1 - m) * (1 / len(x) + 1 / len(y))) ** 0.5 + 0.01
+        bad, words = False, []
+        touched = [rate(v, lambda e: e[0] != 0 or e[1] != 0 or bool(e[2])) for v in (x, y)]
+        bad |= far(*touched)
+        words.append(f"works {touched[0]:.0%} / {touched[1]:.0%}")
+        for i, unit in ((0, "HP"), (1, "MP")):
+            h, u = [e[i] for e in x if e[i]], [e[i] for e in y if e[i]]
+            if min(len(h), len(u)) >= 4:
+                mh, mu = sum(h) / len(h), sum(u) / len(u)
+                se = (sum((v - mh) ** 2 for v in h) / len(h) ** 2 + sum((v - mu) ** 2 for v in u) / len(u) ** 2) ** 0.5
+                bad |= abs(mh - mu) > 3 * se + abs(mh) * 0.01 + 1
+                words.append(f"{unit} {mh:.0f} ({min(h)} to {max(h)}) / {mu:.0f} ({min(u)} to {max(u)})")
+        for c in sorted(set().union(*(e[2] for e in x + y))):
+            p, q = (rate(v, lambda e: c in e[2]) for v in (x, y))
+            bad |= far(p, q)
+            words.append(f"{'condition ' + c if int(c) < 10000 else f'stole {int(c) - 10000}'} {p:.0%} / {q:.0%}")
+        res.append((bad, f"{k}, {len(x)} / {len(y)} times: " + ", ".join(words)))
+    if not res:
+        return []
+    return [("blows", "FAIL" if any(r[0] for r in res) else "PASS", "\n                     ".join(("! " if r[0] else "  ") + r[1] for r in sorted(res, key=lambda r: r[1])))]
+
+
+def owned(path, games):
+    """What each hero knows, by character number, at the first and the last `owned`."""
+    said = []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for l in f:
+            if games == "orig" and (m := re.search(r"\bowned (\d+:.*)", l)):
+                said.append({c: {w for w in k.split() if w.isdigit()} for c, k in re.findall(r"(\d+):\d+ [^,]*? knows([^,]*)", m[1])})
+            elif games == "ours" and (m := re.match(r"owned (\d+) lv\d+ \[([\d, ]*)\]", l)):
+                if not said or m[1] in said[-1]:
+                    said.append({})
+                said[-1][m[1]] = set(re.findall(r"\d+", m[2]))
+    return said
+
+
+def learns(orig, ours):
+    """What each hero has learnt between the first and the last `owned` of a case."""
+    a, b = owned(orig, "orig"), owned(ours, "ours")
+    if min(len(a), len(b)) < 2:
+        return []
+    new = lambda v, c: sorted(v[-1][c] - v[0].get(c, set()), key=int)
+    # the original files a Lore under everybody; only Strago (8) can use it
+    here = [c for c in b[-1] if c in a[-1]]
+    shared = set.intersection(*(set(new(a, c)) for c in here)) if "8" in here else set()
+    both = [(c, [x for x in new(a, c) if c == "8" or x not in shared], new(b, c)) for c in here]
+    return [("learns", "PASS" if all(x == y for _, x, y in both) else "FAIL", "; ".join(f"hero {c}: {' '.join(x) or 'nothing'} / {' '.join(y) or 'nothing'}" for c, x, y in both))]
+
+
+def asked(path):
+    """What was asked of the sound: [tunes and places' sounds], [other sounds].
+    Asking for what a channel already has does nothing."""
+    tunes, sounds, there = [], [], {}
+    with read(path) as f:
+        for line in f:
+            if '"k":"snd"' not in line:
+                continue
+            o = json.loads(line)
+            a, do = o["a"], o["do"]
+            if do == "PlaySe":
+                sounds.append(int(a[0]))
+            elif do in ("PlayBgm", "PlayEnvSe"):
+                key = (do, a[1])
+                if there.get(key) != a[0] or do == "PlayBgm" and float(a[3]) > 0:
+                    there[key] = a[0]
+                    tunes.append(f"{'tune' if do == 'PlayBgm' else 'place'} {a[0]}" + (" (2nd)" if a[1] == "Secondary" else ""))
+            elif do == "Stop" and len(a) in (2, 3):
+                # (the original's Stop of a tune has a third word, a place's sound none)
+                there.pop(("PlayBgm" if len(a) == 3 else "PlayEnvSe", a[0]), None)
+    return tunes, sounds
+
+
+def heard(orig, ours):
+    theirs, mine = asked(orig), asked(ours)
+    for check, a, b in zip(("tunes", "sounds"), theirs, mine):
+        if not a:
+            report(check, None, "the original's log has none (or is older than the sound lines)")
+            continue
+        said = []
+        for tag, i, j, k, l in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            if tag != "equal":
+                said.append(f"after {i}: original {a[i:j]}, ours {b[k:l]}")
+        report(check, not said, f"{len(a)} in the original, {len(b)} in ours" + "".join("; " + s for s in said[:6]))
+
+
 def compare(orig, ours, pairs=()):
     """All checks on two logs (and pairs of pictures: name, original, ours):
     a list of (check, PASS|FAIL|SKIP, the numbers)."""
@@ -455,12 +731,17 @@ def compare(orig, ours, pairs=()):
         battle = any('"k":"body"' in l for l in f)
     if battle:
         battle_checks(orig, ours)
+        rests(orig, ours)
+        feet(orig, ours)
     else:
         first_alpha(orig, ours)
         armors(orig, ours)
         walk_checks(orig, ours)
         rider(orig, ours)
         people(orig, ours)
+        stepping(orig, ours)
+        shaking(orig, ours)
+    heard(orig, ours)
     pictures(pairs, battle)
     return _kept.results
 

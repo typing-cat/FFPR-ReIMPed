@@ -1,0 +1,49 @@
+system = "menus"
+about = "Forming a party of four from everyone aboard the Falcon"
+at = [121, 1]
+party = "1:20 2:20 5:20 6:20"
+checks = []
+open = ["picture"]
+steps = """
+party 7:20 8:20 4:20 3:20
+wait 1
+party 1:20 2:20 5:20 6:20
+wait 1
+script sc_e_0463
+wait 3
+log on
+shot p0
+press action
+wait 1.5
+shot p1
+press up
+wait 0.5
+press action
+wait 1.5
+shot p2
+press action
+wait 2.5
+shot p3
+press right
+wait 0.5
+shot p4
+press down
+wait 0.5
+shot p5
+press action
+wait 0.5
+shot p6
+press down
+wait 0.5
+shot p7
+press action
+wait 0.5
+shot p8
+press left
+wait 0.5
+shot p9
+press action
+wait 0.5
+shot p10
+log off
+"""

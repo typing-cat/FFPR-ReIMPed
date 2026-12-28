@@ -1,0 +1,45 @@
+system = "FFVI's own"
+about = "Control as it is tried: how the hero moves, when things show"
+at = [21, 1]
+party = "9:60"
+checks = ["rests"]
+open = ["picture"]
+steps = """
+equip 9 5 314
+original: command 9 18 19
+strong
+foes 26 31 0 0 213 0 -30
+battle 26
+until command 40
+still
+wait 0.3
+press down
+wait 0.2
+press action
+wait 0.6
+log on
+press action
+wait 0.25
+shot t01
+wait 0.25
+shot t02
+wait 0.25
+shot t03
+wait 0.25
+shot t04
+wait 0.25
+shot t05
+wait 0.25
+shot t06
+wait 0.25
+shot t07
+wait 0.25
+shot t08
+wait 0.25
+shot t09
+wait 0.25
+shot t10
+wait 4
+shot end
+log off
+"""

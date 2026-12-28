@@ -1,0 +1,46 @@
+system = "battle effects"
+about = "Battlefields that wave: the raft on its river, the dream maze, desert, fire"
+at = [21, 1]
+party = "1:20"
+checks = []
+open = ["picture"]
+steps = """
+log on
+battle 26 14
+until command 40
+still
+wait 0.5
+shot 14a
+wait 0.4
+shot 14b
+endbattle
+until free 40
+battle 26 47
+until command 40
+still
+wait 0.5
+shot 47a
+wait 0.4
+shot 47b
+endbattle
+until free 40
+battle 26 3
+until command 40
+still
+wait 0.5
+shot 03a
+wait 0.4
+shot 03b
+endbattle
+until free 40
+battle 26 26
+until command 40
+still
+wait 0.5
+shot 26a
+wait 0.4
+shot 26b
+endbattle
+until free 40
+log off
+"""

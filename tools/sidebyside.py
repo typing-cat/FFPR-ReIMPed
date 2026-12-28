@@ -36,8 +36,12 @@ Steps mean the same in both games:
   press KEY ...     action cancel menu shortcut up down left right pageup pagedown start select
   walk DIR N        N tiles (each game at its own speed)
   goto MAP POINT    gotocell MAP X Y [DIR]    script NAME    battle PARTY [BG]
-  party 2:7 1:5     item CONTENT N   gil N   strong (9999 HP)
+  party 2:7 1:5     item CONTENT N   gil N   strong (9999 HP)   foehp N
   flag S1:41 0|1    log on|off                shot NAME
+  foes PARTY MONSTER X Y ... (who is in that formation in this run)     endbattle (as if fled)     row HERO front|back
+  act ABILITY WHO AT [TIMES] (someone in the fight does a move at once: h1-h4 the heroes, f1-f9 the foes, `heroes`, `foes`;
+      many TIMES with the check "blows": how often it hits and how hard. One more act of any kind has to follow)     still [0] (the foes let their turns go by)
+  entities EVENTFILE (the people of that list of the map take their places)
   original: ...     ours: ...                 a raw driver command / tour order for one side
 """
 import glob
@@ -57,7 +61,7 @@ import compare  # noqa: E402
 from lib import CASES, DRIVE, RUNS, binary, game_dir, tour  # noqa: E402
 
 KEYS = {"action": "ok", "cancel": "back", "menu": "menu", "shortcut": "x", "up": "up", "down": "down", "left": "left", "right": "right",
-        "pageup": "lt", "pagedown": "rt", "start": "pause", "select": "mini"}
+        "pageup": "lt", "pagedown": "rt", "start": "mini", "select": "mini", "l": "lt", "r": "rt"}
 SCREENS = {"free": "walk", "battle": "battle", "command": "command", "event": "event"}
 # walking speeds in dots a second: the original's, and ours (the owner's choice)
 SPEED = {"original": 80, "ours": 60}
@@ -126,7 +130,11 @@ class Case:
                 out.append(("rec on" if on else "rec off") if o else (f"log {self.dir}/ours.jsonl" if on else "log off"))
             elif op == "shot":
                 out.append(f"shot {self.dir}/{'orig' if o else 'ours'}-{a[0]}.png")
-            elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong"):
+            elif op == "equip":
+                out.append(s if o else f"wear {a[0]} {a[2]} {int(a[1]) - 1}")
+            elif op == "act" and len(a) == 4:
+                out += [" ".join(w[:4])] * int(a[3])
+            elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong", "wound", "look", "foehp", "entities", "foes", "endbattle", "act", "still", "row"):
                 out.append(s)
             else:
                 sys.exit(f"{self.name}: unknown step {s!r}")
@@ -141,7 +149,7 @@ class Case:
             return False
 
     def limit(self):
-        return 60 + sum(float(w[-1]) if w[0] in ("wait", "until") and re.fullmatch(r"[\d.]+", w[-1]) else 3 for w in map(str.split, self.setup + self.steps))
+        return 60 + sum(float(w[-1]) if w[0] in ("wait", "until") and re.fullmatch(r"[\d.]+", w[-1]) else 4 * int(w[4]) if w[0] == "act" and len(w) == 5 else 3 for w in map(str.split, self.setup + self.steps))
 
 
 def record(case):
@@ -202,9 +210,19 @@ def shots(case):
 
 
 def sheet(case):
-    pairs = [p for _, o, u in shots(case) for p in (o, u)]
-    if pairs:
-        subprocess.run(["magick", "montage", *pairs, "-tile", "2x", "-geometry", "640x480+4+4", "-background", "#444", os.path.join(case.dir, "sheet.png")], check=False)
+    """Both pictures of each step side by side, dot for dot.
+
+    The originals' view is 180 dots high; its width follows the window, which
+    is 16:9 in some of the games and 16:10 in others.  Ours is 320x240, so the
+    same part is cut from its middle."""
+    row = []
+    for _, orig, ours in shots(case):
+        w, h = map(int, subprocess.run(["magick", "identify", "-format", "%w %h", orig], stdout=subprocess.PIPE, text=True, check=True).stdout.split())
+        wide = round(w * 180 / h)
+        row += ["(", orig, "-filter", "box", "-resize", f"{wide}x180!", "-filter", "point", "-resize", "300%", ")"]
+        row += ["(", ours, "-filter", "box", "-resize", "320x240!", "-gravity", "center", "-crop", f"{min(wide, 320)}x180+0+0", "+repage", "-filter", "point", "-resize", "300%", ")"]
+    if row:
+        subprocess.run(["magick", "montage", *row, "-tile", "2x", "-geometry", "+4+4", "-background", "#444", os.path.join(case.dir, "sheet.png")], check=False)
 
 
 def judge(case):
@@ -214,6 +232,8 @@ def judge(case):
     res = []
     if not trouble and os.path.exists(case.orig) and os.path.exists(ours):
         res = compare.compare(case.orig, ours, shots(case))
+        res += compare.blows(*(os.path.join(case.dir, f) for f in ("orig.txt", "ours.txt")))
+        res += compare.learns(*(os.path.join(case.dir, f) for f in ("orig.txt", "ours.txt")))
     sheet(case)
     lines, ok = [f"{case.name}  [{case.system}]  {case.about}"], not trouble
     if trouble:

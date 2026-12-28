@@ -1,20 +1,22 @@
 //! The main menu and everything opened from it, the pause menu and the map view.
+use crate::ways::Screens;
 use crate::data::Kind;
 use crate::game::{Game, W};
 use crate::gfx::{self, CYAN, GREEN, GREY, RED, WHITE, YELLOW};
 use crate::platform as pad;
 use crate::rules::*;
 use crate::script::Flow;
-use crate::ui::{Key, LW, RW, RX};
+use crate::ui::{Key, RW, RX};
 
 /// Where each command stands in the left column.
 const ITEMS: usize = 0;
 const MAGIC: usize = 1;
 const EQUIP: usize = 2;
 const STATUS: usize = 3;
-const ORDER: usize = 4;
+pub const ORDER: usize = 4;
 /// The words for the five places gear goes, in the game's own numbers.
 const SLOT_WORDS: [i32; 6] = [71, 72, 74, 73, 75, 75];
+
 
 impl Game {
     // ---- main menu --------------------------------------------------------
@@ -52,7 +54,8 @@ impl Game {
                 return Flow::Go;
             }
             // Sideways goes straight to changing places.
-            let side = nav & (pad::LEFT | pad::RIGHT) != 0;
+            // (FFVI: to the right alone, where the faces are; case `formation`)
+            let side = nav & if self.d.ways.screens == Screens::Six { pad::RIGHT } else { pad::LEFT | pad::RIGHT } != 0;
             if side || self.hit(pad::OK) {
                 if side {
                     sel = self.menu_row(ORDER);
@@ -62,10 +65,12 @@ impl Game {
                     continue;
                 }
                 self.ok_sound();
+                // The hand is back at the top after any page (case `menu-hand`).
+                let sel = std::mem::take(&mut sel);
                 let mut r = Flow::Go;
                 // FFII's Key Terms and FFIII's Jobs are rows of their own;
                 // FFV's Jobs and Abilities are rows 3 and 4.
-                if self.d.game == 5 && matches!(sel, 3 | 4) {
+                if self.d.ways.jobs && matches!(sel, 3 | 4) {
                     if sel == 3 {
                         self.jobs_menu(sel);
                     } else {
@@ -97,8 +102,7 @@ impl Game {
                         }
                     }
                     6 => {
-                        let q = self.t(217);
-                        if self.ask_over(&q, true) {
+                        if self.ask_quick() {
                             self.store(crate::save::QUICK);
                         }
                     }
@@ -118,220 +122,10 @@ impl Game {
             }
         }
     }
-    /// FFVI's party forming ("Please form one party."): everyone with the
-    /// party or waiting (not those who have gone their own way) is listed;
-    /// OK takes or puts back a hero, up to four, and Menu is done once
-    /// someone is chosen.  The chosen walk on in the order they were taken.
-    pub fn party_select(&mut self) {
-        self.party_select_in("MSG_SYSTEM_326", &[]);
-    }
-    /// FFVI's two and three parties ("Please form two parties."): each is
-    /// chosen in turn from those not yet in one, and kept in its slot; the
-    /// first is then played.
-    pub fn form_parties(&mut self, n: usize) {
-        self.s.store_slot();
-        let key = format!("MSG_SYSTEM_{}", 325 + n.clamp(1, 3));
-        let mut slots: Vec<(Vec<i32>, Option<crate::rules::Place>)> = Vec::new();
-        let mut taken: Vec<i32> = Vec::new();
-        for _ in 0..n {
-            self.party_select_in(&key, &taken);
-            let cids: Vec<i32> = self.s.party.iter().map(|c| c.cid).collect();
-            taken.extend(&cids);
-            slots.push((cids, None));
-        }
-        self.s.slots = slots;
-        self.s.slot = 1;
-        let first = self.s.slots[0].0.clone();
-        let (s, d) = (&mut self.s, &self.d);
-        s.take_party(d, &first);
-    }
-    fn party_select_in(&mut self, key: &str, taken: &[i32]) {
-        let keep = self.screen;
-        self.screen = "formation";
-        let mut away = self.s.away.clone();
-        away.extend(taken.iter().copied());
-        let mut all: Vec<crate::rules::Char> = std::mem::take(&mut self.s.party);
-        all.append(&mut self.s.reserve);
-        let (mut here, gone): (Vec<_>, Vec<_>) = all.into_iter().partition(|c| !away.contains(&c.cid));
-        here.sort_by_key(|c| c.cid);
-        if here.is_empty() {
-            self.s.reserve = gone;
-            self.s.party = self.s.reserve.drain(..1.min(self.s.reserve.len())).collect();
-            self.screen = keep;
-            return;
-        }
-        let mut chosen: Vec<usize> = Vec::new();
-        let mut sel = 0usize;
-        let title = crate::data::strip(self.d.msg(key));
-        loop {
-            self.backdrop();
-            self.hi.window(8, 8, W - 16, 40);
-            self.hi.text(24, 18, &title, WHITE);
-            self.hi.window(8, 56, W - 16, 376);
-            for (k, c) in here.iter().enumerate() {
-                let (x, y) = (40 + (k % 2) as i32 * 296, 68 + (k / 2) as i32 * 52);
-                let n = chosen.iter().position(|&j| j == k);
-                if !self.face(c.cid, x, y, 44) {
-                    self.hi.fill(x, y, 44, 44, 0xff202040);
-                }
-                let col = if n.is_some() { YELLOW } else { WHITE };
-                self.hi.text(x + 54, y + 4, &c.name, col);
-                self.hi.text(x + 54, y + 24, &format!("Lv{}  {}/{}", c.lv, c.hp, c.mhp), if n.is_some() { YELLOW } else { GREY });
-                if let Some(n) = n {
-                    self.hi.text(x + 240, y + 12, &(n + 1).to_string(), YELLOW);
-                }
-            }
-            let (x, y) = (40 + (sel % 2) as i32 * 296, 68 + (sel / 2) as i32 * 52);
-            self.hand(x - 6, y + 22, false);
-            let mut b = vec![(Key::Ok, self.t(184)), (Key::Back, self.t(2))];
-            if !chosen.is_empty() {
-                b.insert(0, (Key::Menu, self.t(185)));
-            }
-            self.bar(&b);
-            self.end_frame();
-            let n = here.len().max(1);
-            let nav = self.nav();
-            let moved = if nav & pad::UP != 0 {
-                (sel + 2 * n - 2) % n
-            } else if nav & pad::DOWN != 0 {
-                (sel + 2) % n
-            } else if nav & (pad::LEFT | pad::RIGHT) != 0 {
-                (sel ^ 1).min(n - 1)
-            } else {
-                sel
-            };
-            if moved != sel {
-                sel = moved;
-                self.move_sound();
-            }
-            if self.hit(pad::OK) {
-                if let Some(p) = chosen.iter().position(|&j| j == sel) {
-                    chosen.remove(p);
-                    self.back_sound();
-                } else if chosen.len() < 4 {
-                    chosen.push(sel);
-                    self.ok_sound();
-                }
-            }
-            if self.hit(pad::BACK) && !chosen.is_empty() {
-                chosen.pop();
-                self.back_sound();
-            }
-            if self.hit(pad::MENU) && !chosen.is_empty() {
-                self.ok_sound();
-                break;
-            }
-        }
-        let mut rest: Vec<Option<crate::rules::Char>> = here.into_iter().map(Some).collect();
-        self.s.party = chosen.iter().filter_map(|&k| rest[k].take()).collect();
-        self.s.reserve = rest.into_iter().flatten().chain(gone).collect();
-        self.screen = keep;
-    }
-    /// FFVI's magicite: every esper owned, who holds it, what it teaches
-    /// (with this member's progress) and its level-up bonus.  OK gives it to
-    /// the member (taking it from whoever held it) or takes it back.
-    fn magicite(&mut self, w: usize) {
-        let keep = self.screen;
-        self.screen = "magicite";
-        let list: Vec<i32> = self.s.espers.iter().copied().collect();
-        let mut sel = list.iter().position(|&e| e == self.s.party[w].esper).unwrap_or(0);
-        let mut top = 0usize;
-        const PER: usize = 10;
-        let bonus_msg = |b: crate::rules::Bonus| -> i32 {
-            use crate::rules::Bonus::*;
-            match b {
-                Hp(10) => 138,
-                Hp(30) => 139,
-                Hp(_) => 140,
-                Mp(10) => 141,
-                Mp(30) => 142,
-                Mp(_) => 143,
-                Str(1) => 144,
-                Str(_) => 145,
-                Spd(1) => 146,
-                Spd(_) => 166,
-                Sta(1) => 147,
-                Sta(_) => 148,
-                Mag(1) => 149,
-                Mag(_) => 150,
-            }
-        };
-        loop {
-            self.backdrop();
-            self.left_column(MAGIC, true);
-            self.member_head(w);
-            self.hi.window(RX, 48, RW, 308);
-            let n = list.len();
-            if n == 0 {
-                self.hi.text_c(RX + RW / 2, 190, self.d.sys(60), GREY);
-            }
-            sel = sel.min(n.saturating_sub(1));
-            top = top.min(sel).max((sel + 1).saturating_sub(PER));
-            for (k, &e) in list.iter().enumerate().skip(top).take(PER) {
-                let y = 60 + (k - top) as i32 * 29;
-                let holder = self.s.party.iter().chain(&self.s.reserve).find(|c| c.esper == e).map(|c| c.name.clone());
-                let mine = self.s.party[w].esper == e;
-                let col = if k == sel { YELLOW } else if holder.is_some() && !mine { GREY } else { WHITE };
-                let name = self.d.plain_name(crate::rules::esper_content(&self.d, e));
-                self.hi.text(RX + 40, y, &name, col);
-                if let Some(h) = holder {
-                    self.hi.text_r(RX + RW - 24, y, &h, if mine { CYAN } else { GREY });
-                }
-                if k == sel {
-                    self.hand(RX + 36, y, false);
-                }
-            }
-            self.scroll_marks(RX, 48, RW, 308, top, PER, n);
-            // What it teaches, with this member's progress, then its bonus.
-            let mut t = String::new();
-            if let Some(&e) = list.get(sel) {
-                let stone = crate::rules::esper_content(&self.d, e);
-                let lt = self.d.t("learning");
-                let c = &self.s.party[w];
-                let mut parts = vec![];
-                for r in lt.ids.iter().copied().filter(|&r| lt.i(r, "type_id") == 2 && lt.i(r, "value1") == stone) {
-                    let ab = self.d.i("content", lt.i(r, "content_id"), "type_value");
-                    let p = if c.known.contains(&ab) { 100 } else { c.learning.get(&ab).copied().unwrap_or(0) };
-                    parts.push(format!("{} ×{} {}%", self.d.plain_name(lt.i(r, "content_id")), lt.i(r, "value2"), p));
-                }
-                t = parts.join("  ");
-                if let Some(b) = crate::rules::esper_bonus(e) {
-                    t = format!("{t}\n{}: {}", crate::data::strip(self.d.msg("MSG_SYSTEM_443")), crate::data::strip(self.d.msg(&format!("MSG_MAG_INF_{}", bonus_msg(b)))));
-                }
-            }
-            self.info_box(&t);
-            self.bar_ok(&[]);
-            self.end_frame();
-            let nav = self.nav();
-            if n > 0 && nav & (pad::UP | pad::DOWN) != 0 {
-                self.move_sound();
-                sel = if nav & pad::UP != 0 { (sel + n - 1) % n } else { (sel + 1) % n };
-            }
-            if self.hit(pad::BACK) {
-                self.back_sound();
-                break;
-            }
-            if self.hit(pad::OK) {
-                let Some(&e) = list.get(sel) else {
-                    self.no_sound();
-                    continue;
-                };
-                self.ok_sound();
-                if self.s.party[w].esper == e {
-                    self.s.party[w].esper = 0;
-                } else {
-                    for c in self.s.party.iter_mut().chain(self.s.reserve.iter_mut()).filter(|c| c.esper == e) {
-                        c.esper = 0;
-                    }
-                    self.s.party[w].esper = e;
-                }
-            }
-        }
-        self.screen = keep;
-    }
     /// The hand moves over the party while command `cmd` waits.
     pub fn pick_member(&mut self, cmd: usize, start: Option<usize>) -> Option<usize> {
         let mut sel = start.unwrap_or(0);
+        self.screen = "member";
         loop {
             self.backdrop();
             self.party_panel(Some((sel, false)));
@@ -436,17 +230,15 @@ impl Game {
         }
     }
     fn order(&mut self) {
-        if self.d.game == 4 {
+        if self.d.ways.screens == Screens::Four {
             return self.order4();
+        }
+        if self.d.ways.screens == Screens::Six {
+            return self.order6();
         }
         let mut at = None;
         while let Some(a) = self.pick_member(ORDER, at) {
             if let Some(b) = self.pick_member(ORDER, Some(a)) {
-                // FFVI: the same member twice changes their row.
-                if a == b && self.d.game == 6 {
-                    self.s.party[a].back = !self.s.party[a].back;
-                    self.se(903);
-                }
                 self.s.party.swap(a, b);
                 self.rebuild_men();
                 at = Some(b);
@@ -524,8 +316,10 @@ impl Game {
     /// The description box at the foot of the right-hand side.
     pub fn info_box(&mut self, t: &str) {
         self.hi.window(RX, 360, RW, 76);
-        for (k, l) in gfx::wrap(&t.replace('\n', " "), RW - 32).iter().take(2).enumerate() {
-            self.hi.text(RX + 16, 374 + k as i32 * 26, l, WHITE);
+        let lines = gfx::wrap(&t.replace('\n', " "), RW - 32);
+        let (y, step) = if lines.len() > 2 { (370, 20) } else { (374, 26) };
+        for (k, l) in lines.iter().take(3).enumerate() {
+            self.hi.text(RX + 16, y + k as i32 * step, l, WHITE);
         }
     }
 
@@ -647,8 +441,10 @@ impl Game {
     }
 
     fn items_menu(&mut self) -> Flow {
-        let mut sel = 0;
-        let mut tab = 0;
+        if self.d.ways.screens == Screens::Six {
+            return self.six_items();
+        }
+        let (mut sel, mut tab) = (0, 0);
         loop {
             self.screen = "items";
             let Some(c) = self.items4(&mut tab, &mut sel) else { return Flow::Go };
@@ -667,9 +463,21 @@ impl Game {
                 return None;
             }
             let f = self.d.functions(fg);
+            // Things that play a script of their own (FFVI's Rename Card).
+            if let Some(f) = f.first().filter(|f| f[0] == 76) {
+                let name = self.d.s("script", f[1], "script_name").to_string();
+                if name == "sc_rnc" {
+                    if self.rename_someone() {
+                        self.s.take(c, 1);
+                    }
+                    return None;
+                }
+                let map = self.s.at.map;
+                return Some(self.run_script(&name, map));
+            }
             if f.first().is_some_and(|f| f[0] == 28) {
                 // Tents and the like: only where saving is allowed.
-                let ok = self.s.at.map == 1 || self.d.i("map", self.s.at.map, "save_availability") != 0;
+                let ok = self.d.is_world(self.s.at.map) || self.d.i("map", self.s.at.map, "save_availability") != 0;
                 if !ok || self.s.ride != 1 {
                     self.no_sound();
                     return None;
@@ -751,6 +559,9 @@ impl Game {
         any
     }
     fn magic_menu(&mut self) -> Flow {
+        if self.d.ways.screens == Screens::Six {
+            return self.six_abilities();
+        }
         if self.mp_game() {
             return self.magic_mp();
         }
@@ -848,7 +659,7 @@ impl Game {
             let f = self.d.functions(fg);
             if let Some(f) = f.first().filter(|f| f[0] == 28) {
                 // Teleport and Exit, inside dungeons only.
-                let inside = self.s.at.map != 1 && !self.s.telepo.is_empty();
+                let inside = !self.d.is_world(self.s.at.map) && !self.s.telepo.is_empty();
                 if !inside {
                     self.no_sound();
                     continue;
@@ -873,28 +684,28 @@ impl Game {
         }
     }
     /// The name bar with the marks for changing to the next member.
-    fn member_head(&mut self, w: usize) {
+    pub fn member_head(&mut self, w: usize) {
         self.hi.window(RX, 8, RW, 36);
         self.member_line(w, 19);
     }
     fn member_line(&mut self, w: usize, y: i32) {
         let c = &self.s.party[w];
         let (name, job) = (c.name.clone(), self.job_name(c.job));
-        if self.d.game == 4 {
+        if self.d.ways.screens == Screens::Four {
             let x = RX + RW / 2 - gfx::text_w(&name) / 2 - 30;
             self.hi.text(x, y, &name, WHITE);
             self.hi.text_s(x + gfx::text_w(&name) + 8, y + 5, &job, 0xffc8ccf0, 1);
         } else {
             self.hi.text_c(RX + RW / 2, y, &format!("{name}  {job}"), WHITE);
         }
-        let (l, r) = if self.p.pad_used { ("LB", "RB") } else { ("2", "3") };
+        let (l, r) = if self.p.pad_used { ("LB".into(), "RB".into()) } else { (self.p.binds.key_of(8), self.p.binds.key_of(9)) };
         self.hi.tri(RX + 22, y + 7, 6, 3, WHITE);
-        self.hi.text(RX + 34, y, l, CYAN);
-        self.hi.text_r(RX + RW - 34, y, r, CYAN);
+        self.hi.text(RX + 34, y, &l, CYAN);
+        self.hi.text_r(RX + RW - 34, y, &r, CYAN);
         self.hi.tri(RX + RW - 22, y + 7, 6, 1, WHITE);
     }
     /// The next or previous member when a page button was pressed.
-    fn turn_member(&mut self, w: usize) -> Option<usize> {
+    pub fn turn_member(&mut self, w: usize) -> Option<usize> {
         let n = self.s.party.len();
         let to = if self.hit(pad::PGUP) {
             (w + n - 1) % n
@@ -958,23 +769,45 @@ impl Game {
                 self.label_word(x, y, &t);
                 self.hi.fill(x, y + 40, 172, 1, 0xff7888d8);
                 let on = slot == Some(s);
-                self.gear_name(x + 8, y + 22, c.gear[s], if on { YELLOW } else { WHITE });
+                self.gear_name(x + 8, y + 22, s, c.gear[s], if on { YELLOW } else { WHITE });
                 if on {
                     self.hand(x + 4, y + 22, false);
                 }
             }
-            self.figure_of((c.cid, c.job), "Default_00", RX + RW / 2 - 32, 136);
-            if self.d.game == 4 {
+            self.member(&c, "Default_00", RX + RW / 2 - 32, 136);
+            if self.d.ways.screens == Screens::Four {
                 let st = c.stats4(&self.d);
                 self.stat_box4(&st, None);
+            } else if self.d.ways.screens == Screens::Six {
+                let f = c.six_figures(&self.d);
+                self.stat_box6(f, None);
             } else {
                 let st = c.stats(&self.d);
                 self.stat_box(&st, None);
             }
-            let t = slot.map(|s| c.gear[s]).filter(|&x| x != 0).map_or(String::new(), |x| self.about(x));
+            let on = slot.map_or(0, |s| c.gear[s]);
+            let t = if on == 0 { String::new() } else { self.gear_about(on) };
             self.info_box(&t);
-            self.bar_ok(&[]);
+            // (no word for Back then, as in the original)
+            let worn = self.d.ways.screens == Screens::Six && on != 0;
+            if worn {
+                let b = [(Key::X, self.own(226)), (Key::Menu, self.t(105)), (Key::Next, self.own(185)), (Key::Ok, self.t(184))];
+                self.bar(&b);
+            } else {
+                self.bar_ok(&[]);
+            }
             self.end_frame();
+            if worn {
+                if self.hit(pad::AUTO) {
+                    self.move_sound();
+                    self.show_words = !self.show_words;
+                }
+                if self.hit(pad::PAUSE) {
+                    self.se(903);
+                    self.put_on(w, slot.unwrap_or(0), 0);
+                    continue;
+                }
+            }
             if let Some(n) = self.turn_member(w) {
                 w = n;
                 continue;
@@ -1008,16 +841,20 @@ impl Game {
                             _ => {
                                 self.se(903);
                                 for s in 0..crate::rules::gear_slots(&self.d) {
-                                    self.s.equip(w, s, 0);
+                                    self.s.equip(&self.d, w, s, 0);
                                 }
                             }
+                        }
+                        // (FFVI's hand goes back to Equip: case `gear-words`)
+                        if self.d.ways.screens == Screens::Six {
+                            mode = 0;
                         }
                     }
                 }
                 Some(s) => {
                     // Weapon, shield and arms on the left; head and body on the right.
                     // FFVI's second relic sits under the body, on the right.
-                    let six = self.d.game == 6;
+                    let six = self.d.ways.relics;
                     let mut to = s;
                     if nav & pad::DOWN != 0 {
                         to = if six { [1, 4, 5, 2, 0, 3][s] } else { [1, 4, 3, 2, 0][s] };
@@ -1040,12 +877,23 @@ impl Game {
             }
         }
     }
-    fn gear_name(&mut self, x: i32, y: i32, content: i32, c: u32) {
+    /// The word for an empty place (FFVI: "Empty" for a hand).
+    fn nothing_in(&self, slot: usize) -> String {
+        if self.d.ways.screens == Screens::Six && slot < 2 { self.own(187) } else { self.t(70) }
+    }
+    fn gear_name(&mut self, x: i32, y: i32, slot: usize, content: i32, c: u32) {
         if content == 0 {
-            let t = self.t(70);
+            let t = self.nothing_in(slot);
             self.hi.text(x, y, &t, c);
         } else {
             self.row_name(x, y, content, c);
+        }
+    }
+    fn put_on(&mut self, w: usize, slot: usize, content: i32) {
+        if self.d.ways.screens == Screens::Six {
+            self.six_put_on(w, slot, content);
+        } else {
+            self.s.equip(&self.d, w, slot, content);
         }
     }
     fn pick_gear(&mut self, w: usize, slot: usize) {
@@ -1053,9 +901,10 @@ impl Game {
         let c = self.s.party[w].clone();
         let now = c.stats(&self.d);
         let mut opts: Vec<(i32, i32)> = vec![(0, 0)];
-        // FFVI's Genji Glove: a weapon in the left hand too.
-        let genji = slot == 1 && c.relic_fn(&self.d, crate::rules::relic::GENJI_GLOVE);
-        opts.extend(self.s.items.iter().copied().filter(|&(x, _)| (fits(&self.d, slot, x) || genji && matches!(self.d.kind(x), crate::data::Kind::Weapon(_))) && c.can_equip(&self.d, x)));
+        opts.extend(self.s.items.iter().copied().filter(|&(x, _)| fits(&self.d, slot, x) && c.can_equip(&self.d, x)));
+        if self.d.ways.screens == Screens::Six {
+            opts[1..].sort_by_key(|&(x, _)| crate::rules::gear_order(&self.d, x));
+        }
         let n = opts.len();
         let mut sel = usize::from(n > 1);
         let mut top = 0usize;
@@ -1064,7 +913,7 @@ impl Game {
             self.backdrop();
             self.left_column(EQUIP, true);
             self.hi.window(RX, 8, RW, 36);
-            if self.d.game == 4 {
+            if matches!(self.d.ways.screens, Screens::Four | Screens::Six) {
                 for (k, n) in [44, 66, 68].into_iter().enumerate() {
                     let x = RX + 48 + k as i32 * 140;
                     let t = self.t(n);
@@ -1096,25 +945,37 @@ impl Game {
             self.hi.rule(bx + 12, 80, RW - 272);
             let t = self.slot_word(w, slot);
             self.label_word(bx + 14, 90, &t);
-            self.gear_name(bx + 18, 112, c.gear[slot], WHITE);
-            self.figure_of((c.cid, c.job), "Default_00", bx + 10, 160);
+            self.gear_name(bx + 18, 112, slot, c.gear[slot], WHITE);
+            self.member(&c, "Default_00", bx + 10, 160);
             for (k, s) in (0..crate::rules::gear_slots(&self.d)).filter(|&s| s != slot).enumerate() {
-                let t = if c.gear[s] == 0 { self.t(70) } else { crate::data::icon_of(self.d.name(c.gear[s])).1.to_string() };
+                let t = if c.gear[s] == 0 { self.nothing_in(s) } else { crate::data::icon_of(self.d.name(c.gear[s])).1.to_string() };
                 self.hi.text_s(bx + 84, 150 + k as i32 * 24, &t, 0xffc8ccf0, 1);
             }
             let mut t = c.clone();
-            t.gear[slot] = opts[sel].0;
-            if self.d.game == 4 {
+            t.hold(&self.d, slot, opts[sel].0);
+            if self.d.ways.screens == Screens::Four {
                 let (a, b) = (c.stats4(&self.d), t.stats4(&self.d));
                 self.stat_box4(&a, Some(&b));
+            } else if self.d.ways.screens == Screens::Six {
+                let (a, b) = (c.six_figures(&self.d), t.six_figures(&self.d));
+                self.stat_box6(a, Some(b));
             } else {
                 let after = t.stats(&self.d);
                 self.stat_box(&now, Some(&after));
             }
-            let t = if opts[sel].0 == 0 { String::new() } else { self.about(opts[sel].0) };
+            let on = opts[sel].0;
+            let t = if on == 0 { String::new() } else { self.gear_about(on) };
             self.info_box(&t);
-            self.bar_ok(&[]);
+            let mut more = Vec::new();
+            if self.d.ways.screens == Screens::Six && on != 0 {
+                more.push((Key::X, self.own(226)));
+            }
+            self.bar_ok(&more);
             self.end_frame();
+            if !more.is_empty() && self.hit(pad::AUTO) {
+                self.move_sound();
+                self.show_words = !self.show_words;
+            }
             let nav = self.nav();
             if nav & pad::UP != 0 {
                 sel = (sel + n - 1) % n;
@@ -1130,13 +991,16 @@ impl Game {
             }
             if self.hit(pad::OK) {
                 self.se(903);
-                self.s.equip(w, slot, opts[sel].0);
+                self.put_on(w, slot, opts[sel].0);
                 return;
             }
         }
     }
     fn status(&mut self, start: usize) {
-        if self.d.game == 4 {
+        if self.d.ways.screens == Screens::Six {
+            return self.six_status(start);
+        }
+        if self.d.ways.screens == Screens::Four {
             return self.status4(start);
         }
         let mut w = start;
@@ -1148,9 +1012,8 @@ impl Game {
             let st = c.stats(&self.d);
             self.member_head(w);
             self.hi.window(RX, 48, RW, 388);
-            self.figure_of((c.cid, c.job), if c.hp == 0 { "Down_00" } else { "Default_00" }, RX + 24, 62);
-            let ail = self.ailments(&c);
-            self.hi.text(RX + 24, 134, &ail, RED);
+            self.member(&c, if c.hp == 0 { "Down_00" } else { "Default_00" }, RX + 24, 62);
+            self.signs(&c, RX + 24, 134);
             let (l, h, m) = (self.t(52), self.t(53), self.t(283));
             self.pair(RX + 120, 64, 110, &l, &c.lv.to_string());
             self.pair(RX + 246, 64, 180, &h, &format!("{} / {}", c.hp, c.mhp));
@@ -1176,7 +1039,7 @@ impl Game {
             self.hi.rule(RX + 14, 328, RW - 28);
             for s in 0..crate::rules::gear_slots(&self.d) {
                 let (x, y) = (RX + 20 + (s as i32 % 2) * 222, 340 + (s as i32 / 2) * 30);
-                self.gear_name(x, y, c.gear[s], WHITE);
+                self.gear_name(x, y, s, c.gear[s], WHITE);
             }
             self.bar_ok(&[]);
             self.end_frame();
@@ -1209,18 +1072,17 @@ impl Game {
             2 => [60, 59, 61, 65, 66],
             3 => [264, 263, 265, 269, 270],
             5 => [146, 145, 147, 151, 152],
-            6 => [149, 151, 150, 155, 156],
             _ => [149, 148, 150, 154, 155],
         }
     }
     /// One of this game's own numbered words (FFII to FFVI number theirs
     /// differently from FFI).
-    fn own(&self, n: i32) -> String {
+    pub fn own(&self, n: i32) -> String {
         crate::data::strip(self.d.msg(&format!("MSG_SYSTEM_{n:03}"))).replace("(HALF_SPACE)", " ")
     }
     /// A small cyan heading in FFIV, a full-size one elsewhere.
     fn label_word(&mut self, x: i32, y: i32, t: &str) {
-        if self.d.game == 4 {
+        if self.d.ways.screens == Screens::Four {
             self.hi.text_s(x, y + 8, t, CYAN, 1);
         } else {
             self.hi.text(x, y, t, CYAN);
@@ -1232,11 +1094,11 @@ impl Game {
     /// The name of a place for gear; FFIV marks the favoured hand.
     fn slot_word(&self, w: usize, s: usize) -> String {
         // FFVI's own words: R. Hand, L. Hand, Body, Head, then Relics twice.
-        if self.d.game == 6 {
+        if self.d.ways.screens == Screens::Six {
             let n = [189, 190, 192, 191, 136, 136][s.min(5)];
             return crate::data::strip(self.d.msg(&format!("MSG_SYSTEM_{n:03}")));
         }
-        if self.d.game != 4 {
+        if self.d.ways.screens != Screens::Four {
             return self.t(SLOT_WORDS[s]);
         }
         // Right hand, left hand, body, head, arms.
@@ -1284,10 +1146,9 @@ impl Game {
             self.member_head(w);
             self.hi.window(RX, 48, RW, 388);
             if !self.face(c.cid, RX + 120, 56, 64) {
-                self.figure_of((c.cid, c.job), "Default_00", RX + 136, 56);
+                self.member(&c, "Default_00", RX + 136, 56);
             }
-            let ail = self.ailments(&c);
-            self.hi.text(RX + 20, 64, &ail, RED);
+            self.signs(&c, RX + 20, 64);
             let lv = self.own(145);
             self.hi.text(RX + 98, 124, &lv, CYAN);
             self.hi.text_r(RX + 206, 124, &c.lv.to_string(), WHITE);
@@ -1371,7 +1232,7 @@ impl Game {
             let c = self.s.party[w].clone();
             // FFV: the spells the member's job and set abilities let them
             // cast (White Magic Lv. 2 shows white spells to level 2 …).
-            let spells: Vec<i32> = if self.d.game == 5 { c.known.iter().copied().filter(|&a| crate::jobs::can_cast(&self.d, &c, a)).collect() } else { c.known.clone() };
+            let spells: Vec<i32> = if self.d.ways.jobs { c.known.iter().copied().filter(|&a| crate::jobs::can_cast(&self.d, &c, a)).collect() } else { c.known.clone() };
             let n = spells.len();
             sel = sel.min(n.saturating_sub(1));
             let row = sel / COLS;
@@ -1397,7 +1258,7 @@ impl Game {
             let (name, job) = (c.name.clone(), self.job_name(c.job));
             let mid = bx + (RW - 154) / 2;
             self.hi.text(mid - gfx::text_w(&name) / 2 - 30, 18, &name, WHITE);
-            if self.d.game != 2 {
+            if !self.d.ways.no_levels {
                 self.hi.text_s(mid - gfx::text_w(&name) / 2 - 22 + gfx::text_w(&name), 23, &job, 0xffc8ccf0, 1);
             }
             self.hi.tri(bx + 14, 25, 6, 3, WHITE);
@@ -1427,25 +1288,10 @@ impl Game {
             self.scroll_marks(RX, 84, RW, 272, top, PER, n.div_ceil(COLS));
             let t = spells.get(sel).map_or(String::new(), |&a| self.d.info(self.d.content_of_ability(a)).to_string());
             self.info_box(&t);
-            // FFVI: the magicite this member holds, and the key to change it.
-            let six = self.d.game == 6;
-            if six {
-                let held = if c.esper > 0 { self.d.plain_name(crate::rules::esper_content(&self.d, c.esper)) } else { "-".to_string() };
-                let label = crate::data::strip(self.d.msg("MSG_SYSTEM_207"));
-                self.hi.text(bx + 60, 66, &label, CYAN);
-                self.hi.text(bx + 150, 66, &held, WHITE);
-                self.bar_ok(&[(Key::X, label)]);
-            } else {
-                self.bar_ok(&[]);
-            }
+            self.bar_ok(&[]);
             self.end_frame();
             if let Some(m) = self.turn_member(w) {
                 w = m;
-                continue;
-            }
-            if six && self.hit(pad::AUTO) {
-                self.ok_sound();
-                self.magicite(w);
                 continue;
             }
             let nav = self.nav();
@@ -1493,131 +1339,6 @@ impl Game {
         }
     }
 
-    // ---- settings ---------------------------------------------------------
-    /// The settings; true when the player wants the title screen.
-    pub fn config(&mut self) -> bool {
-        self.screen = "config";
-        let playing = self.f.map.is_some();
-        let mut sel = 0usize;
-        let mut top = 0usize;
-        const PER: usize = 9;
-        loop {
-            self.backdrop();
-            let o = self.settings.clone();
-            let cs = |g: &Game, n: i32| g.d.msg(&format!("MSG_SYSTEM_CS_0_{n:03}")).to_string();
-            let cf = |g: &Game, n: i32| g.d.msg(&format!("MSG_CFG_INF_{n:02}")).to_string();
-            let on = |g: &Game, b: bool| cf(g, if b { 43 } else { 44 });
-            let boost = |g: &Game, k: i32| cs(g, 10 + k.clamp(0, 4));
-            let speed = format!("{} Speed", self.t(379));
-            // Name, value, slider position, what it does.
-            let mut rows: Vec<(String, String, Option<i32>, String)> = vec![
-                (cf(self, 14), o.bgm.to_string(), Some(o.bgm), cf(self, 101)),
-                (cf(self, 15), o.se.to_string(), Some(o.se), cf(self, 102)),
-                (cs(self, 25), cs(self, if o.run { 28 } else { 27 }), None, cs(self, 26)),
-                ("Walking Speed".into(), cf(self, if o.fast { 51 } else { 50 }), None, "How fast the party walks. Fast is twice as quick.".into()),
-                (cs(self, 7), on(self, o.encounters), None, cs(self, 15)),
-                (cs(self, 8), boost(self, o.exp), None, cs(self, 16)),
-                (cs(self, 9), boost(self, o.gil), None, cs(self, 17)),
-                (cf(self, 115).split(" On").next().unwrap_or("").to_string(), on(self, o.minimap), None, String::new()),
-                (speed, cf(self, [49, 50, 51][o.battle_speed.clamp(0, 2) as usize]), None, String::new()),
-            ];
-            let disp = self.p.display;
-            let shape = ["4:3", "3:2", "16:9"][(disp.size as usize).min(2)];
-            let size = format!("{}x480", disp.width());
-            rows.push((cf(self, 94), size, None, format!("The screen's shape, now {shape}. Menus and battles stay in the middle.")));
-            // "Borderless Windowed" is too long for the space; its first word does.
-            let mut kind = cf(self, [67, 68, 66][(disp.window as usize).min(2)]);
-            if gfx::text_w(&kind) > 150 {
-                kind = kind.split_whitespace().next().unwrap_or("").to_string();
-            }
-            rows.push((cf(self, 93), kind, None, "Double-click a borderless window to fill the screen.".into()));
-            if playing {
-                rows.push((cf(self, 6), String::new(), None, cf(self, 106)));
-            }
-            top = top.min(sel).max((sel + 1).saturating_sub(PER));
-            self.hi.window(8, 8, LW, 36);
-            let t = self.t(47);
-            self.hi.text_c(8 + LW / 2, 19, &t, WHITE);
-            self.hi.window(RX, 8, RW, 348);
-            for (k, (a, b, slide, _)) in rows.iter().enumerate().skip(top).take(PER) {
-                let y = 24 + (k - top) as i32 * 36;
-                self.hi.text(RX + 44, y, a, if k == sel { YELLOW } else { WHITE });
-                if let Some(v) = slide {
-                    self.slider(RX + 262, y + 2, 130, *v, 10);
-                    self.hi.text_r(RX + RW - 20, y, b, WHITE);
-                } else if !b.is_empty() {
-                    let mid = RX + 339;
-                    self.hi.text_c(mid, y, b, WHITE);
-                    self.hi.tri(RX + 262, y + 7, 7, 3, WHITE);
-                    self.hi.tri(RX + RW - 26, y + 7, 7, 1, WHITE);
-                }
-            }
-            self.hand(RX + 40, 24 + (sel - top) as i32 * 36, false);
-            let t = rows[sel].3.clone();
-            self.info_box(&t);
-            self.bar_ok(&[]);
-            self.end_frame();
-            let nav = self.nav();
-            let n = rows.len();
-            if nav & pad::UP != 0 {
-                sel = (sel + n - 1) % n;
-                self.move_sound();
-            }
-            if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % n;
-                self.move_sound();
-            }
-            if sel == 11 {
-                if self.hit(pad::OK) {
-                    self.ok_sound();
-                    if self.ask_title() {
-                        crate::save::save_options(&self.dirs.saves, &self.settings);
-                        return true;
-                    }
-                }
-            } else {
-                let step = if nav & pad::RIGHT != 0 { 1 } else if nav & pad::LEFT != 0 { -1 } else { 0 };
-                if step != 0 || self.hit(pad::OK) && sel > 1 {
-                    let step = if step == 0 { 1 } else { step };
-                    if sel >= 9 {
-                        let mut d = self.p.display;
-                        if sel == 9 {
-                            d.size = (d.size as i32 + step).rem_euclid(3) as u8;
-                        } else {
-                            d.window = (d.window as i32 + step).rem_euclid(3) as u8;
-                        }
-                        self.p.set_display(d);
-                        self.move_sound();
-                        continue;
-                    }
-                    let o = &mut self.settings;
-                    match sel {
-                        0 => o.bgm = (o.bgm + step).clamp(0, 10),
-                        1 => o.se = (o.se + step).clamp(0, 10),
-                        2 => o.run = !o.run,
-                        3 => o.fast = !o.fast,
-                        4 => o.encounters = !o.encounters,
-                        5 => o.exp = (o.exp + step).rem_euclid(5),
-                        6 => o.gil = (o.gil + step).rem_euclid(5),
-                        7 => o.minimap = !o.minimap,
-                        _ => o.battle_speed = (o.battle_speed + step).rem_euclid(3),
-                    }
-                    self.volumes();
-                    self.move_sound();
-                }
-            }
-            if self.hit(pad::BACK) {
-                self.back_sound();
-                crate::save::save_options(&self.dirs.saves, &self.settings);
-                return false;
-            }
-        }
-    }
-    fn ask_title(&mut self) -> bool {
-        let q = self.d.msg("MSG_CFG_INF_106").to_string();
-        let q = format!("{q} {}", self.d.msg("MSG_CFG_INF_132"));
-        self.ask_over(&q, false)
-    }
     /// The small menu on the pause button.
     pub fn pause_menu(&mut self) -> Flow {
         self.screen = "pause";
@@ -1652,7 +1373,7 @@ impl Game {
             }
             if self.hit(pad::OK) {
                 self.ok_sound();
-                if if sel == 1 { self.config() } else { self.ask_title() } {
+                if if sel == 1 { self.config() } else { self.ask_leave(106) } {
                     return Flow::Title;
                 }
                 self.screen = "pause";
@@ -1702,73 +1423,6 @@ impl Game {
     pub fn save_point(&mut self) {
         self.save_screen(false);
         self.screen = "field";
-    }
-
-    /// The map of a town or cave on a large sheet of paper.
-    fn paper_view(&mut self, m: &crate::map::Map) {
-        use crate::minimap::{Chart, Paper, Signs};
-        let d = self.dirs.data.join("effect");
-        let (Some(paper), signs) = (Paper::large(&d), Signs::load(&d)) else { return };
-        let chart = Chart::whole(m);
-        let Some((at, dir)) = self.f.men.first().map(|e| ((e.x * 16.0 + 8.0, e.y * 16.0 + 8.0), e.dir)) else { return };
-        self.hi.clear(0xff000000);
-        chart.show(&mut self.hi, &paper, &signs, m, ((W - 600) / 2, (crate::game::H - 400) / 2), at, Some(dir));
-        loop {
-            self.end_frame();
-            if self.hit(pad::BACK) || self.hit(pad::MAP) || self.hit(pad::OK) {
-                self.screen = "field";
-                return;
-            }
-        }
-    }
-    /// The whole world at a glance, with the party's place.
-    pub fn world_view(&mut self) {
-        let Some(m) = self.f.map.clone() else { return };
-        self.screen = "worldmap";
-        if m.id != 1 {
-            return self.paper_view(&m);
-        }
-        // A picture drawn from the map's own ground types, one dot per tile.
-        let small = m.small(224);
-        let img = {
-            let mut img = gfx::Img::new(256, 256);
-            for y in 0..256 {
-                for x in 0..256 {
-                    let c = match m.terrain_at(x, y) {
-                        16 | 18 => 0xff2848a0,
-                        10..=12 => 0xff4878d0,
-                        7 => 0xff206028,
-                        5 | 6 => 0xff806040,
-                        8 | 9 | 19 => 0xff9a9a9a,
-                        13..=15 => 0xffd8c070,
-                        1 | 20 | 21 | 2 | 3 => 0xffe0d8c0,
-                        _ => 0xff40a040,
-                    };
-                    img.px[(y * 256 + x) as usize] = c;
-                }
-            }
-            img
-        };
-        let k = 448;
-        let long = img.w.max(img.h);
-        let (vw, vh) = (img.w * k / long, img.h * k / long);
-        let (vx, vy) = ((W - vw) / 2, (crate::game::H - vh) / 2);
-        let dir = self.f.men.first().map_or(2, |e| e.dir);
-        loop {
-            self.hi.clear(0xff000000);
-            self.hi.stretch(&img, 0, 0, img.w, img.h, vx, vy, vw, vh, gfx::O);
-            if (self.time * 4.0) as i32 % 3 != 0 {
-                let (x, y) = small.spot(self.s.at.x, self.s.at.y, vw, vh);
-                let (x, y) = (vx + x, vy + y);
-                self.hi.tri(x, y, 9, dir, 0xff400808);
-                self.hi.tri(x, y, 7, dir, 0xffff3030);
-            }
-            self.end_frame();
-            if self.hit(pad::BACK) || self.hit(pad::MAP) || self.hit(pad::OK) {
-                self.screen = "field";
-                return;
-            }
-        }
     }
 }
 /// Rates are kept out of 255 and shown as a percentage.
