@@ -241,7 +241,7 @@ impl Game {
     /// The shop's name and commands at the left; the money goes between.
     pub fn shop_column(&mut self, title: &str, cmds: &[String], at: usize, parked: bool) {
         self.hi.window(8, 8, LW, 36);
-        let t = self.fit(title, 158);
+        let t = self.fit(title, LW - 20);
         self.hi.text_c(8 + LW / 2, 19, &t, WHITE);
         self.hi.window(8, 88, LW, cmds.len() as i32 * 28 + 26);
         for (k, s) in cmds.iter().enumerate() {
@@ -256,7 +256,7 @@ impl Game {
     pub fn shop_gil(&mut self) {
         self.hi.window(8, 48, LW, 36);
         let (g, gil) = (self.t(50), self.s.gil);
-        self.pair(22, 59, 150, &g, &gil.to_string());
+        self.pair(22, 59, LW - 28, &g, &gil.to_string());
     }
     /// FFVI's party under the goods, on a bright strip: whoever can use the
     /// thing cheers now and then, with better, worse or worn over the head.
@@ -565,7 +565,7 @@ impl Game {
                 self.dim();
                 self.hi.window(8, 48, LW, 36);
                 let (g, gil) = (self.t(50), self.s.gil);
-                self.pair(22, 59, 150, &g, &gil.to_string());
+                self.pair(22, 59, LW - 28, &g, &gil.to_string());
                 let q = self.t(157);
                 if self.how_many(v, &q, c, price, None).is_some() {
                     self.s.party[w].spells[lv][k] = a;

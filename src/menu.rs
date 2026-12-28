@@ -726,7 +726,7 @@ impl Game {
         let v = [(84, now.atk, n.atk, ""), (85, percent(now.acc), percent(n.acc), " %"), (86, now.def, n.def, ""), (87, percent(now.eva), percent(n.eva), " %")];
         self.hi.fill(RX + RW / 2, 280, 1, 64, 0xffd8dcf0);
         for (k, (t, a, b, unit)) in v.into_iter().enumerate() {
-            let (x, y) = (RX + 16 + (k as i32 / 2) * 220, 284 + (k as i32 % 2) * 32);
+            let (x, y) = (RX + 16 + (k as i32 / 2) * (RW / 2), 284 + (k as i32 % 2) * 32);
             let t = self.t(t);
             self.hi.text(x, y, &t, CYAN);
             if new.is_none() {
@@ -1033,12 +1033,12 @@ impl Game {
             for k in 0..5usize {
                 let y = 206 + k as i32 * 24;
                 let (a, b) = (self.t(left[k].0), self.t(right[k].0));
-                self.pair(RX + 20, y, 184, &a, &left[k].1.to_string());
-                self.pair(RX + 236, y, 190, &b, &format!("{}{}", right[k].1, right[k].2));
+                self.pair(RX + 20, y, RW / 2 - 36, &a, &left[k].1.to_string());
+                self.pair(RX + RW / 2 + 16, y, RW / 2 - 32, &b, &format!("{}{}", right[k].1, right[k].2));
             }
             self.hi.rule(RX + 14, 328, RW - 28);
             for s in 0..crate::rules::gear_slots(&self.d) {
-                let (x, y) = (RX + 20 + (s as i32 % 2) * 222, 340 + (s as i32 / 2) * 30);
+                let (x, y) = (RX + 20 + (s as i32 % 2) * (RW / 2), 340 + (s as i32 / 2) * 30);
                 self.gear_name(x, y, s, c.gear[s], WHITE);
             }
             self.bar_ok(&[]);
@@ -1117,7 +1117,7 @@ impl Game {
         let v = [(180, now.atk, n.atk, ""), (182, now.def, n.def, ""), (184, now.mdef, n.mdef, ""), (181, now.acc, n.acc, " %"), (183, now.eva, n.eva, " %"), (185, now.meva, n.meva, " %")];
         self.hi.fill(RX + RW / 2, 278, 1, 68, 0xffd8dcf0);
         for (k, (t, a, b, unit)) in v.into_iter().enumerate() {
-            let (x, y) = (RX + 16 + (k as i32 / 3) * 220, 276 + (k as i32 % 3) * 26);
+            let (x, y) = (RX + 16 + (k as i32 / 3) * (RW / 2), 276 + (k as i32 % 3) * 26);
             let t = self.own(t);
             if new.is_none() {
                 self.hi.text(x, y, &t, CYAN);

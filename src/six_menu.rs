@@ -919,7 +919,7 @@ impl Game {
             for (k, t) in names.iter().enumerate() {
                 self.hi.text(x + 40, 166 + k as i32 * 24, t, WHITE);
             }
-            self.hi.rule(x + 24, 290, 186);
+            self.hi.rule(x + 24, 290, RW - 258);
             if !self.s.espers.is_empty() && !NO_STONE.contains(&c.cid) {
                 let (a, b) = (self.own(207), self.own(180));
                 self.hi.text(x + 24, 300, &a, CYAN);
