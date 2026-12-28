@@ -131,6 +131,8 @@ final class Saves {
                 File tmp = new File(parent, to.getName() + ".new");
                 try (FileOutputStream o = new FileOutputStream(tmp)) {
                     o.write(e.getValue());
+                    // (on the storage before it replaces the old one)
+                    o.getFD().sync();
                 }
                 if (!tmp.renameTo(to)) {
                     throw new IOException("no room");
