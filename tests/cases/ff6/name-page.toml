@@ -1,0 +1,68 @@
+system = "menus"
+about = "The page where a hero is named"
+at = [21, 1]
+party = "1:7 2:7"
+checks = []
+open = ["picture"]
+steps = """
+flag S1:14 1
+goto 34 1
+original: entities ev_e_0026
+wait 4
+wait 2
+walk up 11
+walk left 1
+walk up 1
+original: press up 0.5
+press action
+wait 9
+press action
+wait 5
+press action
+wait 5
+press action
+wait 5
+original: keys action
+original: wait 4
+press action
+wait 0.35
+wait 0.8
+wait 3
+log on
+press action
+wait 1
+shot n0
+wait 1.5
+shot n1
+press right
+wait 0.5
+shot n2
+press down
+wait 0.5
+shot n3
+press down
+wait 0.5
+shot n4
+press action
+wait 0.5
+shot n5
+press pagedown
+wait 0.5
+shot n6
+press shortcut
+wait 0.5
+shot n7
+press menu
+wait 0.5
+shot n8
+press up
+wait 0.5
+shot n9
+press left
+wait 0.5
+shot n10
+press cancel
+wait 0.5
+shot n11
+log off
+"""

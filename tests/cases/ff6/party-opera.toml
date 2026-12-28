@@ -1,0 +1,57 @@
+system = "menus"
+about = "Forming the party for the opera: Celes and Locke stay"
+at = [17, 1]
+party = "1:20 2:20 5:20 6:20"
+checks = []
+open = ["picture"]
+steps = """
+party 7:20 8:20 4:20 3:20
+wait 1
+party 1:20 2:20 5:20 6:20
+wait 1
+flag S1:155 1
+wait 1
+script sc_e_0267
+wait 3
+log on
+shot c0
+press action
+wait 2
+shot c1
+press up
+wait 0.5
+press action
+wait 5
+shot c2
+press down
+wait 0.5
+shot d0
+press down
+wait 0.5
+shot d1
+press action
+wait 0.5
+shot d2
+press up
+wait 0.5
+shot d3
+press up
+wait 0.5
+shot d4
+press action
+wait 0.5
+shot d5
+press action
+wait 1
+shot d6
+press menu
+wait 1
+shot d7
+press left
+wait 0.5
+shot d8
+press action
+wait 2.5
+shot d9
+log off
+"""

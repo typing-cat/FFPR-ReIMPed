@@ -141,7 +141,7 @@ impl Game {
                             if name.is_empty() || name.starts_with("MSG_") || name == "None" {
                                 let first = ideas.get(k * 5 % ideas.len().max(1)).cloned().unwrap_or_default();
                                 self.hi.clear(0xff000000);
-                                match self.name_entry(&first, &ideas) {
+                                match self.name_entry(None, &first, &ideas) {
                                     Some(n) => name = n,
                                     None => {
                                         back = true;
@@ -292,7 +292,7 @@ impl Game {
                     }
                 } else {
                     self.ok_sound();
-                    if let Some(n) = self.name_entry(&names[sel / 2], &ideas) {
+                    if let Some(n) = self.name_entry(None, &names[sel / 2], &ideas) {
                         names[sel / 2] = n;
                     }
                 }
@@ -386,7 +386,7 @@ impl Game {
                     if self.confirm_names(&who, None, &names) {
                         return true;
                     }
-                } else if let Some(nm) = self.name_entry(&party[sel].name, ideas) {
+                } else if let Some(nm) = self.name_entry(None, &party[sel].name, ideas) {
                     party[sel].name = nm;
                 }
             }
@@ -471,8 +471,9 @@ impl Game {
             }
         }
     }
-    /// Typing a name with the buttons, in a window over the dimmed party.
-    pub fn name_entry(&mut self, now: &str, ideas: &[String]) -> Option<String> {
+    /// Typing a name with the buttons, in a window over the dimmed party;
+    /// `who` (character, job) stands beside it (FFVI: case `name-page`).
+    pub fn name_entry(&mut self, who: Option<(i32, i32)>, now: &str, ideas: &[String]) -> Option<String> {
         let keys: Vec<char> = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-'. ".chars().collect();
         let cols = 13usize;
         let rows = keys.len().div_ceil(cols) + 1;
@@ -490,6 +491,9 @@ impl Game {
             self.hi.slot(54, 108, 180, 30);
             let shown: String = name.iter().collect();
             self.hi.text(66, 116, &format!("{shown}_"), YELLOW);
+            if let Some(who) = who {
+                self.figure_of(who, "Default_00", 500, 82);
+            }
             for (k, c) in keys.iter().enumerate() {
                 let (x, y) = (76 + (k % cols) as i32 * 40, 162 + (k / cols) as i32 * 34);
                 let on = cy * cols + cx == k;

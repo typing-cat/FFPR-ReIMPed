@@ -900,7 +900,7 @@ impl Game {
         }
     }
     /// A member's face: it goes by their look (the soldiers share one).
-    fn six_face(&mut self, c: &Char, x: i32, y: i32) -> bool {
+    pub fn six_face(&mut self, c: &Char, x: i32, y: i32) -> bool {
         let a = self.d.char_asset(c.cid, c.job).map(|i| self.d.s("character_asset", i, "asset_name").to_string()).unwrap_or_default();
         let Some(n) = a.strip_prefix("bc_ff6_p") else { return false };
         match self.art(&format!("face/fa_ff6_p{n}_default_00"), 72, 72) {

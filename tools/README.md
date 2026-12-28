@@ -84,6 +84,7 @@ words of a case mean the same in both games:
 | `entities EVENTFILE` | the people of that list of the map (`ev_…`) take their places |
 | `script NAME` · `battle PARTY [BG]` | plays a scene; starts a fight |
 | `walk DIR N` · `press KEY …` · `wait S` · `until free\|battle\|command\|event S` | playing |
+| `original: popup yes\|no` | answers a Yes / No box that ignores the driver's keys |
 | `log on\|off` · `shot NAME` | the frame log and pictures that are compared |
 | `original: …` · `ours: …` | one side only, in its own words |
 
