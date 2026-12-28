@@ -426,11 +426,17 @@ impl Battle {
             return;
         }
         self.aim = (targets.len() == 1 && self.units[targets[0]].hero.is_none()).then(|| targets[0]);
-        self.step_out(g, i, true);
+        let kind = g.d.i("ability", ab, "type_id");
+        // (Trance and Revert: the effect alone moves the hero, from home)
+        let stays = mine && self.six_game && matches!(kind, 605 | 606);
+        if !stays {
+            self.step_out(g, i, true);
+        }
         self.banner = shown.unwrap_or_else(|| g.d.ability_name(ab));
         // (FFVI's hold their arms up all through: tests/cases/ff6/cast-step)
         let arms = if self.six_game { ["Win_00"; 2] } else { ["SkillReady_00", "SkillReady_01"] };
-        if mine {
+        if stays {
+        } else if mine {
             self.units[i].pose = arms[0];
         } else {
             self.units[i].glow = FLASHES as f32 * FLASH_SECS;
@@ -438,15 +444,16 @@ impl Battle {
         }
         // What gathers around a hero first, by the kind of move
         // (`ActEffectData.Load`: the party's side only).
-        let kind = g.d.i("ability", ab, "type_id");
         let c = g.d.t("chanting");
         let aura = c.ids.iter().find(|&&r| mine && c.i(r, "ability_type_id") == kind).map_or(0, |&r| c.i(r, "battle_effect_asset_id"));
         match kind {
+            _ if stays => {}
             _ if aura > 0 => self.effect(g, aura, i, &[i]),
             // (read for VI only; the other games' foes keep theirs, `estimated`)
             1 | 2 if !self.six_game => self.effect(g, kind, i, &[i]),
-            // (what the reels bring comes at once, the arms still up: do-slot)
-            613 if mine && self.six_game => self.wait(g, 0.14),
+            // (Slot, Gil Toss, Pray and Shock come at once, the arms still
+            // up: tests/cases/ff6/do-slot, do-rare)
+            613 | 614 | 617 | 618 if mine && self.six_game => self.wait(g, 0.14),
             _ if mine && self.six_game && self.mech.is_none() => {
                 self.wait(g, six_poses::ARMS_UP);
                 self.units[i].pose = "Default_00";

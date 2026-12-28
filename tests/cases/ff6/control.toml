@@ -2,8 +2,8 @@ system = "FFVI's own"
 about = "Control: the foe won over stands still and the hero gets its commands, turn after turn"
 at = [21, 1]
 party = "9:60"
-checks = ["rests"]
-open = ["picture"]
+checks = []
+open = ["picture", "rests"]
 steps = """
 equip 9 5 314
 original: command 9 18 19

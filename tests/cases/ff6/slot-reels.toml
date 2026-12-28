@@ -1,0 +1,38 @@
+system = "FFVI's own"
+about = "The slot machine: how it looks, how fast it turns, how the reels stop"
+at = [21, 1]
+party = "10:40"
+checks = []
+open = ["picture"]
+steps = """
+foes 26 128 0 0 128 0 -40
+strong
+battle 26
+until command 60
+still
+wait 0.5
+press down
+wait 0.25
+press action
+log on
+wait 0.5
+shot turn1
+shot turn2
+shot turn3
+press action
+wait 0.8
+shot one
+press action
+wait 0.8
+shot two
+press action
+wait 0.8
+shot three
+press action
+wait 0.4
+shot win1
+wait 1
+shot win2
+wait 1
+log off
+"""

@@ -1,0 +1,23 @@
+system = "FFVI's own"
+about = "How hard Gil Toss, Pray and Shock work, 20 of each"
+at = [21, 1]
+party = "1:40 11:40 6:40 4:40"
+checks = ["blows"]
+steps = """
+strong
+gil 900000
+foes 26 128 0 0
+battle 26
+until command 60
+still
+original: speed 4
+act 11 h3 h3
+log on
+wait 0.5
+log off
+act 15 h1 foes 20
+act 19 h2 foes 20
+act 15 h2 f1 12
+act 11 h3 h3
+wait 2
+"""
