@@ -3,14 +3,23 @@
 The roadmap for this stage (agreed 2026-12-28); it comes before FFV (`GUIDE.md`, *Order*). Where it stands: the
 checkboxes here and the "Now:" line in `STATUS.md`.
 
-- [ ] 1 Groundwork
-- [ ] 2 The app starts on Android
+- [x] 1 Groundwork (2026-12-28: all 990 baseline pieces identical)
+- [x] 2 The app starts on Android (2026-12-28: self-test, menu, turning, background and return, in the emulator)
 - [ ] 3 Getting the game's files on the phone
 - [ ] 4 The 2nd display, on Linux and Windows first
 - [ ] 5 Vertical and horizontal, touch
 - [ ] 6 Gamepads
 - [ ] 7 Dual-screen handhelds
 - [ ] 8 Release
+
+**Building:** `tools/cross/android.sh ffvi|dev [debug]`; what it needs is written at its top. The apps are in `android/`,
+the program's way in is `src/android.rs`. A debug app takes the program's options and switches:
+
+    adb shell "am start -n io.github.typingcat.ffpr.dev/io.github.typingcat.ffpr.MainActivity --es args '--play 6 --at 21:1' --es FFPR_SEED 1"
+    adb shell "run-as io.github.typingcat.ffpr.dev cat files/log.txt"        (what it would say in a terminal)
+
+SDL's own Java part comes from SDL2's source, outside the project. SDL takes the phone's tilt sensor for a joystick
+unless told not to (`SDL_ACCELEROMETER_AS_JOYSTICK`): the party walked by itself.
 
 **The owner's decisions**
 - The main menu opens **on the 2nd display** when that is on; the paused field stays visible above.

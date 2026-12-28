@@ -17,6 +17,7 @@ ImageMagick (`magick`) and `ilspycmd` for reading the original's class names.
 | `compare.py ORIGINAL OURS` | The checks themselves, on two frame logs |
 | `original/` | The driver and frame logger inside the original games ([README](original/README.md)) |
 | `docs/` | Makes the generated pages: `survey.py ff5\|ff6`, `equipment-ff5.py`, `equipment-ff6.py` |
+| `cross/android.sh ffvi\|dev [debug]` | Builds an Android app (`docs/ANDROID.md`) |
 | `cross/build.sh linux\|arm\|windows [public]` | Builds a program; `public`: FFVI alone. `cross/build.sh release` makes both sets for all three systems |
 | `lib.py` | What the tools share: paths, tables, running a tour |
 

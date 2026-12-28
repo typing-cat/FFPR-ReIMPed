@@ -255,6 +255,10 @@ impl Game {
         crate::pace::picture(ms);
         self.work.push(ms);
         self.p.present(if self.out.is_empty() { &self.hi.px } else { &self.out }, None);
+        if std::mem::take(&mut self.p.leaving) && self.screen == "walk" {
+            // (Android may end the app any time from here on)
+            self.autosave();
+        }
         gfx::set_scale(2);
         if self.p.width() != self.hi.w {
             self.fit_screen();
