@@ -198,10 +198,20 @@ impl Game {
         if let Some((t, at)) = self.f.title.clone() {
             // Titles can name a hero by tag ("(CECIL)'s Quarters").
             let t = self.fill_text(&t);
-            let w = gfx::text_w(&t) + 60;
+            // One width for all names, up to the small map; a longer one grows
+            // to the left, in the medium letters if it must.
+            const MAP: i32 = 486;
+            let long = gfx::text_w(&t) > MAP - 40;
+            let tw = if long { gfx::text_w_k(&t, gfx::MEDIUM) } else { gfx::text_w(&t) };
+            let w = (tw + 24).max(330);
+            let x = ((gw() - w) / 2).min(MAP - w);
             if at > 0.2 {
-                self.hi.window((gw() - w) / 2, 40, w, 42);
-                self.hi.text_c(320, 54, &t, gfx::WHITE);
+                self.hi.window(x, 40, w, 42);
+                if long {
+                    self.hi.text_m(x + (w - tw) / 2, 57, &t, gfx::WHITE);
+                } else {
+                    self.hi.text_c(x + w / 2, 54, &t, gfx::WHITE);
+                }
             }
         }
         if let Some((right, secs)) = self.f.fork {

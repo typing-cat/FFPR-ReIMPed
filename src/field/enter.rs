@@ -24,15 +24,20 @@ impl Game {
         if let Some(o) = found {
             (x, y, layer) = (o.x, o.y, o.layer);
             dir = dir_of_bits(o.i("direction"));
-            if o.i("title_type") > 0 {
-                let t = self.d.msg(o.s("title_id")).to_string();
-                self.f.title = Some((t, 0.0)).filter(|t| !t.0.is_empty() && t.0 != "None");
-            }
+            self.f.title = self.arrival_name(map, o.i("title_type"), o.s("title_id"));
         } else if to {
             (x, y) = self.world_exit(point).unwrap_or((145, 157));
         }
         self.s.events.clear();
         self.put_on_map(m, Place { map, x, y, layer, dir });
+    }
+    /// What arriving at a place shows (`FieldMap.MapShowTitle`): 1 "area –
+    /// part", 2 the area, 3 the part; 4 to 6 nothing.
+    fn arrival_name(&self, map: i32, kind: i32, part: &str) -> Option<(String, f32)> {
+        let area = if matches!(kind, 1 | 2) { self.area_name(map) } else { String::new() };
+        let part = if matches!(kind, 1 | 3) && self.d.has_msg(part) { self.d.msg(part) } else { "" };
+        let t = [area.as_str(), part].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" – ");
+        Some((t, 0.0)).filter(|t| !t.0.is_empty())
     }
     fn world_exit(&self, _point: i32) -> Option<(i32, i32)> {
         None
