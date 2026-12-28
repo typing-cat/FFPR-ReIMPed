@@ -210,10 +210,10 @@ impl Game {
                 "Branch" => self.branch(&mut run, op),
                 "Calc" => self.calc(&mut run, op),
                 "SetFlag" => {
-                    self.s.flags.insert((category(&op.s[0]), i[0]));
+                    self.s.flags.insert(flag_key(&op.s[0], i[0]));
                 }
                 "ResetFlag" => {
-                    self.s.flags.remove(&(category(&op.s[0]), i[0]));
+                    self.s.flags.remove(&flag_key(&op.s[0], i[0]));
                 }
                 "SetRandomValue" => self.random_value(&mut run, op),
                 "BranchByPlayerDirection" => self.branch_by_facing(&mut run, op),
@@ -322,7 +322,11 @@ impl Game {
                 "SetVehicle" => self.s.set_vehicle = op.i[0],
                 "OnTheVehicle" if self.d.ways.two_airships => self.on_the_vehicle(op),
                 "SwitchVehicleActive" => self.s.airship_hidden = op.i[0] == 0,
-                "ChangeGpsData" => self.s.gps = op.i[0],
+                "ChangeGpsData" => {
+                    self.s.gps = op.i[0];
+                    let map = self.d.i("gps", op.i[0], "map_id");
+                    self.s.world_at = self.s.world_at.filter(|w| w.0 == map);
+                }
                 // Whether the leader's touch scripts run (0 off, 1 on) while
                 // the airship scenes play; ours run the scenes' own scripts
                 // regardless, so this changes nothing here.

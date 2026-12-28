@@ -79,6 +79,10 @@ pub struct Ways {
     pub roofs: bool,
     /// Only a figure's lowest quarter stands behind things.
     pub low_body: bool,
+    /// The number of the picture over each kind of shop (`sign_type`), 0 for
+    /// none, and how the pictures' files begin (`GpsIconList`).
+    pub signs: [i32; 10],
+    pub sign_file: &'static str,
     /// The signs over people keep their own height.
     pub high_signs: bool,
     /// The water's shader darkens the ground under it first.
@@ -141,6 +145,8 @@ const COMMON: Ways = Ways {
     bird_feet: 4.0,
     roofs: false,
     low_body: false,
+    signs: [0; 10],
+    sign_file: "",
     high_signs: false,
     dims_water: false,
     title_tune: false,
@@ -174,6 +180,8 @@ static WAYS: [Ways; 6] = [
         ff1_words: true,
         sleep_tune: 84,
         roofs: true,
+        signs: [0, 3, 4, 2, 5, 6, 1, 0, 0, 0],
+        sign_file: "ui_ff1_minimapicon",
         ..COMMON
     },
     Ways {
@@ -185,6 +193,8 @@ static WAYS: [Ways; 6] = [
         skip_word: 346,
         screens: Screens::Two,
         panel: true,
+        signs: [0, 3, 4, 2, 5, 0, 1, 0, 6, 0],
+        sign_file: "ui_ff2_minimapicon",
         ..COMMON
     },
     Ways {
@@ -195,6 +205,8 @@ static WAYS: [Ways; 6] = [
         skip_word: 542,
         closes_back: true,
         screens: Screens::Three,
+        signs: [0, 2, 3, 5, 4, 0, 1, 0, 0, 0],
+        sign_file: "ui_ff3_minimapicon",
         ..COMMON
     },
     Ways {
@@ -204,6 +216,8 @@ static WAYS: [Ways; 6] = [
         bird_feet: 2.0,
         skip_word: 444,
         screens: Screens::Four,
+        signs: [0, 3, 4, 2, 0, 0, 1, 0, 0, 0],
+        sign_file: "ui_ff4_minimapicon",
         ..COMMON
     },
     Ways {
@@ -215,6 +229,8 @@ static WAYS: [Ways; 6] = [
         skip_word: 436,
         screens: Screens::Five,
         panel: true,
+        signs: [0, 3, 4, 2, 5, 0, 1, 0, 6, 0],
+        sign_file: "ui_ff5_minimapicon",
         ..COMMON
     },
     Ways {
@@ -241,6 +257,8 @@ static WAYS: [Ways; 6] = [
         screens: Screens::Six,
         panel: true,
         row_by_order: true,
+        signs: [0, 3, 4, 2, 0, 0, 1, 5, 6, 7],
+        sign_file: "ui_ff6_minimapicon",
         ..COMMON
     },
 ];

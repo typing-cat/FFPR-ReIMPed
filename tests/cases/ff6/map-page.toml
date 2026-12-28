@@ -1,0 +1,88 @@
+system = "menus"
+about = "The map page in a town, a cave and the world"
+at = [21, 1]
+party = "1:20"
+checks = []
+open = ["picture"]
+steps = """
+log on
+press shortcut
+wait 1.2
+shot a0
+press down
+wait 0.6
+shot a1
+press action
+wait 1
+shot a2
+press right
+wait 0.6
+shot a3
+press down
+wait 0.6
+shot a4
+press menu
+wait 1.5
+shot a5
+press right
+wait 0.6
+shot a6
+press action
+wait 1
+shot a7
+press down
+wait 0.6
+shot a8
+press menu
+wait 1.5
+shot a9
+press cancel
+wait 1.2
+shot a10
+goto 3 1
+original: wait 6
+wait 3
+press shortcut
+wait 1.2
+shot b0
+press up
+wait 0.6
+shot b1
+press up
+wait 0.6
+shot b2
+press action
+wait 1
+shot b3
+press up
+wait 0.6
+shot b4
+press shortcut
+wait 1.2
+shot b5
+gotocell 1 60 60
+original: wait 6
+wait 3
+press shortcut
+wait 1.2
+shot c0
+press right
+wait 0.6
+shot c1
+press action
+wait 1
+shot c2
+press right
+wait 0.6
+shot c3
+press down
+wait 0.6
+shot c4
+press menu
+wait 1.5
+shot c5
+press shortcut
+wait 1.2
+shot c6
+log off
+"""

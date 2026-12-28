@@ -71,7 +71,10 @@ impl Game {
                 "Jump" => pc = op.i[0] as usize,
                 "Exit" => break,
                 "Branch" if op.s[1] == "＝" => {
-                    let v = if op.s[0] == "ScriptLocalVariable" { 0 } else { i32::from(self.s.flag(category(&op.s[0]), op.i[0])) };
+                    let v = if op.s[0] == "ScriptLocalVariable" { 0 } else { {
+                        let (list, n) = flag_key(&op.s[0], op.i[0]);
+                        i32::from(self.s.flag(list, n))
+                    } };
                     if v == op.i[1] {
                         pc = op.i[2] as usize;
                     }
@@ -132,6 +135,11 @@ fn unbase64(s: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// Where a scene's flag is kept. The chests' flags run on through both lists,
+/// as their own numbers do (`flag_id`, treasure_box.csv): 256 to a list.
+pub fn flag_key(list: &str, n: i32) -> (u8, i32) {
+    (category(list), if list == "TreasureFlag2" { 256 + n } else { n })
+}
 pub fn category(s: &str) -> u8 {
     match s {
         "ScenarioFlag1" => 1,

@@ -23,10 +23,10 @@ shot p1
 press cancel
 wait 1.5
 ours: lt
-ours: wait 180
-ours: shot p2
+wait 3
+shot p2
 ours: lt
-ours: wait 180
-ours: shot p3
+wait 3
+shot p3
 log off
 """

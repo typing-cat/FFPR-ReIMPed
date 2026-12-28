@@ -101,7 +101,7 @@ By system. A finding goes here, not into the fix of something else.
 a minute by itself; `runall.py` stops it early when many run at once.) Some rules are read in the original's
 code or were watched by eye instead of recorded; the lines below say which.
 
-Found on the way, belonging to other systems: the capital's searchlights (7), the map's mark inside the ship (10), the cost of filmed layers (12).
+Found on the way, belonging to other systems: the capital's searchlights (7), the cost of filmed layers (12).
 
 
 Layers over and under the map are drawn since 2026-12-25. Still open there:
@@ -115,7 +115,7 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
 - VI: scenes aboard the airship turn, climb and bank as the original's; world, sky and
   haze follow its camera (MECHANICS.md, The world and the airship). Flown by hand it
   steers as the original: OK ahead, sides turn, down climbs, up sinks, BACK lands, the
-  menu button goes inside. Open: the map screen's mark while inside the ship (`GPSの対象を…号に`), and the capital's searchlights
+  menu button goes inside. Open: the capital's searchlights
   lack their beams (a kind of mesh the extractor doesn't read; system 7).
 - VI: the story's own battle scripts (`sc_b_*`) run (`src/battle/story.rs`). Played to
   their end in ours: 0036, 0055 (Vargas), 0065, 0067 and 0071 (Locke's clothes), 0017,

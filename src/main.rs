@@ -27,6 +27,7 @@ mod glow;
 mod hca;
 mod jobs;
 mod map;
+mod map_page;
 mod menu;
 mod minimap;
 mod worldmap;

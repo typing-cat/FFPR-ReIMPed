@@ -1631,46 +1631,6 @@ impl Game {
         self.save_screen(false);
         self.screen = "field";
     }
-
-    /// The map of a town or cave on a large sheet of paper.
-    fn paper_view(&mut self, m: &crate::map::Map) {
-        use crate::minimap::{Chart, Paper, Signs};
-        let d = self.dirs.data.join("effect");
-        let (Some(paper), signs) = (Paper::large(&d), Signs::load(&d)) else { return };
-        let chart = Chart::whole(m);
-        let Some((at, dir)) = self.f.men.first().map(|e| ((e.x * 16.0 + 8.0, e.y * 16.0 + 8.0), e.dir)) else { return };
-        self.screen = "worldmap";
-        self.hi.clear(0xff000000);
-        chart.show(&mut self.hi, &paper, &signs, m, ((W - 600) / 2, (crate::game::H - 400) / 2), at, Some(dir));
-        loop {
-            self.end_frame();
-            if self.hit(pad::BACK) || self.hit(pad::MAP) || self.hit(pad::OK) {
-                self.screen = "field";
-                return;
-            }
-        }
-    }
-    /// The whole world at a glance, with the party's place.
-    pub fn world_view(&mut self) {
-        let Some(m) = self.f.map.clone() else { return };
-        if !m.world {
-            return self.paper_view(&m);
-        }
-        let row = crate::worldmap::row(&self.d, &self.s, m.id);
-        let Some(world) = crate::worldmap::World::whole(&self.d, &self.dirs.data.join("effect"), row, 448) else { return };
-        self.screen = "worldmap";
-        let at = ((W - world.side()) / 2, (crate::game::H - world.side()) / 2);
-        let dir = self.f.men.first().map_or(2, |e| e.dir);
-        loop {
-            self.hi.clear(0xff000000);
-            world.show(&mut self.hi, &self.d, &self.s, at, Some(dir).filter(|_| (self.time * 4.0) as i32 % 3 != 0));
-            self.end_frame();
-            if self.hit(pad::BACK) || self.hit(pad::MAP) || self.hit(pad::OK) {
-                self.screen = "field";
-                return;
-            }
-        }
-    }
 }
 /// Rates are kept out of 255 and shown as a percentage.
 fn percent(v: i32) -> i32 {

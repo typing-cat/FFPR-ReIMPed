@@ -544,12 +544,22 @@ Compared with the reference screenshots of the original (`reference/`).
   Yellow: `map_flag` is set (the place was seen), grey: not yet; blue: vehicles left standing; red: the party.
   Flags count 256 to a list from ScenarioFlag1 (`MapUIManager.LoadGpsAsset`, `GetFlag`, `MapUtility.EnableRangeFlag`).
 - The town map's signs come from the map's own list (`minimap_icon_type`): 6 items,
-  7 weapons, 8 armour, 9 white magic, 10 black magic, 11 inn, 3 way out,
+  7 weapons, 8 armour, 9 white magic, 10 black magic, 11 inn, 13 pub, 14 relics, 15 chocobos, 3 way out,
   2 stairs, 4 other (0x180381ba0, 0x180398250). The red arrow is the party. On
   this screen everything is half the original's size.
-- The large map on the map button uses the game's large sheet of paper, made
-  narrower for a 4:3 screen, and always shows the whole place (**estimated**:
-  the original can zoom and scroll here).
+- The large map (X, Q; `ExpandMinimapController`, `GpsMenuController`; the same classes and tables in all six
+  games, compared in FFVI, case `map-page`). A town or cave: its paper opens dot for dot (the original: half of
+  the field's size) with the party in the middle, OK doubles it, a held direction moves it 5 dots in each of 60
+  frames, up to the edges. The menu button changes to the world and back.
+- The world's page lists "Current Location", the vehicles that wait, then every place whose `gps_point` row has
+  an `area_id` and whose `map_flag` is set. It opens on the place the party is in, goes round at both ends, and
+  a hand points at the place on the map. Below the list: its shops (`shop_sign.csv`, from `display_start` on and
+  up to `display_end`; the pictures by `sign_type` in each game's `GpsIconList`, `src/ways.rs`), and chests and
+  items found of those there are (`treasure_box.csv`: `treasure_type` 1 and 2, `flag` in the treasure flags).
+  A scene names a chest's flag by list and number (`TreasureFlag2` 161): the second list goes on
+  where the first ends, so that is the chest with flag 256 + 161.
+  Inside a place the party's mark stands on that place's own sign, inside FFVI's airship on the ship, otherwise
+  where the party left the world. A page of the list is as long as ours shows (**estimated**).
 - Talk (all six games, measured on the owner's FFIV screenshot
   20261222-075536-809): one window 506×122 dots at (66, 31) of the 640×480
   middle, four lines 24 dots apart from 23 dots in, its blue 90 % opaque

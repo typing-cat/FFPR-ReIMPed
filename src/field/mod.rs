@@ -891,7 +891,7 @@ impl Game {
             return Some(self.main_menu());
         }
         if self.hit(pad::MAP) {
-            self.world_view();
+            self.map_page();
             return Some(Flow::Go);
         }
         // (LT or Z, `FieldMap.UpdatePlayerStatePlay`; X always opens the map)
