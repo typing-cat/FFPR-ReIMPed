@@ -255,6 +255,9 @@ pub struct Lens {
     /// How many rows the picture has.
     tall: i32,
 }
+/// The farthest a row reaches, in map dots: while the camera tips a row can
+/// look almost along the ground, and the sea is worked out as far as that.
+const FAR: f32 = 2000.0;
 /// Rows above and below the picture that a leaning camera also needs.
 const SPARE: i32 = 24;
 const ROWS: i32 = 240;
@@ -269,7 +272,10 @@ impl Lens {
     pub fn sized(mut self, tall: i32) -> Lens {
         if self.tall != tall {
             self.tall = tall;
-            self.rows = (-SPARE..tall + SPARE).map(|r| self.meet((tall / 2) as f32 - (r as f32 + 0.5)).map(|(u, k)| (u / self.wide, k / self.wide))).collect();
+            self.rows = (-SPARE..tall + SPARE).map(|r| self.meet((tall / 2) as f32 - (r as f32 + 0.5)).map(|(u, k)| {
+                    let near = (FAR / u.max(1.0)).min(1.0) / self.wide;
+                    (u * near, k * near)
+                })).collect();
         }
         self
     }
@@ -456,6 +462,12 @@ mod tests {
         let (ry, rz) = (29.49 - low.y, 4.66 - low.z);
         let k = low.focal / (-ry * low.sin + rz * low.cos);
         assert!((y - (120.0 - (ry * low.cos + rz * low.sin) * k)).abs() < 0.5, "ship at {y}");
+        // No row reaches farther than the sea can be worked out, however the
+        // camera tips on taking off.
+        for tip in 0..=1000 {
+            let l = Flight { up: 1.0, up_to: 1.0, tip: tip as f32 / 1000.0, ..Flight::default() }.lens();
+            assert!(l.rows.iter().flatten().all(|r| r.0 < FAR + 1.0 && r.1 * 200.0 <= 2.0 * FAR), "tip {tip} {:?}", l.rows.iter().flatten().map(|r| r.0.max(r.1 * 200.0)).fold(0.0, f32::max));
+        }
         // A row's ground projects back onto that row.
         for r in [100, 130, 200] {
             let (u, _) = low.rows[(r + SPARE) as usize].unwrap();
