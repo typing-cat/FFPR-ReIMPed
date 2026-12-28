@@ -32,8 +32,9 @@ impl Battle {
             let group = g.d.i("command", id, "ability_group_id");
             let usable = match id {
                 1 | 2 | 5 | 10 | 11 | 19 | 26 | 27 | 29 => true,
-                // (grey with nothing in the bag: do-rage, gau-commands)
-                3 => !Self::things(g, k).is_empty(),
+                // Grey with nothing at all in the bag (do-rage, gau-commands);
+                // with gear alone it opens and says so (only-gear).
+                3 => g.s.items.iter().any(|i| i.1 > 0),
                 23 => c.known.iter().any(|&a| g.d.i("ability", a, "type_id") == 625),
                 // Leap: on the Veldt, and not by the last one there.
                 24 => g.on_veldt() && g.s.party.len() > 1,
@@ -98,7 +99,7 @@ impl Battle {
             23 => {
                 let list: Vec<i32> = g.s.party[k].known.iter().filter(|&&a| g.d.i("ability", a, "type_id") == 625).map(|&a| g.d.i("ability", a, "data_a")).collect();
                 let names: Vec<String> = list.iter().map(|&m| crate::data::strip(g.d.msg(g.d.s("monster", m, "mes_id_name")))).collect();
-                let pick = self.pick_names(g, (k, id), &list, &names)?;
+                let pick = self.six_pick_name(g, k, &list, &names)?;
                 Some(self.rage(g, me, list[pick]))
             }
             // Dance: Mog dances on by himself, each turn a step of the
@@ -107,26 +108,20 @@ impl Battle {
                 let list: Vec<i32> = g.s.party[k].known.iter().copied().filter(|&a| g.d.i("ability", a, "ability_group_id") == 6).collect();
                 let names: Vec<String> = list.iter().map(|&a| g.d.ability_name(a)).collect();
                 loop {
-                    let pick = self.pick_names(g, (k, id), &list, &names)?;
+                    let pick = self.six_pick_name(g, k, &list, &names)?;
                     // (the pointer goes to the dancer, to say yes)
-                    if self.pick_target(g, 5, Some(me)).is_some() {
+                    if self.aim(g, |b, g| b.pick_target(g, 5, Some(me))).is_some() {
                         return Some(self.dance(g, me, list[pick]));
                     }
                 }
             }
             13 => {
                 let list = self.throwables(g);
-                let c = self.pick_from_bag(g, (k, id), &list)?;
-                self.pick_target(g, 3, None).map(|t| Act::Throw { content: c, target: t })
+                self.six_pick_thing(g, k, &list, |content, target| Act::Throw { content, target })
             }
             14 => {
                 let list = self.tools(g);
-                let c = self.pick_from_bag(g, (k, id), &list)?;
-                let t = match g.d.kind(c) {
-                    Kind::Item(v) => self.pick_for_item(g, v, me),
-                    _ => self.pick_target(g, 3, None),
-                };
-                t.map(|t| Act::Tool { content: c, target: t })
+                self.six_pick_thing(g, k, &list, |content, target| Act::Tool { content, target })
             }
             18 => self.pick_target(g, 3, None).map(Act::Sketch),
             30 => self.pick_target(g, 3, None).map(Act::Jump),

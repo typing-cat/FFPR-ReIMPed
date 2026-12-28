@@ -1,0 +1,57 @@
+system = "menus"
+about = "Changing weapons in a fight, from the item list"
+at = [21, 1]
+party = "2:40"
+checks = []
+open = ["picture"]
+steps = """
+item 2 9
+item 4 3
+item 95 1
+item 101 1
+item 209 1
+item 120 1
+item 62 1
+item 74 1
+battle 26 2
+until command 40
+still
+wait 0.5
+log on
+press down
+wait 0.4
+press down
+wait 0.4
+press action
+wait 0.8
+shot a0
+press up
+wait 0.5
+shot a1
+press down
+wait 0.4
+press menu
+wait 0.8
+shot a2
+press down
+wait 0.4
+shot a3
+press action
+wait 0.8
+shot a4
+press down
+wait 0.4
+shot a5
+press action
+wait 0.8
+shot a6
+wait 1
+shot a7
+press cancel
+wait 0.7
+shot a8
+press cancel
+wait 0.7
+shot a9
+log off
+"""

@@ -16,6 +16,8 @@ pub enum Key {
     Pages,
     /// The right one of the two that turn pages.
     Next,
+    /// The left one.
+    Prev,
     Dirs,
     Pause,
     Mini,
@@ -76,7 +78,7 @@ impl Game {
                     }
                     50
                 }
-                Key::Pause | Key::Mini | Key::Next => self.cap(x, y, if k != Key::Mini { "RT" } else { "SELECT" }, true),
+                Key::Pause | Key::Mini | Key::Next | Key::Prev => self.cap(x, y, match k { Key::Mini => "SELECT", Key::Prev => "LT", _ => "RT" }, true),
                 Key::Dirs | Key::Sides => {
                     self.hi.fill(x + 7, y, 7, 20, 0xffc8ccc8);
                     self.hi.fill(x, y + 7, 21, 7, 0xffc8ccc8);
@@ -105,6 +107,7 @@ impl Game {
                 Key::X => &["Q"],
                 Key::Pages => &["Z", "X"],
                 Key::Next => &["X"],
+                Key::Prev => &["Z"],
                 Key::Members => &["2", "3"],
                 Key::Dirs => &["W", "A", "S", "D"],
                 Key::Pause => &["X"],
@@ -199,9 +202,8 @@ impl Game {
         use crate::data::Kind;
         let six = self.d.ways.screens == Screens::Six;
         let v: Vec<(i32, i32)> = match self.d.kind(content) {
-            // (FFVI tells attack or defence alone: case `menus`)
-            Kind::Weapon(w) if six => vec![(84, self.d.i("weapon", w, "attack"))],
-            Kind::Armor(a) if six => vec![(86, self.d.i("armor", a, "defense"))],
+            Kind::Weapon(w) if six => return self.six_bonuses("weapon", w),
+            Kind::Armor(a) if six => return self.six_bonuses("armor", a),
             Kind::Weapon(w) => vec![(84, self.d.i("weapon", w, "attack")), (85, self.d.i("weapon", w, "accuracy_rate")), (87, self.d.i("weapon", w, "evasion_rate") - self.d.i("weapon", w, "weight"))],
             Kind::Armor(a) => vec![(86, self.d.i("armor", a, "defense")), (87, self.d.i("armor", a, "evasion_rate") - self.d.i("armor", a, "weight"))],
             _ => return self.d.info(content).to_string(),
@@ -742,7 +744,7 @@ impl Game {
         }
     }
     /// "Current Location: …" under the party.
-    fn location_line(&mut self) {
+    pub fn location_line(&mut self) {
         let mut area = self.area_name(self.s.at.map);
         // The place's own part follows: "Altar Cave – B3" (originals).
         let k = self.d.s("map", self.s.at.map, "map_title").to_string();

@@ -1,0 +1,23 @@
+system = "menus"
+about = "Items in a fight with nothing but a weapon in the bag"
+at = [21, 1]
+party = "2:40"
+checks = []
+open = ["picture"]
+steps = """
+item 101 1
+battle 26 2
+until command 40
+still
+wait 0.5
+log on
+press down
+wait 0.4
+press down
+wait 0.4
+shot a0
+press action
+wait 0.8
+shot a1
+log off
+"""

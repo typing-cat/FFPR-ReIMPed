@@ -13,7 +13,7 @@ const ITEMS: usize = 0;
 const MAGIC: usize = 1;
 const EQUIP: usize = 2;
 const STATUS: usize = 3;
-const ORDER: usize = 4;
+pub const ORDER: usize = 4;
 /// The words for the five places gear goes, in the game's own numbers.
 const SLOT_WORDS: [i32; 6] = [71, 72, 74, 73, 75, 75];
 
@@ -75,7 +75,8 @@ impl Game {
                 return Flow::Go;
             }
             // Sideways goes straight to changing places.
-            let side = nav & (pad::LEFT | pad::RIGHT) != 0;
+            // (FFVI: to the right alone, where the faces are; case `formation`)
+            let side = nav & if self.d.ways.screens == Screens::Six { pad::RIGHT } else { pad::LEFT | pad::RIGHT } != 0;
             if side || self.hit(pad::OK) {
                 if side {
                     sel = self.menu_row(ORDER);
@@ -127,12 +128,14 @@ impl Game {
                     }
                     7 => {
                         self.save_screen(false);
+                        sel = self.after_files(sel);
                     }
                     _ => {
                         if let Some(s) = self.save_screen(true) {
                             self.s = s;
                             r = Flow::Reload;
                         }
+                        sel = self.after_files(sel);
                     }
                 }
                 if !matches!(r, Flow::Go) || self.shut_menu > 0 {
@@ -365,18 +368,21 @@ impl Game {
             }
         }
     }
+    /// Where the hand is after the list of files: FFVI's goes back to the
+    /// first row (case `load-page`).
+    fn after_files(&self, sel: usize) -> usize {
+        if self.d.ways.screens == Screens::Six { 0 } else { sel }
+    }
     fn order(&mut self) {
         if self.d.ways.screens == Screens::Four {
             return self.order4();
         }
+        if self.d.ways.screens == Screens::Six {
+            return self.order6();
+        }
         let mut at = None;
         while let Some(a) = self.pick_member(ORDER, at) {
             if let Some(b) = self.pick_member(ORDER, Some(a)) {
-                // FFVI: the same member twice changes their row.
-                if a == b && self.d.ways.row_by_order {
-                    self.s.party[a].back = !self.s.party[a].back;
-                    self.se(903);
-                }
                 self.s.party.swap(a, b);
                 self.rebuild_men();
                 at = Some(b);
@@ -1040,11 +1046,9 @@ impl Game {
         let c = self.s.party[w].clone();
         let now = c.stats(&self.d);
         let mut opts: Vec<(i32, i32)> = vec![(0, 0)];
-        // FFVI's Genji Glove: a weapon in the left hand too.
-        let genji = slot == 1 && c.relic_fn(&self.d, crate::rules::relic::GENJI_GLOVE);
-        opts.extend(self.s.items.iter().copied().filter(|&(x, _)| (fits(&self.d, slot, x) || genji && matches!(self.d.kind(x), crate::data::Kind::Weapon(_))) && c.can_equip(&self.d, x)));
+        opts.extend(self.s.items.iter().copied().filter(|&(x, _)| fits(&self.d, slot, x) && c.can_equip(&self.d, x)));
         if self.d.ways.screens == Screens::Six {
-            opts[1..].sort_by_key(|&(x, _)| x);
+            opts[1..].sort_by_key(|&(x, _)| crate::rules::gear_order(&self.d, x));
         }
         let n = opts.len();
         let mut sel = usize::from(n > 1);
@@ -1093,7 +1097,7 @@ impl Game {
                 self.hi.text_s(bx + 84, 150 + k as i32 * 24, &t, 0xffc8ccf0, 1);
             }
             let mut t = c.clone();
-            t.gear[slot] = opts[sel].0;
+            t.hold(&self.d, slot, opts[sel].0);
             if self.d.ways.screens == Screens::Four {
                 let (a, b) = (c.stats4(&self.d), t.stats4(&self.d));
                 self.stat_box4(&a, Some(&b));

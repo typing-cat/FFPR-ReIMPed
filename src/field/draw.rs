@@ -310,7 +310,7 @@ impl Game {
         let p = self.f.men.first().map_or(0, |e| m.passage_at(e.x.round() as i32, e.y.round() as i32));
         m.reveal.store(p, std::sync::atomic::Ordering::Relaxed);
     }
-    fn paint_field(&mut self) {
+    pub fn paint_field(&mut self) {
         let Some(m) = self.f.map.clone() else { return };
         if self.six_view() {
             return self.paint_six(&m);

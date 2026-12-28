@@ -254,7 +254,13 @@ impl Battle {
     }
     /// A hero's weapon swings, once for every few blows.
     fn hero_swings(&mut self, g: &mut Game, i: usize, t: usize, k: usize, h: &Hit, hops: bool) {
-        let gear = g.s.party[k].gear[0];
+        // (FFVI: whichever hand holds a weapon; with the Genji Glove by turns)
+        let gear = if self.six_game {
+            let arms: Vec<i32> = g.s.party[k].gear[..2].iter().copied().filter(|&c| matches!(g.d.kind(c), Kind::Weapon(_))).collect();
+            arms.get(self.units[i].six.hand).or(arms.first()).copied().unwrap_or(0)
+        } else {
+            g.s.party[k].gear[0]
+        };
         let w = match g.d.kind(gear) {
             Kind::Weapon(w) => w,
             _ => 1,

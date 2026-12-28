@@ -111,15 +111,23 @@ pub fn monster_picture(d: &crate::data::Data, id: i32) -> Option<Img> {
 }
 
 /// One member's HP, MP and time gauge in the party's window (FFV, FFVI).
-fn atb_row(g: &mut Game, k: usize, yy: i32, (hp, mhp, c): (i32, i32, u32), full: f32) {
+/// Draws with the menus' small letters if `small`, for names too long.
+pub(super) fn small_if(small: bool, f: impl FnOnce()) {
+    if small {
+        gfx::set_scale(gfx::MEDIUM);
+    }
+    f();
+    gfx::set_scale(2);
+}
+fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), (hp, mhp, c): (i32, i32, u32), full: f32) {
     // FFVI (the original, Figaro's desert): name, HP / max, MP,
     // then the time gauge, silver while filling and gold when full.
     // Four figures (9999) move the slash and the HP left.
     let max = mhp.to_string();
-    let slash = (PARTY_X + 154).min(PARTY_X + 204 - gfx::text_w(&max) - gfx::text_w("/") - 1);
+    let slash = (px + 154).min(px + 204 - gfx::text_w(&max) - gfx::text_w("/") - 1);
     g.hi.text_r(slash - 4, yy, &hp.to_string(), c);
     g.hi.text(slash, yy, "/", WHITE);
-    g.hi.text_r(PARTY_X + 204, yy, &max, WHITE);
+    g.hi.text_r(px + 204, yy, &max, WHITE);
     // Only those with Magic among their commands show MP (FFVI has a rule
     // of its own: the original shows Terra's, not Locke's).
     let casts = |ch: &crate::rules::Char| {
@@ -129,9 +137,9 @@ fn atb_row(g: &mut Game, k: usize, yy: i32, (hp, mhp, c): (i32, i32, u32), full:
         (1..=6).any(|n| matches!(g.d.i("character_status", ch.cid, &format!("command_id{n}")), 7 | 31))
     };
     if let Some(ch) = g.s.party.get(k).filter(|ch| ch.mmp > 0 && casts(ch)) {
-        g.hi.text_r(PARTY_X + 250, yy, &ch.mp.to_string(), WHITE);
+        g.hi.text_r(px + 250, yy, &ch.mp.to_string(), WHITE);
     }
-    let (gx, gy, gw, gh) = (PARTY_X + 262, yy + 1, 72, 14);
+    let (gx, gy, gw, gh) = (px + 262, yy + 1, 72, 14);
     if let Some(f) = g.art("ui_common_atbgauge01", gw, gh) {
         g.hi.blit(&f, gx, gy);
     }
@@ -158,7 +166,7 @@ pub fn windows_only(g: &mut Game) {
         let yy = WIN_Y + 13 + k as i32 * 22;
         let (name, hp, mhp) = (g.s.party[k].name.clone(), g.s.party[k].hp, g.s.party[k].mhp);
         g.hi.text(PARTY_X + 14, yy, &name, WHITE);
-        atb_row(g, k, yy, (hp, mhp, WHITE), 0.0);
+        atb_row(g, k, (PARTY_X, yy), (hp, mhp, WHITE), 0.0);
     }
 }
 
@@ -744,9 +752,22 @@ impl Battle {
         if self.spoils || self.hide_ui {
             return;
         }
-        g.hi.window(FOES_X, WIN_Y, 162, 108);
-        g.hi.window(PARTY_X, WIN_Y, 346, 108);
+        if self.low == Low::List {
+            return;
+        }
+        // (after a list the two windows stand to the left of the hero's own)
+        let aim = self.low == Low::Aim;
+        let (foes_x, party_x) = if aim { (4, 168) } else { (FOES_X, PARTY_X) };
+        if aim {
+            self.six_side(g);
+        } else if !self.offered.0.is_empty() {
+            orders::commands_window(g, &self.offered.0, self.offered.1, 0, true);
+        }
+        g.hi.window(foes_x, WIN_Y, 162, 108);
+        g.hi.window(party_x, WIN_Y, 346, 108);
         let row = |k: i32| WIN_Y + 13 + k * 22;
+        const MARK: u32 = 0xff5070f0;
+        let at: &[usize] = if aim || !self.offered.0.is_empty() { &self.aimed } else { &[] };
         // (by kind: the four Tentacles have a line each, tests/cases/ff6/open-pincer)
         let mut names: Vec<(i32, String, i32)> = Vec::new();
         for i in self.foes_up() {
@@ -755,13 +776,18 @@ impl Battle {
                 None => names.push((self.units[i].monster, self.units[i].name.clone(), 1)),
             }
         }
-        for (k, (_, n, c)) in names.iter().take(4).enumerate() {
-            let n = g.fit(n, 120);
-            g.hi.text(FOES_X + 14, row(k as i32), &n, WHITE);
-            if *c > 1 {
-                g.hi.text_r(FOES_X + 150, row(k as i32), &c.to_string(), WHITE);
+        small_if(names.iter().any(|n| gfx::text_w(&n.1) > 120), || {
+            for (k, (m, n, c)) in names.iter().take(4).enumerate() {
+                if at.iter().any(|&i| self.units[i].hero.is_none() && self.units[i].monster == *m) {
+                    g.hi.fill(foes_x + 8, row(k as i32) - 3, 146, 20, MARK);
+                }
+                let n = g.fit(n, 128);
+                g.hi.text(foes_x + 12, row(k as i32), &n, WHITE);
+                if *c > 1 {
+                    g.hi.text_r(foes_x + 152, row(k as i32), &c.to_string(), WHITE);
+                }
             }
-        }
+        });
         for i in self.heroes() {
             let u = &self.units[i];
             let k = u.hero.unwrap();
@@ -773,9 +799,12 @@ impl Battle {
             } else {
                 WHITE
             };
-            g.hi.text(PARTY_X + 14, yy, &u.name, if self.active == Some(i) { YELLOW } else if u.hp == 0 { RED } else { WHITE });
+            if at.contains(&i) {
+                g.hi.fill(party_x + 8, yy - 3, 330, 20, MARK);
+            }
+            g.hi.text(party_x + 14, yy, &u.name, if self.active == Some(i) { YELLOW } else if u.hp == 0 { RED } else { WHITE });
             if !self.atb.is_empty() {
-                atb_row(g, k, yy, (u.hp, u.mhp, c), self.atb.get(i).copied().unwrap_or(0.0));
+                atb_row(g, k, (party_x, yy), (u.hp, u.mhp, c), self.atb.get(i).copied().unwrap_or(0.0));
                 continue;
             }
             g.hi.text_r(PARTY_X + 176, yy, &u.hp.to_string(), c);

@@ -1,6 +1,7 @@
 //! Saved games and settings, as small JSON files in `saves/`.
 use crate::game::Game;
 use crate::rules::{Options, State};
+use crate::ways::Screens;
 use std::path::{Path, PathBuf};
 
 pub const SLOTS: usize = 10;
@@ -48,6 +49,13 @@ impl Game {
             return;
         }
         write(&self.dirs.saves.clone(), 0, &self.s);
+        if self.d.ways.screens == Screens::Six {
+            // (the place just entered; the screen may still show the last one)
+            if self.f.map.is_some() {
+                self.paint_field();
+            }
+            self.store_place(0);
+        }
     }
     fn driver_blocks_saves(&self) -> bool {
         self.driver.as_ref().is_some_and(|d| d.no_saves())
@@ -65,6 +73,9 @@ impl Game {
     pub fn save_screen(&mut self, loading: bool) -> Option<State> {
         use crate::gfx::{GREY, WHITE, YELLOW};
         use crate::platform as pad;
+        if self.d.ways.screens == Screens::Six {
+            return self.files6(loading);
+        }
         self.screen = if loading { "load" } else { "save" };
         let mut slots: Vec<usize> = (1..=SLOTS).collect();
         if loading {
@@ -164,6 +175,9 @@ impl Game {
     /// Writes a save and says how it went.
     pub fn store(&mut self, slot: usize) {
         let ok = self.driver_blocks_saves() || write(&self.dirs.saves.clone(), slot, &self.s);
+        if ok && self.d.ways.screens == Screens::Six && !self.driver_blocks_saves() {
+            self.store_place(slot);
+        }
         self.se(if ok { 905 } else { 4 });
         let t = self.t(match (ok, slot == QUICK) {
             (true, true) => 218,

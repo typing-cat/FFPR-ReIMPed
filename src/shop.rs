@@ -133,9 +133,9 @@ impl Game {
         let mut o = [0; 4];
         let Some(slot) = slot_of(&self.d, c) else { return o };
         for (k, p) in self.s.party.iter().enumerate().take(4) {
-            if p.can_equip(&self.d, c) && p.gear[slot] != c {
+            if p.can_equip(&self.d, c) && p.gear[slot] != c && !(self.d.ways.relics && p.gear.contains(&c)) {
                 let mut t = p.clone();
-                t.gear[slot] = c;
+                t.hold(&self.d, slot, c);
                 if self.d.ways.battle == crate::ways::Rules::Six {
                     let (a, b) = (p.six_figures(&self.d), t.six_figures(&self.d));
                     let k5 = if slot == 0 { 4 } else { 5 };

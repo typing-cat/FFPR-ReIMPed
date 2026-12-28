@@ -34,6 +34,7 @@ hangs for three minutes or when nothing new happens, and says where. Maps aren't
 It looks into scenes for the one that sets a new flag, and `src/compass.rs` tells it which doors lead
 towards maps with such scenes.
 
+- `FF1_SAVES_OK=1` lets a tour save and load again: into `/tmp/ff1-test-<process>`, never the player's files (delete it afterwards);
 - `FF1_TRACE=1` also prints each choice; `FF1_SEED=n` chooses otherwise (for a tour: other dice);
 - `FF1_PATIENCE=n` how many tries without a new flag before it gives up (400).
 - to start it later in the story, let a tour hand over to it (`FF1_TOUR=file`): `upto 90` (FFVI's

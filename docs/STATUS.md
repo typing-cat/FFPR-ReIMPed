@@ -383,11 +383,13 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 
 **10 Menus and screens**
 - VI, done beside the original (cases `menus`, `magicite`, `magicites`, `skills`, `rage-page`, `figures`, `gear-words`, `healing`): Items,
-  Abilities, Equip, Status, whom to use something on. Not built: Sort's "Custom", "View Description" (gear's words or numbers).
+  Abilities, Equip, Status, whom to use something on. Not built: Sort's "Custom".
+- VI, shops (case `shops`), what each hand may hold (`hands`) and the lists of a fight with changing weapons in it (`fight-lists`,
+  `long-lists`, `summon-list`, `change-gear`) follow the original. There the note about auto-battle over the windows comes and goes;
+  ours stays.
 - VI, settings (case `settings`): all that changes the play is there; Master Volume, Brightness, Graphic Display, Font Style, BGM Type
   (the first games' own music), the button settings and the Bestiary are not.
-- VI, to compare next: load and save,
-  shops, naming, results, the party's forming.
+- VI: Formation and the files (`six_pages.rs`; cases `formation`, `load-page`) follow the original. Saving and loading are tried with
+  `FF1_SAVES_OK` (`tools/README.md`).
+- VI, to compare next: naming, results, the party's forming.
 - II to V: Teleport and Exit do nothing from the Magic page (`magic_mp` doesn't know function 28); only read in the code.
-- VI: the lists of a fight (Blitz, Magic, Tools …) are a strip at the bottom with three columns in the original, a window with two in ours.
-- VI: a hero's battle menu opens on the row used last; the original's does so only with "Cursor Memory" on (off at first).

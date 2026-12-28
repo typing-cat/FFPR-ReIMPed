@@ -3,10 +3,30 @@ use super::*;
 
 /// The lists "Cursor Memory" keeps a place in, besides the ability groups.
 const COMMAND: i32 = -1;
-const THING: i32 = -2;
+pub(super) const THING: i32 = -2;
 const SPELL: i32 = -3;
 /// (less the command's number: Throw, Tools, Rage, Dance)
-const ORDER: i32 = -100;
+pub(super) const ORDER: i32 = -100;
+
+/// The window of commands, `dx` dots from its place; a parked hand while
+/// something else is being chosen.
+pub(super) fn commands_window(g: &mut Game, names: &[(String, bool)], sel: usize, dx: i32, parked: bool) {
+    g.hi.window(4 + dx, WIN_Y, 120, 108);
+    small_if(names.iter().any(|n| gfx::text_w(&n.0) > 86), || {
+        for (n, (t, ok)) in names.iter().enumerate() {
+            let t = g.fit(t, 86);
+            g.hi.text(34 + dx, WIN_Y + 13 + n as i32 * 22, &t, if n == sel { YELLOW } else if *ok { WHITE } else { GREY });
+        }
+    });
+    g.hand(31 + dx, WIN_Y + 13 + sel as i32 * 22, parked);
+}
+
+/// What a fight's Items list offers: not what Throw and Tools are for in
+/// FFVI (case `long-lists`: no scrolls).
+pub(super) fn usable(d: &Data, item: i32) -> bool {
+    let is = |k: &str| d.i("item", item, k);
+    is("battle_function_group_id") > 0 && !(d.ways.battle == Rules::Six && (is("throw_flag") == 1 || is("machine_flag") == 1))
+}
 
 impl Battle {
     /// FFVI: what Shadow can throw (weapons and scrolls marked throwable).
@@ -79,50 +99,6 @@ impl Battle {
             return 0;
         }
         crate::rules::esper_summon(&g.d, c.esper)
-    }
-    /// A plain list of names, two to a row; the one chosen. `who` as above,
-    /// `ids` what the names stand for.
-    pub(super) fn pick_names(&mut self, g: &mut Game, who: (usize, i32), ids: &[i32], names: &[String]) -> Option<usize> {
-        if names.is_empty() {
-            g.no_sound();
-            return None;
-        }
-        let kept = ORDER - who.1;
-        let mut sel = Self::recalled(g, who.0, kept).and_then(|c| ids.iter().position(|&i| i as usize == c)).unwrap_or(0);
-        loop {
-            self.draw(g);
-            g.hi.window(20, 60, 600, 272);
-            let top = (sel / 2).saturating_sub(8);
-            for (n, name) in names.iter().enumerate().skip(top * 2).take(18) {
-                let (x, y) = (70 + (n % 2) as i32 * 285, 78 + ((n / 2) - top) as i32 * 27);
-                g.label(x, y, name, WHITE);
-            }
-            g.finger(66 + (sel % 2) as i32 * 285, 78 + ((sel / 2) - top) as i32 * 27);
-            g.end_frame();
-            let nav = g.nav();
-            let was = sel;
-            if nav & pad::UP != 0 && sel >= 2 {
-                sel -= 2;
-            }
-            if nav & pad::DOWN != 0 && sel + 2 < names.len() {
-                sel += 2;
-            }
-            if nav & (pad::LEFT | pad::RIGHT) != 0 && (sel ^ 1) < names.len() {
-                sel ^= 1;
-            }
-            if was != sel {
-                g.move_sound();
-            }
-            if g.hit(pad::BACK) {
-                g.back_sound();
-                return None;
-            }
-            if g.hit(pad::OK) {
-                g.ok_sound();
-                Self::recall_at(g, who.0, kept, ids[sel] as usize);
-                return Some(sel);
-            }
-        }
     }
     // ---- commands -------------------------------------------------------
     pub(super) fn commands(&mut self, g: &mut Game, _no_escape: bool) -> Option<Vec<(usize, Act)>> {
@@ -309,10 +285,7 @@ impl Battle {
             };
             // (a menu taken up again may have become a shorter one: Control)
             sel = sel.min(names.len().saturating_sub(1));
-            g.hi.window(4 + dx, WIN_Y, 120, 108);
-            for (n, (t, ok)) in names.iter().enumerate() {
-                g.hi.text(34 + dx, WIN_Y + 13 + n as i32 * 22, t, if n == sel { YELLOW } else if *ok { WHITE } else { GREY });
-            }
+            commands_window(g, &names, sel, dx, false);
             // FFVI names no pages, only "More Commands" by the arrows' key.
             if g.d.ways.battle != Rules::Six {
                 g.hi.tri(12 + dx, WIN_Y - 14, 8, 3, WHITE);
@@ -322,7 +295,6 @@ impl Battle {
             let more = g.t(100);
             g.hi.text_on(100 + dx, WIN_Y - 21, &more, WHITE, 2, 0);
             g.key_cap(Key::Sides, 76 + dx, WIN_Y - 25);
-            g.finger(31 + dx, WIN_Y + 13 + sel as i32 * 22);
             g.end_frame();
             let nav = g.nav();
             let n = names.len();
@@ -367,8 +339,13 @@ impl Battle {
                 Self::recall_at(g, k, COMMAND, sel);
                 if atb {
                     self.flowing = self.six_game && g.settings.atb_active;
-                    if let Some(a) = self.six_order(g, k, six[sel].0) {
-                        break Some(a);
+                    self.asked = six[sel].0;
+                    self.offered = if self.six_game { (names.clone(), sel) } else { Default::default() };
+                    let a = self.six_order(g, k, six[sel].0);
+                    self.offered.0.clear();
+                    self.aimed.clear();
+                    if a.is_some() {
+                        break a;
                     }
                     continue;
                 }
@@ -440,8 +417,13 @@ impl Battle {
         loop {
             let list = if side == 0 { &foes } else { &heroes };
             let t: Vec<usize> = if all { list.clone() } else { vec![list[sel[side]]] };
+            self.aimed.clone_from(&t);
             self.draw(g);
             self.pointers(g, &t);
+            let both = may[side][0] && may[side][1];
+            if self.six_game && both {
+                self.six_key(g, Key::Prev, if all { [216, 214] } else { [215, 213] }[side], WIN_Y - 26);
+            }
             g.end_frame();
             let nav = g.nav();
             let was = (side, all, sel);
@@ -452,8 +434,14 @@ impl Battle {
             // Out: away from the other side.
             let out = if (side == 0) == foes_left { left } else { right };
             let across = (left || right) && !out;
-            let near = if all || nav & pad::DIRS == 0 { None } else { self.nearest(list, sel[side], nav, side == 1) };
-            if let Some(k) = near {
+            let near = if all || nav & pad::DIRS == 0 {
+                None
+            } else if self.six_game {
+                self.six_next(list, sel[side], nav, side == 1, out, may[side][1], some(1 - side))
+            } else { self.nearest(list, sel[side], nav, side == 1) };
+            if self.six_game && both && g.hit(pad::PGUP) {
+                all = !all;
+            } else if let Some(k) = near {
                 sel[side] = k;
             } else if out && !all && may[side][1] {
                 all = true;
@@ -507,6 +495,10 @@ impl Battle {
                 g.finger((u.x - u.w / 2) * 2 + 4, (u.y - u.h / 2) * 2 - 8);
             }
         }
+        if self.six_game {
+            // (its names are marked in the windows below)
+            return;
+        }
         let name = match t {
             [i] => self.units[*i].name.clone(),
             _ => g.d.sys(if t.iter().all(|&i| self.units[i].hero.is_some()) { 94 } else { 96 }).to_string(),
@@ -518,6 +510,7 @@ impl Battle {
     /// Pointing where there is nothing to choose: OK or back.
     fn point(&mut self, g: &mut Game, t: Vec<usize>) -> Option<()> {
         loop {
+            self.aimed.clone_from(&t);
             self.draw(g);
             self.pointers(g, &t);
             g.end_frame();
@@ -574,12 +567,8 @@ impl Battle {
     pub(super) fn pick_mp_spell(&mut self, g: &mut Game, k: usize) -> Option<Act> {
         if g.d.ways.battle == Rules::Six {
             // FFVI's Magic lists only magic, not Bushido, Blitz and the rest;
-            // the held esper's summon comes first, once a fight.
-            let mut list: Vec<i32> = g.s.party[k].six_known(&g.d, 1);
-            match self.summon_of(g, k) {
-                0 => {}
-                s => list.insert(0, s),
-            }
+            // the held esper's summon is on a page above, once a fight.
+            let list: Vec<i32> = g.s.party[k].six_known(&g.d, 1);
             return self.pick_list(g, k, Some((list, true)));
         }
         self.pick_list(g, k, None)
@@ -597,17 +586,20 @@ impl Battle {
     pub(super) fn pick_list(&mut self, g: &mut Game, k: usize, own: Option<(Vec<i32>, bool)>) -> Option<Act> {
         let keep = self.screen;
         self.screen = "spells";
-        let a = self.pick_list_in(g, k, own);
+        let a = match own {
+            Some((list, costs)) if g.d.ways.battle == Rules::Six => self.six_pick_move(g, k, &list, costs),
+            own => self.pick_list_in(g, k, own),
+        };
         self.screen = keep;
         a
     }
     /// Where the hand was in one of a hero's lists, if the player wants it
     /// kept ("Cursor Memory", off at first). Kept from fight to fight
     /// (estimated).
-    fn recalled(g: &Game, k: usize, list: i32) -> Option<usize> {
+    pub(super) fn recalled(g: &Game, k: usize, list: i32) -> Option<usize> {
         g.settings.cursor_memory.then(|| g.fight_mem.get(&(g.s.party[k].cid, list)).copied()).flatten()
     }
-    fn recall_at(g: &mut Game, k: usize, list: i32, at: usize) {
+    pub(super) fn recall_at(g: &mut Game, k: usize, list: i32, at: usize) {
         g.fight_mem.insert((g.s.party[k].cid, list), at);
     }
     fn pick_list_in(&mut self, g: &mut Game, k: usize, own: Option<(Vec<i32>, bool)>) -> Option<Act> {
@@ -639,7 +631,7 @@ impl Battle {
             for (n, &s) in list.iter().enumerate().skip(top * 2).take((ROWS - 1) * 2) {
                 let (x, y) = (60 + (n % 2) as i32 * 290, 100 + (n / 2 - top) as i32 * 27);
                 let cost = if tek { 0 } else { ch.mp_cost(&g.d, g.d.i("ability", s, "use_value")) };
-                let usable = ch.mp >= cost && g.d.i("ability", s, "battle_function_group_id") > 0 && (g.d.ways.battle != Rules::Six || s == 75 || !self.units[self.hero_at(k)].has(IMP));
+                let usable = ch.mp >= cost && g.d.i("ability", s, "battle_function_group_id") > 0;
                 let name = g.d.name(g.d.content_of_ability(s)).to_string();
                 g.label(x, y, &name, if usable { WHITE } else { GREY });
                 if !tek {
@@ -682,13 +674,6 @@ impl Battle {
                 }
                 g.ok_sound();
                 Self::recall_at(g, k, kind, s as usize);
-                // Blitz asks for its buttons, and for no target.
-                if g.d.ways.battle == Rules::Six && g.d.i("ability", s, "ability_group_id") == 4 {
-                    if let Some(ab) = self.blitz_buttons(g, s) {
-                        return Some(self.at_whom(g, self.hero_at(k), ab));
-                    }
-                    continue;
-                }
                 if let Some(t) = self.pick_ability(g, s, self.hero_at(k)) {
                     return Some(Act::Cast { ab: s, target: t, level: if magitek { TEK_CAST } else if tek { CMD_CAST } else { MP_CAST } });
                 }
@@ -772,7 +757,7 @@ impl Battle {
     /// what, how many, the spell.
     pub(super) fn things(g: &Game, k: usize) -> Vec<(i32, i32, i32)> {
         let d = &g.d;
-        let mut list: Vec<(i32, i32, i32)> = g.s.items.iter().filter(|i| matches!(d.kind(i.0), Kind::Item(v) if d.i("item", v, "battle_function_group_id") > 0)).map(|i| (i.0, i.1, 0)).collect();
+        let mut list: Vec<(i32, i32, i32)> = g.s.items.iter().filter(|i| matches!(d.kind(i.0), Kind::Item(v) if usable(d, v))).map(|i| (i.0, i.1, 0)).collect();
         let spell = |c: i32| match d.kind(c) {
             Kind::Weapon(w) => d.i("weapon", w, "trigger_ability_id"),
             Kind::Armor(a) => d.i("armor", a, "trigger_ability_id"),
@@ -783,6 +768,9 @@ impl Battle {
         list
     }
     pub(super) fn pick_item(&mut self, g: &mut Game, k: usize) -> Option<Act> {
+        if g.d.ways.battle == Rules::Six {
+            return self.six_pick_item(g, k);
+        }
         let me = self.hero_at(k);
         let list = Self::things(g, k);
         if list.is_empty() {

@@ -45,6 +45,7 @@ mod six_light;
 mod six_menu;
 mod six_films;
 mod six_opera;
+mod six_pages;
 mod six_sky;
 mod ui;
 mod unity;

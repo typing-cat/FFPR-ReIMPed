@@ -295,7 +295,8 @@ impl Tour {
 }
 impl Driver for Tour {
     fn no_saves(&self) -> bool {
-        true
+        // (with it the files go to a temporary folder, never the player's: `main.rs`)
+        std::env::var_os("FF1_SAVES_OK").is_none()
     }
     fn frame(&mut self, g: &mut Game) -> bool {
         if let Some(r) = &mut self.robot {

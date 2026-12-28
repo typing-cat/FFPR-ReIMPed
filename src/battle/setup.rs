@@ -81,7 +81,9 @@ pub(super) fn hero_unit(d: &Data, c: &Char, i: usize) -> Unit {
         fade: 1.0,
         ..Unit::default()
     };
-    if let Kind::Weapon(w) = d.kind(c.gear[0]) {
+    // (FFVI: a weapon may be in the left hand alone)
+    let arm = c.gear[..if d.ways.relics { 2 } else { 1 }].iter().find(|&&g| matches!(d.kind(g), Kind::Weapon(_))).copied().unwrap_or(0);
+    if let Kind::Weapon(w) = d.kind(arm) {
         u.hit_weak = d.attributes(d.i("weapon", w, "weak_attribute")).iter().map(|a| a.0).collect();
         u.hit_species = d.species(d.i("weapon", w, "effective_species"));
         u.armed = true;
@@ -317,6 +319,10 @@ impl Battle {
             story: Default::default(),
             extra: Default::default(),
             twin: Vec::new(),
+            asked: 0,
+            low: Low::Row,
+            offered: Default::default(),
+            aimed: Vec::new(),
             took: Vec::new(),
             golem: 0,
             six_game: g.d.ways.battle == Rules::Six,

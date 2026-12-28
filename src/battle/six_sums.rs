@@ -261,7 +261,7 @@ pub(super) fn gear(d: &Data, c: &Char, u: &mut Unit) {
     six.phys_up = i32::from(c.wears(d, GIGAS_GLOVE) + c.wears(d, HEROS_RING) > 0) * 25;
     six.genji = c.relic_fn(d, GENJI_GLOVE);
     six.four = c.relic_fn(d, MASTERS_SCROLL);
-    six.grip = c.relic_fn(d, GAUNTLET) && weapons == 1 && c.gear[1] == 0;
+    six.grip = c.relic_fn(d, GAUNTLET) && weapons == 1 && c.gear[..2].contains(&0);
     six.sure = c.wears(d, SNIPER_EYE) > 0;
     six.back = c.back;
     u.six = six;
