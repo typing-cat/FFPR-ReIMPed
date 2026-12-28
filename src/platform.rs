@@ -216,6 +216,7 @@ pub struct Platform {
     /// Test runs only: the sound is written here (FFPR_WAV), a frame's worth
     /// each frame, to measure how loud it is.
     wav: Option<(std::fs::File, u32)>,
+    tapped: bool,
     /// Android has put the app in the background: nothing is drawn, and the
     /// next look for buttons waits until it is back.
     away: bool,
@@ -246,7 +247,7 @@ unsafe extern "C" fn fill(user: P, out: *mut u8, len: c_int) {
 impl Platform {
     pub fn headless() -> Platform {
         let mixer = Arc::new(Mutex::new(Mixer::new(44100)));
-        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: cfg!(target_arch = "aarch64"), display: Display::default(), second: Default::default(), display_file: None, away: false, leaving: false, glass: glass(), wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
+        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: cfg!(target_arch = "aarch64"), display: Display::default(), second: Default::default(), display_file: None, tapped: false, away: false, leaving: false, glass: glass(), wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
     }
 
     /// The width pictures are drawn at.
@@ -391,7 +392,7 @@ impl Platform {
     /// Shows the picture, waits for the next 60th of a second and reads the buttons.
     /// `under` is the 2nd display's picture (640x480), if there is one.
     pub fn present(&mut self, px: &[u32], under: Option<&[u32]>) {
-        self.hit = 0;
+        (self.hit, self.tapped) = (0, false);
         if let Some((f, n)) = &mut self.wav {
             use std::io::{Seek, SeekFrom, Write};
             let mut buf = [0i16; 735 * 2];
@@ -571,6 +572,8 @@ impl Platform {
                         unsafe { self.open_pad(&api, i) };
                     }
                 }
+                // (without touch buttons a tap only answers messages)
+                0x700 => self.tapped = true,
                 // A pad is gone: nobody lets go of what it held.
                 0x654 | 0x606 => (self.held, self.stick) = (0, 0),
                 _ => {}
@@ -595,7 +598,7 @@ impl Platform {
         img.text_c(320, 400, "Press any button", gfx::GREY);
         loop {
             self.present(&img.px, None);
-            if self.quit || self.hit != 0 {
+            if self.quit || self.hit != 0 || self.tapped {
                 return;
             }
         }

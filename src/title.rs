@@ -55,7 +55,8 @@ impl Game {
             self.music(69);
         }
         let slots: Vec<usize> = (0..=crate::save::SLOTS).chain([crate::save::QUICK]).collect();
-        let has_save = slots.iter().any(|&s| crate::save::read(&self.dirs.saves, s).is_some());
+        let saved = |g: &Game| slots.iter().any(|&s| crate::save::read(&g.dirs.saves, s).is_some());
+        let mut has_save = saved(self);
         let mut sel = usize::from(!has_save);
         let mut options = false;
         let mut t = 0.0f32;
@@ -102,6 +103,8 @@ impl Game {
                 match (options, sel) {
                     (true, 0) => {
                         self.config();
+                        // (saves can be taken in there on Android)
+                        has_save = saved(self);
                         self.screen = "title";
                     }
                     (true, _) => (options, sel) = (false, 2),

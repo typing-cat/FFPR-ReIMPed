@@ -11,7 +11,9 @@
         android:label="@string/app_name"
         android:icon="@mipmap/icon"
         android:theme="@style/Game"
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_old"
+        android:dataExtractionRules="@xml/backup"
         android:appCategory="game"
         android:hardwareAccelerated="true">
         <!-- (all changes of the screen are handled: the game goes on through them) -->

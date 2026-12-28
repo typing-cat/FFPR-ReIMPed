@@ -24,7 +24,8 @@ for abi in $abis; do
   [ $abi = arm64-v8a ] && target=aarch64-linux-android || target=x86_64-linux-android
   if [ ! -f "$A/build-sdl2/$abi/libSDL2.so" ]; then
     cmake -S "$SDL" -B "$A/build-sdl2/$abi" -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=$abi \
-      -DANDROID_PLATFORM=android-26 -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release -DSDL_STATIC=OFF -DSDL_TEST=OFF
+      -DANDROID_PLATFORM=android-26 -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release -DSDL_STATIC=OFF -DSDL_TEST=OFF \
+      -DCMAKE_C_FLAGS="-ffile-prefix-map=$HOME=/build" -DCMAKE_CXX_FLAGS="-ffile-prefix-map=$HOME=/build" -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-s
     cmake --build "$A/build-sdl2/$abi" -j4
   fi
   cargo rustc --lib --crate-type cdylib --profile $profile --target $target $more
