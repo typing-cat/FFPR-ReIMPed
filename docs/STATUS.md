@@ -382,7 +382,10 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - IV active time, III jobs, II growth by use and keywords: not begun.
 
 **10 Menus and screens**
+- VI, done beside the original (cases `menus`, `magicite`, `magicites`, `skills`, `rage-page`, `figures`, `gear-words`, `healing`): Items,
+  Abilities, Equip, Status, whom to use something on. Not built: Sort's "Custom", "View Description" (gear's words or numbers).
+- VI, to compare next: settings (Battle Mode, Battle Messages, Cursor Memory, Continue Auto-Battle, Re-Equip are missing), load and save,
+  shops, naming, results, the party's forming.
+- II to V: Teleport and Exit do nothing from the Magic page (`magic_mp` doesn't know function 28); only read in the code.
 - VI: the lists of a fight (Blitz, Magic, Tools …) are a strip at the bottom with three columns in the original, a window with two in ours.
 - VI: a hero's battle menu opens on the row used last; the original's does so only with "Cursor Memory" on (off at first).
-- VI: the status, equipment and shop screens still work out attack, defence and evasion by FFI's sums (`Char::stats`). The original's are
-  the hero's own plus the gear's (MECHANICS.md, *FFVI's blows*); fights do so since 2026-12-27.

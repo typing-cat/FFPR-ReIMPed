@@ -1,0 +1,83 @@
+system = "menus"
+about = "Healing from the menu: Cure on one and on all, Raise, items, and what is left"
+at = [21, 1]
+party = "1:40 2:40 5:30 6:35"
+checks = []
+open = ["picture"]
+steps = """
+item 2 3
+item 5 2
+item 8 2
+item 10 2
+item 16 1
+item 17 1
+item 23 1
+wound 1 700 300
+wound 2 100 10
+wound 5 1 0
+wound 6 0 0
+log on
+press menu
+wait 1.2
+press down
+wait 0.25
+press action
+wait 0.8
+press action
+wait 0.8
+press action
+wait 0.8
+press action
+wait 0.8
+press down
+wait 0.3
+press action
+wait 0.8
+shot a1
+press right
+wait 0.3
+shot a2
+press action
+wait 0.8
+shot a3
+press left
+wait 0.3
+press down
+wait 0.3
+press down
+wait 0.3
+press action
+wait 0.8
+shot a4
+press menu
+wait 1.5
+press menu
+wait 1.2
+press action
+wait 0.8
+press action
+wait 0.8
+shot b0
+press action
+wait 0.8
+press down
+wait 0.3
+press action
+wait 0.8
+shot b1
+press action
+wait 0.8
+press action
+wait 1.2
+shot b2
+press right
+wait 0.4
+press action
+wait 0.8
+press down
+wait 0.3
+press action
+wait 0.8
+shot b3
+log off
+"""

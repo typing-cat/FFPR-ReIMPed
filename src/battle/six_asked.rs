@@ -19,22 +19,7 @@ impl Battle {
         let mut states: Vec<i32> = if self.mech.is_some() { vec![53] } else { vec![] };
         states.extend([TRANCE, TOWER].into_iter().filter(|&k| me.has(k)));
         let mut out = Vec::new();
-        let mut own: Vec<i32> = (1..=6).map(|n| g.d.i("character_status", c.cid, &format!("command_id{n}"))).collect();
-        // Once Terra has learnt it, Trance stands where Revert will.
-        if let Some(at) = own.iter().position(|&k| k == 9).filter(|_| g.s.trance) {
-            own.insert(at, 8);
-        }
-        for id in own {
-            if id <= 0 {
-                continue;
-            }
-            // Relics that change a command (function 61: Dragoon Boots make
-            // Attack Jump, Brigand's Glove Steal Mug, Soul of Thamasa Magic
-            // Dualcast …).
-            let id = c.gear.iter().filter_map(|&gc| match g.d.kind(gc) {
-                Kind::Armor(a) => g.d.functions(g.d.i("armor", a, "wear_function_group_id")).into_iter().find(|f| f[0] == 61 && f[1] == id).map(|f| f[2]),
-                _ => None,
-            }).next().unwrap_or(id);
+        for id in c.six_commands(&g.d, g.s.trance) {
             let (rt, v1, v2) = (g.d.i("command", id, "release_type"), g.d.i("command", id, "release_value1"), g.d.i("command", id, "release_value2"));
             let shown = match rt {
                 3 => states.contains(&v1),

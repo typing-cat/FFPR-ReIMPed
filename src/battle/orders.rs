@@ -561,7 +561,7 @@ impl Battle {
         if g.d.ways.battle == Rules::Six {
             // FFVI's Magic lists only magic, not Bushido, Blitz and the rest;
             // the held esper's summon comes first, once a fight.
-            let mut list: Vec<i32> = g.s.party[k].known.iter().copied().filter(|&a| g.d.i("ability", a, "ability_group_id") == 1).collect();
+            let mut list: Vec<i32> = g.s.party[k].six_known(&g.d, 1);
             match self.summon_of(g, k) {
                 0 => {}
                 s => list.insert(0, s),

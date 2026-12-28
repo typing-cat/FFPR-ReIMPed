@@ -42,7 +42,8 @@ const E: u32 = pad::RIGHT;
 const S: u32 = pad::DOWN;
 const W: u32 = pad::LEFT;
 /// The buttons of Blitz 132 to 139 (`JobInfomationData`).
-const BLITZES: [&[u32]; 8] = [
+pub(crate) const FIRST_BLITZ: i32 = 132;
+pub(crate) const BLITZES: [&[u32]; 8] = [
     &[W, E, W],
     &[S, S | W, W],
     &[R, L, S, N],
@@ -93,7 +94,7 @@ fn for_own(g: &Game, ab: i32) -> bool {
     }
 }
 /// An arrow, or the letter of a shoulder button, in a 24-dot square.
-fn button(g: &mut Game, b: u32, x: i32, y: i32, c: u32) {
+pub(crate) fn button(g: &mut Game, b: u32, x: i32, y: i32, c: u32) {
     if b & (L | R) != 0 {
         return g.hi.text_c(x + 12, y + 4, if b == L { "L" } else { "R" }, c);
     }
@@ -129,7 +130,7 @@ impl Battle {
     /// where it is right, never as a mistake (estimated).
     pub(super) fn blitz_buttons(&mut self, g: &mut Game, ab: i32) -> Option<i32> {
         const ALL_KEYS: u32 = N | E | S | W | L | R;
-        let Some(want) = BLITZES.get((ab - 132) as usize) else { return Some(ab) };
+        let Some(want) = BLITZES.get((ab - FIRST_BLITZ) as usize) else { return Some(ab) };
         self.flowing = false;
         let (mut done, mut since) = (0usize, 0.0f32);
         loop {

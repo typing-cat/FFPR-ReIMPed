@@ -433,6 +433,15 @@ impl Img {
             }
         }
     }
+    /// A round mark with a tick in it, 14 dots wide.
+    pub fn tick(&mut self, x: i32, y: i32, c: u32) {
+        for (r, w) in [6, 10, 12, 14, 14, 14, 14, 14, 14, 12, 10, 6].into_iter().enumerate() {
+            self.fill(x + 7 - w / 2, y + r as i32, w, 1, c);
+        }
+        for (dx, dy) in [(3, 5), (4, 6), (5, 7), (6, 6), (7, 5), (8, 4), (9, 3)] {
+            self.fill(x + dx, y + dy, 1, 2, WHITE);
+        }
+    }
     /// A slanting arrow, up for better and down for worse.
     pub fn slant(&mut self, x: i32, y: i32, up: bool, c: u32) {
         let at = |v: i32| if up { y + 12 - v } else { y + v };

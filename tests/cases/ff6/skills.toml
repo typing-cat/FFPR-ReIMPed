@@ -1,0 +1,49 @@
+system = "menus"
+about = "The pages of Bushido, Lore, Rage and Dance, a spell on one and on all"
+at = [21, 1]
+party = "3:20 8:20 12:20 11:20"
+checks = []
+open = ["picture"]
+steps = """
+item 62 1
+log on
+press menu
+wait 1.2
+press down
+wait 0.25
+press action
+wait 0.8
+press action
+wait 0.8
+press down
+wait 0.4
+shot a1
+press action
+wait 0.8
+shot a2
+press cancel
+wait 0.8
+press r
+wait 0.8
+shot b1
+press action
+wait 0.8
+shot b2
+press cancel
+wait 0.8
+press r
+wait 0.8
+shot c1
+press action
+wait 0.8
+shot c2
+press cancel
+wait 0.8
+press r
+wait 0.8
+shot d1
+press action
+wait 0.8
+shot d2
+log off
+"""

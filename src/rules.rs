@@ -109,6 +109,11 @@ pub struct Char {
     /// FFVI: the magicite held (the esper's number, 1 Ramuh … 27 Raiden; 0
     /// none).
     pub esper: i32,
+    /// FFVI: has held one before, and so has Magic among the commands.
+    pub took_stone: bool,
+    /// FFVI: how the spells are sorted: by kind, as learnt, cheapest or
+    /// dearest first.
+    pub spell_order: u8,
     /// FFVI: how far each spell is learnt from magicite, out of 100.
     pub learning: std::collections::BTreeMap<i32, i32>,
     /// FFVI: what worn gear adds to `mhp` and `mmp`, which include it.
@@ -673,7 +678,7 @@ impl Char {
     /// each step (`Tamanosuzu.CheckUseItem`).
     pub fn walks_well(&mut self, d: &Data) {
         if self.wears(d, relic::TINTINNABULUM) > 0 && self.alive() {
-            self.hp = (self.hp + self.vit / 4).min(self.mhp);
+            self.hp = (self.hp + self.six_worn(d)[2] / 4).min(self.mhp);
         }
     }
     /// FFVI: whether this piece of armour is on, in any place.
@@ -1151,7 +1156,9 @@ impl State {
     }
     /// The strongest usable equipment for every slot.
     pub fn equip_best(&mut self, d: &Data, who: usize) {
-        for slot in 0..gear_slots(d) {
+        // (FFVI leaves the relics alone: case `gear-words`)
+        let slots = if d.ways.relics { 4 } else { gear_slots(d) };
+        for slot in 0..slots {
             let score = |c: i32| match d.kind(c) {
                 Kind::Weapon(w) => d.i("weapon", w, "attack") * 10 + d.i("weapon", w, "accuracy_rate") / 4,
                 Kind::Armor(a) => d.i("armor", a, "defense") * 10 + d.i("armor", a, "ability_evasion_rate") - d.i("armor", a, "weight") / 4,
@@ -1178,7 +1185,9 @@ impl State {
                 let before = t.stats(d);
                 t.gear[slot] = b;
                 let after = t.stats(d);
-                let better = if slot == 0 { after.atk * after.hits > before.atk * before.hits } else { after.def > before.def || (after.def == before.def && score(b) > score(now)) };
+                let better = if d.ways.battle == crate::ways::Rules::Six {
+                    score(b) > score(now)
+                } else if slot == 0 { after.atk * after.hits > before.atk * before.hits } else { after.def > before.def || (after.def == before.def && score(b) > score(now)) };
                 if better {
                     self.equip(d, who, slot, b);
                 }

@@ -935,6 +935,18 @@ Read from the original's code, 2026-12-26 (`src/battle/six_orders.rs`).
 
 **Control on auto-battle** (case `control-auto`, `command.auto_execution_ability_id` 1). The held foe strikes the first foe there is, be it itself, which frees it; from then on the hero attacks in person.
 
+**What gear adds** (cases `figures`, `gear-words`). Strength, agility, stamina and magic are the hero's own plus every worn piece's; Hyper
+Wrist then gives half as much strength again. Attack is the hero's own plus both weapons' (10 more with empty hands). Four abilities on
+blades add magic evasion: Thief's Knife and Man-Eater 10, Enhancer 20, Ragnarok and Magus Rod 30, Lightbringer 50 (function 67).
+Fights use the same figures.
+
+**Magic for all** (cases `magicite`, `magic-command`). The first magicite a hero takes adds Magic to their commands for good, before Items
+(`MagicStoneDetailsControllerBase.EquipMagicStone`). Gogo and Umaro can take none. Terra and Celes show their MP from the start, the
+others once the party owns a magicite, General Leo never (`IsDisplayMp`).
+
+**Healing outside a fight** (case `healing`) runs the fight's functions and sums, halved for several. A tent and a sleeping bag work where
+saving is allowed, Teleport where there is a way out. HP is low, and red, at an eighth; a fallen hero's 0 is grey.
+
 **Possess** (`GhostActFunction`, case `possess`). Arms up 0.2 s, then the hero turns to light (its colours squared, added)
 and flies into the foe in 1 s: a straight line, 15 dots under it in the first half and over it in the second; 0.5 s to fade.
 Both are gone then, without a number. **Slot, Gil Toss, Pray and Shock** begin at once, without the 1.2 s with arms up of

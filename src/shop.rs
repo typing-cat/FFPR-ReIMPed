@@ -120,6 +120,12 @@ impl Game {
             if p.can_equip(&self.d, c) && p.gear[slot] != c {
                 let mut t = p.clone();
                 t.gear[slot] = c;
+                if self.d.ways.battle == crate::ways::Rules::Six {
+                    let (a, b) = (p.six_figures(&self.d), t.six_figures(&self.d));
+                    let k5 = if slot == 0 { 4 } else { 5 };
+                    o[k] = (b[k5] - a[k5]).signum();
+                    continue;
+                }
                 let (a, b) = (p.stats(&self.d), t.stats(&self.d));
                 o[k] = if slot == 0 { b.atk - a.atk } else { b.def - a.def }.signum();
             }
