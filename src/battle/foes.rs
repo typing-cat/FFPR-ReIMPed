@@ -704,7 +704,8 @@ impl Battle {
                 for (k, &i) in all.iter().enumerate() {
                     let u = &self.units[i];
                     let (mp, mmp) = u.hero.map_or((u.mp, g.d.i("monster", u.monster, "mp")), |h| (g.s.party[h].mp, g.s.party[h].mmp));
-                    let ids: Vec<String> = u.cond.iter().map(|c| c.0.to_string()).collect();
+                    let took = self.took.iter().map(|c| 10_000 + c).filter(|_| side == 'f');
+                    let ids: Vec<String> = u.cond.iter().map(|c| c.0).chain(took).map(|c| c.to_string()).collect();
                     line += &format!(" {side}{} {}/{} {mp}/{mmp} [{}]", k + 1, u.hp, u.mhp, ids.join(","));
                 }
             }
@@ -714,12 +715,13 @@ impl Battle {
     /// `act MOVE WHO AT` in a tour: someone does that move at once.
     pub(super) fn act_told(&mut self, g: &mut Game, v: i32) -> Option<Outcome> {
         self.say_left(g, v);
+        self.took.clear();
         // everyone well again, so that one move doesn't spoil the next
         for u in &mut self.units {
             if u.lost {
                 (u.lost, u.fade) = (false, 1.0);
             }
-            u.hp = u.mhp;
+            (u.hp, u.robbed) = (u.mhp, false);
             u.cond.clear();
             u.clock = Default::default();
             if u.hero.is_none() {
@@ -737,7 +739,13 @@ impl Battle {
         let (by, at) = (one(v / 100 % 100)? % ALL, one(v % 100)?);
         let ab = v / 10_000;
         let jump = self.units[by].hero.is_some() && self.six_game && g.d.i("ability", ab, "type_id") == six_jump::UP;
-        self.act(g, by, if jump { Act::Jump(at) } else { Act::Cast { ab, target: at, level: -1 } }, true)
+        let act = match ab {
+            _ if jump => Act::Jump(at),
+            12 if self.six_game => Act::Sketch(at),
+            8 | 9 if self.six_game => Act::Steal { target: at, mug: ab == 9 },
+            _ => Act::Cast { ab, target: at, level: -1 },
+        };
+        self.act(g, by, act, true)
     }
     /// The order a test wants given in place of a hero's own.
     pub(super) fn told(&mut self, g: &mut Game, i: usize, act: Act) -> Act {

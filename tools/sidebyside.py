@@ -130,6 +130,8 @@ class Case:
                 out.append(("rec on" if on else "rec off") if o else (f"log {self.dir}/ours.jsonl" if on else "log off"))
             elif op == "shot":
                 out.append(f"shot {self.dir}/{'orig' if o else 'ours'}-{a[0]}.png")
+            elif op == "equip":
+                out.append(s if o else f"wear {a[0]} {a[2]} {int(a[1]) - 1}")
             elif op == "act" and len(a) == 4:
                 out += [" ".join(w[:4])] * int(a[3])
             elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong", "foehp", "entities", "foes", "endbattle", "act", "still", "row"):

@@ -335,6 +335,7 @@ impl Battle {
         let clear = self.story.party.map_or(1.0, |p| p.0);
         let bend = shows().map(|s| s.bend(Some(i))).find(|b| !b.still()).unwrap_or_default();
         let trail = shows().find_map(|s| s.trail(i));
+        let aside = shows().map(|s| s.aside(i)).find(|a| *a != (0.0, 0.0)).unwrap_or_default();
         self.leave_copies(g, i, trail);
         let white = if self.units[i].hero.is_some() { self.room.white } else { 0.0 };
         let dye = if white > 0.0 { Some(fx::Dye { run: ([1.0; 3], [1.0; 3], 0.0, white), ..dye.unwrap_or(fx::PLAIN) }) } else { dye };
@@ -352,6 +353,8 @@ impl Battle {
             u.blink -= g.dt * self.speed;
         }
         let flicker = u.up() && u.blink > 0.0 && (u.blink * 24.0) as i32 % 2 == 0;
+        let stood = (u.x, u.y);
+        (u.x, u.y) = (u.x + aside.0.round() as i32, u.y - aside.1.round() as i32);
         if u.hero.is_none() {
             self.draw_foe(g, i, looks, flicker);
         } else {
@@ -365,6 +368,7 @@ impl Battle {
             self.draw_hero(g, i, looks, clear, rest, cheer);
             (self.units[i].x, self.units[i].y) = was;
         }
+        (self.units[i].x, self.units[i].y) = stood;
     }
     fn draw_foe(&mut self, g: &mut Game, i: usize, looks: Looks, flicker: bool) {
         let Looks { dye, melt, sway, bend } = looks;

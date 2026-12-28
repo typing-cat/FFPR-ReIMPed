@@ -355,18 +355,6 @@ impl Battle {
             _ => self.six_miss(g, t),
         }
     }
-    /// Whether a foe is won over by Control
-    /// (`UserAddConditionFunctionSerial.CheckHittable`).
-    pub(super) fn six_control(&self, g: &mut Game, i: usize, t: usize) -> bool {
-        const BAR: [i32; 18] = [3, 5, 7, 8, 10, 11, 12, 17, 34, 410, 511, 603, 604, 625, 628, 630, 659, 660];
-        let u = &self.units[t];
-        if u.boss || g.d.extra_rows("not_manipulate_monster_list").any(|r| r["monster_id"].as_i64() == Some(u.monster as i64)) || u.cond.iter().any(|c| BAR.contains(&g.d.i("condition", c.0, "condition_type"))) {
-            return false;
-        }
-        let crown = self.units[i].hero.is_some_and(|h| g.s.party[h].has_on(&g.d, crate::rules::relic::HYPNO_CROWN));
-        let chance = (100 - (u.lv - self.units[i].lv) * 5) * if crown { 2 } else { 1 };
-        chance >= 100 || g.rng.range(0, 100) < chance
-    }
     /// Sketch (`do-sketch`): a step, the monster painted behind the hero, and
     /// 1.4 s later one of the two moves its group gives
     /// (`release_ability_random_group_id`), by their rates, where one stands.
@@ -395,9 +383,9 @@ impl Battle {
         let own = (self.units[i].six, self.units[i].lv, self.units[i].st);
         let m = &self.units[target];
         (self.units[i].six, self.units[i].lv, self.units[i].st) = (Six { back: own.0.back, ..m.six }, m.lv, m.st);
+        // (a monster's vigor, which its table doesn't hold)
+        self.units[i].six.vig = 56 + g.rng.range(0, 7);
         if ab == 1 {
-            // (a monster's vigor, which its table doesn't hold)
-            self.units[i].six.vig = 56 + g.rng.range(0, 7);
             let h = physical(&g.d, &mut g.rng, &self.units[i], &self.units[to]);
             self.blow = (0, 1);
             if self.mech.is_none() {
@@ -463,7 +451,7 @@ impl Battle {
         u.hp = (u.hp + n).min(u.mhp);
         self.pop(t, n.to_string(), GREEN);
     }
-    fn six_miss(&mut self, g: &Game, t: usize) {
+    pub(super) fn six_miss(&mut self, g: &Game, t: usize) {
         self.pop(t, g.d.sys(40).to_string(), GREY);
         self.pops.iter_mut().rev().take(1).for_each(|p| p.miss = true);
     }
@@ -485,6 +473,10 @@ impl Battle {
     pub(super) fn six_effect(&mut self, g: &mut Game, i: usize, t: usize, ab: i32, f: [i32; 4], power: i32) -> Option<bool> {
         let there = self.units[t].up();
         Some(match f[0] {
+            9 if ab == six_control::CONTROL => {
+                self.win_over(g, i, t);
+                true
+            }
             // A whole group of conditions at once.
             10 | 63 => {
                 // 63 only takes hold of those who have a condition already

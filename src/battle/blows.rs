@@ -34,7 +34,8 @@ impl Battle {
     /// (50 + own level - the target's) x 100 / 99, twice that with the
     /// Thief's Bracer, against 0-100. Then the second thing 32 times in 256
     /// if there is one, else the first. After that the monster has nothing
-    /// more, even if the bag was full. Mug strikes first and must hit.
+    /// more, even if the bag was full. Mug strikes first, and steals whenever
+    /// it hits (case `many-steals`).
     pub(super) fn steal(&mut self, g: &mut Game, i: usize, t: usize, mug: bool) {
         let Some(t) = self.stands_in(g, t) else { return };
         let leaps = self.six_game && self.mech.is_none();
@@ -59,13 +60,16 @@ impl Battle {
             if self.units[i].hero.is_some_and(|h| g.s.party[h].wears(&g.d, crate::rules::relic::THIEFS_BRACER) > 0) {
                 chance *= 2;
             }
-            let won = g.rng.range(0, 100) * 99 < chance;
+            let won = mug || g.rng.range(0, 100) * 99 < chance;
             let got = match won {
                 true if second > 0 && g.rng.range(0, 255) < 32 => second,
                 true => first,
                 false => 0,
             };
             self.units[t].robbed |= got > 0;
+            if got > 0 {
+                self.took.push(got);
+            }
             if got > 0 && g.s.give(got, 1) {
                 g.d.msg("MSG_SYSTEM_004").replace("(ITEM_N)", &g.d.plain_name(got))
             } else {

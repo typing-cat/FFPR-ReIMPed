@@ -569,6 +569,8 @@ impl Go {
         (a.0 + (b.0 - a.0) * x, a.1 + (b.1 - a.1) * y + self.high * 4.0 * k * (1.0 - k))
     }
 }
+/// The reaction that moves those an effect plays on, not who plays it.
+const ASIDE: i32 = 28;
 /// What an effect has its fighter do, and when.
 #[derive(Clone)]
 pub struct Deed {
@@ -596,7 +598,7 @@ impl Effect {
     }
     /// The poses and moves in it, in order.
     pub fn deeds(&self) -> Vec<Deed> {
-        let mut v: Vec<Deed> = self.reacts.iter().filter(|r| r.pose.is_some() || r.go.is_some() || r.whirl.is_some() || r.kind == 36).map(|r| Deed { delay: r.delay, time: r.time, pose: r.pose, go: r.go.clone(), dissolve: r.kind == 36, whirl: r.whirl, who: if r.go.is_some() || r.whirl.is_some() { 3 } else { r.who } }).collect();
+        let mut v: Vec<Deed> = self.reacts.iter().filter(|r| r.pose.is_some() || r.go.is_some() && r.kind != ASIDE || r.whirl.is_some() || r.kind == 36).map(|r| Deed { delay: r.delay, time: r.time, pose: r.pose, go: r.go.clone(), dissolve: r.kind == 36, whirl: r.whirl, who: if r.go.is_some() || r.whirl.is_some() { 3 } else { r.who } }).collect();
         v.sort_by(|a, b| a.delay.total_cmp(&b.delay));
         v
     }
@@ -1700,6 +1702,17 @@ impl Show {
             }
             c.nodes[0].pos[2] = z;
         }
+    }
+    /// How far one of those it plays on is moved from their place right now
+    /// (dots, right and up): Control's trembling, Flurry's blows.
+    pub fn aside(&self, unit: usize) -> (f32, f32) {
+        for r in self.fx.reacts.iter().filter(|r| r.kind == ASIDE && self.means(r, unit)) {
+            let t = self.t - r.delay;
+            if let Some(go) = r.go.as_ref().filter(|_| t >= 0.0 && (t < r.time || r.keep)) {
+                return go.at((t / r.time.max(1e-3)).min(1.0), (go.a2[0], go.a2[1]), (go.b2[0], go.b2[1]));
+            }
+        }
+        (0.0, 0.0)
     }
     /// How far the whole picture is knocked aside right now.
     pub fn shake(&self) -> (i32, i32) {

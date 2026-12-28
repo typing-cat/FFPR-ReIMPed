@@ -648,7 +648,7 @@ def blows(orig, ours):
         for c in sorted(set().union(*(e[2] for e in x + y))):
             p, q = (rate(v, lambda e: c in e[2]) for v in (x, y))
             bad |= far(p, q)
-            words.append(f"condition {c} {p:.0%} / {q:.0%}")
+            words.append(f"{'condition ' + c if int(c) < 10000 else f'stole {int(c) - 10000}'} {p:.0%} / {q:.0%}")
         res.append((bad, f"{k}, {len(x)} / {len(y)} times: " + ", ".join(words)))
     if not res:
         return []

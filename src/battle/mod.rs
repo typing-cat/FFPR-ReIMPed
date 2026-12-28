@@ -17,6 +17,7 @@ mod orders;
 mod room;
 mod setup;
 mod six_asked;
+mod six_control;
 mod six_hits;
 mod six_jump;
 mod six_lore;
@@ -72,6 +73,8 @@ pub struct Line {
 /// Anyone in the fight.
 #[derive(Clone, Default)]
 pub struct Unit {
+    /// The foe this hero has under Control (FFVI).
+    holds: Option<usize>,
     /// Conditions that come with who one is or what one wears: back again
     /// after a fall (FFV, FFVI).
     worn: Vec<i32>,
@@ -559,6 +562,8 @@ pub struct Battle {
     /// FFVI: a move made right after a hero's own (Dualcast's second
     /// spell, a controlled monster's move): whose turn, who moves, what.
     twin: Vec<(usize, usize, Act)>,
+    /// What was stolen since a test's last move.
+    took: Vec<i32>,
     /// FFVI: what the Golem still takes for the party, and the elements a
     /// Force Field keeps from everyone.
     golem: i32,

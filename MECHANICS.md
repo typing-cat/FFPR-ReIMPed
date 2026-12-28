@@ -1206,11 +1206,16 @@ move after it, 56 leaves 1 HP, 63 condition only for those who have another, 64 
   times the power when caster and target have the same level.
 - **Steal** (`StealExecution`): (50 + own level − target's) × 100 / 99, doubled by the Thief's
   Bracer, against 0–100. Then `steal_content_id2` 32 times in 256 if there is one, else `id1`.
-  Mug strikes first and must hit; the Thief's Knife makes a Mug of 25 in 101 plain Attacks.
+  Mug strikes first and steals whenever it hits, without that roll (counted: 19 of 19, `many-steals`); the Thief's Knife makes a Mug of 25 in 101 plain Attacks.
 - **Sketch**: (20 + own level − target's) × 5, doubled by the Beret; not on the invisible. The
   drawing strikes with the monster's level, attack and magic.
-- **Control**: 100 − (target's level − own) × 5, doubled by the Hypno Crown; never bosses, those in
-  `not_manipulate_monster_list`, or who is asleep, confused, petrified and the like.
+- **Control** (`six_control.rs`; cases `do-control`, `control`, `many-odds`): 100 − (target's level − own) × 5, doubled
+  by the Hypno Crown; never bosses, those in `not_manipulate_monster_list`, or who is asleep, confused, petrified and the
+  like (`CancelConditions`). The foe (condition 85) then does nothing by itself and faces its own side; the hero (66) has
+  its commands (`command_group`, their own names) in place of theirs, besides Defend. It ends with a blow on the foe
+  (`until_type` 16), when either falls or gets one of those states. A hurt hero keeps it. The foe's gauge then begins at 0 (`estimated`).
+- **Sketch's drawing** has the monster's level, attack and magic, a vigor of 56 to 63, and strikes by the heroes' sum.
+- **Reaction 28 of an effect** moves those it plays on, not who plays it: from `a2` to `b2` by its curves (Control's trembling, Flurry, Snare).
 - **Weapons.** `battle_extra_data.json`: `add_ability_weapon` follows 25 % of the hits with a spell,
   `change_ability_by_weapon` (Kazekiri) replaces the Attack. ASSASIN_WEAPON and
   SWORD_THAT_CUTS_IRON fell the target 25 times in 101 unless it is safe from condition 5 or 72;

@@ -523,6 +523,7 @@ impl Battle {
     }
     /// Another formation in place of the foes; the heroes stay as they are.
     fn change_foes(&mut self, g: &mut Game, formation: i32) {
+        self.let_go();
         let new = Battle::new(g, formation, 50);
         let heroes: Vec<(Unit, f32)> = self.heroes().map(|i| (self.units[i].clone(), self.atb.get(i).copied().unwrap_or(0.0))).collect();
         self.units = new.units.into_iter().filter(|u| u.hero.is_none()).collect();
@@ -548,6 +549,7 @@ impl Battle {
     /// The next foes of the last fight; those who fell make room for the
     /// next who wait, and the rest close up (seen in the original).
     fn next_round(&mut self, g: &mut Game, formation: i32) {
+        self.let_go();
         self.keep(g);
         let order: Vec<usize> = (0..g.s.party.len()).collect();
         let stand: Vec<usize> = order.iter().copied().filter(|&p| self.heroes().any(|i| self.units[i].hero == Some(p) && self.units[i].up())).collect();

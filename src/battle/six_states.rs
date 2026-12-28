@@ -66,10 +66,10 @@ fn in_list(d: &Data, list: &str, n: i32) -> bool {
 fn in_rows(d: &Data, list: &str, key: &str, n: i32) -> bool {
     d.misc[list].as_array().is_some_and(|l| l.iter().any(|v| v[key] == n))
 }
-/// A confused monster looks the other way, but for a few
+/// A confused monster, or one under Control, looks the other way, but for a few
 /// (`ConfusionMonsterProcessingProvider`).
 pub(super) fn looks_away(d: &Data, u: &Unit) -> bool {
-    u.hero.is_none() && has_any(d, u, &[CONFUSE_T]) && !in_rows(d, "not_turned_monster", "monster_id", u.monster)
+    u.hero.is_none() && has_any(d, u, &[CONFUSE_T, CONTROLLED_T]) && !in_rows(d, "not_turned_monster", "monster_id", u.monster)
 }
 /// Whether a move (an item: below 0) wakes, clears the mind and takes an
 /// image with it as a blow does: by its kind (`chanting.for_ai_type_id` 1), but
@@ -156,7 +156,7 @@ impl Battle {
     }
     /// What the figure's conditions mean for it, kept at hand.
     pub(super) fn six_refresh(&mut self, d: &Data, i: usize) {
-        self.units[i].still = self.stands_still(d, i);
+        self.units[i].still = self.stands_still(d, i) || self.has_type(d, i, CONTROLLED_T);
         self.units[i].zombie = has_any(d, &self.units[i], &[ZOMBIE_T]);
         self.units[i].ghost = unseen(d, &self.units[i]);
         self.units[i].lost = banished(d, &self.units[i]);
