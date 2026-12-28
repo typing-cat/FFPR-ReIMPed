@@ -1,0 +1,43 @@
+system = "menus"
+about = "A fallen imp, and an imp who is also blind"
+at = [21, 1]
+party = "1:20 2:20 5:20"
+checks = []
+open = ["picture"]
+steps = """
+wound 1 0 0 13
+wound 2 5 5 13
+wound 2 5 5 9
+log on
+press menu
+wait 1.5
+shot m
+press down
+wait 0.5
+press down
+wait 0.5
+press down
+wait 0.5
+press action
+wait 1
+press action
+wait 1.4
+shot fallen
+press r
+wait 1.2
+shot two
+press menu
+wait 1.5
+press menu
+wait 1.5
+press down
+wait 0.5
+press action
+wait 1
+press down
+wait 0.5
+press action
+wait 1.4
+shot skills
+log off
+"""

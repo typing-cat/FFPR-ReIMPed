@@ -101,11 +101,7 @@ impl Game {
             self.hi.window(x, 8, w, 400);
             for k in top..top + PER {
                 let y = 13 + (k - top) as i32 * TALL;
-                let name = match slots[k] {
-                    0 => self.t(215),
-                    save::QUICK => self.t(216),
-                    s => format!("{} {s}", self.t(89)),
-                };
+                let name = name_of(self, slots[k]);
                 if let Some(f) = &files[k] {
                     self.file_row(f, x, y, w);
                 } else {
@@ -146,7 +142,7 @@ impl Game {
             }
             if !loading {
                 let q = self.t(213);
-                if files[sel].is_some() && !self.ask_over(&q, true) {
+                if files[sel].as_ref().is_some_and(|f| !self.ask_file(f, 49, &name_of(self, slots[sel]), &q)) {
                     continue;
                 }
                 self.store(slots[sel]);
@@ -158,7 +154,7 @@ impl Game {
             }
             self.ok_sound();
             let q = self.t(219);
-            if self.ask_over(&q, true) {
+            if files[sel].as_ref().is_some_and(|f| self.ask_file(f, 375, &name_of(self, slots[sel]), &q)) {
                 return files[sel].take().map(|f| f.state);
             }
         }
@@ -178,7 +174,7 @@ impl Game {
         self.hi.text(x + 14, y + 28, &f.when, 0xff7890e8);
         let s = &f.state;
         for (j, c) in s.party.iter().enumerate() {
-            self.figure_of((c.cid, c.job), "Default_00", x + 122 + j as i32 * 52, y + 62);
+            self.member(c, "Default_00", x + 122 + j as i32 * 52, y + 62);
         }
         if let Some(l) = s.party.first() {
             self.hi.text(x + 26, y + 72, &l.name, WHITE);
@@ -187,7 +183,7 @@ impl Game {
             self.hi.text_r(x + 90, y + 96, &l.lv.to_string(), WHITE);
         }
         let right = x + w - 24;
-        let area = self.area_name(s.at.map);
+        let area = self.place_name(s.at.map);
         self.hi.text_r(right, y + 6, &area, WHITE);
         let t = s.secs as i64;
         let t = format!("{:02}:{:02}", t / 3600, t / 60 % 60);
@@ -195,26 +191,76 @@ impl Game {
         let word = self.t(51);
         self.hi.text_r(right - gfx::text_w(&t) - 12, y + 28, &word, CYAN);
     }
+    /// Asks before a quick save, with the game as it is now.
+    pub fn ask_quick(&mut self) -> bool {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let place = self.place_now().map(|px| {
+            let mut p = Img::new(PLACE.0, PLACE.1);
+            p.px.copy_from_slice(&px);
+            twice(&p)
+        });
+        let f = File { state: self.s.clone(), at: now, when: local_time(now as i64), place };
+        let (name, q) = (self.t(216), self.t(217));
+        self.ask_file(&f, 216, &name, &q)
+    }
+    /// The question over a saved game (`SavePopup`; case `menu-hand`): what it
+    /// is about, the game, Yes and No with the hand on No.
+    fn ask_file(&mut self, f: &File, title: i32, name: &str, q: &str) -> bool {
+        let (x, y, w) = (100, 54, 440);
+        let behind = self.hi.clone();
+        let title = self.t(title);
+        let mut yes = false;
+        loop {
+            self.hi.restore(&behind);
+            self.dim();
+            gfx::set_scale(gfx::MEDIUM);
+            self.hi.window(x, y, w, 38);
+            self.hi.text(x + 14, y + 11, &title, WHITE);
+            self.hi.window(x, y + 42, w, 238);
+            self.file_row(f, x, y + 48, w);
+            self.hi.text(x + 14, y + 54, name, YELLOW);
+            self.hi.text_c(x + w / 2, y + 188, q, WHITE);
+            self.hi.rule(x + 12, y + 212, w - 24);
+            self.bar(&[(Key::Ok, self.t(184)), (Key::Back, self.t(2))]);
+            if self.yes_no_row(y + 236, &mut yes) {
+                return yes;
+            }
+        }
+    }
     /// Keeps the picture of the place beside a game just saved.
     pub fn store_place(&self, slot: usize) {
+        let path = place_path(&self.dirs.saves, slot);
+        match self.place_now() {
+            Some(px) => drop(crate::selftest::save_png(&path, &px, PLACE.0 as u32, PLACE.1 as u32)),
+            None => drop(std::fs::remove_file(path)),
+        }
+    }
+    /// The middle of the field's picture; one taken while the screen is dark
+    /// says nothing.
+    fn place_now(&self) -> Option<Vec<u32>> {
         let (w, h) = PLACE;
         let (x, y) = ((self.lo.w - w) / 2, (self.lo.h - h) / 2);
         if x < 0 || y < 0 {
-            return;
+            return None;
         }
         let px: Vec<u32> = (0..h).flat_map(|r| (0..w).map(move |c| (r, c))).map(|(r, c)| self.lo.px[((y + r) * self.lo.w + x + c) as usize]).collect();
-        // (a picture taken while the screen is dark says nothing)
-        let path = place_path(&self.dirs.saves, slot);
-        if px.iter().all(|p| p & 0xf0f0f0 == 0) {
-            let _ = std::fs::remove_file(path);
-        } else {
-            let _ = crate::selftest::save_png(&path, &px, w as u32, h as u32);
-        }
+        px.iter().any(|p| p & 0xf0f0f0 != 0).then_some(px)
     }
 }
-
 fn place_path(dir: &Path, slot: usize) -> PathBuf {
     save::slot_path(dir, slot).with_extension("png")
+}
+fn name_of(g: &Game, slot: usize) -> String {
+    match slot {
+        0 => g.t(215),
+        save::QUICK => g.t(216),
+        s => format!("{} {s}", g.t(89)),
+    }
+}
+fn twice(p: &Img) -> Img {
+    let mut big = Img::new(p.w * 2, p.h * 2);
+    p.double_to(&mut big);
+    big
 }
 
 /// A saved game as the list shows it.
@@ -230,11 +276,7 @@ impl File {
         let state = save::read(dir, slot)?;
         let at = std::fs::metadata(save::slot_path(dir, slot)).and_then(|m| m.modified()).ok()?;
         let at = at.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-        let place = Img::load(&place_path(dir, slot)).filter(|p| (p.w, p.h) == PLACE).map(|p| {
-            let mut big = Img::new(p.w * 2, p.h * 2);
-            p.double_to(&mut big);
-            big
-        });
+        let place = Img::load(&place_path(dir, slot)).filter(|p| (p.w, p.h) == PLACE).map(|p| twice(&p));
         Some(File { state, at, when: local_time(at as i64), place })
     }
 }

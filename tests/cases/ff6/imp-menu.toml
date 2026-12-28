@@ -1,0 +1,89 @@
+system = "menus"
+about = "Two imps on the menu's pages; where the hand is after a page"
+at = [21, 1]
+party = "1:20 2:20 5:20"
+checks = []
+open = ["picture"]
+steps = """
+wound 1 40 20 13
+wound 2 50 5 13
+log on
+press menu
+wait 1.5
+shot m
+press down
+wait 0.5
+press action
+wait 1.2
+press action
+wait 1.4
+shot ability
+press r
+wait 1.2
+shot ability2
+press cancel
+wait 1.2
+press cancel
+wait 1.2
+shot after-page
+press menu
+wait 1.5
+press menu
+wait 1.5
+press down
+wait 0.5
+press down
+wait 0.5
+press action
+wait 1
+press cancel
+wait 1
+shot after-choice
+press menu
+wait 1.5
+press menu
+wait 1.5
+press down
+wait 0.5
+press down
+wait 0.5
+press action
+wait 1
+press action
+wait 1.4
+shot equip
+press menu
+wait 1.5
+press menu
+wait 1.5
+press down
+wait 0.5
+press down
+wait 0.5
+press down
+wait 0.5
+press action
+wait 1
+press action
+wait 1.4
+shot status
+press menu
+wait 1.5
+press menu
+wait 1.5
+press up
+wait 0.5
+press up
+wait 0.5
+press up
+wait 0.5
+press up
+wait 0.5
+press action
+wait 1.4
+shot config
+press cancel
+wait 1.4
+shot after-config
+log off
+"""

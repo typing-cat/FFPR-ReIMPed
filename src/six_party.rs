@@ -306,9 +306,9 @@ impl Game {
             }
         }
         for cell in 0..p.cells.len() {
-            if let Some(who) = p.who(cell).map(|c| (c.cid, c.job)) {
+            if let Some(who) = p.who(cell) {
                 let ((x, y), low) = (p.at(cell), cell >= LIST);
-                self.figure_of(who, "Default_00", x + if low { 16 } else { 4 }, y + if low { 22 } else { 0 });
+                self.member(who, "Default_00", x + if low { 16 } else { 4 }, y + if low { 22 } else { 0 });
             }
         }
         let point = |cell: usize| {
