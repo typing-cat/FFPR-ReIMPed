@@ -80,6 +80,10 @@ pub fn free() {
         JUDGE.with_borrow_mut(|j| j.fixed = None);
     }
 }
+/// Told to paint smaller (`FF1_LEAN`), or free to: `None`.
+pub fn told() -> Option<bool> {
+    JUDGE.with_borrow(|j| j.fixed.map(|n| n > 1))
+}
 /// The picture is done.
 pub fn next() {
     JUDGE.with_borrow_mut(|j| j.next());

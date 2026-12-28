@@ -189,8 +189,9 @@ pub fn paint(dst: &mut Img, depth: &mut [f32], place: &Place, m: &Matter, col: [
         return;
     }
     let (from, to) = ((y0 * w) as usize, (y1 * w) as usize);
-    let threads = if (x1 - x0) * (y1 - y0) > 20_000 { 4 } else { 1 };
-    let part = ((y1 - y0) as usize).div_ceil(threads) * w as usize;
+    // In its own colours nothing has to be worked out; in another one, whole
+    // numbers do (256 being all of it).
+    let plain = (m.kind == Kind::Plain && col.iter().all(|v| (0.0..=1.0).contains(v))).then(|| col.map(|v| (v * 256.0 + 0.5) as u32));
     let row = |k: usize, line: &mut [u32], deep: &mut [f32]| {
         let y = y0 + k as i32;
         let py = 1.0 - (y as f32 + 0.5) / h as f32;
@@ -200,6 +201,14 @@ pub fn paint(dst: &mut Img, depth: &mut [f32], place: &Place, m: &Matter, col: [
                 continue;
             }
             let Some(d) = at(x, y).filter(|d| d.c >> 24 > 0) else { continue };
+            if let Some(by) = plain {
+                let part = |s: u32, k: usize| (d.c >> s & 255) * by[k] >> 8;
+                let a = part(24, 3);
+                let o = &mut line[x as usize];
+                let mix = |s: u32, k: usize| ((part(s, k) * a + (*o >> s & 255) * (255 - a) + 127) / 255) << s;
+                *o = 0xff00_0000 | if a == 255 { part(16, 0) << 16 | part(8, 1) << 8 | part(0, 2) } else { mix(16, 0) | mix(8, 1) | mix(0, 2) };
+                continue;
+            }
             let mut c = shader.dot(&d, (x as f32 + 0.5) / w as f32, py);
             if m.kind == Kind::Plain {
                 (0..4).for_each(|k| c[k] *= col[k]);
@@ -213,15 +222,18 @@ pub fn paint(dst: &mut Img, depth: &mut [f32], place: &Place, m: &Matter, col: [
             *o = 0xff00_0000 | mix(16, c[0]) | mix(8, c[1]) | mix(0, c[2]);
         }
     };
-    std::thread::scope(|s| {
-        for (n, (a, b)) in dst.px[from..to].chunks_mut(part).zip(depth[from..to].chunks_mut(part)).enumerate() {
-            let row = &row;
-            let mut work = move || a.chunks_mut(w as usize).zip(b.chunks_mut(w as usize)).enumerate().for_each(|(k, (a, b))| row(n * part / w as usize + k, a, b));
-            if threads > 1 {
-                s.spawn(work);
-            } else {
-                work();
-            }
-        }
-    });
+    // Low strips, handed out in turn, keep all helpers busy.
+    let wide = w as usize;
+    let tall = if (x1 - x0) * (y1 - y0) > 6_000 { crate::fx_paint::STRIP } else { (y1 - y0) as usize };
+    let strips = dst.px[from..to].chunks_mut(tall * wide).zip(depth[from..to].chunks_mut(tall * wide)).enumerate();
+    let work = std::sync::Mutex::new(strips);
+    let job = || loop {
+        let Some((n, (a, b))) = work.lock().unwrap().next() else { return };
+        a.chunks_mut(wide).zip(b.chunks_mut(wide)).enumerate().for_each(|(k, (a, b))| row(n * tall + k, a, b));
+    };
+    if tall == crate::fx_paint::STRIP {
+        crate::crew::all(&job);
+    } else {
+        job();
+    }
 }

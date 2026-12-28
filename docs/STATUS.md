@@ -412,11 +412,11 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 
 **12 Speed**
 - VI, 2026-12-28, on the PC (`runall.py 6 maps|fights|effects|scripts --pace`): the slowest maps went from 20–28 ms a picture to
-  about 2 (only loading takes longer), a quiet fight takes 0.5 ms. The heaviest effects still take 20 to 36 ms at full size (Flood, Quasar,
+  about 2 (only loading takes longer), a quiet fight takes 0.15 ms. The heaviest effects still take 20 to 36 ms at full size (Flood, Quasar,
   Landslide). Where a machine is too slow for one, its large soft parts are painted at a half to a quarter of the size
   (`src/fx_lean.rs`); then the slowest take 4 to 6 ms and most about 2. A PC core is `estimated` ten times as fast as the
   handheld's, so that is near the limit there.
-- Memory: 90 MB at most in the speed test.
-- Open, VI: the opera (`sc_e_0315*`, `sc_e_0318*`) and the ending (`sc_e_0330*`) take 7 to 9 ms a picture on average and stand still for
-  half a second to 1.2 s where they load.
+- Memory: about 160 MB at most in the speed test.
+- Open, VI: the opera and the ending's films (`src/six_opera.rs`) take 3 to 5 ms a picture, 9 at times; on a slow machine they are painted at half
+  the size (1.9 ms). The ending stands still for 0.6 s where its films load.
 - **What closes it: `ff1 --speed 6` on the H700.** It takes a minute and a half by itself and writes `speed-ff6.txt`. Nobody has run it there yet.

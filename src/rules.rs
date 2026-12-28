@@ -120,6 +120,9 @@ pub struct Char {
     pub learning: std::collections::BTreeMap<i32, i32>,
     /// FFVI: what worn gear adds to `mhp` and `mmp`, which include it.
     pub worn_bonus: (i32, i32),
+    /// Gear and maximums this was last worked out for (`fit_worn` runs in every picture).
+    #[serde(skip)]
+    fitted: Option<([i32; 6], i32, i32)>,
     /// FFV: ABP in each job, the abilities learnt (content ids: commands
     /// and support abilities), and those set in the job's free places
     /// (0 an empty place).
@@ -713,7 +716,7 @@ impl Char {
     /// FFVI: maximum HP and MP follow the gear worn. Several pieces add up
     /// (estimated).
     pub fn fit_worn(&mut self, d: &Data) {
-        if !d.ways.relics {
+        if !d.ways.relics || self.fitted == Some((self.gear, self.mhp, self.mmp)) {
             return;
         }
         let eighths = |list: &[(i32, i32)]| list.iter().filter(|m| self.relic_fn(d, m.0)).map(|m| m.1).sum::<i32>();
@@ -724,6 +727,7 @@ impl Char {
             (self.mhp, self.mmp) = (hp + more.0, mp + more.1);
             (self.hp, self.mp) = (self.hp.min(self.mhp), self.mp.min(self.mmp));
         }
+        self.fitted = Some((self.gear, self.mhp, self.mmp));
     }
     /// What a spell costs this member: FFVI's Gold Hairpin halves it and
     /// the Celestriad makes it 1.
