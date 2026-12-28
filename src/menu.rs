@@ -698,10 +698,10 @@ impl Game {
         } else {
             self.hi.text_c(RX + RW / 2, y, &format!("{name}  {job}"), WHITE);
         }
-        let (l, r) = if self.p.pad_used { ("LB", "RB") } else { ("2", "3") };
+        let (l, r) = if self.p.pad_used { ("LB".into(), "RB".into()) } else { (self.p.binds.key_of(8), self.p.binds.key_of(9)) };
         self.hi.tri(RX + 22, y + 7, 6, 3, WHITE);
-        self.hi.text(RX + 34, y, l, CYAN);
-        self.hi.text_r(RX + RW - 34, y, r, CYAN);
+        self.hi.text(RX + 34, y, &l, CYAN);
+        self.hi.text_r(RX + RW - 34, y, &r, CYAN);
         self.hi.tri(RX + RW - 22, y + 7, 6, 1, WHITE);
     }
     /// The next or previous member when a page button was pressed.

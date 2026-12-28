@@ -385,8 +385,9 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - VI, shops (case `shops`), what each hand may hold (`hands`) and the lists of a fight with changing weapons in it (`fight-lists`,
   `long-lists`, `summon-list`, `change-gear`) follow the original. There the note about auto-battle over the windows comes and goes;
   ours stays.
-- VI, settings (`src/settings.rs`; cases `settings`, `settings-pages`, `picture-look`): the original's list and order, the Boost page
-  with Magic AP, brightness and the Classic display (`src/last_look.rs`). Not there: the button settings, the Bestiary, Font Style
+- VI, settings (`src/settings.rs`; cases `settings`, `settings-pages`, `button-pages`, `picture-look`): the original's list and order, the Boost page
+  with Magic AP, brightness and the Classic display (`src/last_look.rs`), the gamepad's and the keyboard's buttons (`src/buttons.rs`).
+  Start opens the menu in ours, the small map in the original, where Select is not listed. Not there: the mouse, the Bestiary, Font Style
   (ours has one lettering) and BGM Type (the first games' own music; system 11).
 - VI: Formation and the files (`six_pages.rs`; cases `formation`, `load-page`) follow the original. Saving and loading are tried with
   `FF1_SAVES_OK` (`tools/README.md`).

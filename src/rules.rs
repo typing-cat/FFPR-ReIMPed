@@ -836,13 +836,15 @@ pub struct Options {
     pub re_equip_none: bool,
     /// The small map in the corner while walking.
     pub minimap: bool,
+    /// Which button does what (`buttons.rs`).
+    pub binds: crate::buttons::Binds,
     /// Which scale the volumes are on: 1 is the original's (5 and 5 by
     /// default, measured to sound as loud); files from before had none.
     pub levels: u8,
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { master: 100, ap: 2, brightness: 50, classic: false, bgm: 5, se: 5, run: false, fast: false, encounters: true, exp: 2, gil: 2, battle_speed: 1, atb_speed: 2, atb_active: false, battle_words: 2, cursor_memory: false, keep_auto: false, re_equip_none: false, minimap: true, levels: 1 }
+        Options { master: 100, ap: 2, brightness: 50, classic: false, bgm: 5, se: 5, run: false, fast: false, encounters: true, exp: 2, gil: 2, battle_speed: 1, atb_speed: 2, atb_active: false, battle_words: 2, cursor_memory: false, keep_auto: false, re_equip_none: false, minimap: true, binds: Default::default(), levels: 1 }
     }
 }
 

@@ -218,6 +218,8 @@ impl Game {
             other_games: false,
         };
         g.volumes();
+        g.settings.binds = g.settings.binds.sound();
+        g.p.binds = g.settings.binds.clone();
         g
     }
     /// Gives the window back when the player leaves this game.

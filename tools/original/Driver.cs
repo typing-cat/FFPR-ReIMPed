@@ -105,6 +105,8 @@ namespace AnimLogger
             Patch(h, typeof(InputSystemManager), "GetAnyKey", nameof(SysAnyPost));
             Patch(h, typeof(Last.Management.SaveSlotManager), "Save", null, nameof(NoSave));
             Patch(h, typeof(Last.Management.SaveSlotManager), "SaveSlot", null, nameof(NoSave));
+            // (the settings, which their pages save by themselves)
+            Patch(h, typeof(Last.Management.SystemConfigManager), "Save", null, nameof(NoSave));
             AnimLogger.State.Init(h);
         }
 

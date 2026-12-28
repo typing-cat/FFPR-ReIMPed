@@ -615,6 +615,8 @@ impl Tour {
                     }
                 }
             }
+            // `button N` (0 to 3: A, B, X, Y) or `key SCANCODE`, for the pages that wait for one
+            "button" | "key" => g.p.heard = Some((a(0) == "key", n(1) as u32)),
             // `look BRIGHTNESS CLASSIC`
             "look" => (g.settings.brightness, g.settings.classic) = (n(1), n(2) != 0),
             "herohp" => {

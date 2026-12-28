@@ -33,6 +33,8 @@ enum Row {
     Brightness,
     Classic,
     Boost,
+    Gamepad,
+    Keyboard,
     ToTitle,
     Quit,
 }
@@ -62,7 +64,7 @@ impl Game {
             v.extend([CursorMemory, KeepAuto]);
             v
         };
-        v.extend([Fast, Minimap, Shape, Window, Boost]);
+        v.extend([Fast, Minimap, Shape, Window, Boost, Gamepad, Keyboard]);
         if playing {
             v.extend([ToTitle, Quit]);
         }
@@ -94,6 +96,8 @@ impl Game {
             Row::Classic => (cf(153), cf(if o.classic { 157 } else { 156 }), None, cf(158)),
             Row::Boost => (cs(5), String::new(), None, cs(6)),
             Row::Ap => (self.d.msg(&self.own_boost(1)).to_string(), boost(o.ap), None, self.d.msg(&self.own_boost(2)).to_string()),
+            Row::Gamepad => (cf(18), String::new(), None, cf(104)),
+            Row::Keyboard => (cf(28), String::new(), None, cf(105)),
             Row::Quit => (cf(7), String::new(), None, cf(107)),
             Row::Bgm => (cf(14), o.bgm.to_string(), Some((o.bgm, 10)), cf(101)),
             Row::Se => (cf(15), o.se.to_string(), Some((o.se, 10)), cf(102)),
@@ -160,7 +164,7 @@ impl Game {
                 }
                 self.p.set_display(d);
             }
-            Row::Boost | Row::ToTitle | Row::Quit => {}
+            Row::Boost | Row::Gamepad | Row::Keyboard | Row::ToTitle | Row::Quit => {}
         }
     }
     /// The settings; true to go back to the title screen.
@@ -170,6 +174,17 @@ impl Game {
         crate::save::save_options(&self.dirs.saves, &self.settings);
         title
     }
+    /// What stands left of the settings: FFVI keeps the menu's commands
+    /// (case `settings`).
+    pub fn page_side(&mut self) {
+        if self.f.map.is_some() && self.d.ways.screens == Screens::Six {
+            self.left_column(5, true);
+        } else {
+            self.hi.window(8, 8, LW, 36);
+            let t = self.t(47);
+            self.hi.text_c(8 + LW / 2, 19, &t, WHITE);
+        }
+    }
     /// How large a picture of the menus is.
     fn art_size(&mut self, name: &str) -> (i32, i32) {
         let file = self.dirs.data.join("ui").join(format!("{name}.png"));
@@ -178,7 +193,6 @@ impl Game {
     /// One page of settings (`title`: a page behind the first one).
     fn settings_page(&mut self, rows: &[Row], title: Option<&str>) -> bool {
         self.screen = "config";
-        let playing = self.f.map.is_some();
         let n = rows.len();
         let (mut sel, mut top) = (0usize, 0usize);
         let y0 = if title.is_some() { 48 } else { 8 };
@@ -195,14 +209,7 @@ impl Game {
                 top += 1;
             }
             let per = fits(top);
-            // (the commands stay beside it: case `settings`)
-            if playing && self.d.ways.screens == Screens::Six {
-                self.left_column(5, true);
-            } else {
-                self.hi.window(8, 8, LW, 36);
-                let t = self.t(47);
-                self.hi.text_c(8 + LW / 2, 19, &t, WHITE);
-            }
+            self.page_side();
             if let Some(t) = title {
                 self.hi.window(RX, 8, RW, 36);
                 self.hi.text_c(RX + RW / 2, 19, t, WHITE);
@@ -271,7 +278,7 @@ impl Game {
             }
             let row = rows[sel];
             match row {
-                Row::Boost | Row::ToTitle | Row::Quit => {
+                Row::Boost | Row::Gamepad | Row::Keyboard | Row::ToTitle | Row::Quit => {
                     if self.hit(pad::OK) {
                         self.ok_sound();
                         match row {
@@ -281,6 +288,13 @@ impl Game {
                                 if self.shut_menu > 0 {
                                     return false;
                                 }
+                            }
+                            Row::Gamepad | Row::Keyboard => {
+                                self.button_page(row == Row::Keyboard, false);
+                                if self.shut_menu > 0 {
+                                    return false;
+                                }
+                                self.screen = "config";
                             }
                             Row::ToTitle if self.ask_leave(106) => return true,
                             Row::Quit if self.ask_leave(107) => {
