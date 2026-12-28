@@ -375,9 +375,9 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - VI, chocobo: getting off by the button isn't recorded (a ride started by a test scene doesn't answer Cancel in the original; the rule is
   from its code, its lesson and its button guide). Its turn runs twice as fast with two further buttons, which ours lacks (the airship's too).
 - III: its lessons name other buttons for the airship: Cancel over land halts and lands it, Confirm changes or speeds up its engines. Compare.
-- VI: dances on their ground, the Coliseum hero's choices and the monsters' "one of three" moves are read from the
-  code (2026-12-26), not yet beside the original. Blitz's buttons, Slot's reels, Trance, Gil Toss, Pray, Shock, Possess and the odds
-  of Steal, Mug, Control and Sketch are (2026-12-27; `blitz-buttons`, `slot-reels`, `do-rare`, `many-rare`, `possess`, `many-steals`, `many-odds`, `control`);
+- VI: the Coliseum hero's choices and the monsters' "one of three" moves are read from the
+  code (2026-12-26), not yet beside the original. Blitz's buttons, Slot's reels, dances, Trance, Gil Toss, Pray, Shock, Possess and the odds
+  of Steal, Mug, Control and Sketch are (2026-12-27; `blitz-buttons`, `slot-reels`, `dance-on`, `dance-ground`, `do-rare`, `many-rare`, `possess`, `many-steals`, `many-odds`, `control`);
   a hero on auto-battle who holds a foe attacks in person instead of sending it (what the original does is unread). Weapons that cast or change a blow are done.
 - IV active time, III jobs, II growth by use and keywords: not begun.
 

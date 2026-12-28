@@ -121,8 +121,13 @@ impl Battle {
             22 => {
                 let list: Vec<i32> = g.s.party[k].known.iter().copied().filter(|&a| g.d.i("ability", a, "ability_group_id") == 6).collect();
                 let names: Vec<String> = list.iter().map(|&a| g.d.ability_name(a)).collect();
-                let pick = self.pick_names(g, &names)?;
-                Some(self.dance(g, me, list[pick]))
+                loop {
+                    let pick = self.pick_names(g, &names)?;
+                    // (the pointer goes to the dancer, to say yes)
+                    if self.pick_target(g, 5, Some(me)).is_some() {
+                        return Some(self.dance(g, me, list[pick]));
+                    }
+                }
             }
             13 => {
                 let list = self.throwables(g);

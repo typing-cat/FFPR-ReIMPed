@@ -9,6 +9,12 @@ use super::*;
 /// The failed Blitz, and what it says.
 pub(super) const BLITZ_FAILED: i32 = 255;
 const BLITZ_WRONG: &str = "MSG_SYSTEM_064";
+/// How far into its effect the ground is another (case `dance-ground`).
+const GROUND_TURNS: f32 = 0.4;
+/// What a dance just chosen takes before its first step, beyond its own
+/// `ability_wait` (case `dance-ground` and six more: 1.7 to 2.3 s; why isn't
+/// read: estimated).
+pub(super) const DANCE_BEGINS: f32 = 2.0;
 /// A step gone wrong ("Stumbled!").
 const STUMBLE: i32 = 262;
 /// One of the dances' steps, to know their kind by.
@@ -16,7 +22,7 @@ const STEP: i32 = 172;
 const STUMBLED: &str = "MSG_SYSTEM_007";
 /// The first dance, the effect it brings its ground with, and how far the
 /// steps on strange ground (`ability_random_group`) lie behind those at home.
-const FIRST_DANCE: i32 = 164;
+pub(super) const FIRST_DANCE: i32 = 164;
 const FIRST_GROUND: i32 = 1013;
 const ABROAD: i32 = 36;
 /// The ground each of the eight dances brings (`DanceActFunction`).
@@ -305,6 +311,7 @@ impl Battle {
     /// dance's own, or it is a stumble and the dance is over.  True if there
     /// is nothing more to it.
     pub(super) fn dance_step(&mut self, g: &mut Game, i: usize, act: Act) -> bool {
+        self.begins.retain(|&b| b != i);
         let Act::Cast { ab, level: CMD_CAST, .. } = act else { return false };
         if ab == STUMBLE {
             self.auto.retain(|a| a.0 != i);
@@ -319,14 +326,20 @@ impl Battle {
         if self.dance_here(g) != Some(FIRST_DANCE + n - 1) {
             self.ground.0 = GROUNDS[n as usize - 1];
             if !FIXED_GROUNDS.contains(&self.ground.1) {
-                // (the picture changes as the effect ends: estimated)
+                // (the picture changes within the effect, which takes 1 s)
                 self.play(g, i, FIRST_GROUND + n - 1, None);
-                self.plays_done(g);
+                let mut t = 0.0;
+                while t < GROUND_TURNS {
+                    self.draw(g);
+                    g.end_frame();
+                    t += g.dt;
+                }
                 let name = g.d.s("battle_background_asset", self.ground.0, "asset_name").to_string();
                 if let Some(b) = Img::load(&g.d.root.join("monster").join(format!("{name}.png"))) {
                     self.backdrop = Some(b);
                     self.painted = (name, 0);
                 }
+                self.plays_done(g);
             }
         }
         false
@@ -483,6 +496,8 @@ impl Battle {
         self.auto.push((me, grp));
         self.danced.retain(|d| d.0 != me);
         self.danced.push((me, grp));
+        self.begins.retain(|&b| b != me);
+        self.begins.push(me);
         self.auto_move(g, me, grp)
     }
     /// Says that a Blitz went wrong.

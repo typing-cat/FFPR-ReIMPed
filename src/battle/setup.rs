@@ -248,6 +248,7 @@ impl Battle {
             painted: (name, 0),
             ground: (bg, bg),
             danced: vec![],
+            begins: vec![],
             drew_blow: false,
             flowing: false,
             paused: false,
