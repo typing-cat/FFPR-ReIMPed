@@ -465,6 +465,11 @@ All pictures and settings here are the original's; `src/water.rs` and
   each effect's prefab: mostly 64, so the embers of Baron's gate torches rise
   only to the banners. FFVI's Narshe chimney smoke (ef_ff6_m_001) has 128, so
   it drifts twice as far. The anim log shows the same sizes: 16, 32 and 64.
+- Effects that always play on a map (`play_on_awake`) are filmed once a kind,
+  and every place shows that same film, so all of a burning house's flames of
+  one kind move alike (`FieldEffectInstanceManager.CreateEffect`,
+  `isShareInstance`; seen in the original, case `burning-house`). One that a
+  script starts has a film of its own.
 - The width of the fountain's jet was measured on the reference pictures, as
   the game engine's own rule for it isn't written down in the game's files.
 

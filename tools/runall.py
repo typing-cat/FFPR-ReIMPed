@@ -7,6 +7,11 @@ what goes wrong (steps 1 and 2 of docs/GUIDE.md).
   python3 -I tools/runall.py GAME battles [ID ...]     every formation: opens, nobody off the screen or on top of another
   python3 -I tools/runall.py GAME fights [ID ...]      every formation fought by itself to its end (the party can't fall)
 
+  python3 -I tools/runall.py GAME effects [ID ...]     every battle effect, one after the other in one fight
+
+  --pace with any of them: how long the pictures take (ms on this computer), slowest
+         first, in all-KIND-pace.txt; three at a time, so that they don't slow each other
+
 Options: --part K/N does one part of N (run parts side by side), --secs S stops
 after S seconds and says how far it got (default 55), --wait F gives a scene F
 frames to end (default 12000; the ending's need 90000). Without a story behind
@@ -49,7 +54,7 @@ def problems(lines):
             yield re.sub(r"^.*(not handled:|TIMED OUT|panicked|no end)", r"\1", l).strip()
 
 
-def run(n, items, orders, end, secs, start=START):
+def run(n, items, orders, end, secs, start=START, first=()):
     """Plays items one after another; when one brings the program down, the
     rest go on in a new one. Yields (item, output lines, finished)."""
     items = list(items)
@@ -60,7 +65,7 @@ def run(n, items, orders, end, secs, start=START):
         left = end - time.time()
         if left < 3:
             return
-        code, out = tour(n, todo + ["say ITEM -"], start, timeout=min(secs * len(items) + 5, left), env={"FF1_TRACE": "1"})
+        code, out = tour(n, [*first, *todo, "say ITEM -"], start, timeout=min(secs * len(items) + 5, left), env={"FF1_TRACE": "1"})
         got = split(out)
         ended = "-" in got
         got.pop("-", None)
@@ -116,20 +121,27 @@ def layout(b):
 
 
 def main():
+    global WORKERS
     args = sys.argv[1:]
+    pace = "--pace" in args
+    if pace:
+        args.remove("--pace")
+        os.environ["FF1_PACE"] = "1"
+        WORKERS = 3
     opt = {}
     for k in ("--part", "--secs", "--wait"):
         if k in args:
             i = args.index(k)
             opt[k] = args[i + 1]
             del args[i:i + 2]
-    if len(args) < 2 or args[1] not in ("scripts", "maps", "battles", "fights"):
+    if len(args) < 2 or args[1] not in ("scripts", "maps", "battles", "fights", "effects"):
         sys.exit(__doc__)
     n, kind, only = int(args[0]), args[1], args[2:]
     secs = float(opt.get("--secs", 55))
     frames = int(opt.get("--wait", 12000))
     binary()
     tmp = tempfile.TemporaryDirectory(prefix="runall-")
+    first = []
     if kind == "scripts":
         # sc_b_ belong to fights and run with them
         items = sorted({b for b, _ in scripts(n) if not b.startswith("sc_b_")})
@@ -142,6 +154,13 @@ def main():
         def orders(i):
             return [f"goto {i} 1", "wait 2", "until walk 3600", "wait 40", f"shot {tmp.name}/{i}.png", "where"]
         each = 5
+    elif kind == "effects":
+        items = [r["id"] for r in table(n, "battle_effect_asset")]
+        first = ["party 1:40 5:40 6:40 3:40"] if n == 6 else []
+        first += ["until walk 1200", "still", "battle 2", "await battle 600", "wait 90"]
+        def orders(i):
+            return [f"effect {i} 1", "wait 3", "ends"]
+        each = 4
     elif kind == "fights":
         items = [r["id"] for r in table(n, "monster_party")]
         four = ["party 1:40 5:40 6:40 3:40"] if n == 6 else []
@@ -164,18 +183,19 @@ def main():
         items, tag = items[k - 1::m], f"-{k}"
     end = time.time() + secs
     # a formation is one short run of its own: a fight has no way out but its end
-    size = 1 if kind in ("battles", "fights") else 6
+    size = 1 if kind in ("battles", "fights") else 40 if kind == "effects" else 6
     chunks = [items[i:i + size] for i in range(0, len(items), size)]
-    done, found, count = set(), defaultdict(list), Counter()
+    done, found, count, paces = set(), defaultdict(list), Counter(), []
 
     def work(chunk):
         # FFVI's fights from a town: its world map is slow to draw, and a long
         # wait there looked like a fight without an end
-        return list(run(n, chunk, orders, end, each, "21:1" if n == 6 and kind in ("fights", "scripts") else START))
+        return list(run(n, chunk, orders, end, each, "21:1" if n == 6 and kind in ("fights", "scripts") else START, first))
     with ThreadPoolExecutor(WORKERS) as ex:
         for res in ex.map(work, chunks):
             for i, lines, _ in res:
                 done.add(i)
+                paces += [([float(v) for v in l.split(" ")[1:4]] + l.split(" ")[4:], i) for l in lines if l.startswith("pace ")]
                 bad = list(dict.fromkeys(problems(lines)))
                 if kind == "battles" and os.path.exists(f"{tmp.name}/{i}.jsonl"):
                     bad += list(layout(bodies(f"{tmp.name}/{i}.jsonl")))
@@ -199,6 +219,15 @@ def main():
     print(f"FF{n} {kind}{tag}: {len(done) - sum(1 for i in found if found[i])} fine, {sum(1 for i in found if found[i])} with findings, {len(items) - len(done)} not reached in {secs:g} s   {path}")
     for b, k in count.most_common(12):
         print(f"  {k:4}  {b}")
+    if pace:
+        paces.sort(reverse=True)
+        with open(path.replace(".txt", "-pace.txt"), "w", encoding="utf-8") as f:
+            f.writelines(f"{i}: slowest half second {p[0]:.2f}, average {p[1]:.2f}, slowest picture {p[2]:.2f}; {p[3]}, {p[4]}\n" for p, i in paces)
+        print("  slowest half seconds, ms a picture: " + ", ".join(f"{i} {p[0]:.1f}" for p, i in paces[:40]))
+        most = {}
+        for p, i in paces:
+            most.setdefault(p[3], p[0])
+        print("  by the effect running: " + ", ".join(f"{k} {v:.1f}" for k, v in list(most.items())[:40]))
 
 
 def dark(path):

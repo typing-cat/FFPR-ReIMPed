@@ -105,7 +105,7 @@ Found on the way, belonging to other systems: the capital's searchlights (7), th
 
 
 Layers over and under the map are drawn since 2026-12-25. Still open there:
-- the cost of filmed layers on the H700 isn't measured.
+- the cost of filmed layers on the H700 isn't measured (`ff1 --speed 6`, system 12).
   with the floor alone, and on some maps nothing. The boarding signs over vehicles on the world maps aren't drawn
   (the original puts the vehicle's own sign over the hero standing on it; not photographed).
 - VI: getting off a chocobo is compared (case `chocobo-off`): the rider hops down to the bird's left.
@@ -299,7 +299,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 **7 Battle effects**
 - VI closed 2026-12-27: each of the 574 effects its tables name was played both ways and draws all its parts, but for one
   (`ef_ff6_0000_common_015`) the original has no file for either. Cases `fx-1` to `fx-7`, `opening-*`, `fields-*`.
-  What is still open below for VI: 693, the cost on the H700 (system 12); a foe that slides off (type 4) is read, not recorded.
+  What is still open below for VI: 693; a foe that slides off (type 4) is read, not recorded.
 - All games, 2026-12-26: the planes effects are filmed on lie in the original's order; two that belong
   behind the fighters were in front. Parts an effect makes or holds on a figure as it moves are drawn
   (307 in VI: Edgar's tools, trails of Bushido and Blitz). A beaten foe goes as in the original: after
@@ -409,3 +409,14 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - III to V: a mini, a toad or a pig has its own face and figure in the original's menus (`fa_ff4_p001_toad_00`); ours keeps the usual ones.
   Their pages of files still ask in a small window.
 - II to V: Teleport and Exit do nothing from the Magic page (`magic_mp` doesn't know function 28); only read in the code.
+
+**12 Speed**
+- VI, 2026-12-28, on the PC (`runall.py 6 maps|fights|effects|scripts --pace`): the slowest maps went from 20–28 ms a picture to
+  about 2 (only loading takes longer), a quiet fight takes 0.5 ms. The heaviest effects still take 20 to 36 ms at full size (Flood, Quasar,
+  Landslide). Where a machine is too slow for one, its large soft parts are painted at a half to a quarter of the size
+  (`src/fx_lean.rs`); then the slowest take 4 to 6 ms and most about 2. A PC core is `estimated` ten times as fast as the
+  handheld's, so that is near the limit there.
+- Memory: 90 MB at most in the speed test.
+- Open, VI: the opera (`sc_e_0315*`, `sc_e_0318*`) and the ending (`sc_e_0330*`) take 7 to 9 ms a picture on average and stand still for
+  half a second to 1.2 s where they load.
+- **What closes it: `ff1 --speed 6` on the H700.** It takes a minute and a half by itself and writes `speed-ff6.txt`. Nobody has run it there yet.

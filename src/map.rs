@@ -820,6 +820,41 @@ impl Map {
             sea.draw(dst, camx, camy, time, rough, &covered);
         }
     }
+    /// Whether a picture lies over the map, and which of its dots is at the
+    /// view's upper left corner.
+    fn pane_at(&self, (w, h): (i32, i32), p: &Pane, cam: (i32, i32), time: f32, shift: (f32, f32)) -> (bool, i32, i32) {
+        let (sx, sy) = ((w - 320) as f32 / 2.0, (h - 180) as f32 / 2.0);
+        let (x0, y0) = ((cam.0 - self.range.0 * 16) as f32 + sx, (cam.1 - self.range.1 * 16) as f32 + sy);
+        // Filmed mist doesn't slide in a room smaller than the view.
+        let (x0, y0) = if p.film > 0 { (x0.max(0.0), y0.max(0.0)) } else { (x0, y0) };
+        let hang = |k: i32, view: i32, size: i32| k as f32 / 2.0 * (view - size) as f32;
+        let own = |follow: f32, at: f32| if follow == 0.0 { at } else { follow * at };
+        let ox = p.follow.0 * x0 - own(p.follow.0, p.at.0) - if p.follow.0 == 0.0 { hang(p.pivot % 3, 320, p.size.0) } else { 0.0 } - sx - time * p.speed.0 - shift.0;
+        let oy = p.follow.1 * y0 - p.at.1 - if p.follow.1 == 0.0 { hang(p.pivot / 3, 180, p.size.1) } else { 0.0 } - sy + time * p.speed.1 - shift.1;
+        let (ox, mut oy) = (ox.floor() as i32, oy.floor() as i32);
+        let near = self.near.iter().any(|n| std::ptr::eq(n, p));
+        // A picture behind the map that is tall enough covers our taller view.
+        if !near && !p.round() && p.size.1 >= h {
+            oy = oy.clamp(0, p.size.1 - h);
+        }
+        (near, ox, oy)
+    }
+    /// Which columns and rows of a filmed picture the view shows.
+    pub fn pane_seen(&self, view: (i32, i32), p: &Pane, cam: (i32, i32), time: f32) -> [Vec<std::ops::Range<i32>>; 2] {
+        let (near, ox, oy) = self.pane_at(view, p, cam, time, (0.0, 0.0));
+        let spans = |mut all: Vec<i32>| {
+            all.sort_unstable();
+            let mut out: Vec<std::ops::Range<i32>> = vec![];
+            for k in all.into_iter().filter(|k| *k >= 0) {
+                match out.last_mut() {
+                    Some(r) if k <= r.end => r.end = r.end.max(k + 1),
+                    _ => out.push(k..k + 1),
+                }
+            }
+            out
+        };
+        [spans((0..view.0).map(|x| p.column(x + ox)).collect()), spans((0..view.1).map(|y| p.row(y + oy, near)).collect())]
+    }
     /// Lays a picture under or over the map. The original's view is 320 by
     /// 180; its corner on the map's own part times `follow` is the picture's
     /// place there, and the picture moves right and up by its speeds in dots a
@@ -830,20 +865,7 @@ impl Map {
         if p.film > 0 && film.is_none() {
             return;
         }
-        let (sx, sy) = ((dst.w - 320) as f32 / 2.0, (dst.h - 180) as f32 / 2.0);
-        let (x0, y0) = ((camx - self.range.0 * 16) as f32 + sx, (camy - self.range.1 * 16) as f32 + sy);
-        // Filmed mist doesn't slide in a room smaller than the view.
-        let (x0, y0) = if p.film > 0 { (x0.max(0.0), y0.max(0.0)) } else { (x0, y0) };
-        let hang = |k: i32, view: i32, size: i32| k as f32 / 2.0 * (view - size) as f32;
-        let own = |follow: f32, at: f32| if follow == 0.0 { at } else { follow * at };
-        let ox = p.follow.0 * x0 - own(p.follow.0, p.at.0) - if p.follow.0 == 0.0 { hang(p.pivot % 3, 320, p.size.0) } else { 0.0 } - sx - time * p.speed.0 - shift.0;
-        let oy = p.follow.1 * y0 - p.at.1 - if p.follow.1 == 0.0 { hang(p.pivot / 3, 180, p.size.1) } else { 0.0 } - sy + time * p.speed.1 - shift.1;
-        let (ox, mut oy) = (ox.floor() as i32, oy.floor() as i32);
-        let near = self.near.iter().any(|n| std::ptr::eq(n, p));
-        // A picture behind the map that is tall enough covers our taller view.
-        if !near && !p.round() && p.size.1 >= dst.h {
-            oy = oy.clamp(0, p.size.1 - dst.h);
-        }
+        let (near, ox, oy) = self.pane_at((dst.w, dst.h), p, (camx, camy), time, shift);
         let cols: Vec<i32> = (0..dst.w).map(|x| p.column(x + ox)).collect();
         for y in 0..dst.h {
             let r = p.row(y + oy, near);

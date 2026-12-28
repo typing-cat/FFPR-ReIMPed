@@ -119,6 +119,9 @@ The ARM program needs glibc 2.17 or newer. Ready-made programs are on the
 - `ff1 --screenshot shot.png` starts the game, runs about two seconds and
   saves a picture. `ff1 --list <bundle file>` lists what is inside one of the
   games' bundles.
+- `ff1 --speed 6` shows in a minute and a half how well a machine copes: it
+  visits FFVI's heaviest maps and effects by itself and writes the times to
+  `speed-ff6.txt`.
 - Everything else (batch checks, side-by-side comparison with the original) is
   in `tools/README.md`.
 

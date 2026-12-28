@@ -23,8 +23,8 @@ fn low(v: f32) -> i32 {
 /// Hands strips of a picture `w` dots wide to every core; `job` gets a
 /// strip's first row and its dots.
 pub fn strips(px: &mut [u32], w: usize, job: impl Fn(i32, &mut [u32]) + Sync) {
-    let hands = crate::crew::hands();
-    let tall = (px.len() / w).div_ceil(hands * 3);
+    // (a small sheet needs lower ones, or a single helper has most of the work)
+    let tall = (px.len() / w.max(1) / 15).clamp(3, crate::fx_paint::STRIP);
     let queue = std::sync::Mutex::new(px.chunks_mut(tall * w).enumerate());
     let work = || loop {
         let Some((k, part)) = queue.lock().unwrap().next() else { return };

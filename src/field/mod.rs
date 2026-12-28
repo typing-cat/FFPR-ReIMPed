@@ -5,6 +5,7 @@ mod cast;
 mod draw;
 mod ending;
 mod enter;
+mod filmed;
 mod meet;
 mod people;
 mod ride;
@@ -474,6 +475,8 @@ pub struct Field {
     pub far_hidden: bool,
     /// The effects that fill near pictures, and the sheets they are filmed on.
     pub films: Vec<Option<(Show, gfx::Img)>>,
+    /// The map's lasting effects, one film a kind.
+    filmed: Vec<filmed::Filmed>,
     /// The one far picture a scene has chosen (遠景２のみ表示).
     pub far_only: Option<u8>,
     /// How wide the mask round the party is opened, where it heads, and how
