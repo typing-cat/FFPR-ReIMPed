@@ -27,6 +27,7 @@ pub(crate) mod six_orders;
 mod six_places;
 mod six_poses;
 mod six_possess;
+mod six_spoils;
 mod six_states;
 pub(crate) mod six_sums;
 mod six_throw;

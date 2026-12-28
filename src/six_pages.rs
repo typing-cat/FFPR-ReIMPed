@@ -26,7 +26,9 @@ impl Game {
             let y = |k: usize| 48 + k as i32 * 97;
             // Where the face would go.
             let back = self.s.party[sel].back;
-            self.hi.tri(if back { RX + 17 } else { RX + 83 }, y(sel) + 8, 6, if back { 3 } else { 1 }, 0xff88b0ff);
+            if let Some(i) = self.art("ui_common_arrow01", 8, 13) {
+                self.hi.part(&i, 0, 0, 8, 13, if back { RX + 15 } else { RX + 80 }, y(sel) + 2, Opt { flip: back, ..O });
+            }
             if let Some(p) = picked {
                 self.hand(RX + 12, y(p) - if p == sel { 8 } else { 0 }, true);
             }

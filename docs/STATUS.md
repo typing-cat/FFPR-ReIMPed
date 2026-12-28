@@ -391,5 +391,6 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   (the first games' own music), the button settings and the Bestiary are not.
 - VI: Formation and the files (`six_pages.rs`; cases `formation`, `load-page`) follow the original. Saving and loading are tried with
   `FF1_SAVES_OK` (`tools/README.md`).
-- VI, to compare next: naming, results, the party's forming.
+- VI: the results of a fight (cases `results`, `results-magic`) follow the original.
+- VI, to compare next: naming, the party's forming.
 - II to V: Teleport and Exit do nothing from the Magic page (`magic_mp` doesn't know function 28); only read in the code.

@@ -1,0 +1,67 @@
+system = "menus"
+about = "After a won fight: gil, experience, new levels, things found"
+at = [21, 1]
+party = "2:7 5:7"
+checks = []
+open = ["picture"]
+steps = """
+battle 248 2
+until command 40
+still
+foehp 1
+wait 1.5
+log on
+press action
+wait 0.8
+press action
+wait 1.5
+wait 0.7
+shot r01
+wait 0.7
+shot r02
+wait 0.7
+shot r03
+wait 0.7
+shot r04
+wait 0.7
+shot r05
+wait 0.7
+shot r06
+press action
+wait 0.7
+shot r07
+press action
+wait 0.7
+shot r08
+press action
+wait 0.7
+shot r09
+press action
+wait 0.7
+shot r10
+press action
+wait 0.7
+shot r11
+press action
+wait 0.7
+shot r12
+press action
+wait 0.7
+shot r13
+press action
+wait 0.7
+shot r14
+press action
+wait 0.7
+shot r15
+press action
+wait 0.7
+shot r16
+press action
+wait 0.7
+shot r17
+press action
+wait 0.7
+shot r18
+log off
+"""

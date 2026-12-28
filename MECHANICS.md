@@ -728,6 +728,14 @@ PipeWire. Our build was then toured to the same point.
   - FFVI, files (case `load-page`): the column stays beside them; three to a page in the files' order, the hand on the newest;
     each with its number, date and time, leader, party, place, time played and a faded picture of the place. Afterwards the
     column's hand is on Items. Not seen (estimated): empty files, the autosave, the page opened from the title.
+  - FFVI, the results of a fight (cases `results`, `results-magic`; `battle/six_spoils.rs`): Gil and EXP on top, with Magic AP
+    beside them once a magicite is owned (`ResultGetPointController.SetData`). Below, each hero's EXP runs down to "Next Level
+    in"; "LEVEL UP" takes its place when that is reached. What the magicite taught stands in a third window under both, on
+    every page. Then a page for each hero with a new level (Lv, HP and MP before and after, the magicite's bonus), then the
+    things found with their counts. The key says "Next", on the last page "Close". The windows are at the right when the party
+    stands at the left.
+  - FFVI, the magicite page's bar (inside the list): Scroll Page, Magic Acquired, Equip or Remove, Back; no Close Menu.
+  - FFVI, a fallen hero's row in a fight: the name white, the numbers grey, the gauge empty.
 
   The arrow key in the button bar carries the menu's own word for the
   order entry. While the menu is open, the bar starts with "Close Menu".

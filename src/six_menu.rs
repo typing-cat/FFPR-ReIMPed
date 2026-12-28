@@ -368,7 +368,15 @@ impl Game {
             } else if inside && group == 1 {
                 bar.push((Key::X, self.own(150)));
             }
-            self.bar_ok(&bar);
+            if inside && group == 0 && !taught {
+                // (cases `magicite`, `results-magic`)
+                let held = stone && c.esper == at;
+                bar.insert(0, (Key::Pages, self.own(223)));
+                bar.extend([(Key::Ok, self.own(if held { 185 } else { 135 })), (Key::Back, self.t(2))]);
+                self.bar(&bar);
+            } else {
+                self.bar_ok(&bar);
+            }
             self.end_frame();
             if !taught && !(inside && group > 1) {
                 if let Some(m) = self.turn_member(w) {
@@ -401,6 +409,14 @@ impl Game {
             if !taught && nav & pad::DIRS != 0 {
                 self.move_sound();
                 sel = step(sel, n, cols, nav);
+            }
+            // (as the page keys do in a fight's lists: `long-lists`)
+            if !taught && n > 0 {
+                let to = if self.hit(pad::PGDN) { (sel + per * cols).min(n - 1) } else if self.hit(pad::PGUP) { sel.saturating_sub(per * cols) } else { sel };
+                if to != sel {
+                    self.move_sound();
+                    sel = to;
+                }
             }
             if self.hit(pad::BACK) {
                 self.back_sound();
@@ -480,7 +496,7 @@ impl Game {
             self.hi.text(RX + 200, 326, &b, WHITE);
         }
     }
-    fn bonus_words(&self, b: Bonus) -> String {
+    pub fn bonus_words(&self, b: Bonus) -> String {
         use Bonus::*;
         let n = match b {
             Hp(10) => 151,
