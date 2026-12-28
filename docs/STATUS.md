@@ -3,9 +3,10 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI, system 12 (speed).** Systems 1 to 11 are closed.
-The tidying of the code (`GUIDE.md`) was finished on 2026-12-26.
-**After FFVI's last system, before FFV: update the skill** (`GUIDE.md`, *Updating the skill*). Not begun.
+**Now: FFVI is finished (2026-12-28).** All twelve systems are closed; system 12 (speed) by the owner's decision,
+before it was measured on the handheld: if `--speed 6` on the H700 shows a place under 60 pictures a second, that place is reopened.
+The tidying of the code (`GUIDE.md`) was finished on 2026-12-26, updating the skill on 2026-12-28.
+**Next: FFV, system 1** (scene scripts).
 
 ## Systems
 
@@ -24,7 +25,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 9 | The game's own | **closed 2026-12-27** | open | not begun | not begun | not begun | open |
 | 10 | Menus | **closed 2026-12-28** | open | open | open | open | open |
 | 11 | Sound | **closed 2026-12-28** | open | open | open | open | open |
-| 12 | Speed | open | open | open | open | open | open |
+| 12 | Speed | **closed 2026-12-28** (H700 to be measured) | open | open | open | open | open |
 
 **FFVI plays from start to end (2026-12-26).** Three runs of the story robot began at the
 opening with nothing set (`FF1_STORY=9000000`, `FF1_SEED` 1 to 3). Two reached THE END and the title
@@ -51,7 +52,7 @@ Found on the way and fixed on their own:
 Found on the way, still open:
 - System 12, III: the story robot needs about 700 s for 60,000 frames, I needs 27 s. Not from the tidying.
 
-FFVI's story progress is the only system closed yet. FFI's haven't been through the
+FFI's systems haven't been through the
 four steps either. FFI has been played and compared the most.
 
 ## First full run of our build (2026-12-25, `tools/runall.py`)
@@ -419,4 +420,4 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - Memory: about 160 MB at most in the speed test.
 - Open, VI: the opera and the ending's films (`src/six_opera.rs`) take 3 to 5 ms a picture, 9 at times; on a slow machine they are painted at half
   the size (1.9 ms). The ending stands still for 0.6 s where its films load.
-- **What closes it: `ff1 --speed 6` on the H700.** It takes a minute and a half by itself and writes `speed-ff6.txt`. Nobody has run it there yet.
+- **What is still to be measured: `ff1 --speed 6` on the H700.** It takes a minute and a half by itself and writes `speed-ff6.txt`. Nobody has run it there yet; the owner closed the system on 2026-12-28 and will run it.
