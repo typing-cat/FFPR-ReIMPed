@@ -1,4 +1,4 @@
-//! `ff1 --speed 6`: visits the heaviest places of a game by itself, in the
+//! `ffpr-reimped --speed 6`: visits the heaviest places of a game by itself, in the
 //! real window and at the real pace, and writes down how long the pictures
 //! took. Made to be started on the handheld, where nothing else can measure.
 use std::io::Write;

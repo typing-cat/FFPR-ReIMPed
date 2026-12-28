@@ -130,7 +130,7 @@ fn cards(gamedata: &Path) -> Vec<Card> {
                 let (row, len) = underline(&l);
                 line = row as f32 / l.h as f32;
                 let s = LOGO_SCALE;
-                if std::env::var_os("FF1_TRACE").is_some() {
+                if std::env::var_os("FFPR_TRACE").is_some() {
                     eprintln!("logo {n}: {}x{}, underline at row {row}, {len} long", l.w, l.h);
                 }
                 logos = LEVELS.iter().map(|k| l.scaled((l.w as f32 * s * k) as i32, (l.h as f32 * s * k) as i32)).collect();
@@ -142,11 +142,11 @@ fn cards(gamedata: &Path) -> Vec<Card> {
 
 /// A picture of the choosing screen, for checking it without a window.
 pub fn snapshot(gamedata: &Path, out: &Path) {
-    let wide = std::env::var("FF1_SIZE").ok().and_then(|v| v.parse::<usize>().ok()).map_or(640, |k| crate::platform::WIDTHS[k.min(2)]);
+    let wide = std::env::var("FFPR_SIZE").ok().and_then(|v| v.parse::<usize>().ok()).map_or(640, |k| crate::platform::WIDTHS[k.min(2)]);
     let mut img = Img::zoned(wide, 480, 640);
-    // FF1_CHOOSER_POS shows the carousel turned part way (e.g. 1.4).
+    // FFPR_CHOOSER_POS shows the carousel turned part way (e.g. 1.4).
     let cards = cards(gamedata);
-    let pos: f32 = std::env::var("FF1_CHOOSER_POS").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
+    let pos: f32 = std::env::var("FFPR_CHOOSER_POS").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
     draw(&mut img, &cards, pos);
     let _ = crate::selftest::save_png(out, &img.px, img.w as u32, 480);
 }

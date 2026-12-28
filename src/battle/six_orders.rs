@@ -400,7 +400,7 @@ impl Battle {
         } else {
             aimed | wide
         };
-        if std::env::var_os("FF1_TRACE").is_some() {
+        if std::env::var_os("FFPR_TRACE").is_some() {
             eprintln!("  move {ab} draws {pick}");
         }
         match pick {
@@ -429,7 +429,7 @@ impl Battle {
             self.units[i].mp -= cost;
             return Some(ab);
         }
-        if std::env::var_os("FF1_TRACE").is_some() {
+        if std::env::var_os("FFPR_TRACE").is_some() {
             eprintln!("  {} has {} MP, not the {cost} for {ab}", self.units[i].name, self.units[i].mp);
         }
         let row = g.d.extra_rows("change_ability_for_mp_shortage_list").find(|r| r["before_ability_id"].as_i64() == Some(ab as i64))?;

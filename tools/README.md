@@ -7,39 +7,39 @@ ImageMagick (`magick`) and `ilspycmd` for reading the original's class names.
 | Tool | What it does |
 |---|---|
 | `sweep.py [GAME …]` | Lists the commands, SysCalls, monster-script lines and ability functions the data uses and our code doesn't name. Writes `docs/SWEEP.md` |
-| `runall.py GAME scripts\|maps\|battles\|fights\|effects` | Plays every one of them in ours, without a window, and lists what goes wrong. `--pace`: also the slowest half second of each, in ms a picture, slowest first (`FF1_PACE=1` in any tour; `FF1_LEAN=1..4`: effects at a part of their size, as on a slow machine). `--part K/N`, `--secs S`, `--wait F` |
-| `ff1 --speed 6` | On the machine itself, in its window: visits the heaviest places by itself and writes `speed-ff6.txt` (`src/speed.rs`). `pace NAME` in a tour measures a place the same way |
+| `runall.py GAME scripts\|maps\|battles\|fights\|effects` | Plays every one of them in ours, without a window, and lists what goes wrong. `--pace`: also the slowest half second of each, in ms a picture, slowest first (`FFPR_PACE=1` in any tour; `FFPR_LEAN=1..4`: effects at a part of their size, as on a slow machine). `--part K/N`, `--secs S`, `--wait F` |
+| `ffpr-reimped --speed 6` | On the machine itself, in its window: visits the heaviest places by itself and writes `speed-ff6.txt` (`src/speed.rs`). `pace NAME` in a tour measures a place the same way |
 | `baseline.py record\|check [--quick] [GAME ...] [KIND ...]` | For tidying: plays scripts, maps, fights, self-tests and the story robot in all six games and shows that traces, sounds and every picture are the same as before |
-| `aicover.py GAME WAY [SCRIPT …]` | Fights so that the monsters' scripts reach what they haven't yet (`FF1_COVER=1` prints the lines read), and lists the moves never reached. The ways: at its top |
+| `aicover.py GAME WAY [SCRIPT …]` | Fights so that the monsters' scripts reach what they haven't yet (`FFPR_COVER=1` prints the lines read), and lists the moves never reached. The ways: at its top |
 | `scene.py GAME NAME` | What a scene reads, sets, fights and leads to: what a test before it needs |
 | `sidebyside.py run\|ours\|record\|list` | Plays a case in the original and in ours and compares them |
 | `sounds.py [GAME …] [--list]` | Every sound and tune the tables and scripts ask for: is it there, and is it audible? |
 | `compare.py ORIGINAL OURS` | The checks themselves, on two frame logs |
 | `original/` | The driver and frame logger inside the original games ([README](original/README.md)) |
 | `docs/` | Makes the generated pages: `survey.py ff5\|ff6`, `equipment-ff5.py`, `equipment-ff6.py` |
-| `cross/build.sh linux\|arm\|windows` | Builds the programs of a release |
+| `cross/build.sh linux\|arm\|windows [public]` | Builds a program; `public`: FFVI alone. `cross/build.sh release` makes both sets for all three systems |
 | `lib.py` | What the tools share: paths, tables, running a tour |
 
-The program tests itself too: `ff1 --play N --self-test FILE` (new game, walk,
-fight, menu), and `FF1_TOUR=FILE ff1 --play N [--at MAP:POINT]` plays a list of
+The program tests itself too: `ffpr-reimped --play N --self-test FILE` (new game, walk,
+fight, menu), and `FFPR_TOUR=FILE ffpr-reimped --play N [--at MAP:POINT]` plays a list of
 orders without a window, as fast as it can (all orders: `Tour` in
-`src/selftest.rs`). `FF1_TRACE=1` prints scripts and whatever isn't handled.
+`src/selftest.rs`). `FFPR_TRACE=1` prints scripts and whatever isn't handled.
 Use `cargo build --profile fast` for testing: built in seconds, nearly as fast.
 
 
 ## Playing the story by itself
 
-`FF1_STORY=<frames> target/fast/ff1 --play 6` starts a new game and walks on by the game's own
+`FFPR_STORY=<frames> target/fast/ffpr-reimped --play 6` starts a new game and walks on by the game's own
 rules (`src/robot.rs`): it prefers what it hasn't tried since a story flag last changed, fights by
 itself (nobody falls, every blow fells) and prints each map, scene and flag. It stops when a scene
 hangs for three minutes or when nothing new happens, and says where. Maps aren't drawn meanwhile.
 It looks into scenes for the one that sets a new flag, and `src/compass.rs` tells it which doors lead
 towards maps with such scenes.
 
-- `FF1_SAVES_OK=1` lets a tour save and load again: into `/tmp/ff1-test-<process>`, never the player's files (delete it afterwards);
-- `FF1_TRACE=1` also prints each choice; `FF1_SEED=n` chooses otherwise (for a tour: other dice);
-- `FF1_PATIENCE=n` how many tries without a new flag before it gives up (400).
-- to start it later in the story, let a tour hand over to it (`FF1_TOUR=file`): `upto 90` (FFVI's
+- `FFPR_SAVES_OK=1` lets a tour save and load again: into `/tmp/ffpr-test-<process>`, never the player's files (delete it afterwards);
+- `FFPR_TRACE=1` also prints each choice; `FFPR_SEED=n` chooses otherwise (for a tour: other dice);
+- `FFPR_PATIENCE=n` how many tries without a new flag before it gives up (400).
+- to start it later in the story, let a tour hand over to it (`FFPR_TOUR=file`): `upto 90` (FFVI's
   story flags 0 to 90), `setflag`, `party`, `ship KIND MAP X Y`, `goto`, then `story FRAMES`;
 - `reach` in a tour lists every event, door and person the party can walk to from where it stands, with the steps;
 - in a fight a tour can say `cast MOVE` (the next hero to act does that move to the first foe;
@@ -100,5 +100,5 @@ Recordings are made from the owner's games, so they stay out of git:
 `../../reference/runs/ffN/CASE/`. A recording counts only while the case's
 steps are the same; a changed case is recorded again.
 
-`FF1_BIN=FILE` makes the tools use that copy of the program, so building doesn't
+`FFPR_BIN=FILE` makes the tools use that copy of the program, so building doesn't
 disturb a long run. `ents` starts with `ahead`: whom OK would act on.

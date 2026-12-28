@@ -76,7 +76,7 @@ impl Game {
     pub(super) fn change_view(&mut self, run: &mut Run, op: &Op) {
         let (i, r) = (&op.i, &op.r);
         let air = i[0] == 1;
-        if std::env::var_os("FF1_TRACE").is_some() {
+        if std::env::var_os("FFPR_TRACE").is_some() {
             eprintln!("change view {:?} at frame {}", &i[..2], self.frame);
         }
         if i[1] == 1 && air != (self.f.bird && self.f.tilt_to < 1.0) {

@@ -1,12 +1,12 @@
 [package]
-name = "ff1-reimpl"
-version = "0.6.0"
+name = "ffpr-reimped"
+version = "0.7.0"
 edition = "2021"
-description = "An asset-free rebuild of the six Final Fantasy Pixel Remaster games with a built-in extractor, for small Arm handhelds, Linux and Windows"
+description = "FFPR-ReIMPed: an asset-free rebuild of the six Final Fantasy Pixel Remaster games with a built-in extractor, for small Arm handhelds, Linux and Windows"
 publish = false
 
 [[bin]]
-name = "ff1"
+name = "ffpr-reimped"
 path = "src/main.rs"
 
 [features]

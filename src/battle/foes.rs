@@ -309,7 +309,7 @@ impl Battle {
                 }
             }
         }
-        if std::env::var_os("FF1_COVER").is_some() {
+        if std::env::var_os("FFPR_COVER").is_some() {
             eprintln!("  lines {} {seen:?}", g.d.i("monster", self.units[i].monster, "script_id"));
         }
         if !any {
@@ -637,7 +637,7 @@ impl Battle {
             }
             let Some(v) = self.script_of(g, k) else { continue };
             let acts = self.six_script(g, k, &v, ev, i).unwrap_or_default();
-            if std::env::var_os("FF1_TOUR").is_some() {
+            if std::env::var_os("FFPR_TOUR").is_some() {
                 eprintln!("tour: {} answers {ev:?} with {acts:?}", self.units[k].name);
             }
             for a in acts {

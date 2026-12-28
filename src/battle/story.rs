@@ -202,7 +202,7 @@ pub fn load(g: &Game, name: &str) -> Vec<Line> {
         let c = s[0].as_str();
         let known = op != "SysCall" || CALLS.contains(&c) || QUIET.contains(&c) || c.starts_with("バトル参戦：") || c.starts_with("エフェクト再生：");
         if !known {
-            if std::env::var_os("FF1_TOUR").is_some() {
+            if std::env::var_os("FFPR_TOUR").is_some() {
                 eprintln!("tour: battle script {name} left alone ({op} {c})");
             }
             return Vec::new();
@@ -613,7 +613,7 @@ impl Battle {
             let var = |k: i32| (k.clamp(0, 15)) as usize;
             if self.story.started && !matches!(l.op.as_str(), "Nop" | "Blank" | "Branch" | "SyncBattleAI" | "Jump" | "Call" | "Return") {
                 crate::trace::event("fight", &format!("{} {} {:?}", l.op, l.s[0], &l.i[..5]));
-                if std::env::var_os("FF1_TRACE").is_some() {
+                if std::env::var_os("FFPR_TRACE").is_some() {
                     eprintln!("  side {} {} {} {:?}", self.side_pc - 1, l.op, l.s[0], &l.i[..5]);
                 }
             }

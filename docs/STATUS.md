@@ -7,6 +7,8 @@ come from the tools, on the date given.
 before it was measured on the handheld: if `--speed 6` on the H700 shows a place under 60 pictures a second, that place is reopened.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26, updating the skill on 2026-12-28.
 **Next: FFV, system 1** (scene scripts).
+Since v0.7.0 the project is called FFPR-ReIMPed (before: ff1-reimpl), its program `ffpr-reimped`, its switches `FFPR_…`. There are two versions:
+the developer's with all six games, and the public one with FFVI alone (`--features public`).
 
 ## Systems
 
@@ -28,7 +30,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 12 | Speed | **closed 2026-12-28** (H700 to be measured) | open | open | open | open | open |
 
 **FFVI plays from start to end (2026-12-26).** Three runs of the story robot began at the
-opening with nothing set (`FF1_STORY=9000000`, `FF1_SEED` 1 to 3). Two reached THE END and the title
+opening with nothing set (`FFPR_STORY=9000000`, `FFPR_SEED` 1 to 3). Two reached THE END and the title
 again, after 2.25 and 2.46 million frames, without a stop or a crash. The third had wandered into the
 Phoenix Cave, which nobody needs for the ending, and can't solve its two-party
 puzzle; the solution kept in `tests/tours/ff6/phoenix-cave.txt` still goes through. What the runs
@@ -106,7 +108,7 @@ Found on the way, belonging to other systems: the capital's searchlights (7), th
 
 
 Layers over and under the map are drawn since 2026-12-25. Still open there:
-- the cost of filmed layers on the H700 isn't measured (`ff1 --speed 6`, system 12).
+- the cost of filmed layers on the H700 isn't measured (`ffpr-reimped --speed 6`, system 12).
   with the floor alone, and on some maps nothing. The boarding signs over vehicles on the world maps aren't drawn
   (the original puts the vehicle's own sign over the hero standing on it; not photographed).
 - VI: getting off a chocobo is compared (case `chocobo-off`): the rider hops down to the bird's left.
@@ -165,7 +167,7 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
   (217 to 229, 255).
 - Fixed there: the Cave to the Sealed Gate couldn't be crossed. Its floor never moved, and tiles held
   part of the way through their change (`CueAnim` 0.5; 27 maps of IV, V and VI) showed their last picture.
-- `FF1_STORY` plays the story by itself (tools/README.md). VI, 2026-12-25: from the opening to
+- `FFPR_STORY` plays the story by itself (tools/README.md). VI, 2026-12-25: from the opening to
   scenario flag 90 with nobody's help: Narshe, Figaro and its dive, Mt. Kolts, the raft, Terra's way
   through the light mine, Locke's through South Figaro, and into Sabin's. Started at the Imperial
   camp (`upto 90`) it plays on through Doma, the Phantom Train, the Falls, Mobliz, Gau on the Veldt
@@ -181,7 +183,7 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
   took the first line-up; monsters from FFII on had none of the conditions they are born with.
 - 2026-12-26: the main story has been played to its end by the robot, in stretches that each start from a
   set state (not yet in one go from the opening): Floating Continent, Solitary Island, Tzen, Figaro,
-  the tomb and the Falcon; Kefka's Tower with its three parties (from flag 215, `FF1_SEED=1`), the last
+  the tomb and the Falcon; Kefka's Tower with its three parties (from flag 215, `FFPR_SEED=1`), the last
   battle (parties at level 60, automatic fights) and the ending up to the title. All of the World of
   Ruin's side stories have been seen through too, each from a set state: every ScenarioFlag2 that a script
   sets. The Phoenix Cave's solution for two parties is kept as `tests/tours/ff6/phoenix-cave.txt`.
@@ -400,7 +402,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   monster beaten. Not there: the world enlarged. A world is offered once the story has reached it (`estimated`). I to V have the same
   tables; which numbers their pages show is not looked up, so it isn't offered there yet.
 - VI: Formation and the files (`six_pages.rs`; cases `formation`, `load-page`) follow the original. Saving and loading are tried with
-  `FF1_SAVES_OK` (`tools/README.md`).
+  `FFPR_SAVES_OK` (`tools/README.md`).
 - VI: the results of a fight (cases `results`, `results-magic`) follow the original.
 - VI: naming, forming one to three parties and the last battle's order (`six_party.rs`) follow the original (cases `name-page`,
   `party-page`, `party-done`, `party-three`, `party-opera`, `last-order`). Whether everyone must be placed for the last battle
@@ -420,4 +422,4 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - Memory: about 160 MB at most in the speed test.
 - Open, VI: the opera and the ending's films (`src/six_opera.rs`) take 3 to 5 ms a picture, 9 at times; on a slow machine they are painted at half
   the size (1.9 ms). The ending stands still for 0.6 s where its films load.
-- **What is still to be measured: `ff1 --speed 6` on the H700.** It takes a minute and a half by itself and writes `speed-ff6.txt`. Nobody has run it there yet; the owner closed the system on 2026-12-28 and will run it.
+- **What is still to be measured: `ffpr-reimped --speed 6` on the H700.** It takes a minute and a half by itself and writes `speed-ff6.txt`. Nobody has run it there yet; the owner closed the system on 2026-12-28 and will run it.

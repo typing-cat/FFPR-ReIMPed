@@ -135,10 +135,10 @@ impl Driver for Test {
         g.p.held = 0;
         g.p.hit = 0;
         let screen = g.screen;
-        if std::env::var_os("FF1_TEST_LOG").is_some() && self.n < 3000 {
+        if std::env::var_os("FFPR_TEST_LOG").is_some() && self.n < 3000 {
             eprintln!("{} {} {:?}", self.n, screen, g.probe.get("party_sel"));
         }
-        if let Some(dir) = std::env::var_os("FF1_TEST_SHOTS") {
+        if let Some(dir) = std::env::var_os("FFPR_TEST_SHOTS") {
             if self.n % 1000 == 0 {
                 let _ = save_png(&Path::new(&dir).join(format!("t{:05}.png", self.n)), g.picture(), g.hi.w as u32, g.hi.h as u32);
             }
@@ -158,8 +158,8 @@ impl Driver for Test {
         match screen {
             "title" if self.n % 30 == 0 => Self::press(g, pad::OK),
             "battle" => {
-                // For looking at a fight frame by frame: FF1_SHOTS=<folder>.
-                if let Some(dir) = std::env::var_os("FF1_SHOTS") {
+                // For looking at a fight frame by frame: FFPR_SHOTS=<folder>.
+                if let Some(dir) = std::env::var_os("FFPR_SHOTS") {
                     self.shots += 1;
                     if self.shots % 4 == 0 && self.shots < 2400 {
                         let f = Path::new(&dir).join(format!("b{:04}.png", self.shots));
@@ -256,7 +256,7 @@ impl Driver for Test {
 }
 
 /// Plays back a list of button presses and saves pictures along the way, to
-/// look at screens without a window: `FF1_TOUR=<file>`, one order per line.
+/// look at screens without a window: `FFPR_TOUR=<file>`, one order per line.
 pub struct Tour {
     /// The story robot, once `story` has handed over to it.
     robot: Option<crate::robot::Robot>,
@@ -298,7 +298,7 @@ impl Tour {
 impl Driver for Tour {
     fn no_saves(&self) -> bool {
         // (with it the files go to a temporary folder, never the player's: `main.rs`)
-        std::env::var_os("FF1_SAVES_OK").is_none()
+        std::env::var_os("FFPR_SAVES_OK").is_none()
     }
     fn frame(&mut self, g: &mut Game) -> bool {
         if let Some(r) = &mut self.robot {

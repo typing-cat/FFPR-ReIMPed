@@ -200,7 +200,7 @@ All tools and the words a case can use: `../tools/README.md`.
    or the tidying or the skill if its turn has come (*Order*); each has its own steps and rules.
 2. Do its next step. Write counts, not impressions.
 3. After each fix: `sidebyside.py ours`, the self-tests of all six games
-   (`ff1 --play N --self-test FILE`), and the step 2 run of this system.
+   (`ffpr-reimped --play N --self-test FILE`), and the step 2 run of this system.
 4. New rules go into `MECHANICS.md`, numbers into `mechanics.json`. What would help
    with another Pixel Remaster game gets one line in `TO-ADD.md`, in the skill's folder.
 5. Before stopping, update `STATUS.md`: counts, what is open, what comes next.

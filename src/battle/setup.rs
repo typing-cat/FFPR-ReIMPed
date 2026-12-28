@@ -127,7 +127,7 @@ impl Game {
         let bgm = if bgm > 0 { bgm } else { self.d.ways.fight_tune };
         // Without a tune of its own the fight keeps whatever is playing.
         b.keep_music = bgm == 0 && m.lock().unwrap().tune(PLACE) != 0;
-        if std::env::var_os("FF1_TRACE").is_some() {
+        if std::env::var_os("FFPR_TRACE").is_some() {
             eprintln!("fight {party}: tune {bgm}, playing {}, keeps it {}", m.lock().unwrap().tune(PLACE), b.keep_music);
         }
         crate::trace::sound("Suspend", &[&"Primary", &0.2]);

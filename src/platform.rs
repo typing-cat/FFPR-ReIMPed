@@ -204,7 +204,7 @@ pub struct Platform {
     pub display: Display,
     /// Where the display settings are kept (none in test runs).
     pub display_file: Option<std::path::PathBuf>,
-    /// Test runs only: the sound is written here (FF1_WAV), a frame's worth
+    /// Test runs only: the sound is written here (FFPR_WAV), a frame's worth
     /// each frame, to measure how loud it is.
     wav: Option<(std::fs::File, u32)>,
 }
@@ -222,7 +222,7 @@ unsafe extern "C" fn fill(user: P, out: *mut u8, len: c_int) {
 impl Platform {
     pub fn headless() -> Platform {
         let mixer = Arc::new(Mutex::new(Mixer::new(44100)));
-        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: cfg!(target_arch = "aarch64"), display: Display::default(), display_file: None, wav: std::env::var_os("FF1_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
+        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: cfg!(target_arch = "aarch64"), display: Display::default(), display_file: None, wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
     }
 
     /// The width pictures are drawn at.
@@ -297,7 +297,7 @@ impl Platform {
             if (api.Init)(0x20) != 0 {
                 return Err(format!("can't open a screen: {}", err()));
             }
-            let t = CString::new("ff1").unwrap();
+            let t = CString::new("FFPR-ReIMPed").unwrap();
             // Full screen, or a window that can be resized (and borderless).
             let flags = if full { 0x1001 } else { 0x20 | if display.window == BORDERLESS { 0x10 } else { 0 } };
             let (w, h) = (display.width(), 480);
