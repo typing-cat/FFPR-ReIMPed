@@ -106,7 +106,22 @@ fn hop(t: f32) -> f32 {
 }
 
 pub fn monster_picture(d: &crate::data::Data, id: i32) -> Option<Img> {
-    let a = d.i("monster", id, "monster_asset_id");
+    monster_asset(d, d.i("monster", id, "monster_asset_id"))
+}
+/// A fight's painted ground, its middle down to the very bottom (the painted
+/// part sits inside a black rim).
+pub fn ground(lo: &mut Img, b: &Img) {
+    let w = lo.w.min(b.w - 40);
+    let h = 232.min(b.h - 24);
+    let x = (lo.w - w) / 2;
+    lo.part(b, (b.w - w) / 2, 12, w, h, x, 0, O);
+    // The last rows are mirrored to reach the edge of a 4:3 screen.
+    for k in 0..lo.h - h {
+        lo.part(b, (b.w - w) / 2, 12 + h - 1 - k, w, 1, x, h + k, O);
+    }
+}
+/// A picture by its row of monster_asset.csv.
+pub fn monster_asset(d: &crate::data::Data, a: i32) -> Option<Img> {
     Img::load(&d.root.join("monster").join(format!("{}_{}.png", d.s("monster_asset", a, "group_name"), d.s("monster_asset", a, "asset_name"))))
 }
 
@@ -301,10 +316,7 @@ impl Battle {
         if let (Some(b), Some(f)) = (&self.backdrop, self.field.as_ref().filter(|f| f.runs())) {
             f.paint(lo, b);
         } else if let Some(b) = &self.backdrop {
-            // The painted part sits inside a black rim; show its middle, down
-            // to the very bottom where the windows leave gaps.
             let w = lo.w.min(b.w - 40);
-            let h = 232.min(b.h - 24);
             let x = (lo.w - w) / 2;
             // A tall one (the last fight's tower) begins at its foot and is
             // climbed by the battle script: its own rows, no rim. The
@@ -318,11 +330,7 @@ impl Battle {
                     lo.part(b, (b.w - w) / 2, 2 * b.h - 1 - top - k, w, 1, x + jolt, k, O);
                 }
             } else {
-                lo.part(b, (b.w - w) / 2, 12, w, h, x, 0, O);
-                // The last rows are mirrored to reach the edge of a 4:3 screen.
-                for k in 0..lo.h - h {
-                    lo.part(b, (b.w - w) / 2, 12 + h - 1 - k, w, 1, x, h + k, O);
-                }
+                ground(lo, b);
             }
         }
         if let Some(f) = &self.field {

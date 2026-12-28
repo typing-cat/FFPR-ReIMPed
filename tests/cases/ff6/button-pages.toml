@@ -26,8 +26,8 @@ press up
 wait 0.35
 press up
 wait 0.35
-original: keys up
-original: wait 0.35
+press up
+wait 0.35
 press action
 wait 1.5
 shot pad
