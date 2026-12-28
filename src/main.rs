@@ -88,6 +88,22 @@ struct Args {
     speed: bool,
 }
 
+#[cfg(not(feature = "public"))]
+const HELP: &str = "\
+ff1 [--fullscreen] [--lang en|fr|de|it|es|pt] [--play 1-6] [--game <installed game folder>]
+ff1 extract [--game <folder>]   (every installed game without --game)
+ff1 extract-effects [--game <folder>]
+ff1 [--play 1-6] --screenshot <file.png>
+ff1 [--play 1-6] --self-test <file.json>
+ff1 --speed 6   (visits the heaviest places by itself and writes speed-ff6.txt)
+";
+#[cfg(feature = "public")]
+const HELP: &str = "\
+ff1 [--fullscreen] [--lang en|fr|de|it|es|pt] [--game <folder of the installed FINAL FANTASY VI>]
+ff1 extract [--game <folder>]   (copies the game's files and stops)
+ff1 --speed 6   (visits the heaviest places by itself and writes speed-ff6.txt)
+";
+
 fn args() -> Args {
     let mut a = Args { extract_only: false, effects: false, game: None, shot: None, test: None, full: false, lang: "en".into(), play: None, at: None, speed: false };
     let mut it = std::env::args().skip(1);
@@ -101,13 +117,13 @@ fn args() -> Args {
             "--fullscreen" => a.full = true,
             "--lang" => a.lang = it.next().unwrap_or_else(|| "en".into()),
             "--at" => a.at = it.next().and_then(|s| s.split_once(':').and_then(|(m, p)| Some((m.parse().ok()?, p.parse().ok()?)))),
-            "--play" => a.play = it.next().and_then(|n| n.trim_start_matches("ff").parse().ok()).filter(|n| (1..=6).contains(n)),
+            "--play" => a.play = it.next().and_then(|n| n.trim_start_matches("ff").parse().ok()).filter(|&n| games::plays(n)),
             "--speed" => {
                 a.speed = true;
-                a.play = it.next().and_then(|n| n.trim_start_matches("ff").parse().ok()).filter(|n| (1..=6).contains(n)).or(a.play);
+                a.play = it.next().and_then(|n| n.trim_start_matches("ff").parse().ok()).filter(|&n| games::plays(n)).or(a.play);
             }
             "-h" | "--help" => {
-                println!("ff1 [--fullscreen] [--lang en|fr|de|it|es|pt] [--play 1-6] [--game <installed game folder>]\nff1 extract [--game <folder>]   (every installed game without --game)\nff1 extract-effects [--game <folder>]\nff1 [--play 1-6] --screenshot <file.png>\nff1 [--play 1-6] --self-test <file.json>\nff1 --speed 6   (visits the heaviest places by itself and writes speed-ff6.txt)");
+                print!("{HELP}");
                 std::process::exit(0);
             }
             other => eprintln!("unknown option {other}"),
@@ -136,7 +152,7 @@ fn home() -> PathBuf {
 
 /// Copies what one game needs out of its install, showing progress.
 fn extract(game: &Path, gamedata: &Path, effects: bool, p: Option<&mut platform::Platform>) -> Result<(), String> {
-    let n = games::which(game).unwrap_or(1);
+    let n = games::which(game).unwrap_or(games::FIRST);
     let name = games::edition(n).name;
     println!("reading {name} from {}", game.display());
     let mut img = gfx::Img::zoned(p.as_ref().map_or(640, |p| p.width()), 480, 640);
@@ -165,6 +181,9 @@ fn extract(game: &Path, gamedata: &Path, effects: bool, p: Option<&mut platform:
 /// Files left by the single-game version (everything straight in `gamedata/`
 /// and `saves/`) are moved or cleared away.
 fn tidy_old_layout(base: &Path) {
+    if !games::plays(1) {
+        return;
+    }
     let data = base.join("gamedata");
     if data.join("format.txt").exists() {
         for d in ["ai", "master", "message", "sprite", "ui", "monster", "effect", "map", "bgm", "se"] {
@@ -191,7 +210,7 @@ fn tidy_old_layout(base: &Path) {
 fn main() {
     // For looking inside one bundle file: `ff1 --list <bundle>`.
     let raw: Vec<String> = std::env::args().collect();
-    if raw.get(1).map(String::as_str) == Some("--list") {
+    if cfg!(not(feature = "public")) && raw.get(1).map(String::as_str) == Some("--list") {
         list_bundle(&raw);
         return;
     }
@@ -207,7 +226,7 @@ fn main() {
                 found.retain(|f| f.0 != n);
                 found.push((n, g.clone()));
             }
-            None => eprintln!("{} doesn't look like an installed Pixel Remaster game", g.display()),
+            None => eprintln!("{} doesn't look like an {}", g.display(), games::WANTED),
         }
     }
     if a.extract_only {
@@ -260,10 +279,10 @@ fn main() {
         p.display_file = Some(display_file);
     }
     // Tests play the first game unless told otherwise, and copy only that one.
-    let pick = a.play.or(quiet.then_some(1));
+    let pick = a.play.or(quiet.then_some(games::FIRST));
     copy_missing(&found, pick, &gamedata, &mut p);
     if games::ready(&gamedata).is_empty() {
-        eprintln!("No Pixel Remaster game was found. Install one on Steam, or start with --game <folder of the installed game>.");
+        eprintln!("No {} was found. Install it on Steam, or start with --game <folder of the installed game>.", games::WANTED);
         std::process::exit(1);
     }
     let mut last = std::fs::read_to_string(base.join("saves/last_game.txt")).ok().and_then(|s| s.trim().parse().ok());
@@ -407,18 +426,16 @@ fn copy_only(a: &Args, found: &[(u8, PathBuf)], gamedata: &Path) {
         None => found.to_vec(),
     };
     if list.is_empty() {
-        eprintln!("No Pixel Remaster game was found. Use --game <folder of the installed game>.");
+        eprintln!("No {} was found. Use --game <folder of the installed game>.", games::WANTED);
         std::process::exit(1);
     }
-    for (_, g) in list {
-        if let Err(e) = extract(&g, gamedata, a.effects, None) {
+    for (_, g) in &list {
+        if let Err(e) = extract(g, gamedata, a.effects, None) {
             eprintln!("{e}");
             std::process::exit(1);
         }
     }
-    if let Err(e) = extract::se_extras(&found, gamedata) {
-        eprintln!("{e}");
-    }
+    copy_later(&list, None, gamedata);
     println!("done: {}", gamedata.display());
 }
 
@@ -436,6 +453,11 @@ fn copy_missing(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, p: &
             }
         }
     }
+    copy_later(found, pick, gamedata);
+}
+
+/// What is copied apart from the rest, where it isn't there yet.
+fn copy_later(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path) {
     // For copies made before these were taken: the menus' faces, the ending's
     // staff roll, where monsters stand in battle, FFVI's opera, the lettered
     // music versions, the arrows at the Serpent Trench's forks.

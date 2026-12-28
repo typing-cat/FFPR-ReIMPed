@@ -9,6 +9,11 @@ publish = false
 name = "ff1"
 path = "src/main.rs"
 
+[features]
+# The public release: FFVI only. It neither looks for nor reads another game
+# (`src/games.rs`). Without it: the developer's program with all six games.
+public = []
+
 [dependencies]
 serde_json = "1"
 serde = { version = "1", features = ["derive"] }
