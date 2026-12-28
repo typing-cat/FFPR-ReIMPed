@@ -242,9 +242,13 @@ impl Img {
         }
     }
     pub fn double_to(&self, d: &mut Img) {
+        self.double_to_rows(d, 0);
+    }
+    /// Twice the size, from that row of a picture twice as wide on.
+    pub fn double_to_rows(&self, d: &mut Img, top: i32) {
         let w = self.w as usize;
         for (y, row) in self.px.chunks_exact(w).enumerate() {
-            let o = y * 2 * w * 2;
+            let o = (y * 2 + top as usize) * w * 2;
             let (a, b) = d.px[o..o + w * 4].split_at_mut(w * 2);
             for (q, p) in a.chunks_exact_mut(2).zip(row) {
                 q[0] = *p;

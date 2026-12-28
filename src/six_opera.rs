@@ -257,7 +257,8 @@ fn times(a: &M, b: &M) -> M {
 /// Shrunk or grown with every dot's exact share.
 /// The colour between the four dots around a place, weighted by how solid they are.
 fn between(s: &Img, at: (f32, f32)) -> u32 {
-    let (x, y) = (at.0.floor(), at.1.floor());
+    let low = |v: f32| crate::fx_quick::floor(v) as f32;
+    let (x, y) = (low(at.0), low(at.1));
     let (fx, fy) = (((at.0 - x) * 16.0) as u32, ((at.1 - y) * 16.0) as u32);
     let dot = |dx: i32, dy: i32| s.px[((y as i32 + dy).clamp(0, s.h - 1) * s.w + (x as i32 + dx).clamp(0, s.w - 1)) as usize];
     let four = [(dot(0, 0), (16 - fx) * (16 - fy)), (dot(1, 0), fx * (16 - fy)), (dot(0, 1), (16 - fx) * fy), (dot(1, 1), fx * fy)];
@@ -475,6 +476,9 @@ impl Stage {
                     (cw, ch) = (cw / 2, ch / 2);
                 }
                 let (cut, rim) = if exact { self.cut(name, &p, w, h, turned, n.matter.rim) } else { self.cut(name, &p, cw, ch, turned, n.matter.rim) };
+                if self.early {
+                    continue; // (only cut to size, nobody sees it)
+                }
                 let (cut, rim) = (&*cut, rim.as_deref());
                 let (zx, zy) = (cw as f32 / w as f32, ch as f32 / h as f32);
                 let (x, y) = (a.0.min(b.0).round() as i32, a.1.min(c.1).round() as i32);
@@ -494,7 +498,7 @@ impl Stage {
                     let (u, v) = (u / w as f32, v / h as f32);
                     Some(Dot { c, rim: edge, relief: shade(if turned[0] { 1.0 - u } else { u }, if turned[1] { 1.0 - v } else { v }) })
                 });
-            } else {
+            } else if !self.early {
                 let rimmed = n.matter.rim;
                 let far = (ux + vx, uy + vy);
                 let ends = |p: [f32; 4]| (p.into_iter().fold(f32::MAX, f32::min).floor() as i32, p.into_iter().fold(f32::MIN, f32::max).ceil() as i32);
@@ -622,9 +626,13 @@ impl Game {
     fn opera_picture(&mut self, shot: &Img, black: f32) {
         // As wide as the screen, in the middle of its height.
         self.hi.clear(0xff00_0000);
-        let top = (self.hi.h - shot.h) / 2;
+        let top = (self.hi.h - shot.h * (self.hi.w / shot.w.max(1))) / 2;
         let at = (top * self.hi.w) as usize;
-        self.hi.px[at..at + shot.px.len()].copy_from_slice(&shot.px);
+        if shot.w == self.hi.w {
+            self.hi.px[at..at + shot.px.len()].copy_from_slice(&shot.px);
+        } else {
+            shot.double_to_rows(&mut self.hi, top);
+        }
         if black > 0.0 {
             self.hi.fade(0xff00_0000, black);
         }
@@ -676,8 +684,12 @@ impl Game {
         // Seconds since the first part began, the pauses for a late press left out.
         let mut since = 0.0f32;
         let (mut chosen, mut late, mut fails) = ([None; 3], None::<f32>, None::<&str>);
-        let mut shot = Img::new(self.hi.w, self.hi.w * 9 / 16);
-        // On a slow machine a picture stays for more than one frame.
+        // On a slow machine it is painted at half the size, and if that
+        // doesn't do, a picture stays for more than one frame.
+        let size = |w: i32, half: bool| if half { (w / 2, w / 2 * 9 / 16) } else { (w, w * 9 / 16) };
+        let (mut half, mut slow) = (crate::fx_lean::told() == Some(true), 0);
+        let (w, h) = size(self.hi.w, half);
+        let mut shot = Img::new(w, h);
         let mut rest = 0;
         let mut before: Option<Vec<u32>> = None;
         for &id in parts {
@@ -695,8 +707,9 @@ impl Game {
             let tunes: Vec<_> = TUNES.iter().filter(|w| w.0 == id).collect();
             let mut cursor = 0;
             while t < secs && fails.is_none() {
-                if shot.w != self.hi.w {
-                    shot = Img::new(self.hi.w, self.hi.w * 9 / 16);
+                let (w, h) = size(self.hi.w, half);
+                if shot.w != w {
+                    shot = Img::new(w, h);
                     st.cuts.clear();
                 }
                 // What is sung now: a chosen line first shows whether it was right.
@@ -725,7 +738,10 @@ impl Game {
                 if anew {
                     let began = std::time::Instant::now();
                     st.draw(&mut part, id, t, &mut shot);
-                    rest = if sure { 0 } else { (began.elapsed().as_millis() as i32 / 14).min(3) };
+                    let ms = began.elapsed().as_millis() as i32;
+                    rest = if sure { 0 } else { (ms / 14).min(3) };
+                    slow = if ms >= 14 { slow + 1 } else { 0 };
+                    half |= slow > 5 && crate::fx_lean::told().is_none();
                 }
                 if let Some(b) = before.as_ref().filter(|b| anew && t < 0.5 && b.len() == shot.px.len()) {
                     gfx::mix_in(&mut shot, b, 1.0 - t / 0.5);

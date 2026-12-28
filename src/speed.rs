@@ -36,6 +36,7 @@ pub fn places(game: u8) -> Option<((i32, i32), String)> {
     for (id, name) in effects {
         t += &format!("pace {name}\neffect {id} 1\nwait 3\nends\npace\nwait 20\n");
     }
+    t += "endbattle\nawait walk 900\nscript sc_e_0315_1\nawait opera 9000\nwait 60\npace the opera\nwait 1200\npace\n";
     Some(((21, 1), t))
 }
 /// Begins the file with what kind of machine it is.
