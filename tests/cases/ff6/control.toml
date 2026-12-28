@@ -27,7 +27,7 @@ wait 1
 shot try2
 wait 5
 shot won
-until command 40
+wait 4
 wait 0.5
 shot commands
 press right
@@ -44,7 +44,7 @@ shot aim
 press action
 wait 8
 shot after
-until command 40
+wait 4
 wait 0.5
 shot again
 press action
