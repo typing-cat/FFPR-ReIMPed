@@ -2,6 +2,8 @@
 //! shared engine. No original files are part of the program: they are read
 //! from the player's own installed copies.
 #![allow(dead_code, non_snake_case, unused_assignments)]
+#[cfg(target_os = "android")]
+mod android;
 mod audio;
 mod battle;
 mod bird;
@@ -105,9 +107,9 @@ ffpr-reimped extract [--game <folder>]   (copies the game's files and stops)
 ffpr-reimped --speed 6   (visits the heaviest places by itself and writes speed-ff6.txt)
 ";
 
-fn args() -> Args {
+fn args(given: &[String]) -> Args {
     let mut a = Args { extract_only: false, effects: false, game: None, shot: None, test: None, full: false, lang: "en".into(), play: None, at: None, speed: false };
-    let mut it = std::env::args().skip(1);
+    let mut it = given.iter().skip(1).cloned();
     while let Some(s) = it.next() {
         match s.as_str() {
             "extract" => a.extract_only = true,
@@ -210,13 +212,15 @@ fn tidy_old_layout(base: &Path) {
 
 /// The program: reads the command line, finds the games and plays.
 pub fn run() {
+    run_with(std::env::args().collect());
+}
+fn run_with(raw: Vec<String>) {
     // For looking inside one bundle file: `ffpr-reimped --list <bundle>`.
-    let raw: Vec<String> = std::env::args().collect();
     if cfg!(not(feature = "public")) && raw.get(1).map(String::as_str) == Some("--list") {
         list_bundle(&raw);
         return;
     }
-    let mut a = args();
+    let mut a = args(&raw);
     let base = home();
     tidy_old_layout(&base);
     let gamedata = base.join("gamedata");

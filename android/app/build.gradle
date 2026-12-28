@@ -1,0 +1,31 @@
+// Built by tools/cross/android.sh, which makes the libraries first and says
+// where SDL2's own Java part is (-PsdlJava) and which version this is.
+plugins { id "com.android.application" }
+
+android {
+    namespace = "io.github.typingcat.ffpr"
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
+    defaultConfig {
+        minSdk = 26
+        targetSdk = 36
+        versionName = project.findProperty("ver") ?: "0"
+        // 0.8.1 is 801
+        versionCode = versionName.tokenize(".").inject(0) { n, p -> n * 100 + p.toInteger() } ?: 1
+    }
+    flavorDimensions += "games"
+    productFlavors {
+        // FFVI alone, for everyone
+        ffvi { applicationId = "io.github.typingcat.ffpr.ffvi"; resValue "string", "app_name", "FFPR-ReIMPed VI" }
+        // all six, for working on them
+        dev { applicationId = "io.github.typingcat.ffpr.dev"; resValue "string", "app_name", "FFPR-ReIMPed dev" }
+    }
+    buildFeatures { buildConfig = true; resValues = true }
+    sourceSets {
+        main { java.directories.add(project.findProperty("sdlJava") ?: "missing") }
+        ffvi { jniLibs.directories.add("../libs/ffvi") }
+        dev { jniLibs.directories.add("../libs/dev") }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds = false; abortOnError = false }
+}
