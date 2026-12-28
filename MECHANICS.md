@@ -933,6 +933,8 @@ The third and fourth numbers name a cell; only kind 2 uses it.
 
 Read from the original's code, 2026-12-26 (`src/battle/six_orders.rs`).
 
+**Control on auto-battle** (case `control-auto`, `command.auto_execution_ability_id` 1). The held foe strikes the first foe there is, be it itself, which frees it; from then on the hero attacks in person.
+
 **Possess** (`GhostActFunction`, case `possess`). Arms up 0.2 s, then the hero turns to light (its colours squared, added)
 and flies into the foe in 1 s: a straight line, 15 dots under it in the first half and over it in the second; 0.5 s to fade.
 Both are gone then, without a number. **Slot, Gil Toss, Pray and Shock** begin at once, without the 1.2 s with arms up of
@@ -962,7 +964,7 @@ Wins: DDD 213, CCC 211, BBB 214, AAA 212, HHH 112, 777 216 (the foes die), 77B 2
 
 **Lore** (`BattleActExectionSerial.CheckAndSetLearningAbility`, `StatusUpProvider.ExecutionLearning`). Strago keeps every move of type 504 that is made while he is in the fight, and knows it once the fight is won, even if he has fallen by then (cases `learn-lore`, `learn-fallen-strago`). `exchange_learning_ability` in `misc.json` says which Lore a monster's own version teaches (1350: 160, 1219 and 1356: 152, 1351: 148 …). He misses it while in a state of condition type 5, 11, 9, 7, 17, 34, 12, 630 or 410 (fallen, petrified, blind, asleep, stopped, zombie, confused, berserk …). The original files it under everybody in the party; only his counts.
 
-**One move of a group** (`BattleFunction46`). Function 46 draws a move from `ability_random_group` number `value1`: most monsters' "one of three" (1056–1092 and others) and the slot machine's BAR (group 9, an esper). With `value3` 1 it takes a new target. Move 696 is doing nothing.
+**One move of a group** (`BattleFunction46`). Function 46 draws a move from `ability_random_group` number `value1`: most monsters' "one of three" (1056–1092 and others) and the slot machine's BAR (group 9, an esper). The drawn move goes at whoever the group was aimed at; one with range 6 (one or a side) at the whole side (case `many-draws`, 2026-12-27). Move 696 is doing nothing.
 
 **The Coliseum** (`ActSelectColosseum`). Even odds among the hero's usable commands out of 1, 7, 8, 10, 11, 12, 14–18, 21, 22, 23, 25, 30, 31, then among the techniques, tools or spells (types 1 and 2, no espers). Never 82, 138, 141, 158, 163. Nothing to use, or Mimic: a blow.
 

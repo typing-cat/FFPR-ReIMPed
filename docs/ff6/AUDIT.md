@@ -1,6 +1,6 @@
 # What ours leaves out of FFVI
 
-As of 2026-12-24. What is open now is in `../STATUS.md`; the fixed problems are closed issues on GitHub.
+As of 2026-12-24, corrected 2026-12-27. What is open now is in `../STATUS.md`; the fixed problems are closed issues on GitHub.
 
 ## By system
 
@@ -12,7 +12,7 @@ As of 2026-12-24. What is open now is in `../STATUS.md`; the fixed problems are 
 | #36 | The ending's hero names (fade or slide in and out), faces, and the staff roll from the game's own pages (copied from end_roll) in seven pieces. The mine cart, the Serpent Trench and the airship flights fly on in the view from the air for the ride's time. Cid's health on the island is counted down (ScenarioVariable 2, one point every 2 s, estimated), paused and resumed. The opera's set-up calls are recognised. | The rides' paths are in native code: ours flies straight. The staff pages' columns and logos are drawn as one column of names. Shadow's wait is the script's own countdown. |
 | #37 | FFVI's airships park where SetVehicle puts them, show as the Blackjack or the Falcon, and are shown or hidden (SwitchVehicleActive). OnTheVehicle and boarding SysCalls set which ship. ChangeGpsData keeps the world-map record. Battle countdowns (second pass). | ChangeScriptAtOnTrigger changes nothing in ours, because our scenes run their own scripts. The world-map overlay pictures aren't drawn: our small map is drawn from the tiles. |
 | #41 | Timed moves (TimerAttackAct, IsTimerJump counted from the last one), boss words (Act sValues shown under ExecMsg; AttackAfterMes after the first move; DeleteExecMsg), function-46 immunities (52–59 add the element to the warded list and take away the weakness), IsCondition, IsWeakCheck, IsReverseAttribute, IsEnemyAttackJump, IsEnemyUnitIndex, IsLevelCheck, IsCheckMp, IsUnitAlive, IsGroupAlive, IsCheckPlayerConditionAll, IsCheckEnemyConditionAllReflex, ModeSet and ModeCount, CounterActAttribute (also MultiAbility), CounterActByForAiTypeId, CounterActAnyConditionTarget, FirstLoopAttackAct. | Readings marked "estimated" in the code: IsUnitAlive's place number, IsLevelCheck's side and TimerAddValiable's rate. MonsterActRemove, IsUnitAddCondition, IsReverseUnit and IsUsedConditionTargetAct fall through, so they never hold. |
-| #42 | Dualcast (two spells), Possess (the hero and a non-boss monster both go), Control (a non-boss monster, won over 70 % of the time, makes one of its own moves from its `command_group`), Rage (Gau fights by himself with a beaten monster's `rage_ability_random_group`), Dance (Mog dances on, a step from groups 1–8 each turn), Bushido's gauge (a level each 0.5 s, OK lets go), Slot's three reels (stopped with OK; three alike win), Row. Jump leaves the field. | Blitz takes no button input: the PR's input sequences are code, not data. Control lasts one move in ours. Rages come from monsters already beaten, not from Leap. Dance terrain and stumbling aren't made. The reel symbols are words, not the original's pictures. |
+| #42 | Dualcast (two spells), Possess (the hero and a non-boss monster both go), Control (a non-boss monster, won over by levels, does its `command_group` turn after turn until it is hit), Rage (Gau fights by himself with a beaten monster's `rage_ability_random_group`), Dance (Mog dances on, a step from groups 1–8 each turn), Bushido's gauge (a level each 0.5 s, OK lets go), Slot's three reels (stopped with OK; three alike win), Row. Jump leaves the field. | Blitz takes no button input: the PR's input sequences are code, not data. Control lasts one move in ours. Rages come from monsters already beaten, not from Leap. Dance terrain and stumbling aren't made. The reel symbols are words, not the original's pictures. |
 
 ## Equipment, espers and items
 
@@ -27,7 +27,7 @@ The tables are listed in [EQUIPMENT.md](EQUIPMENT.md). Ours against them:
 ## Differences that remain on purpose or by measurement
 
 - **Gauges at the start** of a normal fight are random from 0 to 60 % in ours. The original's start values haven't been measured.
-- **Steal chances and the rare 1-in-8** are the SNES rules. The remaster's own numbers are in native code.
+- **Steal, Mug, Control and Sketch** were counted beside the original (cases `many-steals`, `many-odds`).
 - **Figaro Castle's left counter = tools** is read from what each product group sells. It hasn't been checked against the original's counters.
 - **Throw and Jump** hit at 1.5 × (estimated). **Magicite bonuses** follow the SNES list (estimated).
 - **The field view is 240 rows** against the original's 180. People the original keeps out of sight stay out of sight.

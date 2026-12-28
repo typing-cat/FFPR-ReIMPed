@@ -85,7 +85,12 @@ fn on(at: usize, n: usize) -> usize {
 }
 /// Whether a move is for the user's own side.
 fn for_own(g: &Game, ab: i32) -> bool {
-    matches!(g.d.i("ability", ab, "battle_renge_id"), 1 | 2 | 5 | 12)
+    match g.d.i("ability", ab, "battle_renge_id") {
+        1 | 2 | 5 | 12 => true,
+        // (may go at either side: cures and shields go at one's own)
+        6 | 7 => matches!(g.d.i("ability", ab, "system_id"), 1 | 2),
+        _ => false,
+    }
 }
 /// An arrow, or the letter of a shoulder button, in a 24-dot square.
 fn button(g: &mut Game, b: u32, x: i32, y: i32, c: u32) {
@@ -252,6 +257,10 @@ impl Battle {
     /// are drawn anew, a spoilt Blitz becomes a blow.
     pub(super) fn six_again(&mut self, g: &mut Game, k: usize, act: Act) -> Act {
         let me = self.hero_at(k);
+        // Whoever holds a foe has it strike the first foe there is, be it itself.
+        if let Some(act) = self.foe_by_itself(me) {
+            return act;
+        }
         match act {
             // A dance that has ended is begun again (estimated).
             Act::Cast { ab, level: CMD_CAST, .. } if ab == STUMBLE || g.d.i("ability", ab, "type_id") == g.d.i("ability", STEP, "type_id") => match self.danced.iter().find(|d| d.0 == me).map(|d| d.1) {
@@ -366,17 +375,19 @@ impl Battle {
             return true;
         }
         let hero = self.units[i].hero.is_some();
-        // The third number asks for a new target.
+        // Whom the group was aimed at, unless the move is for the own side; one
+        // for either a target or a side goes at the side (many-draws).
+        let wide = if g.d.i("ability", pick, "battle_renge_id") == 6 { ALL } else { 0 };
         let t = if for_own(g, pick) {
-            i
-        } else if f[3] == 1 || self.units[aimed & !ALL].hero.is_some() == hero {
+            i | wide
+        } else if self.units[aimed & !ALL].hero.is_some() == hero {
             let them = if hero { self.foes_open() } else { self.heroes_open() };
             if them.is_empty() {
                 return true;
             }
-            them[g.rng.range(0, them.len() as i32 - 1) as usize]
+            them[g.rng.range(0, them.len() as i32 - 1) as usize] | wide
         } else {
-            aimed
+            aimed | wide
         };
         if std::env::var_os("FF1_TRACE").is_some() {
             eprintln!("  move {ab} draws {pick}");
