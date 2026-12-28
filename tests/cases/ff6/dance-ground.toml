@@ -1,0 +1,50 @@
+system = "FFVI's own"
+about = "The ground changing as a dance begins, the second time in a run: how it fades, when the picture is another"
+at = [21, 1]
+party = "11:40"
+checks = []
+open = ["picture"]
+steps = """
+strong
+original: learn 11 164
+ours: learn 164 0
+foes 26 128 0 0
+battle 26
+wait 2.5
+still
+until command 60
+wait 0.5
+press down
+wait 0.3
+press action
+wait 0.6
+press action
+wait 0.5
+shot aim1
+press action
+wait 9
+shot end1
+endbattle
+until free 40
+wait 1
+battle 26
+wait 2.5
+still
+until command 60
+wait 0.5
+press down
+wait 0.3
+press action
+wait 0.6
+press action
+wait 0.5
+shot aim2
+log on
+press action
+wait 9
+shot end2
+log off
+endbattle
+until free 40
+wait 1
+"""

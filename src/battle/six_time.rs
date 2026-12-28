@@ -34,7 +34,9 @@ impl Battle {
     /// Slow), in the clock's seconds. Bushido takes its number as it is.
     pub(super) fn six_wait(&self, d: &Data, i: usize, a: Act) -> f32 {
         let of = |ab: i32| d.i("ability", ab, "ability_wait") as f32;
+        let begins = matches!(a, Act::Cast { .. }) && self.begins.contains(&i);
         let wait = match a {
+            _ if begins => of(six_orders::FIRST_DANCE),
             Act::Attack(_) => of(1),
             Act::Cast { ab, .. } if d.i("ability", ab, "type_id") == 601 => return of(ab),
             Act::Cast { ab, .. } => of(ab),
@@ -49,7 +51,7 @@ impl Battle {
         let u = &self.units[i];
         let has = |k: i32| u.cond.iter().any(|c| d.i("condition", c.0, "condition_type") == k);
         let pace = if has(HASTE_T) { 2.0 } else { 1.0 } * if has(SLOW_T) { 0.5 } else { 1.0 };
-        wait * 20.0 / ((u.agi as f32 / 2.0 + 20.0) * pace)
+        wait * 20.0 / ((u.agi as f32 / 2.0 + 20.0) * pace) + if begins { six_orders::DANCE_BEGINS } else { 0.0 }
     }
     /// The condition of a type that someone has.
     pub(super) fn cond_like(&self, d: &Data, i: usize, ty: i32) -> Option<i32> {

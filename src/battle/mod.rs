@@ -422,6 +422,8 @@ pub struct Battle {
     ground: (i32, i32),
     /// FFVI: who last ordered which dance (its group).
     danced: Vec<(usize, i32)>,
+    /// Whose dance has been chosen and has yet to begin.
+    begins: Vec<usize>,
     /// FFVI: the move just made drew a plain blow.
     drew_blow: bool,
     /// FFVI: time goes on although a hero is being asked; the list was left

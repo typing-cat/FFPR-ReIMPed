@@ -183,8 +183,8 @@ impl Battle {
                 Some(Act::Cast { ab, .. }) => match g.d.i("ability", *ab, "type_id") {
                     // Bushido, Blitz, Lore, Trance, Runic, Slot, Gil Toss, Leap
                     504 | 601 | 602 | 605 | 610 | 613..=615 => return "Ready_00",
-                    // Revert, dances, Shock, Possess, Magitek, Rage, Control
-                    603 | 604 | 606 | 612 | 616 | 618 | 619 => {}
+                    // Revert, dances and their steps, Shock, Possess, Magitek, Rage, Control
+                    603 | 604 | 606 | 612 | 616 | 618 | 619 | 637 | 638 => {}
                     _ => return magic,
                 },
                 _ => {}

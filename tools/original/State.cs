@@ -103,6 +103,7 @@ namespace AnimLogger
                 case "gil": return Gil(num(1, 0));
                 case "item": return Item(num(1, 0), num(2, 1));
                 case "command": return Command(num(1, 0), num(2, 0), num(3, 0));
+                case "learn": return Learn(num(1, 0), num(2, 0));
                 case "equip": return Equip(num(1, 0), num(2, 1), num(3, 0));
                 case "goto": return Goto(num(1, 0), num(2, 1), null, 0);
                 // gotocell MAP X Y [DIR] [Z]: cells count from the corner of
@@ -707,6 +708,24 @@ namespace AnimLogger
             for (int i = 0; i < c.CommandList.Count; i++)
                 if (c.CommandList[i] != null && c.CommandList[i].Id == from) { c.CommandList[i] = m; return "command " + cid + " " + from + " " + to; }
             return "command: " + cid + " has no " + from;
+        }
+
+        // Someone knows that ability from now on (as `StatusUpProvider.ExecutionLearning` does it).
+        static string Learn(int cid, int ability)
+        {
+            var c = Owned(UserDataManager.Instance(), cid);
+            var master = Last.Data.Master.MasterManager.Instance;
+            var a = master.GetData<Last.Data.Master.Ability>(ability);
+            if (c == null || a == null) return "learn: no such member or ability";
+            Last.Data.Master.Content content = null;
+            foreach (var kv in master.GetList<Last.Data.Master.Content>())
+                if (kv.Value.TypeId == 4 && kv.Value.TypeValue == ability) content = kv.Value;
+            var o = new Last.Data.User.OwnedAbility(a, content, 100);
+            c.OwnedAbilityList.Add(o);
+            if (c.AbilityDictionary != null)
+                foreach (var kv in c.AbilityDictionary)
+                    if (kv.Key != null && kv.Key.Id == a.TypeId) kv.Value.Add(o);
+            return "learn " + cid + " " + ability + (content == null ? " (no content)" : "");
         }
 
         // Someone wears that content in that slot (1 and 2 the hands, 3 head,
