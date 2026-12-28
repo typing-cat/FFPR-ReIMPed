@@ -198,6 +198,9 @@ struct Looks {
 impl Battle {
     // ---- picture --------------------------------------------------------
     pub fn draw(&mut self, g: &mut Game) {
+        if g.hit(pad::HALT) && !self.spoils && !g.hush {
+            self.halt(g);
+        }
         g.screen = self.screen;
         self.six_fill(g);
         g.probe.insert("foe_hp", self.foes().map(|i| self.units[i].hp.max(0)).sum());
@@ -758,7 +761,7 @@ impl Battle {
         s
     }
     /// Names and health along the bottom.
-    fn panel(&self, g: &mut Game) {
+    fn panel(&mut self, g: &mut Game) {
         if self.spoils || self.hide_ui {
             return;
         }
@@ -840,14 +843,7 @@ impl Battle {
             let t = g.fit(&t, 92);
             g.hi.text(PARTY_X + 246, yy, &t, c);
         }
-        // Fights the story plays by itself offer no auto-battle switch.
-        if self.flags.contains(&AUTO) {
-            return;
-        }
-        let t = g.d.msg("MSG_CFG_INF_113").to_string();
-        let x = W - 16 - gfx::text_w(&t);
-        g.hi.text(x, WIN_Y - 22, &t, if g.auto_battle { GREEN } else { WHITE });
-        g.key_cap(Key::X, x - 27, WIN_Y - 25);
+        self.captions(g);
     }
 }
 

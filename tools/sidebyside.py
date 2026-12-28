@@ -61,7 +61,7 @@ import compare  # noqa: E402
 from lib import CASES, DRIVE, RUNS, binary, game_dir, tour  # noqa: E402
 
 KEYS = {"action": "ok", "cancel": "back", "menu": "menu", "shortcut": "x", "up": "up", "down": "down", "left": "left", "right": "right",
-        "pageup": "lt", "pagedown": "rt", "start": "pause", "select": "mini", "l": "lt", "r": "rt"}
+        "pageup": "lt", "pagedown": "rt", "start": "mini", "select": "mini", "l": "lt", "r": "rt"}
 SCREENS = {"free": "walk", "battle": "battle", "command": "command", "event": "event"}
 # walking speeds in dots a second: the original's, and ours (the owner's choice)
 SPEED = {"original": 80, "ours": 60}

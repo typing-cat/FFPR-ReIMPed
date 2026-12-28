@@ -1013,6 +1013,11 @@ few share a number and their count), picture_book.csv names the monster, the gro
 (`status_display`; else "???"). Where it lives: habitat_point_group.csv -> habitat_point.csv, a world being 4096 dots wide. The world's
 picture is the last row of habitat_asset.csv whose story flag is set. VI's Magic is `ability_attack`, Magic Defense `ability_defense`.
 
+**A fight's caption and pause** (`BattleInfomationController.ShowKeyIcon`; cases `fight-captions`, `fight-pause`). "Auto-Battle On/Off"
+stands for 3 s of the fight's time from the first orders on (`estimated`: from where it counts), then goes; switching auto-battle on
+shows "Pause Menu" there for 3 s. Auto-battle's sign grows lighter over 2.4 s and starts anew. Start puts the fight on hold; ours takes
+Select and the small map's key too.
+
 **Buttons** (`ConfigKeysSettingController`, `KeyConfigSetting`; case `button-pages`; ours: `src/buttons.rs`). The pad's A, B, X and Y and
 every key can be given another task; whatever had the button takes the old one, and it is kept at once. Restoring asks with the hand on Yes.
 Ours: Escape, or a button of the other device, stops the waiting.

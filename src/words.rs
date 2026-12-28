@@ -295,6 +295,9 @@ pub const WORDS: &[(i32, &str)] = &[
     (360, "Now Loading"),
     (372, "License verification failed. The app will close."),
     (373, "Please check your device's settings and internet connection and restart the app."),
+    // (not in the first games: numbers of our own)
+    (1001, "Press and Hold: Flee"),
+    (1002, "Skip Turn"),
     (377, "Skip"),
     (378, "Skip the scene?"),
     (384, "Start the game with these names?"),

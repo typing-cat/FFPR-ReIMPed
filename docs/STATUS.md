@@ -383,11 +383,12 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - VI, done beside the original (cases `menus`, `magicite`, `magicites`, `skills`, `rage-page`, `figures`, `gear-words`, `healing`): Items,
   Abilities, Equip, Status, whom to use something on.
 - VI, shops (case `shops`), what each hand may hold (`hands`) and the lists of a fight with changing weapons in it (`fight-lists`,
-  `long-lists`, `summon-list`, `change-gear`) follow the original. There the note about auto-battle over the windows comes and goes;
-  ours stays.
+  `long-lists`, `summon-list`, `change-gear`) follow the original.
+- VI, a fight's pause, its page of controls, the caption that comes and goes and auto-battle's sign (`src/battle/halt.rs`; cases
+  `fight-pause`, `fight-captions`) follow the original; they hold for all six games, compared in VI only.
 - VI, settings (`src/settings.rs`; cases `settings`, `settings-pages`, `button-pages`, `picture-look`): the original's list and order, the Boost page
   with Magic AP, brightness and the Classic display (`src/last_look.rs`), the gamepad's and the keyboard's buttons (`src/buttons.rs`).
-  Start opens the menu in ours, the small map in the original, where Select is not listed. Not there: the mouse, Font Style
+  In the field Start opens the menu in ours, the small map in the original, where Select is not listed. Not there: the mouse, Font Style
   (ours has one lettering) and BGM Type (the first games' own music; system 11).
 - VI, the Bestiary (`src/bestiary.rs`; case `bestiary`) follows the original: the list with the world beside it, and a page for each
   monster beaten. Not there: the world enlarged. A world is offered once the story has reached it (`estimated`). I to V have the same

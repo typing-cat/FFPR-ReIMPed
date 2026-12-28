@@ -13,6 +13,7 @@ mod fall;
 mod five;
 mod foes;
 mod ground;
+mod halt;
 mod orders;
 mod room;
 mod setup;
@@ -408,6 +409,8 @@ fn about(hi: &mut Img, t: &str) {
 }
 
 pub struct Battle {
+    /// The words over the party's window.
+    caption: halt::Caption,
     pub units: Vec<Unit>,
     /// The group's battle flags (see `Data::battle_flags`).
     pub flags: Vec<i32>,
