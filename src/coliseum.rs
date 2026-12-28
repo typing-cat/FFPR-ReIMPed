@@ -153,14 +153,15 @@ impl Game {
                 let (w, h) = (p.w * 2, p.h * 2);
                 self.hi.stretch(p, 0, 0, p.w, p.h, 168 - w / 2, (272 - h).max(44), w, h, O);
             }
-            self.hi.text_c(320, 160, "VS.", WHITE);
+            self.put_art("coliseum_vs", 320 - 37, 172, 74, 30);
             let who = self.s.party[k].clone();
             self.member(&who, "Default_00", 440, 208);
-            self.hi.window(88, 276, 160, 28);
-            self.hi.text_c(168, 281, &name, WHITE);
-            self.hi.window(392, 276, 160, 28);
-            let me = self.s.party[k].name.clone();
-            self.hi.text_c(472, 281, &me, WHITE);
+            for (x, t) in [(168, &name), (472, &who.name)] {
+                let w = crate::gfx::text_w(t) + 28;
+                self.hi.fill(x - w / 2, 278, w, 24, 0xff8890c8);
+                self.hi.fill(x - w / 2 + 2, 280, w - 4, 20, 0xff303880);
+                self.hi.text_c(x, 282, t, WHITE);
+            }
             self.hi.window(4, 312, 632, 120);
             let t = self.d.msg("MSG_SYSTEM_340").to_string();
             self.hi.text_c(320, 322, &t, WHITE);
