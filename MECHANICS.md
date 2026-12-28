@@ -143,11 +143,10 @@ unless a rule here says otherwise.
 - **The original's field view** in the FFIV screenshots (2560×1600) shows
   7.8 screen dots per map dot, about 328×206 dots of map.
 - **Story actors** (FFIV): entity −N in a scene is the character drawn by
-  `character_asset` N (−3 Kain, −2 Rosa, −6 Cecil as a dark knight), made
-  hidden when a scene first moves it. Placing the leader or an actor in a
-  pose (`SetPos` with an animation name) brings them into view: the throne
-  room scene at Baron hides Cecil, then places him at the door, and never
-  shows him otherwise.
+  `character_asset` N (−3 Kain, −2 Rosa, −6 Cecil as a dark knight). It
+  comes into view when a scene gives it a part (`SetPuppet`), as everyone
+  does: the throne room scene at Baron hides Cecil, then gives him a part
+  at the door, and never shows him otherwise.
 - **Cued pictures**: `CueAnim` on a changing ground (doors, the storage
   room's gate at Baron) sets it to the point of its animation given by its
   first decimal: 0 shut, 1 open. Each visit's map script cues the storeroom
@@ -958,8 +957,8 @@ See `docs/ff6/BATTLE.md`.
 
 Both games now write the same frame log: the original's logger (tools/original) and ours (the tour command `log FILE` / `log off`). `tools/compare.py ORIGINAL OURS` rebuilds both frame by frame and prints PASS/FAIL checks in numbers. It passes 5/5 on the opening march and the Narshe exit, and 4/4 on the guards' battle and the Silver Lobo battle.
 
-- **Field walk.** The walking picture changes every 0.15 s of walking at any pace. The cycle is step-S, rest, step, rest, and the first step uses the `-S` picture. Armor sheet mo_ff6_v006_c00: WalkB [02,00], WalkB-S [01,00]. The rider stands 14 dots above the armor's foot (6 above its top), is drawn in front and is cut by 8 rows. Back view WalkB_00; sideways RideL_00/01. Armors show at full alpha on their first frame.
-- **Battle in armor.** The armors' feet are at (82,16), (92,−3), (102,−22) in the original's battle units, which is (242,100), (252,119), (262,138) on ours. The rider is 24 above the armor (uv offset 0.25: its top 24 rows), drawn in front. It stands on Idle_00 and walks on WalkL_xx; the armor stands on WalkL_01. An acting armor walks to (target.x + w + 48, target.y) in about 0.37 s, then back. The beam (EF_FF6_FireBeam_A00) starts at the armor's foot + (−11, 14 up).
+- **Field walk.** The walking picture changes every 0.15 s of walking at any pace. The cycle is step-S, rest, step, rest, and the first step uses the `-S` picture. Armor sheet mo_ff6_v006_c00: WalkB [02,00], WalkB-S [01,00]. The rider stands 14 dots above the armor's foot (6 above its top), is drawn in front and is cut by 8 rows. Back view WalkB_00; sideways RideL_00/01, mirrored when facing right (RideR names the same pictures). Armors show at full alpha on their first frame.
+- **Battle in armor.** The armors' feet are at (82,16), (92,−3), (102,−22) in the original's battle units, which is (242,100), (252,119), (262,138) on ours. The rider is 24 above the armor (uv offset 0.25: its top 24 rows), drawn in front. It stands on Idle_00 and walks on WalkL_xx; the armor stands on WalkL_01. An acting armor walks to (target.x + w + 48, target.y) in about 0.37 s, then back. The beam (EF_FF6_FireBeam_A00) hangs on the rider's lower left corner, the armor's foot + (−16, 24 up); its parts lie 5 right and 10 down from there, so they start at (−11, 14 up).
 - **Monster places.** Place s gives col = (s−1)/3 and row = (s−1)%3. The base is (−40 − 35·col − 8·(row−1), 35·(1−row)). Add `monsterN_x/y_position` to get the foot (bottom-centre, y up). This fits all four measured monsters exactly, and it puts Ymir's head (place 2, offset 0,−6) at its shell's mouth (place 5, offset 0,−10).
 - **Spoils.** Window 1 holds Gil and EXP. Window 2 has the headers "EXP" and "Next Level in" with a row per member. The items page has a centred heading and lines "name : count". The original's layout is mapped to ours as x·0.6−24, y·0.6+16.
 - **One-time tiles.** An event object hidden by its script (Hide) stays spent for that map. It is not fired again until the map lays its layer out afresh. This applies to every game.
@@ -967,7 +966,7 @@ Both games now write the same frame log: the original's logger (tools/original) 
 - **Ymir.** Condition 67 is "hidden": the head is out of reach and takes no turns. The shell's script asks whether the head (place 2) is hidden (IsCondition [2, 2, 67, …]). Every ten seconds it hides the head (776: function 9, condition 67) or brings it out (738: function 11). The shell counters with Mega Volt only once its HP is below 50000. Either part's last move, 735 (SM_ERASER), takes the other with it. IsTimerJump counts again from each jump.
 - **Effect layers (all six games).** `selectedCameraType` 0 to 3 are filmed by cameras of their own (512 × 256 dots) onto planes: 0 (z −100) and 2 (−150) before everyone, 1 (+100) and 3 (+150) behind. 4 is the battle's own camera (384 × 216): such parts stand among the fighters by depth. One as deep as the figure it is laid on covers it (Slime's mud at Ymir, centre 30 dots above the machine's foot, measured). `maxsize` counts in the camera's width (the Flash, 1, covers a 16:9 screen).
 - **Parts made while an effect plays.** Reaction 21 (`EffectReactionCreatePrefab`) puts a prefab at the target's (`who` 0) or user's (3) spot plus an offset, turned and scaled; it ends by itself. 23 (`EffectReactionFollow`) keeps one on a figure as it moves, in `LateUpdate`: `followType` 0 a new one, 1 a part already there; to the effect's end, not the reaction's (the lamp of the Flash stays 2.7 s, its reaction 1 s). `individualFollowProperty` has other offsets for some characters (13, Gogo). Both begin at the reaction's delay; the prefab's `delayViewTime` isn't added (do-chainsaw: the saw shows at 0.24 s, both delays 0.2). Edgar's tools, Bushido's and Blitz's trails are such parts, 138 held and 169 made in FFVI.
-- **Where a machine is hit.** Effects meet a hero in armor at the rider, 24 above the armor's foot; effects the hero starts still leave from the gun port, foot + 14.
+- **Where a machine is hit, and fires from.** Effects meet a hero in armor at the rider, 24 above the armor's foot, and leave from there too.
 - **Ymir's places** in the original: shell (−75,−10), head (−40,−6), exactly what the place grid gives. The head is gone from the screen while hidden.
 - **Battle scripts.** A party's `script_name` (sc_b_0011 for the Whelk) runs beside the fight, up to each SyncBattleAI: Branch and Calc on its own variables, Wait, PlaySE, Msg (a window at the bottom, with the speaker) and Hide/ShowBattleUI. A script with any other command is left alone for now (`docs/SWEEP.md` lists them).
 - **<PRESS> in messages** (all games): the text stops there until a key, then goes on in the same window.
@@ -1588,6 +1587,8 @@ Read from FFVI's program (`External.*`), whose engine all six share.
   picture jumps to a chance place on the other side of the middle, in whole dots. It goes on past the scene and over a
   change of map until an order ends it; a fight ends it too, but with `again` it starts anew after that.
   Skipping a scene ends it in ours (`estimated`).
+- `SetPuppet`: whoever gets a part is fully there from its first line on, hidden before or not (`PuppetCore.Ready`,
+  read in all six; Narshe's second ambush needs the two guards whom the first one hid).
 - `Hide`/`Show`: seconds to fade, seconds before it begins; what follows doesn't wait.
   A timed fade is even and starts from nothing (`Show`) or from the full picture (`Hide`), however far
   another had come; who is hidden already stays so (`FieldEntity.Show`, `Hide`, `Fade`).

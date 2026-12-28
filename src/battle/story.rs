@@ -308,7 +308,7 @@ impl Battle {
         let Some(e) = g.effect(id) else { return };
         let at = target.unwrap_or(who);
         let spots = [(at, self.spot(&g.d, at))];
-        let show = fx::Show::new(e.clone(), (who, self.caster_spot(&g.d, who)), &spots, false, g.frame as u32 + 1);
+        let show = fx::Show::new(e.clone(), (who, self.spot(&g.d, who)), &spots, false, g.frame as u32 + 1);
         let deeds = e.deeds();
         let n = deeds.len();
         // The newest has the say over the same one's looks.

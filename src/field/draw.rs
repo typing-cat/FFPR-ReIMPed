@@ -815,7 +815,7 @@ impl Game {
             let px = (x + rf.ox).round() as i32 + (16 - w) / 2;
             let py = (y - rf.oy).round() as i32 + 16 - h - if saddled { 9 } else { 13 };
             lo.part(&s.img, rx, ry, w, (h - 8).max(0), px, py, Opt { flip: rf.flip != o.flip, alpha: (o.alpha as f32 * rf.alpha) as u32, ..o });
-            self.trace_rect(e, "rider", rf, (px, py, w, h - 8), o.alpha);
+            self.trace_rect(e, "rider", rf, (px, py, w, h - 8), o.alpha, rf.flip);
             if let Some(ff) = running(front).or_else(|| step_frame(front, k, e)).or_else(|| rest_frame(front, k)) {
                 draw_frame(lo, front, ff, x, y, o);
             }
@@ -843,11 +843,15 @@ impl Game {
             } else {
                 rest_frame(s, e.facing()).unwrap_or(f)
             };
+            // (the riding pictures all look left, also in "RideR": the
+            // original mirrors them to the right)
+            let turned = e.dir & 3 == 1 && !rf.flip && rf.name.starts_with("RideL");
+            let flip = rf.flip != (o.flip != turned);
             let (rx, ry, w, h) = rf.rect;
             let px = (x + rf.ox).round() as i32 + (16 - w) / 2;
             let py = (y - rf.oy).round() as i32 + 16 - h - 14;
-            lo.part(&s.img, rx, ry, w, (h - 8).max(0), px, py, Opt { flip: rf.flip != o.flip, alpha: (o.alpha as f32 * rf.alpha) as u32, ..o });
-            self.trace_rect(e, "rider", rf, (px, py, w, h - 8), o.alpha);
+            lo.part(&s.img, rx, ry, w, (h - 8).max(0), px, py, Opt { flip, alpha: (o.alpha as f32 * rf.alpha) as u32, ..o });
+            self.trace_rect(e, "rider", rf, (px, py, w, h - 8), o.alpha, rf.flip != turned);
         } else if man && self.in_trees(e) {
             draw_frame_in_trees(lo, s, f, x, y, o);
             self.trace_frame(e, "body", f, x, y, o.alpha);
@@ -890,13 +894,13 @@ impl Game {
             let (_, _, w, h) = f.rect;
             let px = (x + f.ox).round() as i32 + (16 - w) / 2;
             let py = (y - f.oy).round() as i32 + 16 - h;
-            self.trace_rect(e, part, f, (px, py, w, h), alpha);
+            self.trace_rect(e, part, f, (px, py, w, h), alpha, f.flip);
         }
     }
-    fn trace_rect(&self, e: &Ent, part: &str, f: &crate::map::Frame, r: (i32, i32, i32, i32), alpha: u32) {
+    fn trace_rect(&self, e: &Ent, part: &str, f: &crate::map::Frame, r: (i32, i32, i32, i32), alpha: u32, flip: bool) {
         if crate::trace::on() {
             let who = if e.id == LEADER { "player" } else if e.id < -1000 { "man" } else { "npc" };
-            crate::trace::spr(e.id, &format!("{who}/{part}"), &f.name, r, (e.x * 16.0, e.y * 16.0), alpha as f32 / 256.0 * f.alpha, e.layer, f.flip);
+            crate::trace::spr(e.id, &format!("{who}/{part}"), &f.name, r, (e.x * 16.0, e.y * 16.0), alpha as f32 / 256.0 * f.alpha, e.layer, flip);
         }
     }
     // ---- steps ----------------------------------------------------------

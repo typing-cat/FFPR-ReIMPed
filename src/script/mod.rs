@@ -279,6 +279,7 @@ impl Game {
                 "HideMob" | "RestoreMob" => self.hide_others(op),
                 "ChangeMap" => end = self.change_map(op),
                 "ChangeScript" => end = self.change_script(op),
+                "Encount" | "EncountBoss" if self.probe.contains_key("nofight") => return End::Done,
                 "Encount" | "EncountBoss" => end = self.encounter_line(op),
                 "TreasureBox" => self.treasure_box(op),
                 "GetItem" => self.get_item(op),

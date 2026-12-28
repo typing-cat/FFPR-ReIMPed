@@ -1,10 +1,13 @@
 package io.github.typingcat.ffpr;
 
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.system.ErrnoException;
 import android.system.Os;
+import android.view.DisplayCutout;
+import android.view.WindowInsets;
 import java.io.File;
 import org.libsdl.app.SDLActivity;
 
@@ -13,7 +16,7 @@ public class MainActivity extends SDLActivity {
     /** What the program asks for (src/android.rs), counted from SDL's first free number. */
     private static final int CHOOSE = 1, OPEN = 2, COPIED = 3, SAVES_OUT = 4, SAVES_IN = 5;
     /** What it is told. */
-    static final int PICKED = 1, OPENED = 2, DONE = 3;
+    static final int PICKED = 1, OPENED = 2, DONE = 3, KEEP_FREE = 4;
 
     private final GameFiles files = new GameFiles(this);
     private final Saves saves = new Saves(this);
@@ -56,6 +59,31 @@ public class MainActivity extends SDLActivity {
         set("HOME", home.getPath());
         set("TMPDIR", getCacheDir().getPath());
         super.onCreate(saved);
+        if (!mBrokenLibraries) {
+            getWindow().getDecorView().setOnApplyWindowInsetsListener((v, i) -> {
+                keepFree(i);
+                return v.onApplyWindowInsets(i);
+            });
+        }
+    }
+
+    /** Tells the program what the camera and any visible system bars cover at each side, in dots. */
+    private static void keepFree(WindowInsets i) {
+        int l = 0, t = 0, r = 0, b = 0;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets n = i.getInsets(WindowInsets.Type.displayCutout() | WindowInsets.Type.systemBars());
+            l = n.left;
+            t = n.top;
+            r = n.right;
+            b = n.bottom;
+        } else if (Build.VERSION.SDK_INT >= 28 && i.getDisplayCutout() != null) {
+            DisplayCutout c = i.getDisplayCutout();
+            l = c.getSafeInsetLeft();
+            t = c.getSafeInsetTop();
+            r = c.getSafeInsetRight();
+            b = c.getSafeInsetBottom();
+        }
+        tell(KEEP_FREE, l << 16 | t, r << 16 | b);
     }
 
     /** Test builds take options and FFPR_... switches: am start ... --es args "--play 6". */

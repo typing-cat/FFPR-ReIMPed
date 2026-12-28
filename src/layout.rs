@@ -65,6 +65,13 @@ pub struct Places {
     pub touch: Option<Rect>,
 }
 
+/// What stays free for what the camera and the system's bars cover. On its
+/// side both ends keep the same, so the picture stays in the middle.
+pub fn clear_of(covered: (i32, i32, i32, i32), upright: bool) -> (i32, i32, i32, i32) {
+    let (l, t, r, b) = covered;
+    if upright { covered } else { (l.max(r), t.max(b), l.max(r), t.max(b)) }
+}
+
 /// A 2nd display narrower than this part of the screen can't be read (`estimated`).
 const LEAST: f32 = 0.5;
 /// The least room for the touch buttons, by the screen's width (`estimated`).
@@ -156,6 +163,16 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn the_picture_starts_below_the_camera() {
+        let covered = (0, 96, 0, 40);
+        let up = places(&Ask { screen: (1080, 2400), free: clear_of(covered, true), main_w: 640, upright: true, ..Ask::default() });
+        assert_eq!(up.main.y, 96);
+        // Lying down, the camera is at one end: the picture stays in the middle.
+        let down = places(&Ask { screen: (2400, 1080), free: clear_of((96, 0, 0, 0), false), main_w: 852, ..Ask::default() });
+        assert!((down.main.x - (2400 - down.main.right())).abs() <= 1);
+        assert!(down.main.x >= 96);
     }
     #[test]
     fn a_tall_phone_has_room_for_all_three() {

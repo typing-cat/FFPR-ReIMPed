@@ -401,7 +401,7 @@ impl Battle {
     pub(super) fn spark(&mut self, g: &mut Game, fx_id: i32, by: usize, t: usize) {
         self.se_at(g, g.d.i("battle_effect_asset", fx_id, "se_asset_id"), t);
         let Some(e) = g.effect(fx_id) else { return };
-        let show = fx::Show::new(e, (by, self.caster_spot(&g.d, by)), &[(t, self.spot(&g.d, t))], self.units[by].hero.is_none(), g.frame as u32 + 1);
+        let show = fx::Show::new(e, (by, self.spot(&g.d, by)), &[(t, self.spot(&g.d, t))], self.units[by].hero.is_none(), g.frame as u32 + 1);
         self.echoes.push(show);
     }
     fn name_condition(&mut self, g: &Game, t: usize, c: i32) {

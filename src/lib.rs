@@ -189,6 +189,9 @@ fn copying(p: &mut platform::Platform, name: &str, done: f32, what: &str) {
     img.fill(120, 240, 400, 20, 0xff303848);
     img.fill(120, 240, (400.0 * done) as i32, 20, 0xff80d8ff);
     img.text_c(320, 280, what, gfx::GREY);
+    if platform::PHONE {
+        img.text_c(320, 320, "This can take several minutes. Keep the app open.", gfx::GREY);
+    }
     p.present(&img.px, None);
 }
 

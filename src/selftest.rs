@@ -676,6 +676,10 @@ impl Tour {
                     t.put(n(1), &format!("monster{}_group", k + 1), 1);
                 }
             }
+            // Scenes end where their fight would begin.
+            "nofight" => {
+                g.probe.insert("nofight", 1);
+            }
             // Every blow fells a monster from now on, to get on with a scene.
             "frail" => {
                 g.probe.insert("frail", 1);

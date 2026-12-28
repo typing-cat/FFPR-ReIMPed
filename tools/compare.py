@@ -573,7 +573,8 @@ def battle_checks(orig, ours):
         # its row, 14 dots below the gun port)
         p = beam_o["pos"]
         bo = (p[0] + 160, 116 - (p[1] - 500))
-        bu = tuple(beam_u["from"])
+        # (ours names the effect's root; its beam stands 5, 10 from there)
+        bu = (beam_u["from"][0] + 5, beam_u["from"][1] + 10)
         ofo = [bat(o) for o in beam_ost if "BattleEnemy" in o.get("path", "") and o.get("path", "").endswith("CharaObject/Mesh")]
         oarm = [(x + w / 2, y + h) for x, y, w, h in (bat(o) for o in beam_ost if o.get("path", "").endswith("MagicArmor"))]
         ufo = [tuple(o["scr"]) for o in beam_ust if o.get("side") == "foe"]

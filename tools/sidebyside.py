@@ -134,7 +134,7 @@ class Case:
                 out.append(s if o else f"wear {a[0]} {a[2]} {int(a[1]) - 1}")
             elif op == "act" and len(a) == 4:
                 out += [" ".join(w[:4])] * int(a[3])
-            elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong", "wound", "look", "foehp", "entities", "foes", "endbattle", "act", "still", "row"):
+            elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong", "wound", "look", "foehp", "entities", "nofight", "foes", "endbattle", "act", "still", "row"):
                 out.append(s)
             else:
                 sys.exit(f"{self.name}: unknown step {s!r}")

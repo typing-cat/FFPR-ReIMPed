@@ -342,21 +342,21 @@ impl Game {
         let job = self.job_name(c.job);
         self.hi.text_s(X + 22 + gfx::text_w(&c.name), 61, &job, 0xffc8ccf0, 1);
         self.hi.rule(X + 12, 76, W - 440 - 24);
-        self.six_face(c, X + 8, 100);
+        self.six_face(c, X + 4, 90);
         let mp = self.six_shows_mp(c);
         for (k, (t, a, most)) in [(147, c.hp, c.mhp), (148, c.mp, c.mmp)].into_iter().enumerate().filter(|r| r.0 == 0 || mp) {
             let (y, t) = (88 + k as i32 * 22, self.own(t));
-            self.hi.text(X + 85, y, &t, CYAN);
+            self.hi.text(X + 88, y, &t, CYAN);
             self.hi.text_r(X + 146, y, &a.to_string(), WHITE);
             self.hi.text(X + 149, y, "/", WHITE);
             self.hi.text_r(X + 192, y, &most.to_string(), WHITE);
         }
         let lv = self.own(146);
-        self.hi.text(X + 85, 132, &lv, CYAN);
+        self.hi.text(X + 88, 132, &lv, CYAN);
         self.hi.text_r(X + 146, 132, &c.lv.to_string(), WHITE);
         if c.esper > 0 {
             let n = self.d.plain_name(crate::rules::esper_content(&self.d, c.esper));
-            self.hi.text_s(X + 85, 160, &n, WHITE, 1);
+            self.hi.text_s(X + 88, 160, &n, WHITE, 1);
         }
     }
 }

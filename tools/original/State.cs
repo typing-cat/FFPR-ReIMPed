@@ -329,6 +329,18 @@ namespace AnimLogger
             return at;
         }
 
+        // Scenes end where their fight would begin.
+        internal static bool NoFight;
+        internal static void EndBeforeFight()
+        {
+            if (!NoFight) return;
+            var m = Last.Interpreter.Integrator.Instance?.mainCore?.mnemonics;
+            if (m == null) return;
+            int exit = -1;
+            for (int k = 0; k < m.Length && exit < 0; k++) if (m[k]?.mnemonic == "Exit") exit = k;
+            for (int k = 0; k < m.Length && exit >= 0; k++) if (m[k]?.mnemonic is "Encount" or "EncountBoss") m[k] = m[exit];
+        }
+
         // Puts another ride's name into the running scene, before it gets there,
         // and has the scene end once the ride is over (no fight, no other map).
         internal static string Instead = "";

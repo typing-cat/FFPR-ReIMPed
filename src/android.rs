@@ -25,6 +25,14 @@ pub const SAVES_IN: u32 = 5;
 const PICKED: i32 = 1;
 const OPENED: i32 = 2;
 const DONE: i32 = 3;
+/// Said at any time: what the camera and the system's bars cover.
+const KEEP_FREE: i32 = 4;
+
+static COVERED: Mutex<(i32, i32, i32, i32)> = Mutex::new((0, 0, 0, 0));
+/// At the left, top, right and bottom of the screen, in dots.
+pub fn covered() -> (i32, i32, i32, i32) {
+    *COVERED.lock().unwrap()
+}
 
 static HEARD: Mutex<Vec<[i32; 3]>> = Mutex::new(Vec::new());
 static NEWS: Condvar = Condvar::new();
@@ -41,6 +49,10 @@ fn ask(what: u32, about: i32) {
 }
 #[no_mangle]
 extern "C" fn Java_io_github_typingcat_ffpr_MainActivity_tell(_env: *mut c_void, _class: *mut c_void, what: i32, a: i32, b: i32) {
+    if what == KEEP_FREE {
+        *COVERED.lock().unwrap() = (a >> 16, a & 0xffff, b >> 16, b & 0xffff);
+        return;
+    }
     HEARD.lock().unwrap().push([what, a, b]);
     NEWS.notify_all();
 }

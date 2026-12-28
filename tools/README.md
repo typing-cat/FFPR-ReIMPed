@@ -91,6 +91,7 @@ words of a case mean the same in both games:
 | `ents` | print the camera and everyone and everything standing on the map |
 | `entities EVENTFILE` | the people of that list of the map (`ev_…`) take their places |
 | `script NAME` · `battle PARTY [BG]` | plays a scene; starts a fight |
+| `nofight` | from now on a scene ends where its fight would begin (the original can't begin one from a scene while it may not save) |
 | `walk DIR N` · `press KEY …` · `wait S` · `until free\|battle\|command\|event S` | playing |
 | `original: popup yes\|no` | answers a Yes / No box that ignores the driver's keys |
 | `log on\|off` · `shot NAME` | the frame log and pictures that are compared |
