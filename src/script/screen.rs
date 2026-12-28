@@ -89,6 +89,7 @@ impl Game {
         } else if i[1] != 1 {
             self.set_bird(air);
             self.f.fly.up = if air { 1.0 } else { 0.0 };
+            self.f.from_above = !air;
         }
         // FFVI's march on Narshe looks so from the first picture.
         if air && run.code.ops.iter().any(|o| o.name == "SysCall" && o.s[0] == "スカイボックススクロール：OP") {

@@ -23,7 +23,7 @@ const PITCH_WALK: f32 = 70.0;
 const PITCH_AIR: f32 = 35.0;
 /// Degrees of view on the ground and high up.
 const FOV: (f32, f32) = (35.0, 60.0);
-/// Length and slope (degrees) of the strips ahead of the camera's point;
+/// Length and slope (in steps of `Lens::bend`) of the strips ahead of the camera's point;
 /// behind it the ground is level.
 const STRIPS: [(f32, f32); 10] = [(45.0, 1.0), (45.0, 2.0), (22.5, 3.0), (22.5, 4.0), (11.25, 5.0), (11.25, 6.0), (5.625, 7.0), (5.625, 8.0), (5.625, 9.0), (5.625, 10.0)];
 /// On foot the camera's point lies half a tile ahead of the party's tile (map
@@ -32,6 +32,8 @@ pub const AFOOT: f32 = 8.0;
 /// The ship's spot on the ground lies so far behind the camera's point, and
 /// the ship hangs above it by the first number, and so much more high up.
 pub const BEHIND: f32 = 16.0;
+/// A chocobo runs so far behind the point (logged: 96 units).
+pub const BIRD_BEHIND: f32 = 48.0;
 const HANGS: (f32, f32) = (12.0, 24.0);
 /// Banking: degrees and degrees a second.  Looking up while climbing and down
 /// while sinking: degrees a second and how far (the last two as seen).
@@ -64,6 +66,8 @@ pub struct Flight {
     /// of a second.
     pub spin: f32,
     pub rising: f32,
+    /// A chocobo's stride under way: tiles a second right and down, seconds left.
+    pub hop: (f32, f32, f32),
     /// Landing and taking off: 1 when the view has swung overhead.
     pub tip: f32,
 }
@@ -82,16 +86,8 @@ impl Flight {
     /// 0.02 and fades by 0.00125.  Returns the way gone in tiles.
     pub fn steer(&mut self, left: f32, higher: f32, ahead: bool, dt: f32) -> (f32, f32) {
         let k = dt * 60.0;
-        let drive = |v: &mut f32, to: f32, add: f32, most: f32, fade: f32| {
-            if to != 0.0 {
-                *v = (*v + to * add * k).clamp(-most, most);
-            } else {
-                *v = v.signum() * (v.abs() - fade * k).max(0.0);
-            }
-        };
-        drive(&mut self.spin, left, 0.2, 2.0, 0.1);
-        drive(&mut self.rising, higher, 0.005, 0.02, 0.00125);
-        self.heading = (self.heading + self.spin * k).rem_euclid(360.0);
+        self.turn(left, k);
+        drive(&mut self.rising, higher, (0.005, 0.02, 0.00125), k);
         let was = self.alt;
         self.alt = (self.alt + self.rising * k).clamp(0.0, 1.0);
         if self.alt == was {
@@ -103,6 +99,38 @@ impl Flight {
         }
         let (s, c) = self.heading.to_radians().sin_cos();
         (-s * BY_HAND * dt, -c * BY_HAND * dt)
+    }
+}
+
+/// Something that builds up while a button is held and fades after: how fast
+/// and how far, by sixtieths of a second.
+fn drive(v: &mut f32, to: f32, (add, most, fade): (f32, f32, f32), k: f32) {
+    if to != 0.0 {
+        *v = (*v + to * add * k).clamp(-most, most);
+    } else {
+        *v = v.signum() * (v.abs() - fade * k).max(0.0);
+    }
+}
+
+/// A chocobo's pace, in tiles a second (logged: about 120 dots a second).
+const ON_A_BIRD: f32 = 7.5;
+impl Flight {
+    fn turn(&mut self, left: f32, k: f32) {
+        drive(&mut self.spin, left, (0.2, 2.0, 0.1), k);
+        self.heading = (self.heading + self.spin * k).rem_euclid(360.0);
+    }
+    /// One frame on a chocobo: it turns like the ship, without banking, and
+    /// runs in strides of a tile, each straight to its end
+    /// (`FieldPlayerKeyGroundBirdController`). Returns the way gone in tiles.
+    pub fn run(&mut self, left: f32, ahead: bool, dt: f32) -> (f32, f32) {
+        self.turn(left, dt * 60.0);
+        if self.hop.2 <= 0.0 && ahead {
+            let (x, y) = self.ahead();
+            self.hop = (x * ON_A_BIRD, y * ON_A_BIRD, 1.0 / ON_A_BIRD);
+        }
+        let t = dt.min(self.hop.2);
+        self.hop.2 -= t;
+        (self.hop.0 * t, self.hop.1 * t)
     }
 }
 
@@ -216,6 +244,9 @@ pub struct Lens {
     /// For each row, two above the picture first: how far ahead the ground
     /// lies and how many map dots one dot across spans.
     rows: Vec<Option<(f32, f32)>>,
+    /// Degrees each strip bends further than the last: 1 high up and on foot,
+    /// 6 low down (`BirdViewController.UpdateBirdMeshes`, by the lens).
+    bend: f32,
     /// How much wider than its figures the ground is laid.
     pub wide: f32,
     /// Map dots from top to bottom of the flat picture the original films first
@@ -231,7 +262,7 @@ const ROWS: i32 = 240;
 impl Lens {
     fn new(pitch: f32, fov: f32, rise: f32, bank: f32, heading: f32, wide: f32) -> Lens {
         let (sin, cos) = pitch.to_radians().sin_cos();
-        let l = Lens { sin, cos, y: DISTANCE * sin + rise, z: -DISTANCE * cos, focal: 90.0 / (fov.to_radians() / 2.0).tan(), haze: { let k = ((pitch - PITCH_AIR) / (PITCH_WALK - PITCH_AIR)).clamp(0.0, 1.0); (0.5 + (60.0 - fov) * 0.0056 - 0.1667 * k, (1.0 / 360.0) * (1.0 - k) + (0.9734 / 270.0) * k) }, on: pitch > 62.0, roll: bank.to_radians().sin_cos(), head: heading.to_radians().sin_cos(), rows: Vec::new(), wide, film: 0.0, tall: 0 };
+        let l = Lens { sin, cos, y: DISTANCE * sin + rise, z: -DISTANCE * cos, focal: 90.0 / (fov.to_radians() / 2.0).tan(), haze: { let k = ((pitch - PITCH_AIR) / (PITCH_WALK - PITCH_AIR)).clamp(0.0, 1.0); (0.5 + (60.0 - fov) * 0.0056 - 0.1667 * k, (1.0 / 360.0) * (1.0 - k) + (0.9734 / 270.0) * k) }, on: pitch > 62.0, roll: bank.to_radians().sin_cos(), head: heading.to_radians().sin_cos(), rows: Vec::new(), bend: 6.0 - 5.0 * ((fov - FOV.0) / (FOV.1 - FOV.0)).clamp(0.0, 1.0), wide, film: 0.0, tall: 0 };
         l.sized(ROWS)
     }
     /// The same view on a picture of so many rows: more is seen above and below.
@@ -255,7 +286,7 @@ impl Lens {
         }
         let (mut y0, mut z0, mut u0) = (0.0f32, 0.0f32, 0.0f32);
         for (len, slope) in STRIPS {
-            let (s, c) = slope.to_radians().sin_cos();
+            let (s, c) = (slope * self.bend).to_radians().sin_cos();
             // self + t (dy,dz) = (y0,z0) + w (-s,c)
             let det = -dy * c - dz * s;
             if det.abs() > 1e-9 {
@@ -276,13 +307,13 @@ impl Lens {
         None
     }
     /// The ground's height and place so far ahead.
-    fn ground(u: f32) -> (f32, f32) {
+    fn ground(&self, u: f32) -> (f32, f32) {
         if u <= 0.0 {
             return (0.0, u);
         }
         let (mut y, mut z, mut left) = (0.0, 0.0, u);
         for (len, slope) in STRIPS {
-            let (s, c) = slope.to_radians().sin_cos();
+            let (s, c) = (slope * self.bend).to_radians().sin_cos();
             let w = left.min(len);
             y -= s * w;
             z += c * w;
@@ -313,11 +344,18 @@ impl Lens {
         if u * self.wide > if self.on { 260.0 } else { 180.0 } {
             return None;
         }
+        // Behind the ground's bend (`estimated`: hidden there).
+        let (y, z) = self.ground(u * self.wide);
+        let (ry, rz) = (y - self.y, z - self.z);
+        let up = (ry * self.cos + rz * self.sin) * self.focal / (rz * self.cos - ry * self.sin).max(8.0);
+        if u > 0.0 && self.meet(up).is_some_and(|m| m.0 + 12.0 < u * self.wide) {
+            return None;
+        }
         self.place(u, side, lift, w)
     }
     /// The same for a spot so far ahead and to the right.
     pub fn place(&self, u: f32, side: f32, lift: f32, w: i32) -> Option<(f32, f32, f32)> {
-        let (y, z) = Self::ground(u * self.wide);
+        let (y, z) = self.ground(u * self.wide);
         let (ry, rz) = (y - self.y, z - self.z);
         let depth = -ry * self.sin + rz * self.cos;
         if depth < 8.0 {
@@ -409,6 +447,9 @@ mod tests {
         let f = Flight { alt: 1.0, up: 1.0, up_to: 1.0, rise: 50.0, ..Flight::default() };
         let l = f.lens();
         assert!((l.horizon() - 30 - 65).abs() <= 1, "horizon {}", l.horizon() - 30);
+        // On a chocobo or low down it ends on row 39 (case `chocobo-ride`).
+        let ride = Flight { up: 1.0, up_to: 1.0, ..Flight::default() }.lens();
+        assert!((ride.horizon() - 30 - 39).abs() <= 1, "horizon low down {}", ride.horizon() - 30);
         let low = Flight { alt: 1.0, up: 1.0, up_to: 1.0, ..Flight::default() }.lens();
         let (_, y, _) = low.place(-BEHIND, 0.0, f.hangs(), 320).unwrap();
         // The same worked out by hand from height 29.49, 4.66 ahead.

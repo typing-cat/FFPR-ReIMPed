@@ -41,7 +41,8 @@ impl Game {
         }
         if self.f.sky.is_none() {
             let on = self.f.bird;
-            self.set_bird(on);
+            // (loads the sky; on foot its haze is seen too)
+            self.set_bird(true);
             self.f.bird = on;
         }
         if let Some((t, show)) = &mut self.f.capital {
@@ -55,6 +56,11 @@ impl Game {
         }
         let aboard = self.s.ride == 3;
         self.f.fly.up_to = if self.f.bird || aboard { 1.0 } else { 0.0 };
+        if self.s.ride == 5 && !self.f.bird {
+            // A chocobo's two views change at once.
+            self.f.fly.up_to = f32::from(self.saddled() as u8);
+            self.f.fly.up = self.f.fly.up_to;
+        }
         if self.f.fly.up <= 0.0 && self.f.fly.up_to <= 0.0 {
             self.f.fly = crate::flight::Flight::default();
         }
@@ -176,8 +182,11 @@ impl Game {
     /// Whether the airship may come down on a tile: by its ground, and clear
     /// of entrances and events.
     pub fn can_land(&self, x: i32, y: i32) -> bool {
+        self.lands(3, x, y)
+    }
+    pub(super) fn lands(&self, ride: i32, x: i32, y: i32) -> bool {
         let t = self.map().terrain_at(x, y);
-        self.d.i("landing_group", self.d.i("transportation", self.transport(3), "landing_group_id"), &type_col2(t)) == 1 && !self.f.ents.iter().any(|e| matches!(e.obj.kind(), 3 | 2) && e.covers(x, y))
+        self.d.i("landing_group", self.d.i("transportation", self.transport(ride), "landing_group_id"), &type_col2(t)) == 1 && !self.f.ents.iter().any(|e| matches!(e.obj.kind(), 3 | 2) && e.covers(x, y))
     }
     /// The scene that takes the place of landing there: cells of kind 21, for
     /// the ships they name (`TransportationEvent.OnStartLanding`): FFII's

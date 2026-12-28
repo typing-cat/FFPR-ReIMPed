@@ -372,7 +372,9 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - V: monsters 184 and 185 are born with condition 14, which bars most moves: watch a fight with each (formations 345, 346).
 
 **9 The games' own**
-- VI: the original gets off a chocobo with Cancel (its stable says so); ours with OK.
+- VI, chocobo: getting off by the button isn't recorded (a ride started by a test scene doesn't answer Cancel in the original; the rule is
+  from its code, its lesson and its button guide). Its turn runs twice as fast with two further buttons, which ours lacks (the airship's too).
+- III: its lessons name other buttons for the airship: Cancel over land halts and lands it, Confirm changes or speeds up its engines. Compare.
 - VI (Blitz's buttons, Slot's reels, dances on their ground, the Coliseum hero's choices and the monsters' "one of three" moves are in since 2026-12-26, read from the code; not yet beside the original; all 1071 formations
   fought in ours, two too long for the time limit, one of them (469, the Fiend) the same as before the change):
   weapons that cast or change a blow. Gear teaches magic since 2026-12-26. Details: `ff6/AUDIT.md`.

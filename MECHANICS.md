@@ -971,7 +971,8 @@ Wins: DDD 213, CCC 211, BBB 214, AAA 212, HHH 112, 777 216 (the foes die), 77B 2
 ## The world and the airship (FFVI), measured (2026-12-25, `bird` and `birdlog`)
 
 - **Ground:** flat behind the camera's point, then strips bending down: 45 dots at 1°,
-  45 at 2°, 22.5 at 3° and 4°, 11.25 at 5° and 6°, 5.625 at 7° to 10°.
+  45 at 2°, 22.5 at 3° and 4°, 11.25 at 5° and 6°, 5.625 at 7° to 10°. That is high up (lens 60°) and on
+  foot; low down (lens 35°) every step is 6° instead of 1°, in a straight line between (`UpdateBirdMeshes`).
 - **Scale of the ground:** 2 of the original's units to a map dot in every view from the air,
   rides included; 2.74 on foot (1280 units show 467.2 dots). Figures keep 2 units to a dot, so on
   foot the ground is 1.37 times as large beside them. In between ours blends the two (`estimated`).
@@ -998,6 +999,12 @@ Wins: DDD 213, CCC 211, BBB 214, AAA 212, HHH 112, 777 216 (the foes die), 77B 2
 - **Taking off** (`sc_e_BJtakeoff`): 0.7 s of waiting, then the figure rises 140 dots in
   1.05 s, eased in and out by the square (`BlackJackTakeOffSpriteMove`); 0.35 s into it the
   picture fades out over 0.7 s, and the view from the air fades in.
+- **The chocobo** (`FieldPlayerKeyGroundBirdController`, `FieldController.CanLand`; case `chocobo-ride`): Cancel gets off, but only where its
+  `landing_group` allows and clear of entrances. Page up swaps two views at once: from behind (pitch 35°, lens 35°, the feet 48 dots behind the
+  camera's point) and from above, the walker's own, where the arrows walk it. From behind, OK or up goes ahead, left and right turn it as the
+  airship, without banking. It runs in strides of a tile straight to their end, about 120 dots a second, and slides along what is in its way.
+  Its pictures: `LookLeft`/`LookRight` from 0.4° of turn a frame, else `Forward` or `RunDefault`; the rider shows the back. Page up snaps it to
+  its tile, facing north.
 - **The ruined world's haze** is `fogtex_twilight`, not its own `fogtex` (by picture).
 - **Flights to a named place** follow `src/flight_paths.rs`, made by
   `tools/flightpaths.py` from logs of the original.

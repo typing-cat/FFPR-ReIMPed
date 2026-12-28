@@ -212,7 +212,7 @@ impl Driver for Test {
                     // Monsters leave a chocobo alone (FFV starts on Boko): get off.
                     if g.s.ride == 5 && self.moved.passed && self.walk_frames % 60 == 0 {
                         g.p.held &= !d;
-                        Self::press(g, pad::OK);
+                        Self::press(g, if g.d.ways.birds_seat { pad::BACK } else { pad::OK });
                     }
                     if self.walk_frames > 20_000 {
                         self.act.detail = "no battle started while walking".into();
