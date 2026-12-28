@@ -31,6 +31,8 @@ same rules, over the code that game added.
 **The skill is brought up to date once**, when FFVI's last system is closed and
 before FFV is begun: see *Updating the skill*.
 
+**Android and the 2nd display come next**, before FFV is begun: `ANDROID.md` has the steps.
+
 ## The four steps, for every system
 
 1. **List.** Everything the game's data holds for the system: scripts, maps,

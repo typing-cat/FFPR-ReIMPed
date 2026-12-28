@@ -5,6 +5,11 @@ edition = "2021"
 description = "FFPR-ReIMPed: an asset-free rebuild of the six Final Fantasy Pixel Remaster games with a built-in extractor, for small Arm handhelds, Linux and Windows"
 publish = false
 
+# Everything is in the library, which Android loads by itself (docs/ANDROID.md).
+[lib]
+name = "ffpr_reimped"
+path = "src/lib.rs"
+
 [[bin]]
 name = "ffpr-reimped"
 path = "src/main.rs"

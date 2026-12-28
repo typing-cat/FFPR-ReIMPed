@@ -3,10 +3,10 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI is finished (2026-12-28).** All twelve systems are closed; system 12 (speed) by the owner's decision,
+**FFVI is finished (2026-12-28).** All twelve systems are closed; system 12 (speed) by the owner's decision,
 before it was measured on the handheld: if `--speed 6` on the H700 shows a place under 60 pictures a second, that place is reopened.
 The tidying of the code (`GUIDE.md`) was finished on 2026-12-26, updating the skill on 2026-12-28.
-**Next: FFV, system 1** (scene scripts).
+**Now: Android and the 2nd display, step 1 (groundwork)**, by `ANDROID.md`. After it: FFV, system 1 (scene scripts).
 Since v0.7.0 the project is called FFPR-ReIMPed (before: ff1-reimpl), its program `ffpr-reimped`, its switches `FFPR_…`. There are two versions:
 the developer's with all six games, and the public one with FFVI alone (`--features public`).
 
