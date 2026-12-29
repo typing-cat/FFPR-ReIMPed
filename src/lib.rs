@@ -285,6 +285,9 @@ fn run_with(raw: Vec<String>) {
     if let Some(k) = std::env::var("FFPR_SECOND").ok().and_then(|v| v.parse::<u8>().ok()) {
         display.second = k;
     }
+    if std::env::var_os("FFPR_APART").is_some() {
+        platform::OTHER_SCREEN.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
     let opened = if alone { Err("self-test".to_string()) } else { platform::Platform::open(a.full, quiet, display) };
     let mut p = match opened {
         Ok(mut p) => {

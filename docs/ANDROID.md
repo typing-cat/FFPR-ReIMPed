@@ -9,7 +9,7 @@ checkboxes here and the "Now:" line in `STATUS.md`.
 - [x] 4 The 2nd display, on Linux and Windows first (2026-12-29: off, all 990 baseline pieces as in v0.7.1; on, 984 pieces played without a crash; 0.7 ms more per picture at most while walking)
 - [x] 5 Vertical and horizontal, touch (2026-12-29: in the emulator; 984 pieces of all six games played while the phone turned every 97 pictures. Still to try on a real phone: several fingers at once, the vibration, a 120 Hz screen)
 - [x] 6 Gamepads (2026-12-29: in the emulator with simulated pads: Xbox, Switch, 8BitDo, an unknown one, a keyboard, two at once. Real ones still to try)
-- [ ] 7 Dual-screen handhelds
+- [x] 7 Dual-screen handhelds (2026-12-29: with Android's simulated second screen; **untested on a real device**)
 - [ ] 8 Release
 
 **Building:** `tools/cross/android.sh ffvi|dev [debug]`; what it needs is written at its top. The apps are in `android/`,
@@ -138,6 +138,8 @@ first; does copying from it work; does the advice at the end name the right app.
 
 ### 7. Dual-screen handhelds
 - The 2nd picture goes to the second Android screen (`Presentation`, with its own touch input).
+- `OtherScreen.java` opens a page there that never takes the focus (the pad stays with the game); `src/android.rs` draws into it. The setting is
+  On / Off then. The page follows when the screen comes, goes, changes its size or sleeps.
 - Tested with Android's simulated second screen. **Nobody here has a Thor**: this ships marked "untested" until someone reports back.
   To confirm then: that its lower screen shows up to apps as an ordinary second screen.
 

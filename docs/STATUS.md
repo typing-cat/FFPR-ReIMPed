@@ -6,7 +6,7 @@ come from the tools, on the date given.
 **FFVI is finished: all twelve systems are closed** (2026-12-29). The last, "System interactions", came from twelve bugs the owner found in
 the first hour of play, all where two systems meet; its checks are in `GUIDE.md`. v0.7.1 has everything found with them.
 The tidying of the code was finished on 2026-12-26, updating the skill on 2026-12-28.
-**Now: Android and the 2nd display, step 7** (dual-screen handhelds), by `ANDROID.md`. Steps 4 (the 2nd display on Linux and Windows), 5 (vertical, horizontal, touch) and 6 (gamepads) are done and not yet released. After it: FFV, system 1 (scene scripts).
+**Now: Android and the 2nd display, step 8** (release), by `ANDROID.md`. Steps 4 (the 2nd display on Linux and Windows), 5 (vertical, horizontal, touch), 6 (gamepads) and 7 (dual-screen handhelds, untested on a real one) are done and not yet released. After it: FFV, system 1 (scene scripts).
 Since v0.7.0 the project is called FFPR-ReIMPed (before: ff1-reimpl), its program `ffpr-reimped`, its switches `FFPR_…`. There are two versions:
 the developer's with all six games, and the public one with FFVI alone (`--features public`).
 

@@ -31,6 +31,8 @@ orders without a window, as fast as it can (all orders: `Tour` in
 and saves what is on it every second: for how displays and touch buttons are placed (`src/layout.rs`).
 `FFPR_TOUCH=1 FFPR_TURN=97` turns the phone every 97 pictures of any run without a window: with `baseline.py record` into a
 folder of its own (`FFPR_KEPT`), it plays everything that way; a crash shows as `panicked` in what is kept.
+`FFPR_APART=1` acts as if the device had another screen for the 2nd display. In the emulator:
+`adb shell settings put global overlay_display_devices 1240x1080/320` (`none` takes it away).
 Use `cargo build --profile fast` for testing: built in seconds, nearly as fast.
 
 
