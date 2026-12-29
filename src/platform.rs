@@ -149,6 +149,7 @@ api! {
     IsGameController: fn(c_int) -> c_int;
     GameControllerOpen: fn(c_int) -> P;
     JoystickOpen: fn(c_int) -> P;
+    JoystickInstanceID: fn(P) -> i32;
     Quit: fn();
 }
 
@@ -255,7 +256,9 @@ pub struct Platform {
     pub unthrottled: bool,
     pub mixer: Arc<Mutex<Mixer>>,
     _mix: Box<Arc<Mutex<Mixer>>>,
-    pub joy_only: bool,
+    /// The connected devices whose layout SDL doesn't know: their buttons are
+    /// taken by number.
+    raw: Vec<i32>,
     repeat: [u8; 4],
     shown: u64,
     /// The last button came from a pad, so the screens show pad buttons.
@@ -337,7 +340,7 @@ unsafe extern "C" fn fill(user: P, out: *mut u8, len: c_int) {
 impl Platform {
     pub fn headless() -> Platform {
         let mixer = Arc::new(Mutex::new(Mixer::new(44100)));
-        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: phone() || cfg!(target_arch = "aarch64"), display: Display::default(), other: Display::upright(), upright: false, touch: Touch::default(), fingers: 0, glass_size: (1, 1), touched: phone(), places: Default::default(), tap: None, stale: true, arrow: 0, display_file: None, tapped: false, away: false, leaving: false, glass: glass(), wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
+        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, raw: vec![], repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: phone() || cfg!(target_arch = "aarch64"), display: Display::default(), other: Display::upright(), upright: false, touch: Touch::default(), fingers: 0, glass_size: (1, 1), touched: phone(), places: Default::default(), tap: None, stale: true, arrow: 0, display_file: None, tapped: false, away: false, leaving: false, glass: glass(), wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
     }
 
     /// The width pictures are drawn at.
@@ -504,8 +507,11 @@ impl Platform {
             if (api.IsGameController)(i) != 0 {
                 (api.GameControllerOpen)(i);
             } else {
-                self.joy_only = true;
-                (api.JoystickOpen)(i);
+                let j = (api.JoystickOpen)(i);
+                let id = if j.is_null() { -1 } else { (api.JoystickInstanceID)(j) };
+                if id >= 0 && !self.raw.contains(&id) {
+                    self.raw.push(id);
+                }
             }
         }
     }
@@ -554,10 +560,10 @@ impl Platform {
     fn finger(&mut self, what: u32, id: i64, at: (i32, i32)) {
         match what {
             // (the 2nd display is touched beside a pad too)
-            0 if self.pad_used && !self.touched && self.places.second.is_some_and(|r| r.has(at.0, at.1)) => return self.tap_below(at),
-            0 if self.pad_used && !self.touched => {
+            0 if !self.touched && self.places.second.is_some_and(|r| r.has(at.0, at.1)) => return self.tap_below(at),
+            0 if !self.touched => {
                 // (the buttons come back; the next touch presses)
-                (self.touched, self.tapped) = (true, true);
+                (self.pad_used, self.touched, self.tapped) = (true, true, true);
                 return;
             }
             0 => {
@@ -700,8 +706,8 @@ impl Platform {
                     self.upright = upright;
                 }
                 let second = self.display.second();
-                // (whoever plays with a pad needs no buttons on the glass)
-                let touch = phone() && !(self.pad_used && !self.touched);
+                // (whoever plays with a pad or keys needs no buttons on the glass)
+                let touch = phone() && self.touched;
                 let free = layout::clear_of(covered(), upright);
                 let at = layout::places(&layout::Ask { screen, free, main_w: w, second, upright, touch });
                 (self.places, self.glass_size) = (at, screen);
@@ -850,7 +856,7 @@ impl Platform {
                     (self.pad_used, self.touched) = (true, false);
                     self.set(k, t == 0x651);
                 }
-                t @ (0x603 | 0x604) if self.joy_only => {
+                t @ (0x603 | 0x604) if self.raw.contains(&(u(8) as i32)) => {
                     if t == 0x603 && self.listens {
                         self.heard.get_or_insert((false, b[12] as u32));
                         continue;
@@ -860,13 +866,20 @@ impl Platform {
                     (self.pad_used, self.touched) = (true, false);
                     self.set(k, t == 0x603);
                 }
-                0x602 if self.joy_only => {
+                0x602 if self.raw.contains(&(u(8) as i32)) => {
+                    if phone() && b[13] != 0 {
+                        (self.pad_used, self.touched) = (true, false);
+                    }
                     for d in [UP, RIGHT, DOWN, LEFT] {
                         self.set(d, b[13] as u32 & d != 0);
                     }
                 }
-                t @ (0x650 | 0x600) if t == 0x650 || self.joy_only => {
+                t @ (0x650 | 0x600) if t == 0x650 || self.raw.contains(&(u(8) as i32)) => {
                     let (ax, v) = (b[12], i16::from_le_bytes([b[16], b[17]]));
+                    // (a worn stick's small drift doesn't count)
+                    if phone() && (v > 14000 || ax < 2 && v < -14000) {
+                        (self.pad_used, self.touched) = (true, false);
+                    }
                     if t == 0x650 && ax >= 4 {
                         // The triggers: left turns pages, right pauses.
                         self.set(if ax == 4 { PGUP } else { PAUSE | PGDN }, v > 14000);
@@ -891,7 +904,11 @@ impl Platform {
                 // (without touch buttons a tap only answers messages)
                 0x700 => self.tapped = true,
                 // A pad is gone: nobody lets go of what it held.
-                0x654 | 0x606 => (self.held, self.stick, self.touched) = (self.fingers, 0, true),
+                0x654 | 0x606 => {
+                    (self.held, self.stick, self.touched) = (self.fingers, 0, phone());
+                    self.pad_used |= phone();
+                    self.raw.retain(|&i| i != u(8) as i32);
+                }
                 _ => {}
             }
         }
