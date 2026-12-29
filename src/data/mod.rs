@@ -2,13 +2,14 @@
 pub mod ways;
 pub mod words;
 
+use crate::base::names::Names;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 #[derive(Default)]
 pub struct Table {
-    cols: HashMap<String, usize>,
-    rows: HashMap<i32, usize>,
+    cols: Names<String, usize>,
+    rows: Names<i32, usize>,
     pub ids: Vec<i32>,
     num: Vec<Vec<i32>>,
     txt: Vec<Vec<String>>,

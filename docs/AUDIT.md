@@ -33,6 +33,18 @@ Sampled 499 times a second, on the PC (`pprof`, 2026-12-29); share of all work:
 | | letters (`text`, `text_m`, `text_w_k`) | 17 % |
 | Great effects | `fx_paint::tri` / `rows_in` | 75 % / 16 % |
 
+After step 8, work for one picture on the same PC (all cores together, best of three runs; a tour of 2000 to 6000 pictures):
+
+| Place | Before | After |
+|---|---|---|
+| A town, standing | 0.341 ms | 0.125 ms |
+| A town, walking and talking | 0.476 ms | 0.432 ms |
+| The world on foot | 1.786 ms | 1.741 ms |
+| A quiet fight | 0.349 ms | 0.239 ms |
+
+The tilted world and the great effects are as they were: their inner loops were already made for the handheld
+(`fx/quick.rs`, `fx/lean.rs`), and nothing in them is worked out twice.
+
 ## Findings, in the order they are worked on
 
 The order: first what makes mistakes visible, then what the compiler itself checks, then changes the baseline
@@ -47,13 +59,13 @@ can check exactly, and last what touches how data is held. Each step is one or m
 | 5 | The same list loop (window, hand, up/down, OK, BACK) written again in fights and menus; set-and-reset of the letters' size in 15 files; other repeated blocks | one function for choosing from a list; `gfx::sized(…)` that resets by itself | low |
 | 6 | 15 functions over 150 lines, 9 files over 1000: `present` 271, `run_with` 216, `six_ability_page` 197 … | split by step (sound, picture, events …); files by subject | middle |
 | 7 | Shared code asks which game it is (`ui`, `menu`, `battle/draw`, `battle/setup`, `script/mod`, `field/watching`); `Battle` and `Game` carry `six_game`-like copies | named settings in `ways.rs`, one game's things in its own files | middle |
-| 8 | The hot spots above: text hashed in every picture, still pictures mixed again and again | objects' numbers by index, not by name; the small map and the ground kept as finished pictures; cheaper table look-ups; plain copying where nothing is mixed | middle |
-| 9 | Rules held in global variables: `COND_SHIFT`, `MOST_GIL` | from the game's own settings, passed on | middle |
+| 8 | The hot spots above: text hashed in every picture, still pictures mixed again and again | a kind asked all the time is a number of its own, names found by a short sum (`base/names.rs`); the small map kept as a finished picture; each letter's shape worked out once; rows without holes copied whole, which does for the ground | middle |
+| 9 | Rules held in global variables: `COND_SHIFT`, `MOST_GIL` | from the game's own settings; the most gil asked of the data. One is left, which game runs (`ways::now`): conditions have its numbers in every formula | middle |
 
 ## Progress
 
 - [x] 1 Instruction files put in order · [x] 2 goals · [x] 3 findings
 - [x] 4 `CODEREFERENCE.md`, with its gate `tools/discipline.py`
-- [ ] 5 fixes: [ ] 1 · [ ] 2 · [ ] 3 · [ ] 4 · [ ] 5 · [ ] 6 · [ ] 7 · [ ] 8 · [ ] 9
+- [ ] 5 fixes: [x] 1 · [x] 2 · [x] 3 · [x] 4 · [x] 5 · [x] 6 · [x] 7 · [x] 8 · [x] 9 · [ ] the full comparison at the end
 
 Bugs found on the way (noted, fixed on their own afterwards):

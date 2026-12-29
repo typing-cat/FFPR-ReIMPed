@@ -174,9 +174,9 @@ impl Game {
         };
         let someone = |x: i32, y: i32| {
             self.f.ents.iter().any(|e| {
-                (e.obj.i("action_id") > 3 && e.obj.kind() != 16 || e.obj.i("action_id") >= 2 && matches!(e.obj.kind(), 6 | 17))
+                e.at(x, y)
                     && e.alpha_to > 0.0
-                    && e.at(x, y)
+                    && (e.obj.i("action_id") > 3 && e.obj.kind() != 16 || e.obj.i("action_id") >= 2 && matches!(e.obj.kind(), 6 | 17))
             })
         };
         let from_relay = relay(self.s.at.x, self.s.at.y);
@@ -190,9 +190,9 @@ impl Game {
         let bit = [4, 8, 1, 2][dir];
         let hit = |e: &Ent, x: i32, y: i32| {
             matches!(e.obj.kind(), 5 | 6 | 7 | 10 | 11 | 17)
-                && e.obj.i("action_id") >= 2
-                && e.alpha_to > 0.0
                 && e.at(x, y)
+                && e.alpha_to > 0.0
+                && e.obj.i("action_id") >= 2
                 && (e.layer == layer || !many || e.obj.i("all_layers") != 0)
         };
         let i = self

@@ -2,6 +2,7 @@
 mod layers;
 
 pub use super::sheets::*;
+use crate::base::names::Names;
 use crate::data::Data;
 use crate::draw::gfx::Img;
 use crate::draw::glow::Glow;
@@ -27,7 +28,9 @@ pub struct Obj {
     pub path: Vec<(i32, i32)>,
     /// The line closes (a polygon): its walkers go round and round.
     pub ring: bool,
-    num: HashMap<String, i32>,
+    /// What it is (`object_type`, asked more often than all the rest).
+    kind: i32,
+    num: Names<String, i32>,
     txt: HashMap<String, String>,
 }
 impl Obj {
@@ -35,7 +38,7 @@ impl Obj {
     /// the script it plays.
     pub fn person(action: i32, script: i32) -> Obj {
         let num = [("object_type", 6), ("action_id", action), ("script_id", script), ("accept_action_direction", 15)];
-        Obj { layer: 2, num: num.iter().map(|(k, v)| (k.to_string(), *v)).collect(), ..Obj::default() }
+        Obj { layer: 2, kind: 6, num: num.iter().map(|(k, v)| (k.to_string(), *v)).collect(), ..Obj::default() }
     }
     pub fn i(&self, k: &str) -> i32 {
         self.num.get(k).copied().unwrap_or(0)
@@ -77,7 +80,7 @@ impl Obj {
         }
     }
     pub fn kind(&self) -> i32 {
-        self.i("object_type")
+        self.kind
     }
     /// The same thing on another layer.
     pub fn on(&self, layer: u8) -> Obj {
@@ -367,6 +370,7 @@ pub fn read_objs(p: &Path) -> Vec<Obj> {
                     _ => {}
                 }
             }
+            b.kind = b.i("object_type");
             out.push(b);
         }
         for x in l["layers"].as_array().into_iter().flatten() {

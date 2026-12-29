@@ -497,7 +497,7 @@ impl Game {
         let c = self.f.chart.get_or_insert_with(|| Chart::small(m));
         let e = &self.f.men[0];
         let at = (e.x * 16.0 + 8.0, e.y * 16.0 + 8.0);
-        c.show(&mut self.hi, paper, signs, m, (gw() - 18 - paper.side(), 18), at, (at, Some(e.dir)));
+        c.show_small(&mut self.hi, (paper, signs), m, (gw() - 18 - paper.side(), 18), at, e.dir);
     }
     /// Where the party's arrow points on the world's picture: aboard FFVI's
     /// airship where that heads.

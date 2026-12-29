@@ -5,6 +5,7 @@ pub mod crew;
 pub mod files;
 pub mod games;
 pub mod install;
+pub mod names;
 pub mod pace;
 pub mod rng;
 pub mod switches;

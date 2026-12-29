@@ -20,7 +20,7 @@ game, whose parts may use each other. Only `lib.rs` uses `testing/`.
 
 | Folder in `src/` | What it is for |
 |---|---|
-| `base/` | what knows nothing of games: dice, helper threads, the `FFPR_…` switches, where installs are, records (`trace`, `pace`, `watch`) |
+| `base/` | what knows nothing of games: dice, helper threads, look-ups by name (`names`), the clock, the `FFPR_…` switches, where installs are, records (`trace`, `pace`, `watch`) |
 | `import/` | reads an installed game and writes `gamedata/`: bundles, sounds, effects |
 | `draw/` | pictures and letters: `gfx`, water, glowing tiles, washes and dyes |
 | `fx/` | battle effects: what moves (`mod`), how its dots are painted (`paint`, `quick`, `lean`, `bend`) |
@@ -47,7 +47,9 @@ Shared code reaches it through a setting (`g.d.ways.…`), never through a numbe
 | a new scene command | one function in the file of its subject in `script/`, one line in the list that chooses |
 | a new menu page | its own file in `screens/`, from the pieces in `game/ui.rs` |
 | a button, a key, what it stands for | `device/binds.rs` |
-| a choice from a list | the shared list; never a loop of its own with UP, DOWN, OK and BACK |
+| a choice from a list | `game/lists.rs` (`roll`, `roll_pages`, `pairs`); never a loop of its own with UP, DOWN, OK and BACK |
+| letters of another size for a moment | `gfx::small`, `gfx::sized` |
+| a line for tests to print | `note!(trace: …)`, `note!(tour: …)` |
 | a switch for tests | `base/switches.rs`, with a line on what it does |
 | a check of what is on the screen | `battle/watching.rs`, `field/watching.rs` or a case, not the game itself |
 
@@ -63,7 +65,7 @@ Shared code reaches it through a setting (`g.d.ways.…`), never through a numbe
   What is set for a moment (letters' size, a clip) is set by a function that puts it back itself.
 - **Errors.** What a player's files or devices can cause is handled and said on the screen. `unwrap` only where it can't fail,
   and then it is plain why. Data missing for a picture draws nothing; it never stops the game.
-- **`unsafe`** only in `device/`, `base/crew.rs` and where listed in the gate, each with `// SAFETY:`.
+- **`unsafe`** only in `device/`, `base/crew.rs`, `base/clock.rs` and where listed in the gate, each with `// SAFETY:`.
 - **Dependencies:** four, and no new one without the owner.
 - **Format and lints:** `cargo fmt`, `cargo clippy` without a warning. An `#[allow]` stands at the one item, with its reason.
 
@@ -83,8 +85,10 @@ The smallest machine is an H700 handheld: 16.6 ms a picture, of which work shoul
 **A bug fix:** find the kind (GUIDE.md) → find its place here → change the rule in one place → its case or unit test →
 `tools/discipline.py`. If the place is too tangled to change safely, first reshape it in a commit of its own.
 
-**Reshaping** changes no behaviour, and that is shown, not believed:
+**Reshaping** changes no behaviour, and that is shown, not believed. A file that grew too long is split by subject into
+child modules (`platform/events.rs`), in a commit that only moves:
 
+    python3 -I tools/moved.py                          every line still there, only elsewhere
     python3 -I tools/discipline.py                     format, lints, the rules above; seconds
     python3 -I tools/baseline.py check --quick         traces, sounds and every picture, six games; after each step
     python3 -I tools/baseline.py check                 the whole of it; at the end

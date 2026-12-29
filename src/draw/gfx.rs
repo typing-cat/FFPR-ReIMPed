@@ -189,6 +189,10 @@ impl Img {
             let r = ((sy + yy - y) * s.w + sx) as usize;
             let src = &s.px[r..r + w as usize];
             let off = (x0 - x) as usize;
+            if plain && o.alpha == 256 && !o.flip {
+                lay(d, &src[off..off + d.len()]);
+                continue;
+            }
             for (i, p) in d.iter_mut().enumerate() {
                 let c = if o.flip { src[w as usize - 1 - off - i] } else { src[off + i] };
                 let a = c >> 24;
@@ -306,13 +310,11 @@ impl Img {
     pub fn text_m(&mut self, x: i32, y: i32, s: &str, c: u32) -> i32 {
         let mut cx = x;
         for ch in s.chars() {
-            let (g, acc) = glyph(ch);
-            let m = medium(&g);
-            for (r, row) in m.rows.iter().enumerate() {
-                for i in 0..16 {
-                    if row >> i & 1 == 1 {
-                        self.dot(cx + i, y + r as i32 - 1, 1, c);
-                    }
+            let (g, acc, m) = letter(ch);
+            for (r, mut row) in m.rows.into_iter().enumerate() {
+                while row != 0 {
+                    self.dot(cx + row.trailing_zeros() as i32, y + r as i32 - 1, 1, c);
+                    row &= row - 1;
                 }
             }
             let up = if ch.is_uppercase() { -2 } else { 0 };
@@ -327,7 +329,7 @@ impl Img {
     pub fn text_s(&mut self, x: i32, y: i32, s: &str, c: u32, k: i32) -> i32 {
         let mut cx = x;
         for ch in s.chars() {
-            let (g, acc) = glyph(ch);
+            let (g, acc, _) = letter(ch);
             for (i, col) in g.cols.iter().enumerate().take(g.w) {
                 for r in 0..8 {
                     if col >> r & 1 == 1 {
@@ -490,6 +492,7 @@ pub const CYAN: u32 = 0xff48dcf0;
 pub const RED: u32 = 0xffff5a50;
 pub const GREEN: u32 = 0xff30f040;
 
+#[derive(Clone, Copy)]
 struct Glyph {
     cols: [u8; 5],
     w: usize,
@@ -501,9 +504,9 @@ pub fn text_w(s: &str) -> i32 {
 /// The width of lettering drawn `k` times its size (`MEDIUM`: the medium letters).
 pub fn text_w_k(s: &str, k: i32) -> i32 {
     if k == MEDIUM {
-        return s.chars().map(|c| medium(&glyph(c).0).w + 2).sum();
+        return s.chars().map(|c| letter(c).2.w + 2).sum();
     }
-    s.chars().map(|c| (glyph(c).0.w as i32 + 1) * k).sum()
+    s.chars().map(|c| (letter(c).0.w as i32 + 1) * k).sum()
 }
 
 /// The medium letters' size number.
@@ -516,6 +519,7 @@ fn half_up(v: i32) -> i32 {
 
 /// A glyph of the medium letters: rows of dots (lowest bit at the left), from
 /// one row above the 5x7 glyph's top.
+#[derive(Clone, Copy)]
 struct Med {
     w: i32,
     rows: [u16; 14],
@@ -581,6 +585,16 @@ pub fn small<T>(draw: impl FnOnce() -> T) -> T {
     sized(MEDIUM, draw)
 }
 
+/// A letter's glyph, its accent, and the medium letter made of it. Those of
+/// plain ASCII, nearly all that is written, are worked out once.
+fn letter(c: char) -> (Glyph, u8, Med) {
+    static KNOWN: std::sync::LazyLock<[(Glyph, u8, Med); 128]> = std::sync::LazyLock::new(|| std::array::from_fn(|i| shaped(i as u8 as char)));
+    KNOWN.get(c as usize).copied().unwrap_or_else(|| shaped(c))
+}
+fn shaped(c: char) -> (Glyph, u8, Med) {
+    let (g, accent) = glyph(c);
+    (g, accent, medium(&g))
+}
 fn glyph(c: char) -> (Glyph, u8) {
     if c == '©' {
         return (Glyph { cols: [0x3E, 0x5D, 0x55, 0x55, 0x3E], w: 5 }, 0);
@@ -781,6 +795,19 @@ pub fn ripple(img: &mut Img, time: f32, k: f32) {
     }
 }
 
+/// A row of dots over another; one without holes goes over at once.
+fn lay(d: &mut [u32], s: &[u32]) {
+    if s.iter().fold(u32::MAX, |all, c| all & c) >> 24 == 255 {
+        return d.copy_from_slice(s);
+    }
+    for (p, &c) in d.iter_mut().zip(s) {
+        match c >> 24 {
+            0 => {}
+            255 => *p = c,
+            a => *p = mix(*p, c, a + (a >> 7)),
+        }
+    }
+}
 /// Mixes another picture of the same size in, `k` 0 to 1.
 pub fn mix_in(img: &mut Img, with: &[u32], k: f32) {
     let k = (k.clamp(0.0, 1.0) * 255.0) as u32;

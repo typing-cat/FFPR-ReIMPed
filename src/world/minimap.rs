@@ -45,7 +45,12 @@ pub struct Chart {
     wrap: bool,
     /// How many times as large it shows.
     pub zoom: i32,
+    /// The corner's square as last drawn, and what it was drawn for.
+    kept: Option<(Drawn, Img)>,
 }
+/// All that changes on the small map: which part of the chart it shows, where
+/// the party's arrow is and where that points.
+type Drawn = ((i32, i32), (i32, i32), u8);
 
 /// The marks all games share: their number on a map (`minimap_icon_type`)
 /// and their picture. From 6 on a number is a shop's.
@@ -75,7 +80,15 @@ impl Paper {
     pub fn small(dir: &Path) -> Option<Paper> {
         let get = |n: &str, s: i32| Some(Img::load(&dir.join(format!("ui_common_minimap{n}.png")))?.scaled(s, s));
         let mask = get("mask01", SIDE)?;
-        Some(Paper::new(get("frame02", SIDE + 5)?, get("frame01", SIDE)?, light(&mask), (SIDE, SIDE)))
+        let (mut edge, sheet) = (get("frame02", SIDE + 5)?, get("frame01", SIDE)?);
+        // (the solid sheet hides all of the frame but its rim)
+        let rim = (edge.w - SIDE) / 2;
+        for y in 0..SIDE {
+            for x in (0..SIDE).filter(|x| sheet.px[(y * SIDE + x) as usize] >> 24 == 255) {
+                edge.px[((y + rim) * edge.w + x + rim) as usize] = 0;
+            }
+        }
+        Some(Paper::new(edge, sheet, light(&mask), (SIDE, SIDE)))
     }
     /// The large one, made narrower by taking out its middle.
     pub fn large(dir: &Path) -> Option<Paper> {
@@ -158,7 +171,7 @@ impl Chart {
     }
     fn empty(m: &Map, scale: f32) -> Chart {
         let (w, h) = (((m.range.2 as f32 * 16.0 * scale) as i32).max(1), ((m.range.3 as f32 * 16.0 * scale) as i32).max(1));
-        Chart { img: Img::new(w, h), todo: (0..h).step_by(STRIP as usize).collect(), scale, wrap: m.wrap, zoom: 1 }
+        Chart { img: Img::new(w, h), todo: (0..h).step_by(STRIP as usize).collect(), scale, wrap: m.wrap, zoom: 1, kept: None }
     }
     /// Draws the strip nearest to `look` that is missing; true if it can be
     /// seen on the paper.
@@ -211,7 +224,7 @@ impl Chart {
     /// (in dots of the place) is in the middle; it stops at the edges.
     fn corner(&self, p: &Paper, at: (f32, f32)) -> (i32, i32) {
         let f = |at: f32, len: i32, view: i32| {
-            let c = (at * self.scale * self.zoom as f32).round() as i32 - view / 2;
+            let c = self.dots(at) - view / 2;
             if self.wrap {
                 c
             } else if len <= view {
@@ -240,6 +253,25 @@ impl Chart {
             }
         };
         (f(at.0, m.range.0, self.size().0, p.w), f(at.1, m.range.1, self.size().1, p.h))
+    }
+    /// The corner's small map with the party, looking `dir`, in its middle; drawn
+    /// anew only when a dot of it changes.
+    pub fn show_small(&mut self, d: &mut Img, (p, signs): (&Paper, &Signs), m: &Map, (x, y): (i32, i32), at: (f32, f32), dir: u8) {
+        let on = (at.0 - (m.range.0 * 16) as f32, at.1 - (m.range.1 * 16) as f32);
+        let now = (self.corner(p, on), (self.dots(on.0), self.dots(on.1)), dir);
+        if self.kept.as_ref().is_none_or(|k| k.0 != now) {
+            let mut o = Img::new(p.w, p.h);
+            self.show(&mut o, p, signs, m, (0, 0), at, (at, Some(dir)));
+            self.kept = Some((now, o));
+        }
+        d.blit(&p.edge, x - (p.edge.w - p.w) / 2, y - (p.edge.h - p.h) / 2);
+        if let Some((_, o)) = &self.kept {
+            d.blit(o, x, y);
+        }
+    }
+    /// Dots of the place as dots of the chart.
+    fn dots(&self, w: f32) -> i32 {
+        (w * self.scale * self.zoom as f32).round() as i32
     }
     /// Puts paper, chart, signs and the party (`at`) on the screen at `x`, `y`,
     /// with `look` in the middle.
@@ -297,7 +329,7 @@ impl Chart {
         }
         let place = |wx: f32, wy: f32| {
             let f = |w: f32, c: i32, len: i32, view: i32| {
-                let k = (w * self.scale * self.zoom as f32).round() as i32 - c;
+                let k = self.dots(w) - c;
                 if self.wrap {
                     (k + (len - view) / 2).rem_euclid(len) - (len - view) / 2
                 } else {
