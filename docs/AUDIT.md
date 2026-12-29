@@ -7,17 +7,17 @@ Ordered by the owner: goals, findings, fixes in the order that breaks least. Wha
 
 Each has a number a program can read (`tools/discipline.py`), so "better" is not a matter of taste.
 
-| Goal | Measured by | Before | Wanted |
-|---|---|---|---|
-| **Same behaviour** | `tools/baseline.py`, all six games | recorded from v0.7.1 + main | identical after every step |
-| **Fast where it counts** | time a picture in the profiled places | table below | the four hot spots clearly lower, nothing slower |
-| **Said once** | places where 7 or more lines are repeated | 9 | 0 |
-| **Short, flat functions** | functions over 150 lines / over 100 | 15 / 53 | 0 without a stated reason / fewer |
-| **Files with one subject** | files over 1000 lines | 9 | 0 without a stated reason |
-| **A hierarchy** | files lying flat in `src/`; imports against the layers | 66; not checked | about 2; 0 |
-| **Games kept apart** | shared code that asks which game it is | 15 places | 0 |
-| **No hidden switches** | places that read `FFPR_…` | 67 in 27 files | 1 file |
-| **Best practices** | clippy; format | 209 warnings, 2 errors; by hand | 0; `rustfmt` |
+| Goal | Measured by | Before | Wanted | Now |
+|---|---|---|---|---|
+| **Same behaviour** | `tools/baseline.py`, all six games | recorded from v0.7.1 + main | identical after every step | 990 of 990 the same |
+| **Fast where it counts** | time a picture in the profiled places | table below | the four hot spots clearly lower, nothing slower | towns and fights lower, the world and great effects as before |
+| **Said once** | places where 7 or more lines are repeated | 9 | 0 | 0 |
+| **Short, flat functions** | functions over 150 lines / over 100 | 15 / 53 | 0 without a stated reason / fewer | 5 with their reason / 61 |
+| **Files with one subject** | files over 1000 lines | 9 | 0 without a stated reason | 0 |
+| **A hierarchy** | files lying flat in `src/`; imports against the layers | 66; not checked | about 2; 0 | 2; 0 |
+| **Games kept apart** | shared code that asks which game it is | 15 places | 0 | 0 |
+| **No hidden switches** | places that read `FFPR_…` | 67 in 27 files | 1 file | 1 file |
+| **Best practices** | clippy; format | 209 warnings, 2 errors; by hand | 0; `rustfmt` | 0; `rustfmt` |
 
 ## Where the time goes
 
@@ -66,7 +66,8 @@ can check exactly, and last what touches how data is held. Each step is one or m
 
 - [x] 1 Instruction files put in order · [x] 2 goals · [x] 3 findings
 - [x] 4 `CODEREFERENCE.md`, with its gate `tools/discipline.py`
-- [ ] 5 fixes: [x] 1 · [x] 2 · [x] 3 · [x] 4 · [x] 5 · [x] 6 · [x] 7 · [x] 8 · [x] 9 · [ ] the full comparison at the end
+- [x] 5 fixes: [x] 1 · [x] 2 · [x] 3 · [x] 4 · [x] 5 · [x] 6 · [x] 7 · [x] 8 · [x] 9 · [x] the full comparison at the end: 990 pieces in six games, 990 the same;
+  one reviewer; windows of three sizes; the Android app in the emulator
 
 Bugs found on the way (noted, fixed on their own afterwards):
 
