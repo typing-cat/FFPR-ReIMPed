@@ -26,6 +26,8 @@ pub const PAUSE: u32 = 4096;
 pub const HALT: u32 = 32768;
 pub const WALKRUN: u32 = 8192;
 pub const FIGHTS: u32 = 16384;
+/// The 2nd display's other page.
+pub const PAGE: u32 = 65536;
 
 #[cfg(not(windows))]
 #[cfg_attr(not(target_os = "macos"), link(name = "dl"))]
@@ -124,6 +126,7 @@ api! {
     SetWindowSize: fn(P, c_int, c_int);
     GetWindowSize: fn(P, *mut c_int, *mut c_int);
     SetWindowPosition: fn(P, c_int, c_int);
+    GetDesktopDisplayMode: fn(c_int, P) -> c_int;
     DestroyTexture: fn(P);
     CreateRenderer: fn(P, c_int, u32) -> P;
     GetRendererOutputSize: fn(P, *mut c_int, *mut c_int) -> c_int;
@@ -172,14 +175,33 @@ pub struct Display {
     pub size: u8,
     /// WINDOWED, BORDERLESS or FULLSCREEN.
     pub window: u8,
+    /// The 2nd display: 0 off, 1 below, 2 to the right.
+    pub second: u8,
+    /// What it shows while walking (`second::MENU`, `MAP`).
+    pub page: u8,
 }
 impl Default for Display {
     fn default() -> Self {
-        Display { size: 0, window: WINDOWED }
+        Display { size: 0, window: WINDOWED, second: 0, page: 0 }
     }
 }
 impl Display {
+    pub fn second(&self) -> layout::Second {
+        [layout::Second::Off, layout::Second::Below, layout::Second::Right][self.second.min(2) as usize]
+    }
+    /// The width and height of all there is to show, in the pictures' dots.
+    fn shape(&self) -> (i32, i32) {
+        match self.second() {
+            layout::Second::Off => (self.width(), 480),
+            layout::Second::Below => (self.width().max(640), 960),
+            layout::Second::Right => (1280, 480),
+        }
+    }
+    /// (beside the 2nd display it is always 4:3)
     pub fn width(&self) -> i32 {
+        if self.second() == layout::Second::Right {
+            return WIDTHS[0];
+        }
         WIDTHS[(self.size as usize).min(WIDTHS.len() - 1)]
     }
 }
@@ -209,8 +231,14 @@ pub struct Platform {
     pub heard: Option<(bool, u32)>,
     /// Screen size and window kind.
     pub display: Display,
-    /// Where the 2nd display goes when there is a picture for it.
-    pub second: layout::Second,
+    /// Where the two displays are on the glass, and where on the 2nd one a
+    /// finger or the mouse has just pressed (0-639, 0-479).
+    places: layout::Places,
+    pub tap: Option<(i32, i32)>,
+    /// The 2nd picture has to be handed over again.
+    stale: bool,
+    /// For so many pictures more the mouse's arrow shows.
+    arrow: u32,
     /// Where the display settings are kept (none in test runs).
     pub display_file: Option<std::path::PathBuf>,
     /// Test runs only: the sound is written here (FFPR_WAV), a frame's worth
@@ -262,7 +290,7 @@ unsafe extern "C" fn fill(user: P, out: *mut u8, len: c_int) {
 impl Platform {
     pub fn headless() -> Platform {
         let mixer = Arc::new(Mutex::new(Mixer::new(44100)));
-        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: cfg!(target_arch = "aarch64"), display: Display::default(), second: Default::default(), display_file: None, tapped: false, away: false, leaving: false, glass: glass(), wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
+        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: cfg!(target_arch = "aarch64"), display: Display::default(), places: Default::default(), tap: None, stale: true, arrow: 0, display_file: None, tapped: false, away: false, leaving: false, glass: glass(), wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
     }
 
     /// The width pictures are drawn at.
@@ -281,6 +309,33 @@ impl Platform {
         if d.window != was.window {
             self.apply_window();
         }
+        if d.shape() != was.shape() {
+            if let (Some(api), Some(s)) = (&self.api, &self.scr) {
+                Self::fit_window(api, s, was.shape(), d.shape());
+            }
+        }
+    }
+    /// Where the 2nd display goes.
+    pub fn second(&self) -> layout::Second {
+        self.display.second()
+    }
+    /// A framed window takes the shape of what it shows, and keeps the size of
+    /// the dots if the desktop has room for that.
+    fn fit_window(api: &Api, s: &Screen, was: (i32, i32), now: (i32, i32)) {
+        if s.full || PHONE {
+            return;
+        }
+        // SAFETY: the window is alive; the buffer is larger than SDL_DisplayMode (24 bytes)
+        unsafe {
+            let (mut ww, mut wh) = (0, 0);
+            (api.GetWindowSize)(s.win, &mut ww, &mut wh);
+            let mut nh = wh.max(240) * now.1 / was.1;
+            if Self::two(now) {
+                nh = Self::room(api, now).map_or(nh, |r| nh.min(r));
+            }
+            (api.SetWindowSize)(s.win, nh * now.0 / now.1, nh);
+            (api.SetWindowPosition)(s.win, 0x2fff0000, 0x2fff0000);
+        }
     }
     /// Shows the window as the settings say: framed, borderless or full screen.
     fn apply_window(&mut self) {
@@ -292,8 +347,19 @@ impl Platform {
             (api.SetWindowBordered)(s.win, (self.display.window == WINDOWED) as c_int);
         }
     }
-    /// Makes the picture buffer `w` wide; a framed window keeps its height and
-    /// takes the new shape.
+    /// The shape of two displays.
+    fn two(shape: (i32, i32)) -> bool {
+        shape.1 > 480 || shape.0 > WIDTHS[2]
+    }
+    /// How high a window of this shape can be on the desktop, less a tenth
+    /// for the desktop's own bars.
+    fn room(api: &Api, shape: (i32, i32)) -> Option<i32> {
+        let mut mode = [0i32; 8];
+        // SAFETY: the buffer is larger than SDL_DisplayMode (24 bytes)
+        let ok = unsafe { (api.GetDesktopDisplayMode)(0, mode.as_mut_ptr().cast()) } == 0 && mode[1] > 0 && mode[2] > 0;
+        ok.then(|| (mode[2] * 9 / 10).min(mode[1] * 9 / 10 * shape.1 / shape.0))
+    }
+    /// Makes the picture buffer `w` wide.
     fn resize(api: &Api, s: &mut Screen, w: i32) {
         // SAFETY: renderer and window are alive; the old texture is not used again
         unsafe {
@@ -304,13 +370,6 @@ impl Platform {
             (api.DestroyTexture)(s.tex);
             s.tex = tex;
             s.tex_w = w;
-            if !s.full && !PHONE {
-                let (mut ww, mut wh) = (0, 0);
-                (api.GetWindowSize)(s.win, &mut ww, &mut wh);
-                let nw = wh.max(240) * w / 480;
-                (api.SetWindowSize)(s.win, nw, wh.max(240));
-                (api.SetWindowPosition)(s.win, 0x2fff0000, 0x2fff0000);
-            }
         }
     }
 
@@ -344,7 +403,11 @@ impl Platform {
             // Full screen, or a window that can be resized (and borderless).
             let flags = if full { 0x1001 } else { 0x20 | if display.window == BORDERLESS { 0x10 } else { 0 } };
             let (w, h) = (display.width(), 480);
-            let size = p.glass.as_ref().map_or((w, h), |g| g.0);
+            let mut size = display.shape();
+            if let Some(r) = Self::room(&api, size).filter(|&r| Self::two(size) && r < size.1) {
+                size = (size.0 * r / size.1, r);
+            }
+            let size = p.glass.as_ref().map_or(size, |g| g.0);
             let win = (api.CreateWindow)(t.as_ptr(), 0x2fff0000, 0x2fff0000, size.0, size.1, flags | 4);
             if win.is_null() {
                 return Err(format!("can't open a window: {}", err()));
@@ -405,9 +468,11 @@ impl Platform {
     }
 
     /// Shows the picture, waits for the next 60th of a second and reads the buttons.
-    /// `under` is the 2nd display's picture (640x480), if there is one.
-    pub fn present(&mut self, px: &[u32], under: Option<&[u32]>) {
-        (self.hit, self.tapped) = (0, false);
+    /// `under` is the 2nd display's picture (640x480), if there is one, and
+    /// whether it differs from the last; without one its place stays dark.
+    pub fn present(&mut self, px: &[u32], under: Option<(&[u32], bool)>) {
+        (self.hit, self.tapped, self.tap) = (0, false, None);
+        self.stale |= under.is_none_or(|u| u.1);
         if let Some((f, n)) = &mut self.wav {
             use std::io::{Seek, SeekFrom, Write};
             let mut buf = [0i16; 735 * 2];
@@ -444,19 +509,22 @@ impl Platform {
                 (api.UpdateTexture)(s.tex, std::ptr::null_mut(), px.as_ptr().cast(), s.tex_w * 4);
                 let mut screen = (0, 0);
                 (api.GetRendererOutputSize)(s.ren, &mut screen.0, &mut screen.1);
-                let second = if under.is_some() { self.second } else { layout::Second::Off };
+                let second = self.display.second();
                 let upright = PHONE && screen.1 > screen.0;
                 let free = layout::clear_of(covered(), upright);
                 let at = layout::places(&layout::Ask { screen, free, main_w: w, second, upright, ..Default::default() });
+                self.places = at;
                 (api.RenderClear)(s.ren);
                 (api.RenderCopy)(s.ren, s.tex, std::ptr::null(), &at.main);
-                if let (Some(px), Some(to)) = (under, at.second) {
-                    debug_assert_eq!(px.len(), 640 * 480);
+                if let (Some((px, _)), Some(to)) = (under.filter(|u| u.0.len() == 640 * 480), at.second) {
                     if s.under.is_null() {
                         s.under = (api.CreateTexture)(s.ren, 0x16362004, 1, 640, 480);
+                        self.stale = true;
                     }
                     if !s.under.is_null() {
-                        (api.UpdateTexture)(s.under, std::ptr::null_mut(), px.as_ptr().cast(), 640 * 4);
+                        if std::mem::take(&mut self.stale) {
+                            (api.UpdateTexture)(s.under, std::ptr::null_mut(), px.as_ptr().cast(), 640 * 4);
+                        }
                         (api.RenderCopy)(s.ren, s.under, std::ptr::null(), &to);
                     }
                 }
@@ -477,6 +545,13 @@ impl Platform {
                 std::thread::sleep(self.next - now);
             } else if now - self.next > step * 4 {
                 self.next = now;
+            }
+        }
+        if self.arrow > 0 {
+            self.arrow -= 1;
+            if self.arrow == 0 {
+                // SAFETY: only hides the arrow
+                unsafe { (api.ShowCursor)(0) };
             }
         }
         let mut e = [0u64; 16];
@@ -524,6 +599,18 @@ impl Platform {
                 }
                 // A double click on a borderless window fills the screen, and
                 // another gives the window back.
+                0x400 if !PHONE && self.display.second() != layout::Second::Off => {
+                    if self.arrow == 0 {
+                        // SAFETY: only shows the arrow
+                        unsafe { (api.ShowCursor)(1) };
+                    }
+                    self.arrow = 180;
+                }
+                // (SDL makes a finger the mouse too)
+                0x401 if b[16] == 1 && self.places.second.is_some_and(|r| r.has(u(20) as i32, u(24) as i32)) => {
+                    let r = self.places.second.unwrap();
+                    self.tap = Some(((u(20) as i32 - r.x) * 640 / r.w, (u(24) as i32 - r.y) * 480 / r.h));
+                }
                 0x401 if b[16] == 1 && b[18] == 2 && self.display.window == BORDERLESS => {
                     if let Some(s) = &mut self.scr {
                         s.full = !s.full;
@@ -542,6 +629,7 @@ impl Platform {
                         4 => MINI | HALT,
                         9 => PGUP,
                         10 => PGDN,
+                        8 => PAGE,
                         11 => UP,
                         12 => DOWN,
                         13 => LEFT,

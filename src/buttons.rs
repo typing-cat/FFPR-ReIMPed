@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// What a button or key stands for; the first four are also the pad's A, B, X
 /// and Y, in SDL's order.
-const DEEDS: [(u32, u32); 15] = [
+const DEEDS: [(u32, u32); 16] = [
     (pad::OK, 40),
     (pad::BACK, 42),
     (pad::AUTO | pad::MAP, 20),
@@ -26,9 +26,10 @@ const DEEDS: [(u32, u32); 15] = [
     (pad::MINI | pad::HALT, 44),
     (pad::WALKRUN, 58),
     (pad::FIGHTS, 60),
+    (pad::PAGE, 61),
 ];
 /// The deeds' places in `DEEDS`, as the pages list them.
-const ORDER: [usize; 15] = [0, 1, 3, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+const ORDER: [usize; 16] = [0, 1, 3, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 /// Keys that always work, unless they were given another task: the arrows,
 /// Shift, Escape, the pad's Enter, Page Up and Page Down, Android's Back.
 const ALSO: [(u32, u32); 11] =
@@ -56,8 +57,15 @@ impl Binds {
         let once = |l: &[u32]| (1..l.len()).all(|i| !l[..i].contains(&l[i]));
         let usual = Binds::default();
         let pad = self.pad.len() == 4 && once(&self.pad) && self.pad.iter().all(|&b| b < 4);
-        let keys = self.keys.len() == DEEDS.len() && once(&self.keys) && self.keys.iter().all(|&k| name(k).is_some());
-        Binds { pad: if pad { self.pad.clone() } else { usual.pad }, keys: if keys { self.keys.clone() } else { usual.keys } }
+        // A file from before a deed was added: it gets its usual key, or one
+        // that is free.
+        let mut own = self.keys.clone();
+        while (15..DEEDS.len()).contains(&own.len()) {
+            let Some(k) = std::iter::once(DEEDS[own.len()].1).chain(58..=67).find(|k| !own.contains(k)) else { break };
+            own.push(k);
+        }
+        let keys = own.len() == DEEDS.len() && once(&own) && own.iter().all(|&k| name(k).is_some());
+        Binds { pad: if pad { self.pad.clone() } else { usual.pad }, keys: if keys { own } else { usual.keys } }
     }
     pub fn key(&self, code: u32) -> Option<u32> {
         let set = self.keys.iter().position(|&k| k == code).map(|i| DEEDS[i].0);
@@ -150,7 +158,8 @@ impl Game {
             11 => vec![cf(24), cs(36)],
             12 => vec![cf(115)],
             13 => vec![cs(24)],
-            _ => vec![cs(23)],
+            14 => vec![cs(23)],
+            _ => vec!["2nd Display: Menu/Map".into()],
         }
     }
     fn button_lines(&self, keyboard: bool, all: bool) -> Vec<Line> {
@@ -165,7 +174,7 @@ impl Game {
             v.extend(ORDER[..4].iter().map(|&i| Line::Deed(self.deed_words(i), Sign::Cap(caps[i]), i)));
             if all {
                 v.push(Line::Deed(vec![self.t(287)], Sign::Cap(Key::Dirs), 4));
-                for (i, t) in [(8, "LB"), (9, "RB"), (10, "LT"), (11, "RT"), (12, "SELECT")] {
+                for (i, t) in [(8, "LB"), (9, "RB"), (10, "LT"), (11, "RT"), (12, "SELECT"), (15, "RS")] {
                     v.push(Line::Deed(self.deed_words(i), Sign::Text(t.into()), i));
                 }
             }
@@ -349,7 +358,7 @@ impl Game {
                 w
             }
             Sign::Text(t) => {
-                let dark = matches!(t.as_str(), "LB" | "RB" | "LT" | "RT" | "SELECT");
+                let dark = matches!(t.as_str(), "LB" | "RB" | "LT" | "RT" | "SELECT" | "RS");
                 self.cap(x, y, t, dark)
             }
         }
@@ -369,6 +378,9 @@ mod tests {
         Binds::give(&mut b.keys, 3, 16);
         assert_eq!((b.key(16), b.key(43), b.key(82)), (Some(pad::MENU), None, Some(pad::UP)));
         assert_eq!(b.sound(), b);
+        // One saved before the last deed was added keeps its keys.
+        let old = Binds { keys: b.keys[..15].to_vec(), ..b.clone() };
+        assert_eq!(old.sound(), b);
         assert_eq!(Binds { pad: vec![9; 4], keys: vec![1] }.sound(), Binds::default());
         Binds::give(&mut b.keys, 0, 0);
         assert_eq!(b.key(88), Some(pad::OK));

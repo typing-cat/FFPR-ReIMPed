@@ -31,6 +31,8 @@ enum Row {
     ReEquip,
     Shape,
     Window,
+    Second,
+    Page,
     Brightness,
     Classic,
     Boost,
@@ -68,7 +70,7 @@ impl Game {
             v.extend([CursorMemory, KeepAuto]);
             v
         };
-        v.extend([Fast, Minimap, Shape, Window, Boost, Gamepad, Keyboard]);
+        v.extend([Fast, Minimap, Shape, Window, Second, Page, Boost, Gamepad, Keyboard]);
         if pad::PHONE {
             v.retain(|r| *r != Window);
             v.extend([SavesOut, SavesIn]);
@@ -101,6 +103,7 @@ impl Game {
         let on = |b: bool| cf(if b { 43 } else { 44 });
         let boost = |k: i32| cs(10 + k.clamp(0, 4));
         let gauges = self.d.ways.gauges;
+        let key = self.p.binds.key_of(15);
         match row {
             Row::Master => (cf(13), o.master.to_string(), Some((o.master, 100)), cf(100)),
             Row::Brightness => (cf(11), o.brightness.to_string(), Some((o.brightness, 100)), cf(99)),
@@ -143,6 +146,14 @@ impl Game {
                 }
                 (cf(93), kind, None, "Double-click a borderless window to fill the screen.".into())
             }
+            Row::Second => {
+                let what = ["Off", "Below", "Right"][self.p.display.second.min(2) as usize];
+                ("2nd Display".into(), what.into(), None, "Shows the menu, the map or the fight beside the game. On the right, the game itself is 640x480.".into())
+            }
+            Row::Page => {
+                let what = ["Menu", "Map"][self.p.display.page.min(1) as usize];
+                ("2nd Display Shows".into(), what.into(), None, format!("While walking about; {} changes it too, or a click. Fights show their own page.", if self.p.pad_used { "the right stick, pressed," } else { &key }))
+            }
             Row::SavesOut => ("Export Saves".into(), String::new(), None, "Writes all saves to a file. Uninstalling the app deletes them.".into()),
             Row::SavesIn => ("Import Saves".into(), String::new(), None, "Takes saves back from such a file.".into()),
             Row::ToTitle => (cf(6), String::new(), None, cf(106)),
@@ -174,12 +185,14 @@ impl Game {
             Row::CursorMemory => o.cursor_memory = !o.cursor_memory,
             Row::KeepAuto => o.keep_auto = !o.keep_auto,
             Row::ReEquip => o.re_equip_none = !o.re_equip_none,
-            Row::Shape | Row::Window => {
+            Row::Shape | Row::Window | Row::Second | Row::Page => {
                 let mut d = self.p.display;
-                if row == Row::Shape {
-                    d.size = (d.size as i32 + step).rem_euclid(3) as u8;
-                } else {
-                    d.window = (d.window as i32 + step).rem_euclid(3) as u8;
+                let turn = |v: u8, n: i32| (v as i32 + step).rem_euclid(n) as u8;
+                match row {
+                    Row::Shape => d.size = turn(d.size, 3),
+                    Row::Window => d.window = turn(d.window, 3),
+                    Row::Second => d.second = turn(d.second, 3),
+                    _ => d.page = turn(d.page, 2),
                 }
                 self.p.set_display(d);
             }

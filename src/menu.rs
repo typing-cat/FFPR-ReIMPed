@@ -22,7 +22,9 @@ impl Game {
     // ---- main menu --------------------------------------------------------
     pub fn main_menu(&mut self) -> Flow {
         self.in_menu = true;
+        self.go_below();
         let r = self.main_menu_in();
+        self.come_back();
         (self.in_menu, self.shut_menu) = (false, 0);
         r
     }

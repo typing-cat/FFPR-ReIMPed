@@ -80,6 +80,17 @@ pub(super) struct Run {
 impl Game {
     /// Runs a script to its end, following it across maps.
     pub fn run_script(&mut self, name: &str, map: i32) -> Flow {
+        // One begun from the menu (a tent, Teleport) plays on the main display.
+        let below = self.second.open;
+        if !below {
+            return self.play_script(name, map);
+        }
+        self.come_back();
+        let r = self.play_script(name, map);
+        self.go_below();
+        r
+    }
+    fn play_script(&mut self, name: &str, map: i32) -> Flow {
         self.trace_script = name.to_string();
         crate::trace::event("script", name);
         let mut next = Some((name.to_string(), map));

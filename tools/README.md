@@ -100,8 +100,10 @@ words of a case mean the same in both games:
 | `script NAME` · `battle PARTY [BG]` | plays a scene; starts a fight |
 | `nofight` | from now on a scene ends where its fight would begin (the original can't begin one from a scene while it may not save) |
 | `walk DIR N` · `press KEY …` · `wait S` · `until free\|battle\|command\|event S` | playing |
+| `wayout MAP POINT` | ours only: where Teleport leads from here (walking in sets it, `goto` doesn't) |
 | `original: popup yes\|no` | answers a Yes / No box that ignores the driver's keys |
 | `log on\|off` · `shot NAME` | the frame log and pictures that are compared |
+| `below N` · `page` · `tap X Y` | ours only: the 2nd display off (0), below (1), right (2); its other page; a click on it. `shot` then saves its picture too, as `NAME-2nd.png`. `FFPR_SECOND=1` switches it on for any run |
 | `original: …` · `ours: …` | one side only, in its own words |
 
 No save game is used or written. While the driver runs, the original's saving,

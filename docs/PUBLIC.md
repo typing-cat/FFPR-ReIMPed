@@ -34,7 +34,13 @@ If the game isn't found: `--game "/path/to/FINAL FANTASY VI PR"`. Other options:
 | Switch party member | 2 and 3 | L1 / R1 |
 | Scroll a page; next party while split up | Z and X | L2 / R2 |
 | Pause menu (while walking); skip a scene | X | R2 |
+| 2nd display: menu or map | F4, or click its tabs | right stick, pressed |
 | Full screen | F11 or Alt+Enter | |
+
+**2nd display** (Configuration, off at first): another 640x480 picture *Below* or to the *Right* of the game. While
+walking it shows the party or the map, whichever you choose; in a fight everyone's HP, MP, gauges and conditions, and an enemy's
+HP once Libra has told it. The menu and the large map open there, and the field stays in sight. A click on the
+page opens it. On the right, the game itself is 640x480.
 
 Saves go in `saves/ff6/`: an autosave, a quick save and ten slots. They are this program's own; the
 original's saves are neither read nor changed.
