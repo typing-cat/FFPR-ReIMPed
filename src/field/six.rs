@@ -107,8 +107,8 @@ impl Game {
         self.f.ents.iter().find(|e| (PARTY - 9..PARTY).contains(&e.id) && e.at(x, y)).map(|e| (PARTY - e.id) as usize)
     }
     /// FFVI's party placement: where the scene left each other party's leader,
-    /// or beside the way to Terra (13, 14) and (15, 14) in the moogles'
-    /// defence (seen in the original), else where the party itself stands.
+    /// or before Terra, at (13, 13) and (15, 13), in the moogles' defence
+    /// (`Current.DisposeDefenseTina`; case `ff6/moogle-defence`), else where the party itself stands.
     pub fn place_parties(&mut self, what: &str) {
         let m = self.f.men[0].clone_place();
         let map = self.s.at.map;
@@ -128,7 +128,7 @@ impl Game {
                     }
                 }
             } else if what == "ティナ防衛戦" {
-                (at.x, at.y) = (if n == 2 { 13 } else { 15 }, 14);
+                (at.x, at.y) = (if n == 2 { 13 } else { 15 }, 13);
             }
             self.s.slots[n - 1].1 = Some(at);
         }
