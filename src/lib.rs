@@ -49,6 +49,7 @@ mod sead;
 mod rules;
 mod save;
 mod script;
+mod second;
 mod speed;
 mod selftest;
 mod title;
@@ -63,13 +64,14 @@ mod six_pages;
 mod six_party;
 mod six_sky;
 mod ui;
+mod touch;
 mod unity;
 mod watch;
 mod water;
 mod ways;
 mod words;
 
-use game::{Dirs, Game, Stop, ToTitle};
+use game::{Dirs, Game, SpeedTest, Stop, ToTitle};
 use title::Start;
 use rules::State;
 use script::Flow;
@@ -276,13 +278,22 @@ fn run_with(raw: Vec<String>) {
     // The screen settings are shared by every game; test runs use the plain
     // 640x480 unless FFPR_SIZE (0-2) asks for a wider one.
     let display_file = base.join("saves/display.json");
-    let mut display: platform::Display = if quiet { None } else { std::fs::read(&display_file).ok().and_then(|b| serde_json::from_slice(&b).ok()) }.unwrap_or_default();
+    let (mut display, upright) = platform::Display::load(if quiet { Path::new("") } else { &display_file });
     if let Some(k) = std::env::var("FFPR_SIZE").ok().and_then(|v| v.parse::<u8>().ok()) {
         display.size = k.min(2);
     }
+    if let Some(k) = std::env::var("FFPR_SECOND").ok().and_then(|v| v.parse::<u8>().ok()) {
+        display.second = k;
+    }
+    if std::env::var_os("FFPR_APART").is_some() {
+        platform::OTHER_SCREEN.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
     let opened = if alone { Err("self-test".to_string()) } else { platform::Platform::open(a.full, quiet, display) };
     let mut p = match opened {
-        Ok(p) => p,
+        Ok(mut p) => {
+            p.other = upright;
+            p
+        }
         Err(_) if alone => platform::Platform::headless(),
         Err(e) if quiet => {
             eprintln!("{e}; drawing off-screen");
@@ -318,6 +329,8 @@ fn run_with(raw: Vec<String>) {
     let mut again: Option<u8> = None;
     // Whoever plays by itself plays on there.
     let mut kept = None;
+    // The speed test was chosen in the settings.
+    let mut measure = false;
     loop {
         let ready = games::ready(&gamedata);
         let n = match pick.or(again.take()) {
@@ -347,13 +360,25 @@ fn run_with(raw: Vec<String>) {
             // The single-game version kept the player's own music straight in music/.
             dirs.music = base.join("music");
         }
-        if quiet || a.at.is_some() {
+        let places = std::mem::take(&mut measure).then(|| speed::places(n)).flatten();
+        let loud = save::load_options(&dirs.saves);
+        if quiet || a.at.is_some() || places.is_some() {
             // Test runs never touch the player's own saves.
             dirs.saves = std::env::temp_dir().join(format!("ffpr-test-{}", std::process::id()));
             p.unthrottled = alone;
         }
         let mut g = Game::new(d, p, dirs);
-        if let Some((driver, dice)) = kept.take() {
+        let measured = base.join(format!("speed-ff{n}.txt"));
+        if let Some((at, places)) = &places {
+            speed::begin(measured.clone(), n);
+            (g.settings.master, g.settings.bgm, g.settings.se) = (loud.master, loud.bgm, loud.se);
+            g.volumes();
+            g.begin = Some(*at);
+            g.rng = rng::Rng::new(20_261_225);
+            let mut t = selftest::Tour::new(places);
+            t.stoppable = true;
+            g.driver = Some(Box::new(t));
+        } else if let Some((driver, dice)) = kept.take() {
             (g.driver, g.rng) = (driver, dice);
         } else {
             g.begin = a.at;
@@ -377,13 +402,29 @@ fn run_with(raw: Vec<String>) {
         }
         g.other_games = pick.is_none() && ready.len() > 1;
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| play(&mut g)));
-        if quiet || a.speed {
+        if quiet || a.speed || places.is_some() {
             let _ = std::fs::remove_dir_all(&g.dirs.saves);
         }
-        if a.speed {
+        if a.speed || places.is_some() {
             speed::end();
         }
         match r {
+            Err(e) if places.is_some() && (e.is::<Stop>() || e.is::<ToTitle>()) => {
+                g.mixer().lock().unwrap().leave(0.3);
+                p = g.into_platform();
+                if !p.quit {
+                    speed::show(&mut p, &measured);
+                }
+                if p.quit {
+                    return;
+                }
+                again = Some(n);
+            }
+            Err(e) if e.is::<SpeedTest>() => {
+                (again, measure) = (Some(n), true);
+                g.mixer().lock().unwrap().leave(0.3);
+                p = g.into_platform();
+            }
             // Back to the choosing screen.
             Ok(()) => {
                 g.mixer().lock().unwrap().leave(0.3);

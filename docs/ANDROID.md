@@ -6,11 +6,11 @@ checkboxes here and the "Now:" line in `STATUS.md`.
 - [x] 1 Groundwork (2026-12-28: all 990 baseline pieces identical)
 - [x] 2 The app starts on Android (2026-12-28: self-test, menu, turning, background and return, in the emulator)
 - [x] 3 Getting the game's files on the phone (2026-12-28: all 11785 files as on the PC, byte for byte, in the emulator; copying out of GameNative and playing on the owner's phone: works, but copying takes very long, which the app now says)
-- [ ] 4 The 2nd display, on Linux and Windows first
-- [ ] 5 Vertical and horizontal, touch (done early: the picture stays clear of the camera and the status bar)
-- [ ] 6 Gamepads
-- [ ] 7 Dual-screen handhelds
-- [ ] 8 Release
+- [x] 4 The 2nd display, on Linux and Windows first (2026-12-29: off, all 990 baseline pieces as in v0.7.1; on, 984 pieces played without a crash; 0.7 ms more per picture at most while walking)
+- [x] 5 Vertical and horizontal, touch (2026-12-29: in the emulator; 984 pieces of all six games played while the phone turned every 97 pictures. Still to try on a real phone: several fingers at once, the vibration, a 120 Hz screen)
+- [x] 6 Gamepads (2026-12-29: in the emulator with simulated pads: Xbox, Switch, 8BitDo, an unknown one, a keyboard, two at once. Real ones still to try)
+- [x] 7 Dual-screen handhelds (2026-12-29: with Android's simulated second screen; **untested on a real device**)
+- [ ] 8 Release: built and signed, checked in the emulator, documented (2026-12-29). Wanted from the owner: a try on the phone, a copy of the signing key, the word to publish
 
 **Building:** `tools/cross/android.sh ffvi|dev [debug]`; what it needs is written at its top. The apps are in `android/`,
 the program's way in is `src/android.rs`. A debug app takes the program's options and switches:
@@ -20,6 +20,16 @@ the program's way in is `src/android.rs`. A debug app takes the program's option
 
 SDL's own Java part comes from SDL2's source, outside the project. SDL takes the phone's tilt sensor for a joystick
 unless told not to (`SDL_ACCELEROMETER_AS_JOYSTICK`): the party walked by itself.
+
+**Signing:** released apps are signed with `~/Android/keys/release.jks`; its password is in `release.properties` beside it. Both
+stay out of git. If they are lost, players can't update: they must uninstall, which deletes their saves. Debug apps (the tests
+so far) have another signature, so the released one doesn't install over them (Export Saves first).
+
+**Google's developer verification** (developer.android.com/developer-verification, read 2026-12-29): so far only for stores in four
+countries; worldwide "in 2027". Then an app of an unregistered developer installs only by `adb`, or after a one-time setup on the phone (developer
+mode, a restart, a wait of one day). Registering: free for up to 50 devices (legal name and address, no ID), or $25 without a limit
+(ID and proof of address). It isn't stated what of this users see.
+**We don't register** (the owner's decision, 2026-12-29).
 
 **The owner's decisions**
 - The main menu opens **on the 2nd display** when that is on; the paused field stays visible above.
@@ -108,6 +118,10 @@ first; does copying from it work; does the advice at the end name the right app.
 - The live pages reuse `party_panel` (`src/ui.rs`), `Chart`/`Paper` (`src/minimap.rs`) and `World` (`src/worldmap.rs`). The
   battle page is new, beside `Battle::panel` (`src/battle/draw.rs`). They are redrawn only when something changed.
 - Settings (`src/settings.rs`, `Display`): "2nd Display" Off / Below / Right, and the page shown on the field.
+- How it came out: the live page is drawn anew only when what it shows has changed; the paper map is drawn strip by strip, nearest the party first.
+  A scene begun from the menu (tent, Teleport) plays on the main display. Foes that the fight's own list keeps as one (Ymir and
+  his shell) are one line; inborn conditions and HP show after Libra. The page empties while a scene hides the fight's windows. A guest leaves
+  the party before the last pictures of a fight: whatever draws them must not count on it.
 - Checked in all six games. With it off, the baseline stays identical.
 - Can be released on its own as **v0.8.0** for Linux, ARM and Windows.
 
@@ -119,15 +133,23 @@ first; does copying from it work; does the advice at the end name the right app.
 - Turning the phone changes the layout at once, also in the middle of a menu or fight.
 - Even scaling: phones aren't a whole multiple of 640 wide, so enlarge sharply, then smooth the last fraction.
 - 60 pictures a second also on 90 and 120 Hz screens.
+- How it came out: `src/touch.rs` places the buttons (a pure function with tests) and follows the fingers; a held button acts as a pad's, so
+  the button settings apply to it too. `Display` is kept twice in `saves/display.json`, the second under `upright`. A finger on the 2nd
+  display opens or turns its page. The hints name what is on the glass (L, R, Pause). To try it on a PC: `FFPR_TOUCH=1`, best with a window
+  of a phone's shape, the mouse as finger; in tours `turn` turns the phone.
 
 ### 6. Gamepads
 - Connecting at any time; touch buttons hide with a pad and return without one. Shown button names follow the last input.
 - 8BitDo's different modes, the Pocket Taco's gamepad and keyboard modes, and Android's Back button (as B).
-- **Pocket Taco:** it clips onto the phone's bottom and may cover part of the 2nd display. Measured on the owner's phone;
-  then a "clip-on pad" setting reserves that space, switched on by itself when the pad is recognised. If too little is left, the 2nd display turns off.
+- How it came out: SDL knows the layouts; a device it doesn't know is read by button numbers, and only that one. A pad (its stick too) or a
+  keyboard hides the touch buttons; a touch, or unplugging the pad, brings them back. To simulate pads in the emulator: `adb shell uinput -`
+  (a stick must move gradually: SDL takes its first value for its rest).
+- **Pocket Taco:** needs no space of its own and no setting (the owner's decision, 2026-12-29).
 
 ### 7. Dual-screen handhelds
 - The 2nd picture goes to the second Android screen (`Presentation`, with its own touch input).
+- `OtherScreen.java` opens a page there that never takes the focus (the pad stays with the game); `src/android.rs` draws into it. The setting is
+  On / Off then. The page follows when the screen comes, goes, changes its size or sleeps.
 - Tested with Android's simulated second screen. **Nobody here has a Thor**: this ships marked "untested" until someone reports back.
   To confirm then: that its lower screen shows up to apps as an ordinary second screen.
 

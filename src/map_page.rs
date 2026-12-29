@@ -41,6 +41,7 @@ impl Game {
         let Some(m) = self.f.map.clone() else { return };
         self.ok_sound();
         self.screen = "worldmap";
+        self.go_below();
         let mut world = m.world;
         loop {
             let next = if world { self.world_page(&m) } else { self.paper_page(&m) };
@@ -50,6 +51,7 @@ impl Game {
             self.ok_sound();
             world = !world;
         }
+        self.come_back();
         self.back_sound();
         self.screen = "field";
     }
@@ -66,7 +68,8 @@ impl Game {
         // Drawn again only when something changed: the sheet is large.
         let mut drawn = None;
         loop {
-            let now = Some((look, chart.zoom, self.p.pad_used));
+            // (or the display it is on)
+            let now = Some((look, chart.zoom, self.p.pad_used, self.main_w(), self.second.above.is_some()));
             if drawn != now {
                 drawn = now;
                 self.backdrop();

@@ -517,15 +517,19 @@ impl Game {
         let at = (e.x * 16.0 + 8.0, e.y * 16.0 + 8.0);
         c.show(&mut self.hi, paper, signs, m, (gw() - 18 - paper.side(), 18), at, at, Some(e.dir));
     }
+    /// Where the party's arrow points on the world's picture: aboard FFVI's
+    /// airship where that heads.
+    pub fn map_heading(&self) -> u8 {
+        if self.s.ride == 3 && self.six_view() { [0u8, 3, 2, 1][(self.f.fly.heading / 90.0).round() as usize % 4] } else { self.f.men[0].dir }
+    }
     /// The small map of the place in the corner.
     fn mini_map(&mut self) {
-        if self.settings.minimap && self.s.ride != 0 {
+        if self.settings.minimap && self.s.ride != 0 && !self.map_below() {
             let m = self.map();
             if !m.world {
                 self.paper_map(&m);
             } else {
-                // Aboard FFVI's airship it points where that heads.
-                let dir = if self.s.ride == 3 && self.six_view() { [0u8, 3, 2, 1][(self.f.fly.heading / 90.0).round() as usize % 4] } else { self.f.men[0].dir };
+                let dir = self.map_heading();
                 let row = crate::worldmap::row(&self.d, &self.s, m.id);
                 if self.world.as_ref().is_none_or(|w| w.as_ref().is_some_and(|w| w.row != row)) {
                     self.world = Some(crate::worldmap::World::corner(&self.d, &self.dirs.data.join("effect"), row));
@@ -545,7 +549,8 @@ impl Game {
         let many = self.many_parties() && self.s.next_slot().is_some();
         let up = if many || (self.s.ride == 3 || self.s.ride == 5 && self.d.ways.birds_seat) && self.six_view() { 24 } else { 0 };
         self.hi.text(x, 444 - up, &t, gfx::WHITE);
-        self.key_cap(crate::ui::Key::Pause, x - 34, 441 - up);
+        let w = self.key_cap(crate::ui::Key::Pause, 0, -100);
+        self.key_cap(crate::ui::Key::Pause, x - (w + 6).max(34), 441 - up);
         if many {
             let t = self.d.msg("MSG_SYSTEM_458").to_string();
             let x = gw() - 20 - gfx::text_w(&t);

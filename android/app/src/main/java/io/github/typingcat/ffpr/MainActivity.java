@@ -1,25 +1,33 @@
 package io.github.typingcat.ffpr;
 
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.view.DisplayCutout;
+import android.view.HapticFeedbackConstants;
 import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.widget.Toast;
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import org.libsdl.app.SDLActivity;
 
 /** Starts the program (src/android.rs) through SDL's own activity. */
 public class MainActivity extends SDLActivity {
     /** What the program asks for (src/android.rs), counted from SDL's first free number. */
-    private static final int CHOOSE = 1, OPEN = 2, COPIED = 3, SAVES_OUT = 4, SAVES_IN = 5;
+    private static final int CHOOSE = 1, OPEN = 2, COPIED = 3, SAVES_OUT = 4, SAVES_IN = 5, SHAKE = 6, SHARE = 7;
     /** What it is told. */
-    static final int PICKED = 1, OPENED = 2, DONE = 3, KEEP_FREE = 4;
+    static final int PICKED = 1, OPENED = 2, DONE = 3, KEEP_FREE = 4, OTHER = 5, TAP = 6;
 
     private final GameFiles files = new GameFiles(this);
     private final Saves saves = new Saves(this);
+    private final OtherScreen other = new OtherScreen(this);
 
     static native void tell(int what, int a, int b);
 
@@ -31,7 +39,22 @@ public class MainActivity extends SDLActivity {
             case COPIED: files.copied(); return true;
             case SAVES_OUT: saves.ask(Saves.OUT); return true;
             case SAVES_IN: saves.ask(Saves.IN); return true;
+            case SHAKE:
+                getWindow().getDecorView().performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                return true;
+            case SHARE: share(); return true;
             default: return false;
+        }
+    }
+
+    /** The speed test's result (src/speed.rs) as plain text, to an app the player picks. */
+    private void share() {
+        try {
+            String all = new String(Files.readAllBytes(new File(getFilesDir(), "speed-ff6.txt").toPath()), StandardCharsets.UTF_8);
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, all);
+            startActivity(Intent.createChooser(i, "Speed test"));
+        } catch (IOException | RuntimeException e) {
+            Toast.makeText(this, "The result can't be shared.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -59,12 +82,41 @@ public class MainActivity extends SDLActivity {
         set("HOME", home.getPath());
         set("TMPDIR", getCacheDir().getPath());
         super.onCreate(saved);
+        // The game has 60 pictures a second; on faster screens they would come unevenly.
+        WindowManager.LayoutParams p = getWindow().getAttributes();
+        p.preferredRefreshRate = 60;
+        getWindow().setAttributes(p);
         if (!mBrokenLibraries) {
             getWindow().getDecorView().setOnApplyWindowInsetsListener((v, i) -> {
                 keepFree(i);
                 return v.onApplyWindowInsets(i);
             });
         }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!mBrokenLibraries) {
+            other.start();
+        }
+    }
+
+    /** (the game may have been moved to the other screen) */
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (!mBrokenLibraries) {
+            other.look();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (!mBrokenLibraries) {
+            other.stop();
+        }
+        super.onStop();
     }
 
     /** Tells the program what the camera and any visible system bars cover at each side, in dots. */

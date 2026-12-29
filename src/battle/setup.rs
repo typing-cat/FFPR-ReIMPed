@@ -117,6 +117,12 @@ impl Game {
     /// A whole fight, from the first flash to the spoils.
     /// `boss`: opens the way the story's great fights do.
     pub fn fight(&mut self, party: i32, bg: i32, scripted: bool, boss: bool) -> Outcome {
+        self.second.fight = true;
+        let out = self.fight_in(party, bg, scripted, boss);
+        self.second.fight = false;
+        out
+    }
+    fn fight_in(&mut self, party: i32, bg: i32, scripted: bool, boss: bool) -> Outcome {
         let m = self.mixer();
         if self.d.ways.battle == Rules::Six {
             self.met(party);
@@ -139,6 +145,9 @@ impl Game {
         if self.d.ways.battle == Rules::Six {
             b.six_line_up(self, scripted);
             b.story.home = b.units.iter().map(|u| (u.x, u.y)).collect();
+        }
+        for u in b.units.iter_mut().filter(|u| u.hero.is_none()) {
+            u.born = (u.monster, u.cond.iter().map(|c| c.0).collect());
         }
         b.open(self, bgm, boss);
         let no_escape = self.d.i("monster_party", party, "not_escape") != 0;

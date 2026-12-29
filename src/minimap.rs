@@ -1,6 +1,6 @@
 //! The paper map of towns and caves: the place itself, shrunk and tinted like
 //! an old drawing, on the game's own sheet of paper with its own signs.
-use crate::gfx::{Img, Opt, O};
+use crate::gfx::{Img, O};
 use crate::map::Map;
 use crate::ways::Ways;
 use std::collections::HashMap;
@@ -12,6 +12,8 @@ const REACH: i32 = 544;
 const SIDE: i32 = 136;
 /// The large view's sheet.
 const SHEET: (i32, i32) = (600, 400);
+/// How many rows `grow` draws at once.
+const STRIP: i32 = 8;
 /// How many dots a small place takes to fade out at its edges.
 const SOFT: i32 = 10;
 /// Ink and paper; paper is brighter than white can show.
@@ -26,12 +28,19 @@ pub struct Paper {
     mask: Vec<u8>,
     w: i32,
     h: i32,
+    /// The paper once more, only where the map ends; and from where to where
+    /// in each row nothing of it is left.
+    veil: Img,
+    bare: Vec<(i32, i32)>,
 }
 pub struct Signs(HashMap<i32, Img>);
 
 /// A place drawn on paper, `scale` dots for each of its own.
 pub struct Chart {
+    /// (see-through where it isn't drawn yet)
     img: Img,
+    /// The strips of `STRIP` rows still to be drawn (`grow`).
+    todo: Vec<i32>,
     scale: f32,
     wrap: bool,
     /// How many times as large it shows.
@@ -65,7 +74,7 @@ impl Paper {
     pub fn small(dir: &Path) -> Option<Paper> {
         let get = |n: &str, s: i32| Some(Img::load(&dir.join(format!("ui_common_minimap{n}.png")))?.scaled(s, s));
         let mask = get("mask01", SIDE)?;
-        Some(Paper { edge: get("frame02", SIDE + 5)?, sheet: get("frame01", SIDE)?, mask: light(&mask), w: SIDE, h: SIDE })
+        Some(Paper::new(get("frame02", SIDE + 5)?, get("frame01", SIDE)?, light(&mask), (SIDE, SIDE)))
     }
     /// The large one, made narrower by taking out its middle.
     pub fn large(dir: &Path) -> Option<Paper> {
@@ -85,10 +94,30 @@ impl Paper {
             }
             Some(o)
         };
-        Some(Paper { edge: Img::new(0, 0), sheet: get("frame03")?, mask: light(&get("mask02")?), w: SHEET.0, h: SHEET.1 })
+        Some(Paper::new(Img::new(0, 0), get("frame03")?, light(&get("mask02")?), SHEET))
     }
 }
 impl Paper {
+    fn new(edge: Img, sheet: Img, mask: Vec<u8>, (w, h): (i32, i32)) -> Paper {
+        let mut veil = sheet.clone();
+        for (q, a) in veil.px.iter_mut().zip(&mask) {
+            *q = *q & 0xffffff | ((*q >> 24) * (255 - *a as u32) / 255) << 24;
+        }
+        let bare = mask
+            .chunks(w as usize)
+            .map(|r| {
+                let Some(from) = r.iter().position(|a| *a == 255) else { return (0, 0) };
+                (from as i32, (from + r[from..].iter().take_while(|a| **a == 255).count()) as i32)
+            })
+            .collect();
+        Paper { edge, sheet, mask, w, h, veil, bare }
+    }
+    /// For a sheet that is drawn in every step: its middle is a hundredth
+    /// short of clear here and there, which nobody sees but takes long.
+    pub fn quick(self) -> Paper {
+        let mask = self.mask.into_iter().map(|a| if a >= 250 { 255 } else { a }).collect();
+        Paper::new(self.edge, self.sheet, mask, (self.w, self.h))
+    }
     /// The height; the corner's is as wide.
     pub fn side(&self) -> i32 {
         self.h
@@ -112,14 +141,44 @@ impl Chart {
         Chart::new(m, 1.0)
     }
     fn new(m: &Map, scale: f32) -> Chart {
-        let (left, up, mw, mh) = (m.range.0 * 16, m.range.1 * 16, m.range.2 * 16, m.range.3 * 16);
-        let (w, h) = (((mw as f32 * scale) as i32).max(1), ((mh as f32 * scale) as i32).max(1));
-        let cut = |k: i32, all: i32, n: i32| (k as i64 * all as i64 / n as i64) as i32;
-        let mut o = Img::new(w, h);
+        let mut c = Chart::empty(m, scale);
         // A few rows at a time, so that no picture of the whole place is needed.
         const ROWS: i32 = 16;
-        for top in (0..h).step_by(ROWS as usize) {
-            let end = (top + ROWS).min(h);
+        for top in (0..c.img.h).step_by(ROWS as usize) {
+            c.rows(m, top, (top + ROWS).min(c.img.h));
+        }
+        c.todo.clear();
+        c
+    }
+    /// The large one, to be drawn little by little: a large town takes longer
+    /// than a picture has.
+    pub fn begun(m: &Map) -> Chart {
+        Chart::empty(m, 1.0)
+    }
+    fn empty(m: &Map, scale: f32) -> Chart {
+        let (w, h) = (((m.range.2 as f32 * 16.0 * scale) as i32).max(1), ((m.range.3 as f32 * 16.0 * scale) as i32).max(1));
+        Chart { img: Img::new(w, h), todo: (0..h).step_by(STRIP as usize).collect(), scale, wrap: m.wrap, zoom: 1 }
+    }
+    /// Draws the strip nearest to `look` that is missing; true if it can be
+    /// seen on the paper.
+    pub fn grow(&mut self, p: &Paper, m: &Map, look: (f32, f32)) -> bool {
+        let at = ((look.1 - (m.range.1 * 16) as f32) * self.scale) as i32;
+        let far = |top: i32| {
+            let d = (top + STRIP / 2 - at).abs();
+            if self.wrap { d.min(self.img.h - d) } else { d }
+        };
+        let Some(k) = (0..self.todo.len()).min_by_key(|&k| far(self.todo[k])) else { return false };
+        let seen = far(self.todo[k]) <= p.h / 2 + STRIP || self.img.h <= p.h;
+        let top = self.todo.swap_remove(k);
+        self.rows(m, top, (top + STRIP).min(self.img.h));
+        seen
+    }
+    fn rows(&mut self, m: &Map, top: i32, end: i32) {
+        let (left, up, mw, mh) = (m.range.0 * 16, m.range.1 * 16, m.range.2 * 16, m.range.3 * 16);
+        let (w, h) = (self.img.w, self.img.h);
+        let o = &mut self.img;
+        let cut = |k: i32, all: i32, n: i32| (k as i64 * all as i64 / n as i64) as i32;
+        {
             let y0 = cut(top, mh, h);
             let mut band = Img::new(mw, cut(end, mh, h) - y0);
             band.clear(0xff000000);
@@ -142,7 +201,6 @@ impl Chart {
                 }
             }
         }
-        Chart { img: o, scale, wrap: m.wrap, zoom: 1 }
     }
     /// The part of the chart left and above of the sheet's corner when `at`
     /// (in dots of the place) is in the middle; it stops at the edges.
@@ -188,15 +246,30 @@ impl Chart {
         let (cx, cy) = self.corner(p, look);
         let (cw, ch) = self.size();
         d.blit(&p.edge, x - (p.edge.w - p.w) / 2, y - (p.edge.h - p.h) / 2);
-        d.blit(&p.sheet, x, y);
-        let mut veil = p.sheet.clone();
         for sy in 0..p.h {
-            for sx in 0..p.w {
-                let i = (sy * p.w + sx) as usize;
-                let mut a = p.mask[i] as u32;
-                // The paper once more, only where the map ends.
-                let q = &mut veil.px[i];
-                *q = *q & 0xffffff | ((*q >> 24) * (255 - a) / 255) << 24;
+            // Where nothing is mixed the whole row goes over at once.
+            let (v, py) = (cy + sy, y + sy);
+            let (mut from, mut to) = p.bare[sy as usize];
+            if self.zoom == 1 && !self.wrap && py >= 0 && py < d.h {
+                let clear = |len: i32, view: i32| if len < view { (SOFT - 1, len - SOFT + 1) } else { (0, len) };
+                let ((l, r), (t, b)) = (clear(cw, p.w), clear(ch, p.h));
+                (from, to) = (from.max(l - cx).max(-x - d.ox), to.min(r - cx).min(d.w - x - d.ox));
+                if v < t || v >= b || from >= to || self.img.px[(v * cw) as usize] >> 24 == 0 {
+                    (from, to) = (0, 0);
+                }
+            } else {
+                (from, to) = (0, 0);
+            }
+            if from < to {
+                let (s, t) = ((v * cw + cx + from) as usize, (py * d.w + x + d.ox + from) as usize);
+                let n = (to - from) as usize;
+                d.px[t..t + n].copy_from_slice(&self.img.px[s..s + n]);
+            }
+            for (l, r) in [(0, from), (to, p.w)] {
+                d.part(&p.sheet, l, sy, r - l, 1, x + l, py, O);
+            }
+            for sx in (0..from).chain(to..p.w) {
+                let mut a = p.mask[(sy * p.w + sx) as usize] as u32;
                 let (mut u, mut v) = (cx + sx, cy + sy);
                 if self.wrap {
                     (u, v) = (u.rem_euclid(cw), v.rem_euclid(ch));
@@ -210,6 +283,9 @@ impl Chart {
                     continue;
                 }
                 let c = self.img.px[(v / self.zoom * self.img.w + u / self.zoom) as usize];
+                if c >> 24 == 0 {
+                    continue;
+                }
                 let t = &mut d.px[(py * d.w + px) as usize];
                 let f = |s: u32| ((*t >> s & 255) * (255 - a) + (c >> s & 255) * a) / 255 << s;
                 *t = 0xff000000 | f(16) | f(8) | f(0);
@@ -239,7 +315,11 @@ impl Chart {
         if let (Some(i), Some(dir)) = (signs.0.get(&PARTY), dir) {
             put(&turned(i, dir), place(at.0, at.1));
         }
-        d.part(&veil, 0, 0, p.w, p.h, x, y, Opt { ..O });
+        for (sy, &(from, to)) in p.bare.iter().enumerate() {
+            for (l, r) in [(0, from), (to, p.w)] {
+                d.part(&p.veil, l, sy as i32, r - l, 1, x + l, y + sy as i32, O);
+            }
+        }
     }
 }
 fn ink(k: f32) -> u32 {

@@ -79,12 +79,12 @@ impl Game {
         if self.p.pad_used {
             match k {
                 Key::Pages | Key::Members => {
-                    for (n, t) in (if k == Key::Pages { ["LT", "RT"] } else { ["LB", "RB"] }).iter().enumerate() {
+                    for (n, t) in (if self.p.on_glass() { ["L", "R"] } else if k == Key::Pages { ["LT", "RT"] } else { ["LB", "RB"] }).iter().enumerate() {
                         self.cap(x + n as i32 * 26, y, t, true);
                     }
                     50
                 }
-                Key::Pause | Key::Mini | Key::Next | Key::Prev => self.cap(x, y, match k { Key::Mini => "SELECT", Key::Prev => "LT", _ => "RT" }, true),
+                Key::Pause | Key::Mini | Key::Next | Key::Prev => self.cap(x, y, match k { Key::Pause | Key::Mini if self.p.on_glass() => "Pause", Key::Prev if self.p.on_glass() => "L", Key::Next if self.p.on_glass() => "R", Key::Mini => "SELECT", Key::Prev => "LT", _ => "RT" }, true),
                 Key::Dirs | Key::Sides => {
                     self.hi.fill(x + 7, y, 7, 20, 0xffc8ccc8);
                     self.hi.fill(x, y + 7, 21, 7, 0xffc8ccc8);
@@ -282,6 +282,9 @@ impl Game {
     pub fn backdrop(&mut self) {
         // Menus use the small letters throughout (owner's wish, 2026-12-22).
         gfx::set_scale(gfx::MEDIUM);
+        if self.backdrop_below() {
+            return;
+        }
         if self.f.map.is_none() {
             self.hi.clear(0xff000000);
             return;
@@ -461,7 +464,9 @@ impl Game {
             let c = if k == sel { YELLOW } else if *ok { WHITE } else { GREY };
             self.hi.text(32, 22 - (26 - step) + k as i32 * step, t, c);
         }
-        self.hand(31, 22 - (26 - step) + sel as i32 * step, parked);
+        if sel < items.len() {
+            self.hand(31, 22 - (26 - step) + sel as i32 * step, parked);
+        }
         if !four {
             self.hi.window(8, 266, LW, 48);
             // Fire, earth, wind, water: each shines once its fiend is beaten.
