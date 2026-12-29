@@ -415,6 +415,7 @@ impl Driver for Tour {
                     self.orders.push_front(vec!["await".into(), a(1).into(), (left - 1).to_string()]);
                 }
             }
+            "anew" => crate::watch::anew(),
             "say" => {
                 if let Some(p) = crate::pace::told() {
                     println!("{p}");
@@ -649,6 +650,22 @@ impl Tour {
                 };
                 g.probe.insert("do_act", n(1) * 10_000 + who(a(2)) * 100 + who(a(3)));
             }
+            // `cond h1|f1 ROW`, in a fight.
+            "cond" => {
+                g.probe.insert("do_cond", (a(1)[1..].parse().unwrap_or(1) + if a(1).starts_with('h') { 0 } else { 10 }) * 10_000 + n(2));
+            }
+            // How everyone is, for what a fight leaves behind.
+            "state" => {
+                for c in &g.s.party {
+                    let mut has: Vec<i32> = c.cond.iter().copied().collect();
+                    has.sort();
+                    println!("state {} hp {}/{} mp {} cond {has:?} back {}", c.cid, c.hp, c.mhp, c.mp, c.back);
+                }
+                for e in g.f.ents.iter().filter(|e| e.obj.kind() == 9) {
+                    println!("state savepoint at {},{} layer {} shown {}; party layer {}", e.x, e.y, e.layer, e.alpha_to, g.man().layer);
+                }
+                println!("state armor {} tune {} saves {}", g.s.armor, g.mixer().lock().unwrap().tune(1), g.may_save());
+            }
             "still" => {
                 g.probe.insert("still", (a(1) != "0") as i32);
             }
@@ -781,6 +798,14 @@ impl Tour {
                 (s.at.map, s.at.x, s.at.y, s.at.dir) = (n(1), n(2), n(3), if a(4).is_empty() { s.at.dir } else { crate::field::dir_of_bits(n(4)) });
                 s.events.clear();
                 g.loading = Some(Box::new(s));
+            }
+            // The party stands as high as the thing it stands on (after `gotocell`).
+            "level" => {
+                let at = (g.s.at.x, g.s.at.y);
+                if let Some(l) = g.f.ents.iter().find(|e| e.covers(at.0, at.1)).map(|e| e.layer) {
+                    g.s.at.layer = l;
+                    g.f.men[0].layer = l;
+                }
             }
             // Sets a story flag: `setflag CAT N V` (CAT 1-4 ScenarioFlag, 5 treasure).
             "setflag" => {

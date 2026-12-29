@@ -271,6 +271,9 @@ impl Battle {
             let dx = -(SLIDE_DOTS * (1.0 - u * u * (3.0 - 2.0 * u))).round() as i32;
             slid += g.dt * self.speed / 1.5;
             let six = if atb && page == 0 { self.six_commands(g, k) } else { Vec::new() };
+            if !six.is_empty() && std::env::var_os("FFPR_TRACE").is_some() {
+                eprintln!("  offers {} {:?}", g.s.party[k].cid, six.iter().map(|c| c.0).collect::<Vec<_>>());
+            }
             let names: Vec<(String, bool)> = if page == 1 && atb {
                 // The original's second page holds Defend alone; running
                 // away is holding both shoulder buttons.
@@ -542,8 +545,9 @@ impl Battle {
     /// Whom a move of this range reaches, when aimed at `target`.
     pub(super) fn reach(&self, rng: &mut crate::rng::Rng, i: usize, range: i32, target: usize) -> Vec<usize> {
         let (all, t) = (target & ALL != 0, target & !ALL);
-        // (a foe under Control aims as the party does)
-        let mine = self.units[i].hero.is_some() || self.is_held(i);
+        // (a foe under Control aims as the party does, and FFVI's confused)
+        let muddled = self.units[i].muddled;
+        let mine = self.units[i].hero.is_some() || self.is_held(i) || muddled;
         let heroes = || if mine { self.heroes().filter(|&k| !self.units[k].gone && !self.aloft(k)).collect() } else { self.heroes_open() };
         let foes = || if mine { self.foes_open() } else { self.foes_up() };
         let side = |h: bool| -> Vec<usize> { if h { heroes() } else { foes() } };
@@ -560,6 +564,7 @@ impl Battle {
             }
         };
         match range {
+            5 if muddled => vec![t],
             5 => vec![i],
             2 => side(mine),
             4 | 16 => side(!mine),

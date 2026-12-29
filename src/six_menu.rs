@@ -631,7 +631,7 @@ impl Game {
     fn six_place_allows(&self, script: i32) -> bool {
         let map = self.s.at.map;
         match script {
-            TENT => self.s.ride == 1 && (self.d.is_world(map) || self.d.i("map", map, "save_availability") != 0),
+            TENT => self.s.ride == 1 && self.may_save(),
             TELEPORT => !self.d.is_world(map) && !self.s.telepo.is_empty(),
             _ => true,
         }
@@ -747,7 +747,7 @@ impl Game {
             for k in 0..n {
                 let c = self.s.party[k].clone();
                 let y = top + 8 + k as i32 * step;
-                self.member(&c, if c.hp == 0 { "Down_00" } else if c.hp * LOW <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 40, y);
+                self.member(&c, if c.hp == 0 { "Down_00" } else if self.d.near_death(c.hp, c.mhp) { "Dying_00" } else { "Default_00" }, RX + 40, y);
                 self.hi.text(RX + 120, y + 12, &c.name, WHITE);
                 self.signs(&c, RX + 120, y + 38);
                 let col = hp_colour(&c);

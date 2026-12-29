@@ -32,7 +32,7 @@ Engine names: `BattleProgressATBFF6.ATBCalc`, `GetChantingTime` (spells take tim
 | Gogo | Magitek, Mimic |
 | Umaro | Magitek |
 
-`command.release_type` 3 means shown only in state 1: id 53 is in Magitek armor, 56 is in Trance. Type 5 means hidden in states 1 and 2. So Magitek shows only in the armor, and Revert only in Trance. Ours applies these rules: in the armor only Magitek and Items show.
+`command.release_type` 3 means shown only in state 1: id 53 is in Magitek armor, 56 is in Trance. Type 5 means hidden in states 1 and 2. So Magitek shows only in the armor, and Revert only in Trance. Ours applies these rules: in the armor Magitek, Magic (Terra) and Items show.
 
 All the command ids: 1 Attack, 2 Defend, 3 Items, 5 Row, 7 Magic, 8 Trance, 9 Revert, 10 Steal, 11 Mug, 12 Bushido, 13 Throw, 14 Tools, 15 Blitz, 16 Runic, 17 Lore, 18 Sketch, 19 Control, 20 Slot, 21 Gil Toss, 22 Dance, 23 Rage, 24 Leap, 25 Mimic, 26 Magitek, 27 Pray, 28 Shock, 29 Possess, 30 Jump, 31 Dualcast. `command.ability_group_id` matches `ability.ability_group_id`.
 

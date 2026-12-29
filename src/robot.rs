@@ -351,7 +351,9 @@ impl Robot {
         }
         let on = |n: i32| g.s.flag(1 + (n / 256) as u8, n % 256);
         // (a side story's flag far ahead of the rest isn't where the story is)
-        let top = (0..512).rev().find(|&n| on(n) && (n < 10 || (n - 10..n).filter(|&k| on(k)).count() >= 5)).unwrap_or(-1);
+        // (Locke's part of the three is played after the others' flags are set)
+        let row = if g.d.game == 6 && g.s.flag(1, 50) && !g.s.flag(1, 64) && g.s.party.iter().any(|c| c.cid == 2) && g.s.party.len() < 3 { 50..64 } else { 0..512 };
+        let top = row.clone().rev().find(|&n| on(n) && (n < 10 || row.start == 50 || (n - 10..n).filter(|&k| on(k)).count() >= 5)).unwrap_or(-1);
         match (c.far(top, map), c.far(top, g.s.at.map)) {
             (Some(a), Some(b)) => (b - a).clamp(-3, 3),
             (Some(_), None) => 1,
@@ -730,7 +732,7 @@ impl Driver for Robot {
             }
         }
         // A picture of every STOP helps; the frames before it aren't needed.
-        g.blind = self.left > 2;
+        g.blind = self.left > 2 && !(crate::watch::on() && g.frame % 4 == 0);
         g.settings.encounters = Self::wants_gau(g) && g.screen == "walk" && g.on_veldt();
         // Dried meat, as if bought where it is sold (Mobliz).
         if Self::wants_gau(g) && g.s.flag(4, 141) && !g.s.items.iter().any(|i| i.0 == MEAT) {

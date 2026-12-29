@@ -1,0 +1,16 @@
+system = "battle effects"
+about = "The Narshe guard's own blow: one flat cut along the chop, no upright lines (particles stretched along their flight keep their height across it)"
+at = [3, 1]
+party = "1:20"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+gotocell 3 38 28
+wait 1
+foes 2 1 -40 0 1 20 30
+log on
+battle 2
+wait 14
+log off
+"""

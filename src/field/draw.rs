@@ -1,6 +1,9 @@
 //! What the field looks like: layers, people, rides, signs, the map paper.
 use super::*;
 
+/// The walks' picture names, by direction.
+const WAYS: [&str; 4] = ["WalkB", "WalkR", "Default", "WalkL"];
+
 /// The walking picture by the step: a stepping picture, then the standing
 /// one (the animation's last), over and over while walking; the standing one
 /// while standing. On every other step, starting with the first, FFVI's
@@ -17,7 +20,8 @@ fn step_frame<'a>(s: &'a Sheet, key: &str, e: &Ent) -> Option<&'a crate::map::Fr
         return if walking { Some(a.frame(e.walk_t, -1)) } else { a.frames.last() };
     }
     // FFVI's sheets (the ones with "-S" animations) change picture every
-    // 0.15 s of walking, whatever the pace (anim logs: the march's machines
+    // 0.15 s of walking in scenes, whatever the pace (`Mv::keyed` has the
+    // party's own steps; anim logs: the march's machines
     // 7.3 dots a picture at 0.33 s a tile, Biggs's and Wedge's 10 dots at
     // Narshe's gate, the guards' 9); the other games' every half tile.
     let half = if twins { (e.walk_t / WALK_PICTURE) as i64 } else { (e.dist * 2.0 + 0.001).floor() as i64 };
@@ -797,14 +801,18 @@ impl Game {
     fn draw_sheet(&self, lo: &mut gfx::Img, e: &Ent, s: &Sheet, x: f32, y: f32, o: Opt) {
         let man = e.id < -1000;
         let Some(f) = self.frame_of(e, s) else { return };
-        let ride = if man && self.s.ride == 5 { self.s.mount } else if man { self.s.armor } else { e.ride };
+        self.watch_figure(e, s, f, (x, y), o.alpha);
+        let ride = if man && self.s.ride == 5 { self.s.mount } else if man && self.s.armor > 0 { self.s.armor } else { e.ride };
         if let Some((bird, front)) = self.bird_sheets(ride) {
             // On a chocobo: the bird, the rider's upper part 13 dots up, then
             // the bird's front in the same picture (frame log of the guards in
             // Figaro Castle: FieldRideOnEntity, RideOnCharacterVisual,
             // OverlayVisual).  The rider keeps still, whatever the bird does.
             let saddled = man && self.saddled();
-            let facing = if saddled { "WalkB" } else { e.facing() };
+            let facing = if saddled { "WalkB" } else { WAYS[e.mounted()] };
+            if !man {
+                self.watch_mount(e, facing);
+            }
             let k = if saddled { self.bird_key() } else if bird.anims.contains_key(facing) { facing } else { "Default" };
             let running = |s| run_frame(s, k, self.time).filter(|_| saddled);
             let Some(af) = running(bird).or_else(|| step_frame(bird, k, e)).or_else(|| rest_frame(bird, k)) else { return };
@@ -829,23 +837,26 @@ impl Game {
             // walks away, a riding picture in step with it sideways, and its
             // standing picture facing down (anim logs of the original's
             // march: RideOnCharacterVisual WalkB_00, RideL_00/01).
-            let k = if arm.anims.contains_key(e.facing()) { e.facing() } else { "Default" };
+            let way = e.mounted();
+            let facing = WAYS[way];
+            let k = if arm.anims.contains_key(facing) { facing } else { "Default" };
+            self.watch_mount(e, facing);
             if let Some(af) = step_frame(arm, k, e) {
                 draw_frame(lo, arm, af, x, y, o);
                 self.trace_frame(e, "armor", af, x, y, o.alpha);
             }
-            let side = matches!(e.dir & 3, 1 | 3);
-            let rf = if e.forced {
+            let side = matches!(way, 1 | 3);
+            let rf = if e.forced && e.told_walk().is_none() {
                 f
-            } else if let Some(r) = s.anims.get(if e.dir & 3 == 1 { "RideR" } else { "RideL" }).filter(|r| side && r.frames.len() >= 2) {
+            } else if let Some(r) = s.anims.get(if way == 1 { "RideR" } else { "RideL" }).filter(|r| side && r.frames.len() >= 2) {
                 let half = (e.walk_t / WALK_PICTURE) as i64;
                 &r.frames[if (e.mv.is_some() || e.still < 0.05) && half % 2 == 0 { 0 } else { 1 }]
             } else {
-                rest_frame(s, e.facing()).unwrap_or(f)
+                rest_frame(s, facing).unwrap_or(f)
             };
             // (the riding pictures all look left, also in "RideR": the
             // original mirrors them to the right)
-            let turned = e.dir & 3 == 1 && !rf.flip && rf.name.starts_with("RideL");
+            let turned = way == 1 && !rf.flip && rf.name.starts_with("RideL");
             let flip = rf.flip != (o.flip != turned);
             let (rx, ry, w, h) = rf.rect;
             let px = (x + rf.ox).round() as i32 + (16 - w) / 2;

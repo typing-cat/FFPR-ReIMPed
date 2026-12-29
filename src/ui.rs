@@ -387,7 +387,7 @@ impl Game {
 
     // ---- the left column of the menu ------------------------------------
     pub fn menu_words(&self) -> Vec<(String, bool)> {
-        let can_save = self.d.i("map", self.s.at.map, "save_availability") != 0 || self.d.is_world(self.s.at.map);
+        let can_save = self.may_save();
         let w = |n: i32| crate::data::strip(self.d.msg(&format!("MSG_SYSTEM_{n:03}")));
         if self.d.ways.screens == Screens::Two {
             // FFII's own list, with Key Terms after Formation (greyed while
@@ -580,7 +580,7 @@ impl Game {
             for (a, b, w, h) in [(0, 0, 70, 2), (0, 68, 70, 2), (0, 0, 2, 70), (68, 0, 2, 70)] {
                 self.hi.fill(RX + 14 + a, y + 13 + b, w, h, edge);
             }
-            self.member(&c, if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 17, y + 14);
+            self.member(&c, if c.hp == 0 { "Down_00" } else if self.d.near_death(c.hp, c.mhp) { "Dying_00" } else { "Default_00" }, RX + 17, y + 14);
             let job = self.job_name(c.job);
             if self.d.ways.screens == Screens::Three {
                 // FFIII writes the class small, and its job level at the right.
@@ -597,7 +597,7 @@ impl Game {
             self.hi.text(RX + 94, y + 34, &c.name, if hand.is_some_and(|h| h.0 == k) { YELLOW } else { WHITE });
             self.hi.text(RX + 94, y + 78, &words[2], CYAN);
             self.hi.text_r(RX + 170, y + 78, &c.lv.to_string(), WHITE);
-            let col = if c.hp == 0 { gfx::RED } else if c.hp * 4 <= c.mhp { YELLOW } else { WHITE };
+            let col = if c.hp == 0 { gfx::RED } else if self.d.near_death(c.hp, c.mhp) { YELLOW } else { WHITE };
             let x = RX + 218;
             self.hi.text(x, y + 12, &words[0], CYAN);
             self.hi.text_r(x + 100, y + 12, &c.hp.to_string(), col);
@@ -658,7 +658,7 @@ impl Game {
             // (its level stands right under the name)
             self.signs(&c, RX + 106 + gfx::text_w(&c.name), y + 19);
             let x = RX + 196;
-            let col = if c.hp == 0 { gfx::RED } else if c.hp * 4 <= c.mhp { YELLOW } else { WHITE };
+            let col = if c.hp == 0 { gfx::RED } else if self.d.near_death(c.hp, c.mhp) { YELLOW } else { WHITE };
             self.hi.text(x, y + 6, &words[0], CYAN);
             self.hi.text_r(x + 110, y + 6, &c.hp.to_string(), col);
             self.hi.text(x + 114, y + 6, "/", WHITE);
@@ -719,7 +719,7 @@ impl Game {
             };
             match pic {
                 Some((i, px, py)) => self.hi.blit(&i, px, py),
-                None if five => self.member(&c, if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 23, y + 18),
+                None if five => self.member(&c, if c.hp == 0 { "Down_00" } else if self.d.near_death(c.hp, c.mhp) { "Dying_00" } else { "Default_00" }, RX + 23, y + 18),
                 None => self.member(&c, "Default_00", RX + 13, y + 10),
             }
             let tx = RX + if six { 18 + SIX_FRAME_W } else { 100 };
@@ -740,7 +740,7 @@ impl Game {
             let x = RX + if six { 206 } else { 196 };
             // FFV's numbers start under the class band.
             let hy = if five { y + 26 } else { y + 10 };
-            let col = if six { crate::six_menu::hp_colour(&c) } else if c.hp == 0 { gfx::RED } else if c.hp * 4 <= c.mhp { YELLOW } else { WHITE };
+            let col = if six { crate::six_menu::hp_colour(&c) } else if c.hp == 0 { gfx::RED } else if self.d.near_death(c.hp, c.mhp) { YELLOW } else { WHITE };
             self.hi.text(x, hy, &words[0], CYAN);
             self.hi.text_r(x + 110, hy, &c.hp.to_string(), col);
             self.hi.text(x + 114, hy, "/", WHITE);

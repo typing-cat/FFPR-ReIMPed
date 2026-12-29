@@ -199,7 +199,7 @@ pub(super) fn route_code(g: &Game, id: i32) -> Option<Code> {
         }
         ops.push(op);
     }
-    Some(Code { ops, anims: Vec::new() })
+    Some(Code { ops, anims: Vec::new(), keeps: false })
 }
 
 /// The camera is puppet 0: it glides like a person with nothing to draw.
@@ -234,7 +234,7 @@ fn start_move(g: &mut Game, who: i32, dx: f32, dy: f32, secs: f32, anim: &str) -
         }
         return false;
     }
-    let mv = Mv { dx: dx / left, dy: dy / left, left, secs };
+    let mv = Mv { dx: dx / left, dy: dy / left, left, secs, keyed: false };
     if who == 0 {
         g.f.cam_mv = Some(mv);
         g.f.jobs_cam_moving = true;

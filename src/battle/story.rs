@@ -116,7 +116,7 @@ pub struct Story {
     /// Standing the other way round.
     pub turned: bool,
     /// BattlePause: no time passes at the script's waits.
-    held: bool,
+    pub(super) held: bool,
     /// Ended by the script: 1 keeping what happened, 2 without a trace.
     pub forced: u8,
     /// The end was told to the script once already.

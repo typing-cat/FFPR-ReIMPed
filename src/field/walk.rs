@@ -233,6 +233,9 @@ impl Game {
             Some(r) => self.f.men[0].go_slant(dir, r, secs),
             None => self.f.men[0].go(dir, 1.0, secs),
         }
+        if let Some(m) = &mut self.f.men[0].mv {
+            m.keyed = true;
+        }
         // The legs keep up with the ground.
         self.f.men[0].pace = (WALK / secs).clamp(1.0, 3.0);
         self.f.asked = 0;
