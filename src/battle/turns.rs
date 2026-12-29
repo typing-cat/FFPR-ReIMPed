@@ -10,8 +10,6 @@ const ORDERS_BEGIN: i32 = 14;
 struct Gauges {
     /// Orders given, in that order.
     queue: std::collections::VecDeque<(usize, Act)>,
-    /// Heroes whose gauge is full, waiting to be given orders.
-    ready: Vec<usize>,
     since_tick: f32,
     /// How long both shoulder buttons have been held.
     held: f32,
@@ -42,6 +40,12 @@ impl Battle {
         self.speed = six_time::pace(g);
         let mut t = 0.0;
         while t < secs {
+            let was = self.lived;
+            self.ask_meanwhile(g, secs - t);
+            if self.lived > was {
+                t += self.lived - was;
+                continue;
+            }
             self.draw(g);
             g.end_frame();
             if g.hit(pad::AUTO) && !self.flags.contains(&AUTO) {
@@ -49,6 +53,68 @@ impl Battle {
             }
             t += g.dt * self.speed;
         }
+    }
+    /// FFVI: orders can be given while others make their moves; the list stays
+    /// open through them (pictures of the original: `armor-pincer`,
+    /// `armor-fallen`, `condition-words`). Takes them for up to `secs` of the
+    /// move being shown. In a list or while pointing at someone the move's next
+    /// part waits (`estimated`).
+    fn ask_meanwhile(&mut self, g: &mut Game, secs: f32) {
+        if !self.six_game || self.active.is_some() || self.spoils || self.hide_ui || g.auto_battle || g.alone || self.atb.len() < self.units.len() || self.story.forced > 0 || self.story.held || self.story.drop_acts {
+            return;
+        }
+        if ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) || self.foes_up().is_empty() {
+            return;
+        }
+        for i in self.heroes_up() {
+            if self.six_full(i) && !self.ready.contains(&i) && !self.busy.contains(&i) {
+                self.ready.push(i);
+            }
+        }
+        // (in the order they came; whoever acts by themselves gets their turn after the move)
+        let Some(&i) = self.ready.first() else { return };
+        if !self.six_full(i) || self.busy.contains(&i) || self.aloft(i) || self.auto.iter().any(|a| a.0 == i) || self.units[i].has(OWN_WAY) || self.willful(&g.d, i) {
+            return;
+        }
+        let k = self.units[i].hero.unwrap();
+        let (listed, speed) = (self.listed, self.speed);
+        self.until = Some(self.lived + secs);
+        let act = self.ask_player(g, i, k);
+        self.until = None;
+        (self.active, self.listed, self.speed) = (None, listed, speed);
+        if std::mem::take(&mut self.paused) {
+            return;
+        }
+        match act {
+            Some(a) => {
+                self.ready.remove(0);
+                self.busy.push(i);
+                let due = self.ordered(g, i, k, a);
+                self.later.push((i, a, due));
+            }
+            None if self.ready.len() > 1 => self.ready.rotate_left(1),
+            None => {}
+        }
+    }
+    /// Notes the order a hero was given; when it is due.
+    fn ordered(&mut self, g: &mut Game, i: usize, k: usize, a: Act) -> f32 {
+        self.last[k] = a;
+        self.said[k] = self.word(g, a);
+        // FFV's casting time (`ability.ability_wait`, 0.1 s
+        // each, estimated); FFVI's: `six_wait`.
+        let wait = match a {
+            Act::Attack(_) => g.d.i("ability", 1, "ability_wait"),
+            Act::Cast { ab, .. } => g.d.i("ability", ab, "ability_wait"),
+            _ => 0,
+        };
+        self.clock + if self.six_game { self.six_wait(&g.d, i, a) } else { wait as f32 * 0.1 }
+    }
+    fn ask_player(&mut self, g: &mut Game, i: usize, k: usize) -> Option<Act> {
+        // (a list left open for a moment sounds only the first time)
+        if g.d.ways.gauges && self.resume.as_ref().is_none_or(|r| r.0 != i) {
+            g.se(ORDERS_BEGIN);
+        }
+        self.ask(g, k, false)
     }
     // ---- the fight ----------------------------------------------------------
     pub(super) fn run(&mut self, g: &mut Game, no_escape: bool, scripted: bool) -> Outcome {
@@ -278,6 +344,7 @@ impl Battle {
             return o;
         }
         let mut at = Gauges::default();
+        self.ready.clear();
         loop {
             if self.story.forced > 0 {
                 return Outcome::Won;
@@ -295,7 +362,7 @@ impl Battle {
             if std::mem::take(&mut self.story.drop_acts) {
                 self.all_down();
                 at.queue.clear();
-                at.ready.clear();
+                self.ready.clear();
             }
             // Beaten up in the air: down at once.
             for i in (0..n).filter(|&i| self.aloft(i) && !self.units[i].up()).collect::<Vec<_>>() {
@@ -338,15 +405,15 @@ impl Battle {
                 at.held = 0.0;
             }
             // A hero with a full gauge is asked what to do.
-            at.ready.retain(|&i| self.units[i].can_act() && !at.queue.iter().any(|q| q.0 == i));
-            if let Some(was) = self.resume.filter(|w| at.ready.first() != Some(&w.0)) {
+            self.ready.retain(|&i| self.units[i].can_act() && !at.queue.iter().any(|q| q.0 == i));
+            if let Some(was) = self.resume.filter(|w| self.ready.first() != Some(&w.0)) {
                 if let Some(u) = self.units.get_mut(was.0) {
                     u.shift = 0.0;
                 }
                 self.resume = None;
             }
             self.due_at = at.queue.iter().map(|q| self.cast_at.get(q.0).copied().unwrap_or(0.0)).fold(f32::MAX, f32::min);
-            if let Some(&i) = at.ready.first() {
+            if let Some(&i) = self.ready.first() {
                 match self.give_orders(g, i, n, &mut at) {
                     Next::End(o) => return o,
                     Next::Again => continue,
@@ -493,25 +560,17 @@ impl Battle {
         }
         match act {
             Some(a) => {
-                at.ready.remove(0);
-                self.last[k] = a;
-                self.said[k] = self.word(g, a);
-                // FFV's casting time (`ability.ability_wait`, 0.1 s
-                // each, estimated); FFVI's: `six_wait`.
-                let wait = match a {
-                    Act::Attack(_) => g.d.i("ability", 1, "ability_wait"),
-                    Act::Cast { ab, .. } => g.d.i("ability", ab, "ability_wait"),
-                    _ => 0,
-                };
+                self.ready.remove(0);
+                let due = self.ordered(g, i, k, a);
                 if self.cast_at.len() < n {
                     self.cast_at.resize(n, 0.0);
                 }
-                self.cast_at[i] = self.clock + if self.six_game { self.six_wait(&g.d, i, a) } else { wait as f32 * 0.1 };
+                self.cast_at[i] = due;
                 at.queue.push_back((i, a));
                 return Next::Again;
             }
             // Back hands the turn to the next one waiting.
-            None if at.ready.len() > 1 => at.ready.rotate_left(1),
+            None if self.ready.len() > 1 => self.ready.rotate_left(1),
             None => {}
         }
         Next::On
@@ -535,11 +594,7 @@ impl Battle {
                 Some(if self.six_game { self.six_again(g, k, again) } else { again })
             }
         } else {
-            // (a list left open for a moment sounds only the first time)
-            if g.d.ways.gauges && self.resume.as_ref().is_none_or(|r| r.0 != i) {
-                g.se(ORDERS_BEGIN);
-            }
-            self.ask(g, k, false)
+            self.ask_player(g, i, k)
         }
     }
     /// The player waited with a list open.
@@ -558,8 +613,8 @@ impl Battle {
             }
         }
         for i in 0..self.units.len().min(n) {
-            if self.six_full(i) && !at.ready.contains(&i) && !at.queue.iter().any(|q| q.0 == i) {
-                if self.units[i].hero.is_some() { at.ready.push(i) } else { at.queue.push_back((i, Act::Nothing)) }
+            if self.six_full(i) && !self.ready.contains(&i) && !at.queue.iter().any(|q| q.0 == i) {
+                if self.units[i].hero.is_some() { self.ready.push(i) } else { at.queue.push_back((i, Act::Nothing)) }
             }
         }
         if self.clock - at.looked > 0.5 {
@@ -577,7 +632,7 @@ impl Battle {
     fn fill_gauges(&mut self, n: usize, dt: f32, at: &mut Gauges) {
         for i in 0..n {
             let u = &self.units[i];
-            if !u.can_act() || u.away || at.queue.iter().any(|q| q.0 == i) || at.ready.contains(&i) {
+            if !u.can_act() || u.away || at.queue.iter().any(|q| q.0 == i) || self.ready.contains(&i) {
                 continue;
             }
             // (FFVI's fill as they are drawn: `six_fill`)
@@ -590,7 +645,7 @@ impl Battle {
                     eprintln!("  full {:.1} {}", self.clock, u.name);
                 }
                 if u.hero.is_some() {
-                    at.ready.push(i);
+                    self.ready.push(i);
                 } else {
                     at.queue.push_back((i, Act::Nothing));
                 }

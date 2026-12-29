@@ -310,6 +310,10 @@ impl Battle {
         let of = if matches!(g.d.i("ability", ab, "battle_renge_id"), 1 | 2 | 5) { self.heroes_open() } else { self.foes_open() };
         if of.is_empty() { 0 } else { of[g.rng.range(0, of.len() as i32 - 1) as usize] }
     }
+    /// Whether `six_will` decides for someone.
+    pub(super) fn willful(&self, d: &Data, i: usize) -> bool {
+        [ZOMBIE_T, CONFUSE_T, BERSERK_T].iter().any(|&t| self.has_type(d, i, t))
+    }
     /// The turn of someone who isn't their own master: going berserk, a
     /// zombie, a confused hero. (Confused monsters have a line in their
     /// scripts for it.)

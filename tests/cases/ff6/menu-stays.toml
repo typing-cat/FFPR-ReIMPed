@@ -1,0 +1,35 @@
+system = "battle order"
+about = "The command menu stays open while foes attack, and an order can be given in the middle of their moves"
+at = [3, 1]
+party = "1:20 31:20 32:20"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+original: wound 1 9999 258 53
+original: wound 31 9999 0 53
+original: wound 32 9999 0 53
+ours: armor 6
+battle 3035
+until command 40
+wait 1
+shot a0
+wait 1
+shot a1
+wait 1
+shot a2
+wait 1
+shot a3
+wait 1
+shot a4
+press action
+wait 0.4
+shot b0
+press action
+wait 0.4
+shot b1
+wait 1
+shot b2
+wait 1
+shot b3
+"""

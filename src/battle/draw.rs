@@ -215,6 +215,7 @@ impl Battle {
             self.halt(g);
         }
         g.screen = self.screen;
+        self.lived += g.dt * self.speed;
         self.six_fill(g);
         g.probe.insert("foe_hp", self.foes().map(|i| self.units[i].hp.max(0)).sum());
         self.draw_backdrop(g);

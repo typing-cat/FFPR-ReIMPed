@@ -252,8 +252,7 @@ impl Battle {
         // down already (2: letting go does nothing).
         let mut turn = 2u8;
         if let Some(was) = resumed {
-            (sel, page, run_held) = (was.1, was.2, was.3);
-            slid = SLIDE_SECS;
+            (sel, page, run_held, slid, turn) = (was.1, was.2, was.3, was.4, was.5);
         }
         let r = loop {
             self.flowing = self.six_game && self.owed <= 0.0;
@@ -261,9 +260,13 @@ impl Battle {
             if self.flowing {
                 self.listed += g.dt * six_time::gauge_pace(g);
             }
-            if self.flowing && self.six_breaks_in() || self.six_game && ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) {
+            let leaves = match self.until {
+                Some(t) => self.lived >= t,
+                None => self.flowing && self.six_breaks_in(),
+            };
+            if leaves || self.six_game && ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) {
                 (self.paused, self.flowing) = (true, false);
-                self.resume = Some((i, sel, page, run_held));
+                self.resume = Some((i, sel, page, run_held, slid, turn));
                 return None;
             }
             self.draw(g);
@@ -434,7 +437,7 @@ impl Battle {
         let mut sel = [0, mine];
         loop {
             let list = if side == 0 { &foes } else { &heroes };
-            let t: Vec<usize> = if all { list.clone() } else { vec![list[sel[side]]] };
+            let t: Vec<usize> = if all { self.one_side(range, list[sel[side]], list.clone()) } else { vec![list[sel[side]]] };
             self.aimed.clone_from(&t);
             self.draw(g);
             self.pointers(g, &t);
@@ -452,6 +455,14 @@ impl Battle {
             // Out: away from the other side.
             let out = if (side == 0) == foes_left { left } else { right };
             let across = (left || right) && !out;
+            // On both sides of the others: left and right go by where they stand.
+            if (left || right) && (self.parted(false) || self.parted(true)) {
+                (side, all, sel) = self.across_parted(range, [&foes, &heroes], may, (side, all, sel), right);
+                if was != (side, all, sel) {
+                    g.move_sound();
+                }
+                continue;
+            }
             let near = if all || nav & pad::DIRS == 0 {
                 None
             } else if self.six_game {
@@ -475,13 +486,55 @@ impl Battle {
             if g.hit(pad::OK) {
                 g.ok_sound();
                 let list = if side == 0 { &foes } else { &heroes };
-                return Some(if all { list[0] | ALL } else { list[sel[side]] });
+                return Some(if all { t[0] | ALL } else { list[sel[side]] });
             }
             if g.hit(pad::BACK) {
                 g.back_sound();
                 return None;
             }
         }
+    }
+    /// Left or right with someone on both sides of the others (a pincer, a side
+    /// attack): on to the next column of that side, from there to all of the
+    /// side; the other way to the ones in the middle, or past them to the
+    /// other side (`BattleTargetSelectController`'s SideAttack states; the
+    /// order of the steps is `estimated`).
+    #[allow(clippy::type_complexity)]
+    fn across_parted(&self, range: i32, lists: [&Vec<usize>; 2], may: [[bool; 2]; 2], at: (usize, bool, [usize; 2]), right: bool) -> (usize, bool, [usize; 2]) {
+        let (mut side, mut all, mut sel) = at;
+        let some = |s: usize| may[s][0] || may[s][1];
+        let list = lists[side];
+        let here = self.units[list[sel[side]]].x;
+        if self.parted(side == 1) {
+            let half = self.on_right(list[sel[side]]);
+            // The nearest further on, on this side of the middle.
+            let next = (0..list.len()).filter(|&k| self.on_right(list[k]) == half && if right { self.units[list[k]].x > here + 3 } else { self.units[list[k]].x < here - 3 });
+            let next = next.min_by_key(|&k| ((self.units[list[k]].x - here).abs(), (self.units[list[k]].y - self.units[list[sel[side]]].y).abs()));
+            let split = self.one_side(range, list[sel[side]], list.clone()).len() < list.len();
+            let other = (0..list.len()).find(|&k| self.on_right(list[k]) != half);
+            if right == half {
+                // Away from the middle.
+                match next.filter(|_| !all) {
+                    Some(k) => sel[side] = k,
+                    None => all |= may[side][1],
+                }
+            } else if let Some(k) = next.filter(|_| !all) {
+                sel[side] = k;
+            } else if some(1 - side) {
+                side = 1 - side;
+                all = !may[side][0];
+            } else if let Some(k) = other.filter(|_| !all || split) {
+                sel[side] = k;
+            } else if all && may[side][0] {
+                all = false;
+            }
+        } else if let Some(k) = (0..lists[1 - side].len()).find(|&k| self.on_right(lists[1 - side][k]) == right).filter(|_| some(1 - side)) {
+            // From the middle to those on that side.
+            side = 1 - side;
+            sel[side] = k;
+            all = !may[side][0];
+        }
+        (side, all, sel)
     }
     /// The nearest one of `list` in the pressed direction.  Heroes stand
     /// one below the other: only up and down step among them.
@@ -567,7 +620,8 @@ impl Battle {
             5 if muddled => vec![t],
             5 => vec![i],
             2 => side(mine),
-            4 | 16 => side(!mine),
+            4 => side(!mine),
+            16 => self.one_side(range, t, side(!mine)),
             8 => side(self.units[t].hero.is_some()),
             9 => {
                 let mut v = side(!mine);
@@ -578,7 +632,7 @@ impl Battle {
                 let v = side(!mine);
                 if v.is_empty() { v } else { vec![v[rng.range(0, v.len() as i32 - 1) as usize]] }
             }
-            _ if all => side(self.units[t].hero.is_some()),
+            _ if all => self.one_side(range, t, side(self.units[t].hero.is_some())),
             3 | 6 | 7 | 14 | 20 | 21 => one(t, rng),
             _ => vec![t],
         }

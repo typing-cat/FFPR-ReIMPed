@@ -48,7 +48,7 @@ impl Battle {
             odd("passed", format!("{}{form} at {now}, {} at {} ({what}, opening {})", self.called(i), self.called(t), b.x, self.opening));
         }
         if (b.x - now).abs() > 12 && a.up() && self.looks_right(i) != (b.x > now) {
-            odd("away", format!("{}{form} looks away from {} ({what}, opening {})", self.called(i), self.called(t), self.opening));
+            odd("away", format!("{}{form} at {}+{} looks away from {} at {} ({what}, opening {})", self.called(i), a.x, a.shift as i32, self.called(t), b.x, self.opening));
         }
     }
     /// The picture a hero is drawn with: does it say how they are?

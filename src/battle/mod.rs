@@ -320,6 +320,10 @@ pub const BETWEEN_SECS: f32 = 0.16;
 
 /// The command window slides in from the left at every hero's turn.
 pub const SLIDE_SECS: f32 = 0.26;
+
+/// An order list left for a moment: whose it was, the place on it, its page, how
+/// long both shoulder buttons were held, how far it had slid in, and `turn`.
+type Left = (usize, usize, usize, f32, f32, u8);
 pub const SLIDE_DOTS: f32 = 53.0;
 
 /// A foe about to strike flashes this many times...
@@ -445,7 +449,13 @@ pub struct Battle {
     /// both shoulder buttons were held; when the next order given is due.
     flowing: bool,
     paused: bool,
-    resume: Option<(usize, usize, usize, f32)>,
+    resume: Option<Left>,
+    /// Heroes whose gauge is full, waiting to be given orders.
+    ready: Vec<usize>,
+    /// FFVI: how much of the fight has been drawn, and up to where orders may
+    /// be given while a move is shown (`ask_meanwhile`).
+    lived: f32,
+    until: Option<f32>,
     due_at: f32,
     /// Seconds a hero has been waiting for orders while moves were shown. The
     /// original takes orders meanwhile; here time stands still as long.

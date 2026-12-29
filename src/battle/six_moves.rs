@@ -105,6 +105,9 @@ impl Battle {
             } else if k > 0 && !left.contains(&at) {
                 at = left[0];
             }
+            // (the one chosen may have fallen, and the next stand on the other side)
+            let Some(who) = self.stands_in(g, at) else { break };
+            at = who;
             self.six_turn_to(i, Act::Attack(at));
             let hand = k % arms.len().max(1);
             let w = arms.get(hand).copied().unwrap_or(0);

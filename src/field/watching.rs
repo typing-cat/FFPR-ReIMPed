@@ -70,7 +70,8 @@ impl Game {
     }
     /// A mount looks the way it runs, or the way a scene says.
     pub(super) fn watch_mount(&self, e: &Ent, key: &str) {
-        let Some(m) = e.mv.as_ref().filter(|_| crate::watch::on()) else { return };
+        // (someone spoken to in mid-step turns round and ends that step)
+        let Some(m) = e.mv.as_ref().filter(|_| crate::watch::on() && (e.led || !self.f.event)) else { return };
         if (m.dx.abs() - m.dy.abs()).abs() < 0.2 {
             return;
         }
