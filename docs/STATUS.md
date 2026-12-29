@@ -6,7 +6,7 @@ come from the tools, on the date given.
 **FFVI is finished: all twelve systems are closed** (2026-12-29); v0.7.1 is out, in two versions: the developer's with
 all six games, and the public one with FFVI alone (`--features public`).
 
-**Now: the code audit is done** (2026-12-29), on branch `code-audit`, waiting to be merged: `AUDIT.md` has its goals and numbers.
+**The code audit is done** (2026-12-29) and merged: `AUDIT.md` has its goals and numbers.
 **Waiting for the owner:** the release v0.9.0 (Android, the 2nd display; `ANDROID.md`). **Next:** FFV, system 1.
 
 ## Systems
