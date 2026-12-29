@@ -549,7 +549,8 @@ impl Game {
         let many = self.many_parties() && self.s.next_slot().is_some();
         let up = if many || (self.s.ride == 3 || self.s.ride == 5 && self.d.ways.birds_seat) && self.six_view() { 24 } else { 0 };
         self.hi.text(x, 444 - up, &t, gfx::WHITE);
-        self.key_cap(crate::ui::Key::Pause, x - 34, 441 - up);
+        let w = self.key_cap(crate::ui::Key::Pause, 0, -100);
+        self.key_cap(crate::ui::Key::Pause, x - (w + 6).max(34), 441 - up);
         if many {
             let t = self.d.msg("MSG_SYSTEM_458").to_string();
             let x = gw() - 20 - gfx::text_w(&t);

@@ -3,6 +3,7 @@
 use crate::audio::Mixer;
 use crate::layout::{self, Rect};
 use crate::gfx::{self, Img};
+use crate::touch::{self, Touch};
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -135,6 +136,10 @@ api! {
     RenderClear: fn(P) -> c_int;
     RenderCopy: fn(P, P, *const Rect, *const Rect) -> c_int;
     RenderPresent: fn(P);
+    SetRenderTarget: fn(P, P) -> c_int;
+    SetTextureBlendMode: fn(P, c_int) -> c_int;
+    SetTextureAlphaMod: fn(P, u8) -> c_int;
+    SetTextureColorMod: fn(P, u8, u8, u8) -> c_int;
     RenderReadPixels: fn(P, *const Rect, u32, P, c_int) -> c_int;
     PollEvent: fn(*mut u8) -> c_int;
     ShowCursor: fn(c_int) -> c_int;
@@ -156,6 +161,17 @@ struct Screen {
     tex_w: i32,
     /// The 2nd display's picture buffer, once it is needed.
     under: P,
+    /// Phones: each display enlarged by a whole number, and that number.
+    large: [(P, i32, i32); 2],
+    /// The touch buttons' pictures, in the order of `Touch::buttons`.
+    keys: Vec<P>,
+}
+
+/// Runs on a phone, or is to act like one (tests: FFPR_TOUCH=1, the mouse is
+/// the finger).
+pub fn phone() -> bool {
+    static ASKED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    PHONE || *ASKED.get_or_init(|| std::env::var_os("FFPR_TOUCH").is_some())
 }
 
 /// The screen widths offered, all 480 dots high: 4:3, 3:2 and 16:9.
@@ -179,13 +195,34 @@ pub struct Display {
     pub second: u8,
     /// What it shows while walking (`second::MENU`, `MAP`).
     pub page: u8,
+    /// The touch buttons: small, medium or large; the phone shakes a little
+    /// when one is pressed.
+    pub touch: u8,
+    pub shake: bool,
 }
 impl Default for Display {
     fn default() -> Self {
-        Display { size: 0, window: WINDOWED, second: 0, page: 0 }
+        Display { size: if phone() { 2 } else { 0 }, window: WINDOWED, second: 0, page: 0, touch: 1, shake: false }
     }
 }
+/// What is kept: a phone held upright has settings of its own.
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+struct Kept {
+    #[serde(flatten)]
+    across: Display,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    upright: Option<Display>,
+}
 impl Display {
+    /// 4:3 with the 2nd display on.
+    fn upright() -> Display {
+        Display { size: 0, second: 1, ..Display::default() }
+    }
+    /// The settings kept in this file, and those for a phone held upright.
+    pub fn load(file: &std::path::Path) -> (Display, Display) {
+        let k: Kept = std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        (k.across, k.upright.unwrap_or(Self::upright()))
+    }
     pub fn second(&self) -> layout::Second {
         [layout::Second::Off, layout::Second::Below, layout::Second::Right][self.second.min(2) as usize]
     }
@@ -231,9 +268,19 @@ pub struct Platform {
     pub heard: Option<(bool, u32)>,
     /// Screen size and window kind.
     pub display: Display,
+    /// The settings for the phone's other direction, and whether it is held
+    /// upright now.
+    pub other: Display,
+    pub upright: bool,
+    touch: Touch,
+    /// What the fingers hold of the buttons.
+    fingers: u32,
     /// Where the two displays are on the glass, and where on the 2nd one a
     /// finger or the mouse has just pressed (0-639, 0-479).
     places: layout::Places,
+    glass_size: (i32, i32),
+    /// The last button was one on the glass.
+    touched: bool,
     pub tap: Option<(i32, i32)>,
     /// The 2nd picture has to be handed over again.
     stale: bool,
@@ -290,7 +337,7 @@ unsafe extern "C" fn fill(user: P, out: *mut u8, len: c_int) {
 impl Platform {
     pub fn headless() -> Platform {
         let mixer = Arc::new(Mutex::new(Mixer::new(44100)));
-        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: cfg!(target_arch = "aarch64"), display: Display::default(), places: Default::default(), tap: None, stale: true, arrow: 0, display_file: None, tapped: false, away: false, leaving: false, glass: glass(), wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
+        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: phone() || cfg!(target_arch = "aarch64"), display: Display::default(), other: Display::upright(), upright: false, touch: Touch::default(), fingers: 0, glass_size: (1, 1), touched: phone(), places: Default::default(), tap: None, stale: true, arrow: 0, display_file: None, tapped: false, away: false, leaving: false, glass: glass(), wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
     }
 
     /// The width pictures are drawn at.
@@ -302,7 +349,8 @@ impl Platform {
         let was = self.display;
         self.display = d;
         if let Some(f) = &self.display_file {
-            if let Ok(t) = serde_json::to_vec_pretty(&d) {
+            let (across, up) = if self.upright { (self.other, d) } else { (d, self.other) };
+            if let Ok(t) = serde_json::to_vec_pretty(&Kept { across, upright: phone().then_some(up) }) {
                 let _ = std::fs::write(f, t);
             }
         }
@@ -390,6 +438,10 @@ impl Platform {
             hint("SDL_ANDROID_TRAP_BACK_BUTTON", "1");
             // (or tilting the phone walks)
             hint("SDL_ACCELEROMETER_AS_JOYSTICK", "0");
+            if PHONE {
+                // (fingers are followed one by one)
+                hint("SDL_TOUCH_MOUSE_EVENTS", "0");
+            }
             hint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "0");
             if quiet {
                 hint("SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN", "1");
@@ -424,7 +476,7 @@ impl Platform {
                 return Err(format!("can't make the picture buffer: {}", err()));
             }
             (api.ShowCursor)(0);
-            p.scr = Some(Screen { win, ren, tex, full, tex_w: w, under: std::ptr::null_mut() });
+            p.scr = Some(Screen { win, ren, tex, full, tex_w: w, under: std::ptr::null_mut(), large: [(std::ptr::null_mut(), 0, 0); 2], keys: vec![] });
             if !quiet {
                 (api.InitSubSystem)(0x2000 | 0x200);
                 for i in 0..(api.NumJoysticks)() {
@@ -467,6 +519,130 @@ impl Platform {
         }
     }
 
+    /// What is held counts no more until it is pressed again.
+    pub fn let_go(&mut self) {
+        self.touch.let_go();
+        (self.held, self.fingers) = (0, 0);
+    }
+    /// The phone is turned (tests, without a screen).
+    pub fn turn(&mut self) {
+        std::mem::swap(&mut self.display, &mut self.other);
+        self.upright ^= true;
+    }
+    /// The player uses the touch buttons: the screens show their names.
+    pub fn on_glass(&self) -> bool {
+        phone() && self.pad_used && self.touched
+    }
+    /// What a pad's button does (by SDL's numbers).
+    fn pad_button(&self, n: u8) -> u32 {
+        match n {
+            0..=3 => self.binds.letter(n as u32),
+            6 => MENU | HALT,
+            4 => MINI | HALT,
+            9 => PGUP,
+            10 => PGDN,
+            8 => PAGE,
+            11 => UP,
+            12 => DOWN,
+            13 => LEFT,
+            14 => RIGHT,
+            touch::PAUSE => PAUSE | HALT,
+            _ => 0,
+        }
+    }
+    /// A finger comes down (0), is lifted (1) or moves (2).
+    fn finger(&mut self, what: u32, id: i64, at: (i32, i32)) {
+        match what {
+            // (the 2nd display is touched beside a pad too)
+            0 if self.pad_used && !self.touched && self.places.second.is_some_and(|r| r.has(at.0, at.1)) => return self.tap_below(at),
+            0 if self.pad_used && !self.touched => {
+                // (the buttons come back; the next touch presses)
+                (self.touched, self.tapped) = (true, true);
+                return;
+            }
+            0 => {
+                (self.pad_used, self.touched) = (true, true);
+                if !self.touch.down(id, at) {
+                    self.tapped = true;
+                    self.tap_below(at);
+                    return;
+                }
+                #[cfg(target_os = "android")]
+                if self.display.shake {
+                    crate::android::shake();
+                }
+            }
+            1 => self.touch.up(id),
+            _ => self.touch.moves(id, at),
+        }
+        if self.listens && what == 0 {
+            // A settings page waits for a button: it does nothing else.
+            if let Some(k) = self.touch.key_of(id) {
+                self.heard.get_or_insert((false, k as u32));
+            }
+            self.touch.up(id);
+        }
+        let (dirs, keys) = self.touch.held();
+        let now = keys.iter().fold(dirs, |a, &k| a | self.pad_button(k));
+        let was = std::mem::replace(&mut self.fingers, now);
+        self.set(was & !now, false);
+        self.set(now & !was, true);
+    }
+    /// A finger or the mouse on the 2nd display.
+    fn tap_below(&mut self, (x, y): (i32, i32)) {
+        if let Some(r) = self.places.second.filter(|r| r.has(x, y)) {
+            self.tap = Some(((x - r.x) * 640 / r.w, (y - r.y) * 480 / r.h));
+        }
+    }
+    /// Puts a picture `w` by 480 on the glass. A phone's screen is seldom a
+    /// whole number of times as wide: it is enlarged sharply by the next whole
+    /// number and that made a little smaller, smoothly, so all dots look alike.
+    unsafe fn show(api: &Api, s: &mut Screen, which: usize, tex: P, w: i32, to: &Rect) {
+        // SAFETY: renderer and texture are alive; `large` was made for this renderer
+        unsafe {
+            if !phone() || to.w % w == 0 {
+                (api.RenderCopy)(s.ren, tex, std::ptr::null(), to);
+                return;
+            }
+            let k = (to.w + w - 1) / w;
+            let (have, hw, hk) = s.large[which];
+            if have.is_null() || (hw, hk) != (w, k) {
+                if !have.is_null() {
+                    (api.DestroyTexture)(have);
+                }
+                let smooth = |on: &CStr| (api.SetHint)(c"SDL_RENDER_SCALE_QUALITY".as_ptr(), on.as_ptr());
+                smooth(c"1");
+                s.large[which] = ((api.CreateTexture)(s.ren, 0x16362004, 2, w * k, 480 * k), w, k);
+                smooth(c"0");
+            }
+            let large = s.large[which].0;
+            if large.is_null() || (api.SetRenderTarget)(s.ren, large) != 0 {
+                (api.RenderCopy)(s.ren, tex, std::ptr::null(), to);
+                return;
+            }
+            (api.RenderCopy)(s.ren, tex, std::ptr::null(), std::ptr::null());
+            (api.SetRenderTarget)(s.ren, std::ptr::null_mut());
+            (api.RenderCopy)(s.ren, large, std::ptr::null(), to);
+        }
+    }
+    /// The touch buttons' pictures, for where they are now.
+    unsafe fn draw_keys(api: &Api, s: &mut Screen, buttons: &[touch::Button]) {
+        // SAFETY: the old textures aren't used again; each new one is as large as its picture
+        unsafe {
+            for t in s.keys.drain(..) {
+                (api.DestroyTexture)(t);
+            }
+            for b in buttons {
+                let t = (api.CreateTexture)(s.ren, 0x16362004, 0, b.at.w.max(1), b.at.h.max(1));
+                if !t.is_null() {
+                    (api.UpdateTexture)(t, std::ptr::null_mut(), touch::picture(b).as_ptr().cast(), b.at.w.max(1) * 4);
+                    (api.SetTextureBlendMode)(t, 1);
+                }
+                s.keys.push(t);
+            }
+        }
+    }
+
     /// Shows the picture, waits for the next 60th of a second and reads the buttons.
     /// `under` is the 2nd display's picture (640x480), if there is one, and
     /// whether it differs from the last; without one its place stays dark.
@@ -494,8 +670,16 @@ impl Platform {
             let body: Vec<u8> = buf.iter().flat_map(|v| v.to_le_bytes()).collect();
             let _ = f.seek(SeekFrom::Start(0)).and_then(|_| f.write_all(&head)).and_then(|_| f.seek(SeekFrom::End(0))).and_then(|_| f.write_all(&body));
         }
-        let Some(api) = self.api.take() else { return };
         self.shown += 1;
+        let Some(api) = self.api.take() else {
+            // Tests: FFPR_TURN=97 turns the phone every 97 pictures.
+            static EVERY: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+            let n = *EVERY.get_or_init(|| std::env::var("FFPR_TURN").ok().and_then(|n| n.parse().ok()).unwrap_or(0));
+            if n > 0 && self.shown % n == 0 {
+                self.turn();
+            }
+            return;
+        };
         // Fast test runs only show every 30th picture, so the screen's refresh does not slow them.
         let show = !self.away && (!self.unthrottled || self.shown % 30 == 0);
         if let (Some(s), true) = (&mut self.scr, show) {
@@ -509,13 +693,20 @@ impl Platform {
                 (api.UpdateTexture)(s.tex, std::ptr::null_mut(), px.as_ptr().cast(), s.tex_w * 4);
                 let mut screen = (0, 0);
                 (api.GetRendererOutputSize)(s.ren, &mut screen.0, &mut screen.1);
+                let upright = phone() && screen.1 > screen.0;
+                if upright != self.upright {
+                    // Turned: the settings for this direction.
+                    std::mem::swap(&mut self.display, &mut self.other);
+                    self.upright = upright;
+                }
                 let second = self.display.second();
-                let upright = PHONE && screen.1 > screen.0;
+                // (whoever plays with a pad needs no buttons on the glass)
+                let touch = phone() && !(self.pad_used && !self.touched);
                 let free = layout::clear_of(covered(), upright);
-                let at = layout::places(&layout::Ask { screen, free, main_w: w, second, upright, ..Default::default() });
-                self.places = at;
+                let at = layout::places(&layout::Ask { screen, free, main_w: w, second, upright, touch });
+                (self.places, self.glass_size) = (at, screen);
                 (api.RenderClear)(s.ren);
-                (api.RenderCopy)(s.ren, s.tex, std::ptr::null(), &at.main);
+                Self::show(&api, s, 0, s.tex, w, &at.main);
                 if let (Some((px, _)), Some(to)) = (under.filter(|u| u.0.len() == 640 * 480), at.second) {
                     if s.under.is_null() {
                         s.under = (api.CreateTexture)(s.ren, 0x16362004, 1, 640, 480);
@@ -525,8 +716,25 @@ impl Platform {
                         if std::mem::take(&mut self.stale) {
                             (api.UpdateTexture)(s.under, std::ptr::null_mut(), px.as_ptr().cast(), 640 * 4);
                         }
-                        (api.RenderCopy)(s.ren, s.under, std::ptr::null(), &to);
+                        Self::show(&api, s, 1, s.under, 640, &to);
                     }
+                }
+                let moved = self.touch.place(at.touch, upright, self.display.touch);
+                if moved {
+                    // (or a finger would press what has come under it)
+                    self.touch.let_go();
+                    self.held &= !std::mem::take(&mut self.fingers);
+                }
+                if moved || s.keys.len() != self.touch.buttons.len() {
+                    Self::draw_keys(&api, s, &self.touch.buttons);
+                }
+                let (dirs, down) = self.touch.held();
+                for (b, &t) in self.touch.buttons.iter().zip(&s.keys) {
+                    let on = down.contains(&b.key) || b.key == touch::CROSS && dirs != 0;
+                    // (across they lie over the picture: see-through; estimated)
+                    (api.SetTextureAlphaMod)(t, if on { 255 } else if upright { 235 } else { 140 });
+                    (api.SetTextureColorMod)(t, 255, 255, if on { 110 } else { 255 });
+                    (api.RenderCopy)(s.ren, t, std::ptr::null(), &b.at);
                 }
                 if let Some((_, file)) = self.glass.as_ref().filter(|_| self.shown % 60 == 0) {
                     let mut px = vec![0u32; (screen.0 * screen.1) as usize];
@@ -563,7 +771,8 @@ impl Platform {
                 0x100 => self.quit = true,
                 0x104 => {
                     (self.away, self.leaving) = (true, true);
-                    (self.held, self.stick) = (0, 0);
+                    (self.held, self.stick, self.fingers) = (0, 0, 0);
+                    self.touch.let_go();
                     break;
                 }
                 0x106 => self.away = false,
@@ -571,6 +780,8 @@ impl Platform {
                 0x2001 => {
                     if let Some(s) = &mut self.scr {
                         (s.tex_w, s.under) = (0, std::ptr::null_mut());
+                        s.large = [(std::ptr::null_mut(), 0, 0); 2];
+                        s.keys.clear();
                     }
                 }
                 t @ (0x300 | 0x301) => {
@@ -593,19 +804,31 @@ impl Platform {
                         continue;
                     }
                     if let Some(k) = self.binds.key(sc) {
-                        self.pad_used = false;
+                        // (Android's Back is no keyboard)
+                        if sc != 270 {
+                            (self.pad_used, self.touched) = (false, false);
+                        }
                         self.set(k, on);
                     }
                 }
                 // A double click on a borderless window fills the screen, and
                 // another gives the window back.
-                0x400 if !PHONE && self.display.second() != layout::Second::Off => {
+                0x400 if !phone() && self.display.second() != layout::Second::Off => {
                     if self.arrow == 0 {
                         // SAFETY: only shows the arrow
                         unsafe { (api.ShowCursor)(1) };
                     }
                     self.arrow = 180;
                 }
+                // On a phone fingers press the buttons; elsewhere, for tests, the mouse.
+                t @ (0x700..=0x702) if PHONE => {
+                    let f = |o: usize| f32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+                    let id = i64::from_le_bytes(b[16..24].try_into().unwrap());
+                    let at = ((f(24) * self.glass_size.0 as f32) as i32, (f(28) * self.glass_size.1 as f32) as i32);
+                    self.finger(t - 0x700, id, at);
+                }
+                t @ (0x401 | 0x402) if phone() && b[16] == 1 => self.finger(t - 0x401, 0, (u(20) as i32, u(24) as i32)),
+                0x400 if phone() => self.finger(2, 0, (u(20) as i32, u(24) as i32)),
                 // (SDL makes a finger the mouse too)
                 0x401 if b[16] == 1 && self.places.second.is_some_and(|r| r.has(u(20) as i32, u(24) as i32)) => {
                     let r = self.places.second.unwrap();
@@ -623,20 +846,8 @@ impl Platform {
                         self.heard.get_or_insert((false, b[12] as u32));
                         continue;
                     }
-                    let k = match b[12] {
-                        n @ 0..=3 => self.binds.letter(n as u32),
-                        6 => MENU | HALT,
-                        4 => MINI | HALT,
-                        9 => PGUP,
-                        10 => PGDN,
-                        8 => PAGE,
-                        11 => UP,
-                        12 => DOWN,
-                        13 => LEFT,
-                        14 => RIGHT,
-                        _ => 0,
-                    };
-                    self.pad_used = true;
+                    let k = self.pad_button(b[12]);
+                    (self.pad_used, self.touched) = (true, false);
                     self.set(k, t == 0x651);
                 }
                 t @ (0x603 | 0x604) if self.joy_only => {
@@ -646,7 +857,7 @@ impl Platform {
                     }
                     let n = b[12] as u32;
                     let k = if n < 4 { self.binds.letter(n) } else { [PGUP, PGDN, MINI | HALT, MENU | HALT].get(n as usize - 4).copied().unwrap_or(0) };
-                    self.pad_used = true;
+                    (self.pad_used, self.touched) = (true, false);
                     self.set(k, t == 0x603);
                 }
                 0x602 if self.joy_only => {
@@ -680,7 +891,7 @@ impl Platform {
                 // (without touch buttons a tap only answers messages)
                 0x700 => self.tapped = true,
                 // A pad is gone: nobody lets go of what it held.
-                0x654 | 0x606 => (self.held, self.stick) = (0, 0),
+                0x654 | 0x606 => (self.held, self.stick, self.touched) = (self.fingers, 0, true),
                 _ => {}
             }
         }

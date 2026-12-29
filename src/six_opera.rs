@@ -626,6 +626,16 @@ impl Game {
     fn opera_picture(&mut self, shot: &Img, black: f32) {
         // As wide as the screen, in the middle of its height.
         self.hi.clear(0xff00_0000);
+        if shot.w != self.hi.w && shot.w * 2 != self.hi.w {
+            // (made before the phone was turned)
+            let h = (shot.h * self.hi.w / shot.w.max(1)).min(self.hi.h);
+            let (w, top) = (self.hi.w, (self.hi.h - h) / 2);
+            self.hi.stretch(shot, 0, 0, shot.w, shot.h, 0, top, w, h, gfx::O);
+            if black > 0.0 {
+                self.hi.fade(0xff00_0000, black);
+            }
+            return;
+        }
         let top = (self.hi.h - shot.h * (self.hi.w / shot.w.max(1))) / 2;
         let at = (top * self.hi.w) as usize;
         if shot.w == self.hi.w {

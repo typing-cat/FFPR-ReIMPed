@@ -293,7 +293,7 @@ impl Game {
                 self.settings.binds = b.clone();
                 crate::save::save_options(&self.dirs.saves, &self.settings);
                 // (what is still held has another task now)
-                self.p.held = 0;
+                self.p.let_go();
                 self.ok_sound();
                 waits = false;
                 self.p.listens = false;
@@ -334,7 +334,7 @@ impl Game {
                             if keyboard { b.keys = usual.keys } else { b.pad = usual.pad }
                             self.settings.binds = b.clone();
                             crate::save::save_options(&self.dirs.saves, &self.settings);
-                            self.p.held = 0;
+                            self.p.let_go();
                         }
                     }
                     Line::Controls => {

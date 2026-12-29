@@ -29,6 +29,8 @@ orders without a window, as fast as it can (all orders: `Tour` in
 `src/selftest.rs`). `FFPR_TRACE=1` prints scripts and whatever isn't handled.
 `FFPR_GLASS=1080x2400:FILE.png` (with `SDL_VIDEODRIVER=dummy`, not in a tour) plays on a window of that size
 and saves what is on it every second: for how displays and touch buttons are placed (`src/layout.rs`).
+`FFPR_TOUCH=1 FFPR_TURN=97` turns the phone every 97 pictures of any run without a window: with `baseline.py record` into a
+folder of its own (`FFPR_KEPT`), it plays everything that way; a crash shows as `panicked` in what is kept.
 Use `cargo build --profile fast` for testing: built in seconds, nearly as fast.
 
 
@@ -103,7 +105,7 @@ words of a case mean the same in both games:
 | `wayout MAP POINT` | ours only: where Teleport leads from here (walking in sets it, `goto` doesn't) |
 | `original: popup yes\|no` | answers a Yes / No box that ignores the driver's keys |
 | `log on\|off` · `shot NAME` | the frame log and pictures that are compared |
-| `below N` · `page` · `tap X Y` | ours only: the 2nd display off (0), below (1), right (2); its other page; a click on it. `shot` then saves its picture too, as `NAME-2nd.png`. `FFPR_SECOND=1` switches it on for any run |
+| `below N` · `page` · `tap X Y` · `turn` | ours only: the 2nd display off (0), below (1), right (2); its other page; a click on it. `turn` turns the phone (with `FFPR_TOUCH=1`, which also gives a window touch buttons for the mouse). `shot` then saves its picture too, as `NAME-2nd.png`. `FFPR_SECOND=1` switches it on for any run |
 | `original: …` · `ours: …` | one side only, in its own words |
 
 No save game is used or written. While the driver runs, the original's saving,

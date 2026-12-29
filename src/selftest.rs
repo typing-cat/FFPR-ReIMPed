@@ -406,6 +406,8 @@ impl Driver for Tour {
             "pad" => g.p.pad_used = true,
             // A finger or the mouse on the 2nd display: `tap 320 200`.
             "tap" => g.p.tap = Some((n(1), n(2))),
+            // The phone is turned (with FFPR_TOUCH=1).
+            "turn" => g.p.turn(),
             "below" => g.p.display.second = n(1) as u8,
             // Drawing time of the last second.
             "work" => {

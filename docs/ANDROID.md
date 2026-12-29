@@ -7,7 +7,7 @@ checkboxes here and the "Now:" line in `STATUS.md`.
 - [x] 2 The app starts on Android (2026-12-28: self-test, menu, turning, background and return, in the emulator)
 - [x] 3 Getting the game's files on the phone (2026-12-28: all 11785 files as on the PC, byte for byte, in the emulator; copying out of GameNative and playing on the owner's phone: works, but copying takes very long, which the app now says)
 - [x] 4 The 2nd display, on Linux and Windows first (2026-12-29: off, all 990 baseline pieces as in v0.7.1; on, 984 pieces played without a crash; 0.7 ms more per picture at most while walking)
-- [ ] 5 Vertical and horizontal, touch (done early: the picture stays clear of the camera and the status bar)
+- [x] 5 Vertical and horizontal, touch (2026-12-29: in the emulator; 984 pieces of all six games played while the phone turned every 97 pictures. Still to try on a real phone: several fingers at once, the vibration, a 120 Hz screen)
 - [ ] 6 Gamepads
 - [ ] 7 Dual-screen handhelds
 - [ ] 8 Release
@@ -123,6 +123,10 @@ first; does copying from it work; does the advice at the end name the right app.
 - Turning the phone changes the layout at once, also in the middle of a menu or fight.
 - Even scaling: phones aren't a whole multiple of 640 wide, so enlarge sharply, then smooth the last fraction.
 - 60 pictures a second also on 90 and 120 Hz screens.
+- How it came out: `src/touch.rs` places the buttons (a pure function with tests) and follows the fingers; a held button acts as a pad's, so
+  the button settings apply to it too. `Display` is kept twice in `saves/display.json`, the second under `upright`. A finger on the 2nd
+  display opens or turns its page. The hints name what is on the glass (L, R, Pause). To try it on a PC: `FFPR_TOUCH=1`, best with a window
+  of a phone's shape, the mouse as finger; in tours `turn` turns the phone.
 
 ### 6. Gamepads
 - Connecting at any time; touch buttons hide with a pad and return without one. Shown button names follow the last input.
