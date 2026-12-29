@@ -10,13 +10,7 @@ why = "from before the audit (docs/AUDIT.md)"
 [[allow]]
 rule = "file"
 place = "battle/draw.rs"
-most = 1007
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "battle/orders.rs"
-most = 1012
+most = 1003
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -52,13 +46,13 @@ why = "from before the audit (docs/AUDIT.md)"
 [[allow]]
 rule = "file"
 place = "field/draw.rs"
-most = 1006
+most = 1010
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
 place = "fx/mod.rs"
-most = 2841
+most = 2832
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -82,13 +76,13 @@ why = "from before the audit (docs/AUDIT.md)"
 [[allow]]
 rule = "file"
 place = "screens/menu.rs"
-most = 1464
+most = 1425
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
 place = "screens/six_menu.rs"
-most = 1060
+most = 1049
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -106,7 +100,7 @@ why = "from before the audit (docs/AUDIT.md)"
 [[allow]]
 rule = "function"
 place = "battle/orders.rs ask_orders"
-most = 180
+most = 173
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -147,12 +141,6 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "function"
-place = "field/draw.rs paint_field"
-most = 157
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
 place = "lib.rs run_with"
 most = 217
 why = "from before the audit (docs/AUDIT.md)"
@@ -172,7 +160,7 @@ why = "from before the audit (docs/AUDIT.md)"
 [[allow]]
 rule = "function"
 place = "screens/settings.rs settings_page"
-most = 164
+most = 153
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -293,60 +281,6 @@ why = "from before the audit (docs/AUDIT.md)"
 rule = "layer"
 place = "data/mod.rs rules"
 most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "same"
-place = "battle/orders.rs"
-most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "same"
-place = "draw/gfx.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "same"
-place = "field/draw.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "same"
-place = "fx/mod.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "same"
-place = "game/mod.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "same"
-place = "game/ui.rs"
-most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "same"
-place = "screens/jobs.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "same"
-place = "screens/menu.rs"
-most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "same"
-place = "screens/settings.rs"
-most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]

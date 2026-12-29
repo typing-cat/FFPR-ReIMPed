@@ -310,18 +310,7 @@ impl Game {
         if aboard {
             self.draw_ship(&mut lo, &lens, spot(man.0, man.1));
         }
-        if self.f.mono {
-            crate::draw::gfx::grey(&mut lo);
-        }
-        if self.f.looks[3].0 > 0.0 {
-            crate::draw::gfx::ripple(&mut lo, self.time, self.f.looks[3].0);
-        }
-        if self.f.dizzy {
-            crate::draw::gfx::sway(&mut lo, self.time);
-        }
-        if let Some((now, _, _)) = self.f.zoom {
-            crate::draw::gfx::stretch(&mut lo, now.0, now.1, self.f.zoom_at);
-        }
+        self.looks_over(&mut lo);
         self.lo = lo;
     }
     /// The capital's searchlights, over the sky only.

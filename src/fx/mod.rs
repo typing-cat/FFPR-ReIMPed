@@ -1331,31 +1331,9 @@ impl Show {
         }
         s
     }
-    /// The way a fight begins, played over `field`; for the whole screen.
-    pub fn opening(fx: Arc<Effect>, field: &crate::draw::gfx::Img, seed: u32) -> Show {
-        let seen = Some((Arc::new(Tex::of(field)), [field.w as f32, field.h as f32]));
-        // The picture keeps the screen's shape: 240 rows to a screen's height.
-        let wide = (240.0 * field.w as f32 / field.h.max(1) as f32).max(320.0);
-        let mut s = Show {
-            fx,
-            casts: vec![],
-            front_next: false,
-            t: 0.0,
-            dice: Dice(seed | 1),
-            next: 1,
-            targets: vec![],
-            from: 0,
-            spots: (Spot::default(), vec![], 0),
-            length: 0.0,
-            seen,
-            wide,
-        };
-        s.place(0, 0, 0.0, false, [0.0; 3], [1.0; 3], None);
-        s
-    }
-    /// A part of a larger scene that moves and switches it (FFVI's opera).
-    pub fn staged(fx: Arc<Effect>, seed: u32) -> Show {
-        let mut s = Show {
+    /// Nothing placed yet.
+    fn bare(fx: Arc<Effect>, seed: u32) -> Show {
+        Show {
             fx,
             casts: vec![],
             front_next: false,
@@ -1368,7 +1346,20 @@ impl Show {
             length: 0.0,
             seen: None,
             wide: 320.0,
-        };
+        }
+    }
+    /// The way a fight begins, played over `field`; for the whole screen.
+    pub fn opening(fx: Arc<Effect>, field: &crate::draw::gfx::Img, seed: u32) -> Show {
+        let seen = Some((Arc::new(Tex::of(field)), [field.w as f32, field.h as f32]));
+        // The picture keeps the screen's shape: 240 rows to a screen's height.
+        let wide = (240.0 * field.w as f32 / field.h.max(1) as f32).max(320.0);
+        let mut s = Show { seen, wide, ..Show::bare(fx, seed) };
+        s.place(0, 0, 0.0, false, [0.0; 3], [1.0; 3], None);
+        s
+    }
+    /// A part of a larger scene that moves and switches it (FFVI's opera).
+    pub fn staged(fx: Arc<Effect>, seed: u32) -> Show {
+        let mut s = Show::bare(fx, seed);
         s.place(0, 0, 0.0, false, [0.0; 3], [1.0; 3], None);
         s
     }

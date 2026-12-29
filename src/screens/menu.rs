@@ -41,14 +41,7 @@ impl Game {
             self.bar(&b);
             self.end_frame();
             let nav = self.nav();
-            if nav & pad::UP != 0 {
-                sel = (sel + items.len() - 1) % items.len();
-                self.move_sound();
-            }
-            if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % items.len();
-                self.move_sound();
-            }
+            self.roll(nav, &mut sel, items.len());
             if self.hit(pad::BACK) || self.hit(pad::MENU) {
                 self.back_sound();
                 self.screen = "field";
@@ -125,13 +118,18 @@ impl Game {
     }
     /// The hand moves over the party while command `cmd` waits.
     pub fn pick_member(&mut self, cmd: usize, start: Option<usize>) -> Option<usize> {
+        let row = self.menu_row(cmd);
+        self.pick_member_row(row, start.filter(|_| cmd == ORDER), start)
+    }
+    /// The same beside any row of the menu; `from`: whom another is to change places with.
+    pub fn pick_member_row(&mut self, row: usize, from: Option<usize>, start: Option<usize>) -> Option<usize> {
         let mut sel = start.unwrap_or(0);
         self.screen = "member";
         loop {
             self.backdrop();
             self.party_panel(Some((sel, false)));
-            self.left_column(cmd, true);
-            if let Some(a) = start.filter(|&a| cmd == ORDER && a != sel) {
+            self.left_column_row(row, true);
+            if let Some(a) = from.filter(|&a| a != sel) {
                 let (x, y) = self.row_hand(a);
                 self.hand(x, y, true);
             }
@@ -139,14 +137,7 @@ impl Game {
             self.end_frame();
             let nav = self.nav();
             let n = self.s.party.len();
-            if nav & pad::UP != 0 {
-                sel = (sel + n - 1) % n;
-                self.move_sound();
-            }
-            if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % n;
-                self.move_sound();
-            }
+            self.roll(nav, &mut sel, n);
             if self.hit(pad::OK) {
                 self.ok_sound();
                 return Some(sel);
@@ -187,14 +178,7 @@ impl Game {
             self.bar(&b);
             self.end_frame();
             let nav = self.nav();
-            if nav & pad::UP != 0 {
-                sel = (sel + 4) % 5;
-                self.move_sound();
-            }
-            if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % 5;
-                self.move_sound();
-            }
+            self.roll(nav, &mut sel, 5);
             if nav & (pad::LEFT | pad::RIGHT) != 0 {
                 let now: Vec<i32> = (0..5).map(|s| if self.front(s) { 2 } else { 1 }).collect();
                 self.s.corps = now;
@@ -710,19 +694,21 @@ impl Game {
                 self.hi.text_r(x + 196, y, &format!("{a}{unit}"), WHITE);
                 continue;
             }
-            self.hi.text_r(x + 132, y, &a.to_string(), WHITE);
-            let c = if b > a {
-                GREEN
-            } else if b < a {
-                RED
-            } else {
-                WHITE
-            };
-            if b != a {
-                self.hi.slant(x + 136, y - 1, b > a, c);
-            }
-            self.hi.text_r(x + 196, y, &format!("{b}{unit}"), c);
+            self.was_and_is((x, y), (a, b), unit);
         }
+    }
+    /// A value as it is and as it would be: green and up, or red and down.
+    fn was_and_is(&mut self, (x, y): (i32, i32), (a, b): (i32, i32), unit: &str) {
+        self.hi.text_r(x + 132, y, &a.to_string(), WHITE);
+        let c = match b.cmp(&a) {
+            std::cmp::Ordering::Greater => GREEN,
+            std::cmp::Ordering::Less => RED,
+            std::cmp::Ordering::Equal => WHITE,
+        };
+        if b != a {
+            self.hi.slant(x + 136, y - 1, b > a, c);
+        }
+        self.hi.text_r(x + 196, y, &format!("{b}{unit}"), c);
     }
     pub fn equip_menu(&mut self, start: usize) {
         let mut w = start;
@@ -964,14 +950,7 @@ impl Game {
                 self.show_words = !self.show_words;
             }
             let nav = self.nav();
-            if nav & pad::UP != 0 {
-                sel = (sel + n - 1) % n;
-                self.move_sound();
-            }
-            if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % n;
-                self.move_sound();
-            }
+            self.roll(nav, &mut sel, n);
             if self.hit(pad::BACK) {
                 self.back_sound();
                 return;
@@ -1119,18 +1098,7 @@ impl Game {
                 continue;
             }
             self.hi.text(x, y, &t, CYAN);
-            self.hi.text_r(x + 132, y, &a.to_string(), WHITE);
-            let c = if b > a {
-                GREEN
-            } else if b < a {
-                RED
-            } else {
-                WHITE
-            };
-            if b != a {
-                self.hi.slant(x + 136, y - 1, b > a, c);
-            }
-            self.hi.text_r(x + 196, y, &format!("{b}{unit}"), c);
+            self.was_and_is((x, y), (a, b), unit);
         }
     }
     /// FFIV's status page: the face, level and points, the five numbers and
@@ -1365,14 +1333,7 @@ impl Game {
             self.bar_ok(&[]);
             self.end_frame();
             let nav = self.nav();
-            if nav & pad::UP != 0 {
-                sel = (sel + 2) % 3;
-                self.move_sound();
-            }
-            if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % 3;
-                self.move_sound();
-            }
+            self.roll(nav, &mut sel, 3);
             if self.hit(pad::BACK) || self.hit(pad::PAUSE) || self.hit(pad::OK) && sel == 0 {
                 self.back_sound();
                 self.screen = "field";

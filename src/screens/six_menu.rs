@@ -782,18 +782,7 @@ impl Game {
             for k in 0..n {
                 let c = self.s.party[k].clone();
                 let y = top + 8 + k as i32 * step;
-                self.member(
-                    &c,
-                    if c.hp == 0 {
-                        "Down_00"
-                    } else if self.d.near_death(c.hp, c.mhp) {
-                        "Dying_00"
-                    } else {
-                        "Default_00"
-                    },
-                    RX + 40,
-                    y,
-                );
+                self.member(&c, self.pose_now(&c), RX + 40, y);
                 self.hi.text(RX + 120, y + 12, &c.name, WHITE);
                 self.signs(&c, RX + 120, y + 38);
                 let col = hp_colour(&c);

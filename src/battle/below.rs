@@ -98,7 +98,6 @@ impl Battle {
                 let (x, y) = (FOES_X + 14, 24 + n as i32 * step);
                 let u = &me.units[i];
                 let told = told(i);
-                gfx::set_scale(gfx::MEDIUM);
                 g.hi.text(x, y, &u.name, WHITE);
                 let mut left = x + 4;
                 if told {
@@ -131,7 +130,6 @@ impl Battle {
         } else {
             WHITE
         };
-        gfx::set_scale(gfx::MEDIUM);
         g.hi.text(
             PARTY_X + 16,
             y,
@@ -160,7 +158,6 @@ impl Battle {
             y += 20;
         }
         self.signs_below(g, i, (PARTY_X + 32, y), PARTY_W - 46);
-        gfx::set_scale(gfx::MEDIUM);
     }
     /// Signs and names in a line, as many as there is room for.
     fn signs_below(&self, g: &mut Game, i: usize, (x, y): (i32, i32), room: i32) {

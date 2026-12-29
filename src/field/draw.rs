@@ -483,19 +483,23 @@ impl Game {
             }
         }
         self.draw_sign(&mut lo, cx, cy);
+        self.looks_over(&mut lo);
+        self.lo = lo;
+    }
+    /// What a scene does to the whole view: grey, waves, swaying, stretching.
+    pub(super) fn looks_over(&self, lo: &mut crate::draw::gfx::Img) {
         if self.f.mono {
-            crate::draw::gfx::grey(&mut lo);
+            crate::draw::gfx::grey(lo);
         }
         if self.f.looks[3].0 > 0.0 {
-            crate::draw::gfx::ripple(&mut lo, self.time, self.f.looks[3].0);
+            crate::draw::gfx::ripple(lo, self.time, self.f.looks[3].0);
         }
         if self.f.dizzy {
-            crate::draw::gfx::sway(&mut lo, self.time);
+            crate::draw::gfx::sway(lo, self.time);
         }
         if let Some((now, _, _)) = self.f.zoom {
-            crate::draw::gfx::stretch(&mut lo, now.0, now.1, self.f.zoom_at);
+            crate::draw::gfx::stretch(lo, now.0, now.1, self.f.zoom_at);
         }
-        self.lo = lo;
     }
     /// Shows or takes away one of the map's near pictures.
     pub fn show_near(&mut self, n: u8, on: bool) {

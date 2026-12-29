@@ -308,35 +308,6 @@ impl Game {
             self.s.jobs.insert(id);
         }
     }
-    /// A member chosen with the menu's hand on one of its own rows.
-    fn pick_member_row(&mut self, row: usize) -> Option<usize> {
-        let mut sel = 0usize;
-        loop {
-            self.backdrop();
-            self.party_panel(Some((sel, false)));
-            self.left_column_row(row, true);
-            self.bar_ok(&[]);
-            self.end_frame();
-            let nav = self.nav();
-            let n = self.s.party.len();
-            if nav & pad::UP != 0 {
-                sel = (sel + n - 1) % n;
-                self.move_sound();
-            }
-            if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % n;
-                self.move_sound();
-            }
-            if self.hit(pad::OK) {
-                self.ok_sound();
-                return Some(sel);
-            }
-            if self.hit(pad::BACK) {
-                self.back_sound();
-                return None;
-            }
-        }
-    }
     fn msg_sys(&self, n: i32) -> String {
         crate::data::strip(self.d.msg(&format!("MSG_SYSTEM_{n:03}")))
     }
@@ -344,7 +315,7 @@ impl Game {
     /// "Mastered!"); choosing one, after asking, changes job.  Equipment the
     /// new job can't use goes back to the bag and the best is put on.
     pub fn jobs_menu(&mut self, row: usize) {
-        let Some(w) = self.pick_member_row(row) else { return };
+        let Some(w) = self.pick_member_row(row, None, None) else { return };
         let jobs: Vec<i32> = (1..=22).filter(|&j| self.s.job_open(j) && self.d.t("job").ids.contains(&j)).collect();
         let mut sel = jobs.iter().position(|&j| j == self.s.party[w].job).unwrap_or(0);
         loop {
@@ -433,7 +404,7 @@ impl Game {
     /// FFV's Abilities: the job's commands with its free places; a free
     /// place takes any learnt ability, or none.
     pub fn abilities_menu(&mut self, row: usize) {
-        let Some(w) = self.pick_member_row(row) else { return };
+        let Some(w) = self.pick_member_row(row, None, None) else { return };
         let mut sel = 0usize;
         loop {
             self.screen = "abilities";
@@ -532,19 +503,7 @@ impl Game {
             self.bar_ok(&[]);
             self.end_frame();
             let nav = self.nav();
-            let was = sel;
-            if nav & pad::UP != 0 && sel >= 2 {
-                sel -= 2;
-            }
-            if nav & pad::DOWN != 0 && sel + 2 < list.len() {
-                sel += 2;
-            }
-            if nav & (pad::LEFT | pad::RIGHT) != 0 && (sel ^ 1) < list.len() {
-                sel ^= 1;
-            }
-            if was != sel {
-                self.move_sound();
-            }
+            self.pairs(nav, &mut sel, list.len());
             if self.hit(pad::BACK) {
                 self.back_sound();
                 return None;

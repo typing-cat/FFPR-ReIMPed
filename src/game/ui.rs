@@ -212,6 +212,16 @@ impl Game {
             self.pose(&s, pose, x, y);
         }
     }
+    /// How a member stands in the menus: down, on a knee when near death, or well.
+    pub fn pose_now(&self, c: &crate::rules::Char) -> &'static str {
+        if c.hp == 0 {
+            "Down_00"
+        } else if self.d.near_death(c.hp, c.mhp) {
+            "Dying_00"
+        } else {
+            "Default_00"
+        }
+    }
     /// A member as they look now: some conditions change that (`Ways::forms`).
     pub fn member(&mut self, c: &crate::rules::Char, pose: &str, x: i32, y: i32) {
         let look = self.look(c);
@@ -642,18 +652,7 @@ impl Game {
             for (a, b, w, h) in [(0, 0, 70, 2), (0, 68, 70, 2), (0, 0, 2, 70), (68, 0, 2, 70)] {
                 self.hi.fill(RX + 14 + a, y + 13 + b, w, h, edge);
             }
-            self.member(
-                &c,
-                if c.hp == 0 {
-                    "Down_00"
-                } else if self.d.near_death(c.hp, c.mhp) {
-                    "Dying_00"
-                } else {
-                    "Default_00"
-                },
-                RX + 17,
-                y + 14,
-            );
+            self.member(&c, self.pose_now(&c), RX + 17, y + 14);
             let job = self.job_name(c.job);
             if self.d.ways.screens == Screens::Three {
                 // FFIII writes the class small, and its job level at the right.
@@ -806,18 +805,7 @@ impl Game {
             };
             match pic {
                 Some((i, px, py)) => self.hi.blit(&i, px, py),
-                None if five => self.member(
-                    &c,
-                    if c.hp == 0 {
-                        "Down_00"
-                    } else if self.d.near_death(c.hp, c.mhp) {
-                        "Dying_00"
-                    } else {
-                        "Default_00"
-                    },
-                    RX + 23,
-                    y + 18,
-                ),
+                None if five => self.member(&c, self.pose_now(&c), RX + 23, y + 18),
                 None => self.member(&c, "Default_00", RX + 13, y + 10),
             }
             let tx = RX + if six { 18 + SIX_FRAME_W } else { 100 };

@@ -140,14 +140,7 @@ impl Game {
             self.bar_ok(&[]);
             self.end_frame();
             let nav = self.nav();
-            if nav & pad::UP != 0 {
-                sel = (sel + n - 1) % n;
-                self.move_sound();
-            }
-            if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % n;
-                self.move_sound();
-            }
+            self.roll(nav, &mut sel, n);
             if self.hit(pad::PGUP) {
                 sel = sel.saturating_sub(PER);
             }

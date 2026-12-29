@@ -142,20 +142,8 @@ impl Game {
             self.bar(&keys);
             self.end_frame();
             let nav = self.nav();
-            let (was, n) = (sel, all.len());
-            if nav & pad::UP != 0 {
-                sel = (sel + n - 1) % n;
-            } else if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % n;
-            } else if self.hit(pad::PGUP) {
-                sel = sel.saturating_sub(PER);
+            if self.roll_pages(nav, &mut sel, all.len(), PER) {
                 top = sel;
-            } else if self.hit(pad::PGDN) {
-                sel = (sel + PER).min(n - 1);
-                top = sel;
-            }
-            if was != sel {
-                self.move_sound();
             }
             if worlds.len() > 1 && self.hit(pad::AUTO) {
                 let at = worlds.iter().position(|&w| w == world).unwrap_or(0);

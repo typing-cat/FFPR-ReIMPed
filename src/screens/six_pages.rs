@@ -126,19 +126,7 @@ impl Game {
             self.bar_ok(&[(Key::Pages, scroll)]);
             self.end_frame();
             let nav = self.nav();
-            let was = sel;
-            if nav & pad::UP != 0 {
-                sel = (sel + n - 1) % n;
-            } else if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % n;
-            } else if self.hit(pad::PGUP) {
-                sel = sel.saturating_sub(PER);
-            } else if self.hit(pad::PGDN) {
-                sel = (sel + PER).min(n - 1);
-            }
-            if was != sel {
-                self.move_sound();
-            }
+            self.roll_pages(nav, &mut sel, n, PER);
             if self.hit(pad::BACK) {
                 self.back_sound();
                 return None;

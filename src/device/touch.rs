@@ -213,13 +213,12 @@ pub fn picture(b: &Button) -> Vec<u32> {
         .collect();
     let word = b.word();
     if !word.is_empty() {
-        let was = gfx::scale();
-        gfx::set_scale(2);
-        let (tw, th) = (gfx::text_w(word).max(1), 16);
-        let mut t = Img::new(tw + 2, th + 6);
-        t.clear(0xff000000);
-        t.text(0, 0, word, gfx::WHITE);
-        gfx::set_scale(was);
+        let t = gfx::sized(2, || {
+            let mut t = Img::new(gfx::text_w(word).max(1) + 2, 16 + 6);
+            t.clear(0xff000000);
+            t.text(0, 0, word, gfx::WHITE);
+            t
+        });
         // (what of it is drawn, exactly in the middle)
         let lit = |i: &usize| t.px[*i] & 0xff > 40;
         let on: Vec<(i32, i32)> = (0..t.px.len()).filter(lit).map(|i| (i as i32 % t.w, i as i32 / t.w)).collect();

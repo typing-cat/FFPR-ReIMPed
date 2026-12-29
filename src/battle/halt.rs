@@ -45,10 +45,11 @@ impl Battle {
         if !self.flags.contains(&AUTO) && c.runs && c.left > 0.0 {
             let t = g.d.msg(if c.pause { "MSG_SYSTEM_CS_0_036" } else { "MSG_CFG_INF_113" }).to_string();
             let key = if c.pause { Key::Mini } else { Key::X };
-            gfx::set_scale(gfx::MEDIUM);
-            let x = W - 16 - gfx::text_w(&t);
-            g.hi.text(x, WIN_Y - 22, &t, WHITE);
-            gfx::set_scale(2);
+            let x = gfx::small(|| {
+                let x = W - 16 - gfx::text_w(&t);
+                g.hi.text(x, WIN_Y - 22, &t, WHITE);
+                x
+            });
             let w = g.key_cap(key, 0, -100);
             g.key_cap(key, x - w - 6, WIN_Y - 25);
         }

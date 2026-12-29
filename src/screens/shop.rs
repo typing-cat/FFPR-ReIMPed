@@ -79,14 +79,7 @@ impl Game {
             self.end_frame();
             let n = v.cmds.len();
             let nav = self.nav();
-            if nav & pad::UP != 0 {
-                v.cmd = (v.cmd + n - 1) % n;
-                self.move_sound();
-            }
-            if nav & pad::DOWN != 0 {
-                v.cmd = (v.cmd + 1) % n;
-                self.move_sound();
-            }
+            self.roll(nav, &mut v.cmd, n);
             if self.hit(pad::BACK) {
                 self.back_sound();
                 break;

@@ -1,5 +1,6 @@
 //! The running game: picture, input, sound and the small windows every part uses.
 pub mod last_look;
+pub mod lists;
 pub mod second;
 pub mod ui;
 

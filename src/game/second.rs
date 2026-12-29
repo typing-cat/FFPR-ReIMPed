@@ -148,11 +148,11 @@ impl Game {
             pic = Img::zoned(W, H, W);
         }
         std::mem::swap(&mut self.hi, &mut pic);
-        let (scale, shown) = (gfx::scale(), self.shown.clone());
-        gfx::set_scale(gfx::MEDIUM);
-        self.hi.clear(GROUND);
-        draw(self);
-        gfx::set_scale(scale);
+        let shown = self.shown.clone();
+        gfx::small(|| {
+            self.hi.clear(GROUND);
+            draw(self);
+        });
         self.shown = shown;
         std::mem::swap(&mut self.hi, &mut pic);
         let mut look = std::mem::take(&mut self.second.look);

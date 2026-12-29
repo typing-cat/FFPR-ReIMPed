@@ -155,13 +155,9 @@ pub(super) fn ail_word(c: i32) -> Option<i32> {
 pub(super) fn line_at(k: usize, n: usize) -> i32 {
     WIN_Y + if n > 4 { 9 + k as i32 * 18 } else { 13 + k as i32 * 22 }
 }
-/// Draws with the menus' small letters: all of the battle menu, by the
-/// owner's wish (the original's are large).
-pub(super) fn small(f: impl FnOnce()) {
-    gfx::set_scale(gfx::MEDIUM);
-    f();
-    gfx::set_scale(2);
-}
+/// All of the battle menu has the menus' small letters, by the owner's wish
+/// (the original's are large).
+pub(super) use crate::draw::gfx::small;
 /// "Now / most", its right edge at `right`, with room for `n` figures each.
 fn points(g: &mut Game, (right, y): (i32, i32), n: usize, (now, most): (i32, i32), (c, whole): (u32, u32)) {
     let slash = right - gfx::text_w(&"9".repeat(n)) - gfx::text_w("/") - 1;
@@ -908,63 +904,63 @@ impl Battle {
             }
         });
         let many = self.heroes().count();
-        gfx::set_scale(gfx::MEDIUM);
-        for i in self.heroes().filter(|_| !self.story.memory) {
-            let u = &self.units[i];
-            let k = u.hero.unwrap();
-            let yy = line_at(k, many);
-            let six = g.d.ways.battle == Rules::Six;
-            let c = if six && u.hp == 0 {
-                GREY
-            } else if u.hp == 0 || u.has(STONE()) {
-                RED
-            } else if g.d.near_death(u.hp, u.mhp) {
-                // (FFVI's is red: tests/cases/ff6/armor-fallen)
-                if six {
+        gfx::small(|| {
+            for i in self.heroes().filter(|_| !self.story.memory) {
+                let u = &self.units[i];
+                let k = u.hero.unwrap();
+                let yy = line_at(k, many);
+                let six = g.d.ways.battle == Rules::Six;
+                let c = if six && u.hp == 0 {
+                    GREY
+                } else if u.hp == 0 || u.has(STONE()) {
                     RED
-                } else {
-                    YELLOW
-                }
-            } else {
-                WHITE
-            };
-            if at.contains(&i) {
-                g.hi.fill(party_x + 8, yy - if many > 4 { 1 } else { 3 }, 330, if many > 4 { 17 } else { 20 }, MARK);
-            }
-            g.hi.text(
-                party_x + 14,
-                yy,
-                &u.name,
-                if self.active == Some(i) {
-                    YELLOW
-                } else if u.hp == 0 && !six {
-                    RED
+                } else if g.d.near_death(u.hp, u.mhp) {
+                    // (FFVI's is red: tests/cases/ff6/armor-fallen)
+                    if six {
+                        RED
+                    } else {
+                        YELLOW
+                    }
                 } else {
                     WHITE
-                },
-            );
-            if !self.atb.is_empty() {
-                let trance = six && u.has(TRANCE) && self.trance > 0.0 && u.hp > 0;
-                let full = if trance {
-                    self.trance / self.tranced.max(0.1)
-                } else if six && u.hp == 0 {
-                    0.0
-                } else {
-                    self.atb.get(i).copied().unwrap_or(0.0)
                 };
-                atb_row(g, k, (party_x, yy), (u.hp, u.mhp, c), full, trance);
-                continue;
+                if at.contains(&i) {
+                    g.hi.fill(party_x + 8, yy - if many > 4 { 1 } else { 3 }, 330, if many > 4 { 17 } else { 20 }, MARK);
+                }
+                g.hi.text(
+                    party_x + 14,
+                    yy,
+                    &u.name,
+                    if self.active == Some(i) {
+                        YELLOW
+                    } else if u.hp == 0 && !six {
+                        RED
+                    } else {
+                        WHITE
+                    },
+                );
+                if !self.atb.is_empty() {
+                    let trance = six && u.has(TRANCE) && self.trance > 0.0 && u.hp > 0;
+                    let full = if trance {
+                        self.trance / self.tranced.max(0.1)
+                    } else if six && u.hp == 0 {
+                        0.0
+                    } else {
+                        self.atb.get(i).copied().unwrap_or(0.0)
+                    };
+                    atb_row(g, k, (party_x, yy), (u.hp, u.mhp, c), full, trance);
+                    continue;
+                }
+                health(g, k, (party_x, yy), (u.hp, u.mhp, c));
+                let mark = u.cond.iter().find_map(|&(c, _)| ail_word(c));
+                let (t, c) = match mark {
+                    Some(m) => (g.d.sys(m).to_string(), YELLOW),
+                    None => (self.said[k].clone(), WHITE),
+                };
+                let t = g.fit(&t, 74);
+                g.hi.text(party_x + 264, yy, &t, c);
             }
-            health(g, k, (party_x, yy), (u.hp, u.mhp, c));
-            let mark = u.cond.iter().find_map(|&(c, _)| ail_word(c));
-            let (t, c) = match mark {
-                Some(m) => (g.d.sys(m).to_string(), YELLOW),
-                None => (self.said[k].clone(), WHITE),
-            };
-            let t = g.fit(&t, 74);
-            g.hi.text(party_x + 264, yy, &t, c);
-        }
-        gfx::set_scale(2);
+        });
         self.captions(g);
     }
 }

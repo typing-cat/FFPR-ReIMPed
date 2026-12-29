@@ -68,44 +68,41 @@ impl Battle {
         }
         let kept = ORDER - who.1;
         let mut sel = Self::recalled(g, who.0, kept).and_then(|c| list.iter().position(|i| i.0 as usize == c)).unwrap_or(0);
+        if !self.bag_page(g, list, &mut sel) {
+            return None;
+        }
+        Self::recall_at(g, who.0, kept, list[sel].0 as usize);
+        Some(list[sel].0)
+    }
+    /// The window with things and how many; true once one is chosen.
+    fn bag_page(&mut self, g: &mut Game, list: &[(i32, i32)], sel: &mut usize) -> bool {
         loop {
             self.draw(g);
             g.hi.window(20, 60, 600, 272);
-            gfx::set_scale(gfx::MEDIUM);
-            let top = (sel / 2).saturating_sub(7);
-            for (n, it) in list.iter().enumerate().skip(top * 2).take(16) {
-                let (x, y) = (70 + (n % 2) as i32 * 285, 78 + ((n / 2) - top) as i32 * 27);
-                let name = g.d.name(it.0).to_string();
-                g.label(x, y, &name, WHITE);
-                g.hi.text_r(x + 236, y, &it.1.to_string(), WHITE);
-            }
-            g.finger(66 + (sel % 2) as i32 * 285, 78 + ((sel / 2) - top) as i32 * 27);
-            let t = g.d.info(list[sel].0).to_string();
-            about(&mut g.hi, &t);
-            gfx::set_scale(2);
+            gfx::small(|| {
+                let top = (*sel / 2).saturating_sub(7);
+                let place = |n: usize| (70 + (n % 2) as i32 * 285, 78 + ((n / 2) - top) as i32 * 27);
+                for (n, it) in list.iter().enumerate().skip(top * 2).take(16) {
+                    let (x, y) = place(n);
+                    let name = g.d.name(it.0).to_string();
+                    g.label(x, y, &name, WHITE);
+                    g.hi.text_r(x + 236, y, &it.1.to_string(), WHITE);
+                }
+                let (x, y) = place(*sel);
+                g.finger(x - 4, y);
+                let t = g.d.info(list[*sel].0).to_string();
+                about(&mut g.hi, &t);
+            });
             g.end_frame();
             let nav = g.nav();
-            let was = sel;
-            if nav & pad::UP != 0 && sel >= 2 {
-                sel -= 2;
-            }
-            if nav & pad::DOWN != 0 && sel + 2 < list.len() {
-                sel += 2;
-            }
-            if nav & (pad::LEFT | pad::RIGHT) != 0 && (sel ^ 1) < list.len() {
-                sel ^= 1;
-            }
-            if was != sel {
-                g.move_sound();
-            }
+            g.pairs(nav, sel, list.len());
             if g.hit(pad::BACK) {
                 g.back_sound();
-                return None;
+                return false;
             }
             if g.hit(pad::OK) {
                 g.ok_sound();
-                Self::recall_at(g, who.0, kept, list[sel].0 as usize);
-                return Some(list[sel].0);
+                return true;
             }
         }
     }
@@ -356,14 +353,7 @@ impl Battle {
             g.end_frame();
             let nav = g.nav();
             let n = names.len();
-            if nav & pad::UP != 0 {
-                sel = (sel + n - 1) % n;
-                g.move_sound();
-            }
-            if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % n;
-                g.move_sound();
-            }
+            g.roll(nav, &mut sel, n);
             if nav & (pad::LEFT | pad::RIGHT) != 0 {
                 (page, sel) = (1 - page, 0);
                 g.move_sound();
@@ -778,36 +768,36 @@ impl Battle {
             let ch = g.s.party[k].clone();
             let list = own.as_ref().map_or(&ch.known, |o| &o.0);
             g.hi.window(20, 60, 600, 272);
-            gfx::set_scale(gfx::MEDIUM);
-            if !tek {
-                g.hi.text(40, 70, &format!("{} {}/{}", g.d.sys(283), ch.mp, ch.mmp), CYAN);
-            }
-            if list.is_empty() {
-                g.hi.text(40, 104, g.d.sys(60), GREY);
-            }
-            if sel / 2 < top {
-                top = sel / 2;
-            }
-            if sel / 2 >= top + ROWS - 1 {
-                top = sel / 2 + 2 - ROWS;
-            }
-            for (n, &s) in list.iter().enumerate().skip(top * 2).take((ROWS - 1) * 2) {
-                let (x, y) = (60 + (n % 2) as i32 * 290, 100 + (n / 2 - top) as i32 * 27);
-                let cost = if tek { 0 } else { ch.mp_cost(&g.d, g.d.i("ability", s, "use_value")) };
-                let usable = ch.mp >= cost && g.d.i("ability", s, "battle_function_group_id") > 0;
-                let name = g.d.name(g.d.content_of_ability(s)).to_string();
-                g.label(x, y, &name, if usable { WHITE } else { GREY });
+            gfx::small(|| {
                 if !tek {
-                    g.hi.text_r(x + 250, y, &cost.to_string(), if usable { WHITE } else { GREY });
+                    g.hi.text(40, 70, &format!("{} {}/{}", g.d.sys(283), ch.mp, ch.mmp), CYAN);
                 }
-            }
-            if !list.is_empty() {
-                g.finger(56 + (sel % 2) as i32 * 290, 100 + (sel / 2 - top) as i32 * 27);
-                let t = g.d.info(g.d.content_of_ability(list[sel])).to_string();
-                // (a long one takes two lines)
-                about(&mut g.hi, &t);
-            }
-            gfx::set_scale(2);
+                if list.is_empty() {
+                    g.hi.text(40, 104, g.d.sys(60), GREY);
+                }
+                if sel / 2 < top {
+                    top = sel / 2;
+                }
+                if sel / 2 >= top + ROWS - 1 {
+                    top = sel / 2 + 2 - ROWS;
+                }
+                for (n, &s) in list.iter().enumerate().skip(top * 2).take((ROWS - 1) * 2) {
+                    let (x, y) = (60 + (n % 2) as i32 * 290, 100 + (n / 2 - top) as i32 * 27);
+                    let cost = if tek { 0 } else { ch.mp_cost(&g.d, g.d.i("ability", s, "use_value")) };
+                    let usable = ch.mp >= cost && g.d.i("ability", s, "battle_function_group_id") > 0;
+                    let name = g.d.name(g.d.content_of_ability(s)).to_string();
+                    g.label(x, y, &name, if usable { WHITE } else { GREY });
+                    if !tek {
+                        g.hi.text_r(x + 250, y, &cost.to_string(), if usable { WHITE } else { GREY });
+                    }
+                }
+                if !list.is_empty() {
+                    g.finger(56 + (sel % 2) as i32 * 290, 100 + (sel / 2 - top) as i32 * 27);
+                    let t = g.d.info(g.d.content_of_ability(list[sel])).to_string();
+                    // (a long one takes two lines)
+                    about(&mut g.hi, &t);
+                }
+            });
             g.end_frame();
             let nav = g.nav();
             let n = list.len().max(1);
@@ -876,27 +866,27 @@ impl Battle {
             self.draw(g);
             let ch = g.s.party[k].clone();
             g.hi.window(20, 60, 600, 272);
-            gfx::set_scale(gfx::MEDIUM);
-            for a in 0..8 {
-                let y = 78 + a as i32 * 27;
-                g.hi.text(40, y, &format!("{}{}", g.d.sys(52), a + 1), CYAN);
-                g.hi.text(100, y, &format!("{}/{}", ch.charges[a], ch.max_charges[a]), if ch.charges[a] > 0 { WHITE } else { GREY });
-                for b in 0..3 {
-                    let s = ch.spells[a][b];
-                    if s != 0 {
-                        let n = g.d.name(g.d.content_of_ability(s)).to_string();
-                        let usable = ch.charges[a] > 0 && g.d.i("ability", s, "battle_function_group_id") > 0;
-                        g.label(176 + b as i32 * 148, y, &n, if usable { WHITE } else { GREY });
+            let s = ch.spells[l][c];
+            gfx::small(|| {
+                for a in 0..8 {
+                    let y = 78 + a as i32 * 27;
+                    g.hi.text(40, y, &format!("{}{}", g.d.sys(52), a + 1), CYAN);
+                    g.hi.text(100, y, &format!("{}/{}", ch.charges[a], ch.max_charges[a]), if ch.charges[a] > 0 { WHITE } else { GREY });
+                    for b in 0..3 {
+                        let s = ch.spells[a][b];
+                        if s != 0 {
+                            let n = g.d.name(g.d.content_of_ability(s)).to_string();
+                            let usable = ch.charges[a] > 0 && g.d.i("ability", s, "battle_function_group_id") > 0;
+                            g.label(176 + b as i32 * 148, y, &n, if usable { WHITE } else { GREY });
+                        }
                     }
                 }
-            }
-            g.finger(172 + c as i32 * 148, 78 + l as i32 * 27);
-            let s = ch.spells[l][c];
-            if s != 0 {
-                let t = g.d.info(g.d.content_of_ability(s)).to_string();
-                about(&mut g.hi, &t);
-            }
-            gfx::set_scale(2);
+                g.finger(172 + c as i32 * 148, 78 + l as i32 * 27);
+                if s != 0 {
+                    let t = g.d.info(g.d.content_of_ability(s)).to_string();
+                    about(&mut g.hi, &t);
+                }
+            });
             g.end_frame();
             let nav = g.nav();
             if nav & pad::DIRS != 0 {
@@ -959,53 +949,19 @@ impl Battle {
             return None;
         }
         let mut sel = Self::recalled(g, k, THING).and_then(|c| list.iter().position(|i| i.0 as usize == c)).unwrap_or(0);
-        loop {
-            self.draw(g);
-            g.hi.window(20, 60, 600, 272);
-            gfx::set_scale(gfx::MEDIUM);
-            let top = (sel / 2).saturating_sub(7);
-            for (n, it) in list.iter().enumerate().skip(top * 2).take(16) {
-                let (x, y) = (70 + (n % 2) as i32 * 285, 78 + ((n / 2) - top) as i32 * 27);
-                let name = g.d.name(it.0).to_string();
-                g.label(x, y, &name, WHITE);
-                g.hi.text_r(x + 236, y, &it.1.to_string(), WHITE);
-            }
-            g.finger(66 + (sel % 2) as i32 * 285, 78 + ((sel / 2) - top) as i32 * 27);
-            let t = g.d.info(list[sel].0).to_string();
-            about(&mut g.hi, &t);
-            gfx::set_scale(2);
-            g.end_frame();
-            let nav = g.nav();
-            let was = sel;
-            if nav & pad::UP != 0 && sel >= 2 {
-                sel -= 2;
-            }
-            if nav & pad::DOWN != 0 && sel + 2 < list.len() {
-                sel += 2;
-            }
-            if nav & (pad::LEFT | pad::RIGHT) != 0 && (sel ^ 1) < list.len() {
-                sel ^= 1;
-            }
-            if was != sel {
-                g.move_sound();
-            }
-            if g.hit(pad::BACK) {
-                g.back_sound();
-                return None;
-            }
-            if g.hit(pad::OK) {
-                g.ok_sound();
-                let (c, _, ab) = list[sel];
-                Self::recall_at(g, k, THING, c as usize);
-                let t = match g.d.kind(c) {
-                    Kind::Item(it) => self.pick_for_item(g, it, me),
-                    _ if ab > 0 => self.pick_ability(g, ab, me),
-                    _ => None,
-                };
-                if let Some(t) = t {
-                    return Some(Act::Item { content: c, target: t });
-                }
+        let shown: Vec<(i32, i32)> = list.iter().map(|i| (i.0, i.1)).collect();
+        while self.bag_page(g, &shown, &mut sel) {
+            let (c, _, ab) = list[sel];
+            Self::recall_at(g, k, THING, c as usize);
+            let t = match g.d.kind(c) {
+                Kind::Item(it) => self.pick_for_item(g, it, me),
+                _ if ab > 0 => self.pick_ability(g, ab, me),
+                _ => None,
+            };
+            if let Some(t) = t {
+                return Some(Act::Item { content: c, target: t });
             }
         }
+        None
     }
 }

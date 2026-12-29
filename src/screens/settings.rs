@@ -357,23 +357,12 @@ impl Game {
             }
             self.end_frame();
             let nav = self.nav();
-            let was = sel;
-            if nav & pad::UP != 0 {
-                sel = (sel + n - 1) % n;
-            } else if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % n;
-            } else if self.hit(pad::PGUP) {
-                sel = sel.saturating_sub(per);
-                top = top.saturating_sub(per);
-            } else if self.hit(pad::PGDN) {
-                sel = (sel + per).min(n - 1);
-                top = (top + per).min(n - 1);
-                while top > 0 && top - 1 + fits(top - 1) >= n {
+            let back = self.hit(pad::PGUP);
+            if self.roll_pages(nav, &mut sel, n, per) {
+                top = if back { top.saturating_sub(per) } else { (top + per).min(n - 1) };
+                while !back && top > 0 && top - 1 + fits(top - 1) >= n {
                     top -= 1;
                 }
-            }
-            if was != sel {
-                self.move_sound();
             }
             let row = rows[sel];
             match row {

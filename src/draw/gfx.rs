@@ -373,20 +373,7 @@ impl Img {
     /// The menu window: blue, lighter at the top, in a rounded silver frame.
     /// The colours were measured on the reference pictures.
     pub fn window(&mut self, x: i32, y: i32, w: i32, h: i32) {
-        const RINGS: [u32; 5] = [0xff829191, 0xffe4efef, 0xff97a8a8, 0xff405454, 0xff202c5c];
-        for i in 5..h - 5 {
-            let t = (i - 5) * 256 / (h - 10).max(1);
-            let c = 0xff000000 | ((64 - 58 * t / 256) as u32) << 16 | ((66 - 60 * t / 256) as u32) << 8 | (196 - 90 * t / 256) as u32;
-            self.fill(x + 5, y + i, w - 10, 1, c);
-        }
-        for (i, c) in RINGS.into_iter().enumerate() {
-            let i = i as i32;
-            let q = [2, 1, 0, 0, 0][i as usize];
-            self.fill(x + i + q, y + i, w - 2 * i - 2 * q, 1, c);
-            self.fill(x + i + q, y + h - 1 - i, w - 2 * i - 2 * q, 1, c);
-            self.fill(x + i, y + i + q, 1, h - 2 * i - 2 * q, c);
-            self.fill(x + w - 1 - i, y + i + q, 1, h - 2 * i - 2 * q, c);
-        }
+        self.window_a(x, y, w, h, 255);
     }
     /// The menu window with its inside partly see-through (`alpha` of 256).
     pub fn window_a(&mut self, x: i32, y: i32, w: i32, h: i32, alpha: u32) {
@@ -576,8 +563,22 @@ static SCALE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(2
 pub fn scale() -> i32 {
     SCALE.load(std::sync::atomic::Ordering::Relaxed)
 }
+/// For all that is drawn from now on, up to the picture's end (a menu page).
+/// Only for a part of a picture: `sized`.
 pub fn set_scale(k: i32) {
     SCALE.store(k, std::sync::atomic::Ordering::Relaxed);
+}
+/// Draws something with letters of another size.
+pub fn sized<T>(k: i32, draw: impl FnOnce() -> T) -> T {
+    let was = scale();
+    set_scale(k);
+    let out = draw();
+    set_scale(was);
+    out
+}
+/// Draws with the menus' small letters.
+pub fn small<T>(draw: impl FnOnce() -> T) -> T {
+    sized(MEDIUM, draw)
 }
 
 fn glyph(c: char) -> (Glyph, u8) {

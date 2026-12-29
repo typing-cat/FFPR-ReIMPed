@@ -77,14 +77,7 @@ impl Game {
             }
             let nav = self.nav();
             let n = items.len();
-            if nav & pad::UP != 0 {
-                sel = (sel + n - 1) % n;
-                self.move_sound();
-            }
-            if nav & pad::DOWN != 0 {
-                sel = (sel + 1) % n;
-                self.move_sound();
-            }
+            self.roll(nav, &mut sel, n);
             if options && self.hit(pad::BACK) {
                 self.back_sound();
                 (options, sel) = (false, 2);
