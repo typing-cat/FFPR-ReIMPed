@@ -100,6 +100,11 @@ namespace AnimLogger
                 case "bird": return Bird(rest(1));
                 case "birdlog": return BirdLog(rest(1));
                 case "strong": return Strong();
+                // FFVI: Terra has learnt Trance (character 1, command 8; `Current.AddComamndTrance`)
+                case "trance":
+                    new OwnedCharacterClient().AddCommand(1, 8);
+                    foreach (var c in UserDataManager.Instance().OwnedCharacterList) if (c != null && c.Id == 1) c.MagicLearningValue = 200;
+                    return "trance";
                 case "wound": return Wound(num(1, 0), num(2, 1), num(3, 0), num(4, 0));
                 case "gil": return Gil(num(1, 0));
                 case "look": return Look(num(1, 50), num(2, 0));

@@ -23,11 +23,11 @@ from compression import zstd
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib import APP, binary, data, scripts, table  # noqa: E402
+from lib import APP, binary, data, scripts, table, workers  # noqa: E402
 
 KEPT = os.path.normpath(os.path.join(APP, "..", "reference", "baseline"))
 KINDS = ("robot", "scripts", "maps", "fights", "selftest")
-WORKERS = int(os.environ.get("WORKERS") or max(2, (os.cpu_count() or 4) - 4))
+WORKERS = workers()
 ENV = {"FFPR_TRACE": "1", "FFPR_TRACE_SE": "1", "FFPR_DIGEST": "1"}
 HERO = ["strong", "undying", "auto 1", "frail"]
 

@@ -50,6 +50,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import sys
 import tomllib
 from compression import zstd
@@ -58,12 +59,17 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import compare  # noqa: E402
-from lib import CASES, DRIVE, RUNS, binary, game_dir, tour  # noqa: E402
+from lib import CASES, DRIVE, RUNS, binary, game_dir, tour, workers  # noqa: E402
 
 KEYS = {"action": "ok", "cancel": "back", "menu": "menu", "shortcut": "x", "up": "up", "down": "down", "left": "left", "right": "right",
         "pageup": "lt", "pagedown": "rt", "start": "mini", "select": "mini", "l": "lt", "r": "rt"}
 SCREENS = {"free": "walk", "battle": "battle", "command": "command", "event": "event"}
 # walking speeds in dots a second: the original's, and ours (the owner's choice)
+# The overview pictures took 1.4 GB each, six at once, and that froze the computer:
+# little memory for each, the rest by way of the disk, and one at a time.
+for k, v in (("MEMORY", "256MiB"), ("MAP", "512MiB"), ("THREAD", "2")):
+    os.environ.setdefault(f"MAGICK_{k}_LIMIT", v)
+ONE_SHEET = threading.Lock()
 SPEED = {"original": 80, "ours": 60}
 
 
@@ -134,7 +140,7 @@ class Case:
                 out.append(s if o else f"wear {a[0]} {a[2]} {int(a[1]) - 1}")
             elif op == "act" and len(a) == 4:
                 out += [" ".join(w[:4])] * int(a[3])
-            elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong", "wound", "look", "foehp", "entities", "nofight", "foes", "endbattle", "act", "still", "row"):
+            elif op in ("goto", "gotocell", "script", "battle", "party", "item", "gil", "strong", "wound", "look", "foehp", "entities", "nofight", "foes", "endbattle", "act", "still", "row", "trance"):
                 out.append(s)
             else:
                 sys.exit(f"{self.name}: unknown step {s!r}")
@@ -222,7 +228,8 @@ def sheet(case):
         row += ["(", orig, "-filter", "box", "-resize", f"{wide}x180!", "-filter", "point", "-resize", "300%", ")"]
         row += ["(", ours, "-filter", "box", "-resize", "320x240!", "-gravity", "center", "-crop", f"{min(wide, 320)}x180+0+0", "+repage", "-filter", "point", "-resize", "300%", ")"]
     if row:
-        subprocess.run(["magick", "montage", *row, "-tile", "2x", "-geometry", "+4+4", "-background", "#444", os.path.join(case.dir, "sheet.png")], check=False)
+        with ONE_SHEET:
+            subprocess.run(["magick", "montage", *row, "-tile", "2x", "-geometry", "+4+4", "-background", "#444", os.path.join(case.dir, "sheet.png")], check=False)
 
 
 def judge(case):
@@ -295,7 +302,7 @@ def main():
                 if not record(c):
                     print(f"  see {c.dir}/orig.txt")
             subprocess.run([DRIVE, "stop", str(n)], check=False)
-    with ThreadPoolExecutor(6) as ex:
+    with ThreadPoolExecutor(min(6, workers())) as ex:
         done = list(ex.map(judge, cases))
     for _, text in done:
         print(text)

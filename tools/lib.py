@@ -16,6 +16,19 @@ DRIVE = os.path.join(APP, "tools", "original", "drive.sh")
 ROMAN = ["", "I", "II", "III", "IV", "V", "VI"]
 
 
+def workers():
+    """How many games to run at once: four processors and 3 GB of memory stay free for the
+    rest of the computer (a game takes up to 400 MB); WORKERS in the environment decides instead."""
+    if os.environ.get("WORKERS"):
+        return int(os.environ["WORKERS"])
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as f:
+            free = next(int(x.split()[1]) for x in f if x.startswith("MemAvailable")) // 1024
+    except (OSError, StopIteration):
+        free = 4096
+    return max(1, min((os.cpu_count() or 4) - 4, (free - 3072) // 400))
+
+
 def game_dir(n):
     name = "FINAL FANTASY PR" if n == 1 else f"FINAL FANTASY {ROMAN[n]} PR"
     return os.path.join(os.path.expanduser("~/.steam/root/steamapps/common"), name)

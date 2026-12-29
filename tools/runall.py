@@ -29,9 +29,9 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib import RUNS, binary, scripts, table, tour  # noqa: E402
+from lib import RUNS, binary, scripts, table, tour, workers  # noqa: E402
 
-WORKERS = int(os.environ.get("WORKERS") or max(2, (os.cpu_count() or 4) - 4))     # leaves the computer usable
+WORKERS = workers()     # leaves the computer usable
 START = "1:1"
 
 
