@@ -1,0 +1,56 @@
+system = "battle layout"
+about = "Two different foes of one name: a line each or one for both"
+at = [21, 1]
+party = "1:20"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+log on
+foes 26 258 -40 -10 310 0 -6
+battle 26
+until command 40
+wait 0.3
+shot whelk
+endbattle
+wait 4
+press action
+until free 20
+foes 27 176 -60 0 7 20 0
+battle 27
+until command 40
+wait 0.3
+shot roader
+endbattle
+wait 4
+press action
+until free 20
+foes 28 270 -40 0 271 30 0
+battle 28
+until command 40
+wait 0.3
+shot crane
+endbattle
+wait 4
+press action
+until free 20
+foes 29 295 -60 -20 353 0 -20 354 -60 20 355 0 20
+battle 29
+until command 40
+wait 0.3
+shot erebus
+endbattle
+wait 4
+press action
+until free 20
+foes 30 287 -40 0 329 30 0
+battle 30
+until command 40
+wait 0.3
+shot chadar
+endbattle
+wait 4
+press action
+until free 20
+log off
+"""

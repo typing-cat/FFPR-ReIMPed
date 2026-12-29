@@ -36,6 +36,7 @@ mod six_time;
 mod story;
 mod sums;
 mod turns;
+mod watching;
 
 use crate::ways::Rules;
 use crate::audio::{OTHER, PLACE};
@@ -92,6 +93,8 @@ pub struct Unit {
     /// FFVI: what time has done to it; stopped, asleep or frozen.
     clock: six_time::Clock,
     still: bool,
+    /// Confused, and takes its own side for the other (`turns_on_its_own`).
+    muddled: bool,
     zombie: bool,
     /// Banished: out of sight, and nothing raises them.
     lost: bool,
@@ -339,6 +342,9 @@ fn form<'a>(forms: &'a [Option<Rc<Sheet>>; 2], u: &Unit) -> Option<&'a Rc<Sheet>
     forms[0].as_ref().filter(|_| u.has(TRANCE))
 }
 
+/// The move behind the command Trance.
+const TRANCE_MOVE: i32 = 6;
+
 /// Umaro takes no orders (condition type 622).
 const OWN_WAY: i32 = 59;
 
@@ -552,6 +558,8 @@ pub struct Battle {
     /// FFVI: what is left of the Trance, in seconds; the rings that cast
     /// Shell or Protect once on who is nearly fallen, and have.
     trance: f32,
+    /// How much this Trance began with: the green gauge shows the share left.
+    tranced: f32,
     rings: Vec<(usize, i32)>,
     /// Terra's sheet in Trance, and the imps'; whom Interceptor jumped at.
     forms: [Option<Rc<Sheet>>; 2],

@@ -124,9 +124,10 @@ impl Battle {
     }
     /// The gauges fill while a move is shown and while the list of orders is
     /// open; not while a target, a spell or an item is chosen, unless the
-    /// setting says so (`BattleProgressATBFF6.Update`).
+    /// setting says so (`BattleProgressATBFF6.Update`), nor in a script's
+    /// `BattlePause` (the talk before Ymir: tests/cases/ff6/ymir-talk).
     pub(super) fn six_fill(&mut self, g: &Game) {
-        if !self.six_game || self.active.is_some() && !self.flowing || self.atb.len() < self.units.len() || self.story.forced > 0 {
+        if !self.six_game || self.active.is_some() && !self.flowing || self.atb.len() < self.units.len() || self.story.forced > 0 || self.story.held {
             return;
         }
         let dt = g.dt * gauge_pace(g);

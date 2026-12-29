@@ -92,6 +92,7 @@ impl Game {
             }
             next = Some((name, self.s.at.map));
         }
+        let mut follows = false;
         while let Some((n, m)) = next.take() {
             let Some(code) = Code::load(self, &n, m) else {
                 if std::env::var_os("FFPR_TRACE").is_some() {
@@ -105,6 +106,14 @@ impl Game {
             if self.d.ways.jobs {
                 self.opening_skip(&n);
             }
+            // Only the leader is seen when a script begins, whomever the one before
+            // had placed (`Integrator.InitializePlayerPuppetEntities`).
+            if follows && !code.keeps {
+                for e in self.f.men.iter_mut().skip(1) {
+                    (e.alpha, e.alpha_to) = (0.0, 0.0);
+                }
+            }
+            follows = true;
             self.f.event = true;
             self.screen = "event";
             match self.run_code(Rc::new(code)) {
@@ -139,7 +148,8 @@ impl Game {
             }
             e.alpha = 1.0;
             e.alpha_to = 1.0;
-            e.forced = false;
+            // (a pose the scene holds the leader in stays until they walk: `camp-sabin`)
+            e.forced &= e.cue.is_some();
             let (x, y) = (e.x.round() as i32, e.y.round() as i32);
             if x >= 0 && y >= 0 {
                 self.s.at = crate::rules::Place { map, x, y, layer: e.layer, dir: e.dir };
@@ -147,6 +157,7 @@ impl Game {
                 (e.x, e.y) = (self.s.at.x as f32, self.s.at.y as f32);
             }
         }
+        self.f.men.iter_mut().for_each(|e| e.ride = 0);
         for e in self.f.men.iter_mut().skip(1) {
             e.alpha = 0.0;
             e.alpha_to = 0.0;
@@ -198,6 +209,7 @@ impl Game {
             }
             let (i, r) = (&op.i, &op.r);
             let mut end = None;
+            self.cast_actors();
             match op.name.as_str() {
                 "Nop" | "Blank" => {}
                 "Exit" => return End::Done,

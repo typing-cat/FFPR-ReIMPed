@@ -434,7 +434,8 @@ impl Battle {
         if self.story.drop_acts || i >= self.units.len() {
             return Next::Again;
         }
-        self.atb[i] = 0.0;
+        // (whoever goes into Trance may act again at once: tests/cases/ff6/trance-commands)
+        self.atb[i] = if self.six_game && matches!(act, Act::Cast { ab: TRANCE_MOVE, .. }) && self.units[i].has(TRANCE) { 1.0 } else { 0.0 };
         if let Some(h) = self.units[i].hero {
             self.said[h].clear();
         }
@@ -935,7 +936,19 @@ impl Battle {
         // is the foe's width and 48 dots right of the foe's, on the foe's
         // row, about 0.37 s each way, stepping WalkL_00, 01, 02, 01).
         if self.mech.is_some() && self.units[i].hero.is_some() {
-            let dest = if out { aim.map(|t| (self.units[t].x + self.units[t].w + 48, self.units[t].y)) } else { None };
+            // Facing right (a back attack, or a foe to the right in a pincer)
+            // it stops as far left of the foe; with a foe so near it still goes
+            // a step of 16 its way (`FF6BattlePlayerAnimatorBase.MoveMagicArmorBeamSetting`,
+            // measured in tests/cases/ff6/armor-pincer).
+            let (own, right) = (self.units[i].x, self.units[i].turn);
+            let dest = if out {
+                aim.map(|t| {
+                    let (u, far) = (&self.units[t], self.units[t].w + 48);
+                    (if right { (u.x - far).max(own + 16) } else { (u.x + far).min(own - 16) }, u.y)
+                })
+            } else {
+                None
+            };
             let home = self.walked.iter().position(|w| w.0 == i);
             let walk = match (dest, home) {
                 (Some((x, y)), _) => Some((x as f32 - self.units[i].x as f32, y)),
@@ -947,6 +960,10 @@ impl Battle {
                     self.walked.push((i, self.units[i].y));
                 }
                 let (fx, fy) = (self.units[i].shift, self.units[i].y as f32);
+                if !out {
+                    // Home it goes facing the way it walks.
+                    self.units[i].turn = to_x > fx;
+                }
                 let n = 22;
                 for k in 1..=n {
                     let f = k as f32 / n as f32;
@@ -956,6 +973,7 @@ impl Battle {
                     self.pause(g, 0.016);
                 }
                 self.units[i].pose = "Default_00";
+                self.units[i].turn = right;
                 return;
             }
         }
@@ -968,7 +986,7 @@ impl Battle {
             0.0
         };
         let from = self.units[i].shift;
-        let walks = self.six_game && self.mech.is_none() && self.units[i].hero.is_some() && from != to;
+        let walks = self.six_game && self.units[i].hero.is_some() && from != to;
         for k in 1..=6 {
             if walks {
                 self.units[i].pose = "WalkL_00";

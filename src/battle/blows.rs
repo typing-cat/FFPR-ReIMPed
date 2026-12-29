@@ -223,6 +223,7 @@ impl Battle {
         if std::env::var_os("FFPR_TRACE").is_some() {
             eprintln!("  blow {} on {}: {} x{}{}", self.units[i].name, self.units[t].name, h.dmg, h.hits, if h.crit { " critical" } else { "" });
         }
+        self.watch_deed(i, t, "blow");
         self.landed = h.hits > 0;
         self.six_struck(g, t, &h);
         if let (Some(p), true) = (self.units[i].hero, h.mp > 0) {
@@ -405,6 +406,10 @@ impl Battle {
         self.echoes.push(show);
     }
     fn name_condition(&mut self, g: &Game, t: usize, c: i32) {
+        // (FFVI names none: tests/cases/ff6/condition-words)
+        if self.six_game {
+            return;
+        }
         let k = g.d.s("condition", c, "mes_id_name").to_string();
         let s = match cond_kind(c) {
             Some(Cond::Confuse) => g.d.sys(336).to_string(),
@@ -440,7 +445,12 @@ impl Battle {
         if targets.is_empty() {
             return;
         }
-        self.aim = (targets.len() == 1 && self.units[targets[0]].hero.is_none()).then(|| targets[0]);
+        // (the one chosen may have fallen, and the next stand on the other side)
+        if let ([t], true) = (&targets[..], self.six_game) {
+            self.six_turn_to(i, Act::Attack(*t));
+        }
+        // (in armor the three beams alone walk up to a foe: `IsMagicArmorBeamAbility`)
+        self.aim = (targets.len() == 1 && self.units[targets[0]].hero.is_none() && (self.mech.is_none() || matches!(ab, 218..=220))).then(|| targets[0]);
         let kind = g.d.i("ability", ab, "type_id");
         // (Trance and Revert: the effect alone moves the hero, from home)
         let stays = mine && self.six_game && matches!(kind, 605 | 606);
@@ -608,7 +618,8 @@ impl Battle {
         let before = (self.six_game && !g.d.functions(fg).iter().any(|f| f[0] == 2)).then(|| (self.units[t].hp, self.units[t].cond.clone(), self.mp_of(g, t)));
         for f in g.d.functions(fg) {
             if g.d.ways.battle == Rules::Six {
-                if let Some(did) = self.six_effect(g, i, t, ab, f, power) {
+                let harmed = before.as_ref().is_some_and(|b| self.units[t].hp < b.0);
+                if let Some(did) = self.six_effect(g, i, t, ab, f, power, harmed) {
                     done |= did;
                     continue;
                 }
@@ -623,9 +634,14 @@ impl Battle {
                 9 if g.d.ways.battle == Rules::Six && f[1] == KO() && self.units[t].up() && self.units[t].undead() && !g.d.s("ability", ab, "process_prog").starts_with("LEVEL") => self.effect_life_to_undead(t),
                 11 | 12 if g.d.ways.battle == Rules::Six && self.units[t].up() && self.units[t].undead() && (f[1] == KO() || f[0] == 12 && g.d.cond_group(f[1]).contains(&KO())) => self.effect_wake_undead(g, t),
                 9 => {
-                    // FFVI: a move that harmed has hit; its condition isn't rolled again.
-                    let hit = before.as_ref().is_some_and(|b| self.units[t].hp < b.0) && !self.units[t].safe.contains(&f[1]);
-                    self.effect_afflict(g, i, t, ab, f, hit)
+                    // FFVI: a move that harmed has hit; its condition isn't rolled again,
+                    // and who is safe from that one, or fell, isn't "missed".
+                    let hit = before.as_ref().is_some_and(|b| self.units[t].hp < b.0);
+                    let safe = !self.units[t].up() || self.units[t].safe.contains(&f[1]);
+                    match hit {
+                        true if safe => Did::Yes,
+                        _ => self.effect_afflict(g, i, t, ab, f, hit),
+                    }
                 }
                 11 => self.effect_wake(t, f),
                 12 => self.effect_heal_group(g, t, f),

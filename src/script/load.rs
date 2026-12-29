@@ -11,6 +11,9 @@ pub struct Op {
 pub struct Code {
     pub ops: Vec<Op>,
     pub(super) anims: Vec<Value>,
+    /// The party's figures stay where the script before left them
+    /// (`SystemFlag.KeepPlayerPuppet`).
+    pub(super) keeps: bool,
 }
 
 impl Code {
@@ -51,7 +54,7 @@ impl Code {
                 op
             })
             .collect();
-        Some(Code { ops, anims: v["Animations"].as_array().cloned().unwrap_or_default() })
+        Some(Code { ops, anims: v["Animations"].as_array().cloned().unwrap_or_default(), keeps: v["SystemFlag"]["KeepPlayerPuppet"].as_f64().is_some_and(|k| k != 0.0) })
     }
 }
 

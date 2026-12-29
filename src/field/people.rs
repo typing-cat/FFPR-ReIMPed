@@ -38,6 +38,23 @@ impl Game {
         let (cid, job) = (c.cid, c.job);
         self.member_field_sheet(cid, job)
     }
+    /// Which story actors are the party's own figures: those that the misc file
+    /// calls of the corps, while their hero is in the party
+    /// (`FieldController.GetResidentPartyEntityId`, the same in all six games).
+    pub fn cast_actors(&mut self) {
+        let party = &self.s.party;
+        if !self.f.actors_of.is_empty() && self.f.actors_of.iter().copied().eq(party.iter().map(|c| c.cid)) {
+            return;
+        }
+        let of = party.iter().map(|c| c.cid).collect();
+        let own = |x: &serde_json::Value| {
+            let n = |k: &str| x[k].as_i64().unwrap_or(0) as i32;
+            let k = party.iter().position(|c| c.cid == n("character_id"))?;
+            (x["is_corps"] == true).then(|| (-n("asset_id"), k))
+        };
+        self.f.actors = self.d.misc["resident_characters"].as_array().into_iter().flatten().filter_map(own).collect();
+        self.f.actors_of = of;
+    }
     /// A story actor: entity -N wears character asset N (FFIV and on).
     pub fn spawn_actor(&mut self, id: i32) {
         let fid = self.d.i("character_asset", -id, "field_character_asset_id");
@@ -76,7 +93,9 @@ impl Game {
     pub(super) fn add_ents(&mut self, objs: &[Obj]) {
         for o in objs {
             // Doors, exits and the like stay part of the map; the rest can act.
-            let mut e = Ent::blank(o.i("entity_id"));
+            // (-1: without a number, like FFVI's save point stars; the numbers
+            // below 0 here are the story's actors)
+            let mut e = Ent::blank(o.i("entity_id").max(0));
             (e.x, e.y, e.layer, e.dir) = (o.x as f32, o.y as f32, o.layer, dir_of_bits(o.i("direction")));
             e.obj = o.clone();
             match o.kind() {

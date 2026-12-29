@@ -15,6 +15,7 @@ mod six_bird;
 pub mod wash;
 mod touch;
 mod walk;
+mod watching;
 mod way;
 
 use crate::audio::{OTHER, PLACE};
@@ -71,6 +72,8 @@ pub struct Mv {
     pub dy: f32,
     pub left: f32,
     pub secs: f32,
+    /// A step of the player's own, not a scene's.
+    pub keyed: bool,
 }
 
 /// A glide of a scene's: over how long, how many dots it rises half way, and
@@ -229,12 +232,12 @@ impl Ent {
         }
     }
     pub fn go(&mut self, dir: usize, tiles: f32, secs: f32) {
-        self.mv = Some(Mv { dx: DX[dir] as f32, dy: DY[dir] as f32, left: tiles, secs });
+        self.mv = Some(Mv { dx: DX[dir] as f32, dy: DY[dir] as f32, left: tiles, secs, keyed: false });
     }
     /// A slanting step: one tile sideways and one up or down together, in the
     /// time of a straight one, which keeps both ways on whole dots.
     pub fn go_slant(&mut self, side: usize, rise: usize, secs: f32) {
-        self.mv = Some(Mv { dx: DX[side] as f32, dy: DY[rise] as f32, left: 1.0, secs });
+        self.mv = Some(Mv { dx: DX[side] as f32, dy: DY[rise] as f32, left: 1.0, secs, keyed: false });
     }
     /// The next step of a way.
     fn step_on(&mut self) {
@@ -250,7 +253,7 @@ impl Ent {
     fn step_to(&mut self, dx: i32, dy: i32) {
         self.dir = if dx > 0 { 1 } else if dx < 0 { 3 } else if dy > 0 { 2 } else { 0 };
         self.forced = false;
-        self.mv = Some(Mv { dx: dx as f32, dy: dy as f32, left: 1.0, secs: self.way_secs });
+        self.mv = Some(Mv { dx: dx as f32, dy: dy as f32, left: 1.0, secs: self.way_secs, keyed: false });
     }
     /// Dots above the ground, in a hop.
     pub fn lift(&self) -> f32 {
@@ -289,7 +292,9 @@ impl Ent {
             self.y += m.dy * d;
             self.dist += d;
             // Slower than 0.48 s a tile the pictures slow down too (`PlayMovingAnim`).
-            self.walk_t += dt / (m.secs / 0.48).max(1.0);
+            // The party's own pictures go with its pace, one every half tile
+            // (tests/cases/ff6/stride).
+            self.walk_t += if m.keyed { dt * 0.3 / m.secs } else { dt / (m.secs / 0.48).max(1.0) };
             m.left -= d;
             if m.left <= 0.0001 {
                 self.x = self.x.round();
@@ -331,6 +336,14 @@ impl Ent {
     /// An effect that belongs to the screen, not to a place on the map.
     fn on_screen(&self) -> bool {
         self.film.is_some() && self.obj.i("screen") != 0
+    }
+    /// The walk a scene has named for this one, which need not be the way it goes.
+    fn told_walk(&self) -> Option<usize> {
+        ["WalkB", "WalkR", "Default", "WalkL"].iter().position(|w| self.forced && self.anim == *w)
+    }
+    /// Which way a mount under this one looks: as a scene says, or as its rider.
+    fn mounted(&self) -> usize {
+        self.told_walk().unwrap_or(self.dir as usize & 3)
     }
     /// Picture name for the way this one faces.
     fn facing(&self) -> &'static str {
@@ -381,6 +394,11 @@ pub struct Field {
     /// Members whose places in `men` other parties' people hold while a scene
     /// moves those: the place, and the figure's number among the people.
     pub casts: Vec<(usize, i32)>,
+    /// The story actors (-N) whose hero is in the party: they are that
+    /// member's own figure, at this place in `men`.
+    pub actors: Vec<(i32, usize)>,
+    /// The party `actors` was made for.
+    pub actors_of: Vec<i32>,
     /// What the map does by itself every few seconds: script, seconds left,
     /// seconds in all.
     pub gimmicks: Vec<(&'static str, f32, f32)>,
@@ -561,6 +579,12 @@ impl Field {
     pub fn ent(&mut self, id: i32) -> Option<&mut Ent> {
         // (-1010 is whoever leads, too: `FieldController.GetFieldEntity`)
         let id = if id == -1010 { LEADER } else { id };
+        if (-99..0).contains(&id) {
+            if let Some(&(_, k)) = self.actors.iter().find(|a| a.0 == id) {
+                // (someone of another party may hold the place)
+                return if self.casts.iter().any(|c| c.0 == k) { self.ents.iter_mut().find(|e| e.id == cast::CAST - k as i32) } else { self.men.get_mut(k) };
+            }
+        }
         if id < -1000 {
             return self.men.get_mut((-1001 - id) as usize);
         }

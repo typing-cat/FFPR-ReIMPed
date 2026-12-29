@@ -117,6 +117,9 @@ pub struct Ways {
     pub panel: bool,
     /// Choosing someone twice in the order changes their row.
     pub row_by_order: bool,
+    /// Foes of several parts that share one line in the fight's list, and
+    /// whether it says how many (`EnemyInfomationData`).
+    pub one_foe: &'static [(&'static [i32], bool)],
 }
 
 /// What most of them share.
@@ -166,6 +169,7 @@ const COMMON: Ways = Ways {
     screens: Screens::One,
     panel: false,
     row_by_order: false,
+    one_foe: &[],
 };
 
 static WAYS: [Ways; 6] = [
@@ -234,6 +238,8 @@ static WAYS: [Ways; 6] = [
         panel: true,
         signs: [0, 3, 4, 2, 5, 0, 1, 0, 6, 0],
         sign_file: "ui_ff5_minimapicon",
+        // Neo Exdeath, the Dragon Flowers, the Launchers
+        one_foe: &[(&[389, 387, 388, 390, 511], false), (&[320, 321, 322, 323, 324], true), (&[371, 372], true)],
         ..COMMON
     },
     Ways {
@@ -263,6 +269,8 @@ static WAYS: [Ways; 6] = [
         signs: [0, 3, 4, 2, 0, 0, 1, 5, 6, 7],
         sign_file: "ui_ff6_minimapicon",
         forms: &[(13, "bc_ff6_p016")],
+        // Ymir, the Whelk, Chadarnook, Erebus
+        one_foe: &[(&[257, 309], false), (&[258, 310], false), (&[287, 329], false), (&[295, 353, 354, 355], true)],
         ..COMMON
     },
 ];

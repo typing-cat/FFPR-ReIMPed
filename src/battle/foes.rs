@@ -315,6 +315,11 @@ impl Battle {
         if !any {
             return None;
         }
+        if six_states::turns_on_its_own(&g.d, &self.units[i]) {
+            for (ab, t) in chosen.iter_mut().chain(named.iter_mut()) {
+                *t = self.six_muddled(g, *ab);
+            }
+        }
         let mut acts: Vec<Act> = chosen.into_iter().filter_map(|(ab, t)| self.ai_ability(g, i, t, ab)).collect();
         acts.extend(named.into_iter().map(|(ab, target)| Act::Cast { ab, target, level: -1 }));
         Some(acts)
@@ -681,7 +686,7 @@ impl Battle {
                     return Some(Act::Attack(target));
                 }
                 let target = match g.d.i("ability", ab, "battle_renge_id") {
-                    1 | 2 | 5 => i,
+                    1 | 2 | 5 if !six_states::turns_on_its_own(&g.d, &self.units[i]) => i,
                     _ => target,
                 };
                 Act::Cast { ab, target, level: -1 }

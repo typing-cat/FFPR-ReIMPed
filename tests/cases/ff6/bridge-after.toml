@@ -1,0 +1,31 @@
+system = "maps and movement"
+about = "After the scene on Narshe's bridge the leader walks off: is the story's Terra left behind?"
+at = [3, 1]
+party = "1:5"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+gotocell 3 38 8
+until free 20
+wait 1
+entities ev_e_0016
+log on
+script sc_e_0016
+wait 6
+press action
+wait 1
+press action
+wait 3
+shot s1
+until free 40
+shot s2
+walk right 2
+wait 0.5
+shot s3
+walk down 2
+wait 0.5
+shot s4
+wait 0.5
+log off
+"""

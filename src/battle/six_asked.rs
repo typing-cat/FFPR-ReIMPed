@@ -5,8 +5,7 @@ impl Battle {
     /// A hero's FFVI commands (`character_status.command_id1-6`), each with
     /// its name and whether it can be chosen.  `command.release_type` 3
     /// shows one only in a state (53: riding Magitek armour, 56: Trance),
-    /// 5 hides one in the states named; in the armour only Magitek and
-    /// Items are offered (the original, Narshe).
+    /// 5 hides one in the states named (Attack in the armour).
     pub(super) fn six_commands(&self, g: &Game, k: usize) -> Vec<(i32, String, bool)> {
         if g.d.ways.battle == Rules::Five {
             return self.five_commands(g, k);
@@ -25,8 +24,9 @@ impl Battle {
                 3 => states.contains(&v1),
                 5 => !states.contains(&v1) && !(v2 > 0 && states.contains(&v2)),
                 _ => true,
-            } && (self.mech.is_none() || matches!(id, 3 | 26));
-            if !shown {
+            };
+            // In Trance its command gives its place to Revert (tests/cases/ff6/trance-commands).
+            if !shown || id == 8 && me.has(TRANCE) {
                 continue;
             }
             let group = g.d.i("command", id, "ability_group_id");

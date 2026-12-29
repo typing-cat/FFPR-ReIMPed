@@ -477,7 +477,7 @@ impl Game {
             }
             if f.first().is_some_and(|f| f[0] == 28) {
                 // Tents and the like: only where saving is allowed.
-                let ok = self.d.is_world(self.s.at.map) || self.d.i("map", self.s.at.map, "save_availability") != 0;
+                let ok = self.may_save();
                 if !ok || self.s.ride != 1 {
                     self.no_sound();
                     return None;
@@ -1419,6 +1419,15 @@ impl Game {
                 return;
             }
         }
+    }
+    /// Whether the party stands on a save point, which opens the menu's Save
+    /// (`SavePointEventEntity`, `FieldMapProvisionInformation.IsSavePoint`).
+    pub fn on_save_point(&self) -> bool {
+        self.f.ents.iter().any(|e| e.obj.kind() == 9 && e.alpha_to > 0.0 && e.layer == self.f.men.first().map_or(e.layer, |m| m.layer) && e.covers(self.s.at.x, self.s.at.y))
+    }
+    /// Whether the party may save, and pitch a tent, where it stands.
+    pub fn may_save(&self) -> bool {
+        self.d.i("map", self.s.at.map, "save_availability") != 0 || self.d.is_world(self.s.at.map) || self.on_save_point()
     }
     pub fn save_point(&mut self) {
         self.save_screen(false);

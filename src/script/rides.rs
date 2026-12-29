@@ -100,6 +100,7 @@ impl Game {
         } else if op.i[1] < -1000 && op.i[0] == 1 {
             // Transportation 1 is on foot: out of the machine.
             self.s.armor = 0;
+            self.f.men.iter_mut().for_each(|e| e.ride = 0);
         } else if op.i[1] != 0 {
             // People of the map climb in too: Biggs and Wedge
             // beside Terra at Narshe's gate ("The esper's gotta be
@@ -147,6 +148,7 @@ impl Game {
         }
         if name.starts_with("乗り物から降りる") {
             self.s.armor = 0;
+            self.f.men.iter_mut().for_each(|e| e.ride = 0);
             if self.s.ride == 5 {
                 self.s.ride = 1;
                 // The rider steps out on foot again (FFV hides him while

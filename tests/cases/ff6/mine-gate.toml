@@ -1,0 +1,25 @@
+system = "scene scripts"
+about = "Before the gate to the Whelk: Terra and Wedge ride back down the walkway, Biggs stays; the leader isn't seen beside the rider who plays them"
+at = [323, 1]
+party = "1:20"
+checks = []
+open = ["picture"]
+steps = """
+gotocell 323 20 13
+until free 20
+wait 1
+entities ev_e_0010
+nofight
+log on
+script sc_e_0010
+wait 5
+press action
+wait 1.5
+shot a
+wait 1
+shot b
+wait 1.5
+shot c
+wait 1
+log off
+"""

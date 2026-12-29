@@ -304,6 +304,7 @@ impl Battle {
             clock: 0.0,
             cast_at: Vec::new(),
             trance: 0.0,
+            tranced: 0.0,
             rings: Vec::new(),
             forms: if g.d.ways.battle == Rules::Six { [g.sheets.get("bc_ff6_p001_tr"), g.d.ways.forms.first().and_then(|f| g.sheets.get(f.1))] } else { [None, None] },
             dog: None,

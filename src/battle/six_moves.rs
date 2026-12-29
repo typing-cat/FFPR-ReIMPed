@@ -105,6 +105,7 @@ impl Battle {
             } else if k > 0 && !left.contains(&at) {
                 at = left[0];
             }
+            self.six_turn_to(i, Act::Attack(at));
             let hand = k % arms.len().max(1);
             let w = arms.get(hand).copied().unwrap_or(0);
             if w > 0 && foe && g.d.s("weapon", w, "process_prog") == "THIEFS_KNIFE" && g.rng.range(0, 100) < 25 {
@@ -315,6 +316,7 @@ impl Battle {
             self.units[k].cond.retain(|c| c.0 != TRANCE);
         } else if on.is_some_and(|k| !self.units[k].has(TRANCE_LASTING)) && self.trance <= 0.0 {
             self.trance = g.s.trance_ap as f32 * trance_rate(g);
+            self.tranced = self.trance;
         } else if on.is_none() && self.trance > 0.0 {
             // Reverted: what is left is kept.
             g.s.trance_ap = (self.trance / trance_rate(g)) as i32;
@@ -470,7 +472,7 @@ impl Battle {
     /// One of a move's effects on one target.  `None`: a number that
     /// `apply` knows itself.  Else whether it did something, or already
     /// said that it didn't.
-    pub(super) fn six_effect(&mut self, g: &mut Game, i: usize, t: usize, ab: i32, f: [i32; 4], power: i32) -> Option<bool> {
+    pub(super) fn six_effect(&mut self, g: &mut Game, i: usize, t: usize, ab: i32, f: [i32; 4], power: i32, harmed: bool) -> Option<bool> {
         let there = self.units[t].up();
         Some(match f[0] {
             9 if ab == six_control::CONTROL => {
@@ -481,19 +483,22 @@ impl Battle {
             10 | 63 => {
                 // 63 only takes hold of those who have a condition already
                 // (Reflect???: on whom Reflect lies).
+                // (Who was harmed first, or fell of it, isn't "missed".)
                 if !there || f[0] == 63 && !self.units[t].has(f[3]) {
-                    self.six_miss(g, t);
+                    if !harmed {
+                        self.six_miss(g, t);
+                    }
                     return Some(true);
                 }
                 let mine = self.units[i].hero.is_some() == self.units[t].hero.is_some();
                 let mut any = false;
                 for c in g.d.cond_group(f[1]) {
-                    if mine || !self.units[t].safe.contains(&c) && hits(&g.d, &mut g.rng, &self.units[t], ab) {
+                    if mine || !self.units[t].safe.contains(&c) && (harmed || hits(&g.d, &mut g.rng, &self.units[t], ab)) {
                         self.inflict(&g.d, t, c);
                         any = true;
                     }
                 }
-                if !any {
+                if !any && !harmed {
                     self.six_miss(g, t);
                 }
                 true
@@ -666,7 +671,7 @@ impl Battle {
                         self.units[t].cond.retain(|c| !l.contains(&c.0));
                     }
                     _ => {
-                        self.six_effect(g, i, t, ab, f, g.d.i("ability", ab, "standard_value"));
+                        self.six_effect(g, i, t, ab, f, g.d.i("ability", ab, "standard_value"), false);
                     }
                 }
             }
@@ -792,7 +797,7 @@ impl Battle {
                 // reckoning: as Drain and Osmose at once.
                 for &t in targets {
                     for kind in [1, 2] {
-                        self.six_effect(g, i, t, ab, [69, kind, 0, 0], g.d.i("ability", ab, "standard_value"));
+                        self.six_effect(g, i, t, ab, [69, kind, 0, 0], g.d.i("ability", ab, "standard_value"), false);
                     }
                 }
             }

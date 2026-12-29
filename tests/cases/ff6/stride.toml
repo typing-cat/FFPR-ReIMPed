@@ -1,0 +1,17 @@
+system = "field sprites"
+about = "How long each walking picture shows, walking and running (cancel held): the stride quickens or not"
+at = [34, 1]
+party = "1:20"
+checks = []
+open = ["picture"]
+steps = """
+wait 1
+log on
+original: press up 2
+ours: hold up 120
+wait 3
+original: press cancel+down 1
+ours: hold back+down 60
+wait 3
+log off
+"""

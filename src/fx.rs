@@ -373,6 +373,7 @@ struct System {
     /// (which node, when: 0 at birth, 2 at the end, what it takes over, chance)
     subs: Vec<(usize, i32, i32, f32)>,
 }
+#[cfg_attr(test, derive(Default))]
 struct Draw {
     mode: i32,
     mats: Vec<Option<usize>>,
@@ -2514,6 +2515,17 @@ fn quad(out: &mut Scene, p: [[f32; 2]; 4], uv: [f32; 4], c: [f32; 4]) {
     out.tris.push([b + 1, b + 2, b + 3]);
 }
 
+/// The corners of a particle stretched along its flight: its height lies
+/// along the way it goes, its width across (tests/cases/ff6/guard-slash).
+fn stretched(at: (f32, f32), (wide, high): (f32, f32), (ux, uy): (f32, f32), speed: f32, d: &Draw) -> [[f32; 2]; 4] {
+    let long = high * d.lscale.abs() + speed * d.vscale;
+    let half = wide * 0.5;
+    let (hx, hy) = (at.0 + ux * d.pivot[0] * long, at.1 + uy * d.pivot[0] * long);
+    let (tx, ty) = (hx - ux * long, hy - uy * long);
+    let (nx, ny) = (-uy * half, ux * half);
+    [[hx - nx, hy - ny], [tx - nx, ty - ny], [hx + nx, hy + ny], [tx + nx, ty + ny]]
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, sheet: Option<&Tiles>, cells: &[Cell], o: &Dot, flip: bool, broad: f32) {
     let t = (o.age / o.life).min(1.0);
@@ -2590,13 +2602,7 @@ fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, sheet: Option<&Til
             if l < 1e-4 {
                 return;
             }
-            let long = z[0] * d.lscale.abs() + l * d.vscale;
-            let (ux, uy) = (w[0] / l, w[1] / l);
-            let half = z[1] * 0.5;
-            let (hx, hy) = (at[0] + ux * d.pivot[0] * long, at[1] + uy * d.pivot[0] * long);
-            let (tx, ty) = (hx - ux * long, hy - uy * long);
-            let (nx, ny) = (-uy * half, ux * half);
-            quad(out, [[hx - nx, hy - ny], [tx - nx, ty - ny], [hx + nx, hy + ny], [tx + nx, ty + ny]], uv, col);
+            quad(out, stretched((at[0], at[1]), (z[0], z[1]), (w[0] / l, w[1] / l), l, d), uv, col);
         }
         _ => {
             // no larger than a share of the picture's width
@@ -2656,5 +2662,18 @@ fn tape(out: &mut Scene, line: &[V3], to: impl Fn(V3) -> V3, w: f32, col: [f32; 
             out.tris.push([k - 2, k - 1, k]);
             out.tris.push([k - 1, k + 1, k]);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// A flat cut that flies to the right stays flat: no upright lines.
+    #[test]
+    fn stretched_particles_lie_along_their_flight() {
+        let d = Draw { mode: 1, lscale: 2.0, ..Draw::default() };
+        let q = stretched((0.0, 0.0), (1.0, 20.0), (1.0, 0.0), 1.0, &d);
+        let size = |k: usize| q.iter().map(|p| p[k]).fold(f32::MIN, f32::max) - q.iter().map(|p| p[k]).fold(f32::MAX, f32::min);
+        assert_eq!((size(0), size(1)), (40.0, 1.0));
     }
 }

@@ -64,6 +64,7 @@ mod six_party;
 mod six_sky;
 mod ui;
 mod unity;
+mod watch;
 mod water;
 mod ways;
 mod words;

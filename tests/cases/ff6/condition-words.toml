@@ -1,0 +1,30 @@
+system = "battle layout"
+about = "What stands over a foe that is harmed and gets a condition (126), or only the condition: no name of it"
+at = [21, 1]
+party = "1:40 5:40"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+battle 2
+until command 40
+act 126 h1 f1
+wait 1.2
+shot a1
+wait 0.3
+shot a2
+wait 0.3
+shot a3
+wait 0.3
+shot a4
+wait 0.3
+shot a5
+wait 0.3
+shot a6
+wait 0.3
+shot a7
+wait 0.3
+shot a8
+wait 0.3
+shot a9
+"""

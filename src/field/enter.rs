@@ -78,7 +78,7 @@ impl Game {
                 self.sheets.get(&name);
             }
         }
-        for who in 0..4 {
+        for who in 0..5 {
             let mut e = Ent::blank(LEADER - who as i32);
             (e.x, e.y, e.layer, e.dir) = (at.x as f32, at.y as f32, at.layer, at.dir);
             e.sheet = self.leader_sheet(who);
@@ -122,8 +122,8 @@ impl Game {
     }
     /// Switches a set of the map's people and things on. Sets add up until the
     /// map is left (`FieldController.SetEventEntityGroup`; tried in the
-    /// originals of FFI and FFV): what should go, a scene hides itself. A set
-    /// that is on already shows again whom it hid, where they stand.
+    /// originals of FFI and FFV): what should go, a scene hides itself, and whom
+    /// it hid stays hidden when the set is asked for again (`camp-sabin`).
     pub fn set_events(&mut self, name: &str) {
         let m = self.map();
         let o = read_objs(&m.dir.join(format!("{}.json", name.to_lowercase())));
@@ -132,7 +132,9 @@ impl Game {
         let here = self.s.at.map;
         self.s.spent.retain(|s| s.0 != here || !ids.contains(&s.1));
         if self.s.events.iter().any(|n| n == name) {
-            for e in self.f.ents.iter_mut().filter(|e| e.id != 0 && ids.contains(&e.id)) {
+            // Tiles that start a scene work again: a turning statue of FFVI's
+            // map 524 hides and asks for its own each time (inferred from the data).
+            for e in self.f.ents.iter_mut().filter(|e| e.obj.kind() == 2 && ids.contains(&e.id)) {
                 (e.alpha, e.alpha_to) = (1.0, 1.0);
             }
             return;

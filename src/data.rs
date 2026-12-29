@@ -63,6 +63,8 @@ pub struct Data {
     pub game: u8,
     /// How this game differs from the others.
     pub ways: &'static crate::ways::Ways,
+    /// Near death: at this part of one's HP or less (4, in FFV and FFVI 8).
+    pub near_death: i32,
     pub tables: HashMap<String, Table>,
     msg: HashMap<String, String>,
     /// The FFI number of a menu word -> this game's own key for it.
@@ -153,7 +155,7 @@ impl Data {
                 };
             }
         }
-        let mut d = Data { root: root.to_path_buf(), game, ways: crate::ways::of(game), tables, msg, words, ja_names: vec![], ja_jobs: vec![], name_tags: HashMap::new(), misc: std::fs::read(root.join("misc.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(), extra: std::fs::read(root.join("battle/battle_extra_data.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(), empty: Table::default() };
+        let mut d = Data { root: root.to_path_buf(), game, ways: crate::ways::of(game), near_death: 4, tables, msg, words, ja_names: vec![], ja_jobs: vec![], name_tags: HashMap::new(), misc: std::fs::read(root.join("misc.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(), extra: std::fs::read(root.join("battle/battle_extra_data.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(), empty: Table::default() };
         let mut ja = HashMap::new();
         for f in ["system", "story_cha", "story_mes"] {
             for l in std::fs::read_to_string(root.join("message").join(format!("{f}_ja.txt"))).unwrap_or_default().lines() {
@@ -183,6 +185,7 @@ impl Data {
         d.ja_jobs = j.ids.iter().filter_map(|&id| ja.get(j.s(id, "mes_id_name")).filter(|n| !n.is_empty()).map(|n| (id, n.clone()))).collect();
         d.name_tags = tags;
         crate::rules::set_most_gil(d.constant("MAX_GIL", 999_999));
+        d.near_death = d.constant("RATE_HAVE_NEAR_DEATH", 4);
         Ok(d)
     }
     pub fn t(&self, name: &str) -> &Table {
@@ -206,6 +209,10 @@ impl Data {
     pub fn constant(&self, key: &str, default: i32) -> i32 {
         let t = self.t("game_constant_int");
         t.ids.iter().find(|&&i| t.s(i, "key_name") == key).map_or(default, |&i| t.i(i, "value1"))
+    }
+    /// Whether someone with `hp` of `mhp` sits bowed, their HP in colour.
+    pub fn near_death(&self, hp: i32, mhp: i32) -> bool {
+        hp * self.near_death <= mhp
     }
     pub fn msg<'a>(&'a self, key: &'a str) -> &'a str {
         self.msg.get(key).map_or(key, |s| s.as_str())
