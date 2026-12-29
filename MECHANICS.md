@@ -1038,8 +1038,8 @@ The third and fourth numbers name a cell; only kind 2 uses it.
 - Pace: a step at the foe's own speed, then the pause of `move_interval_id` (3.15 s in the
   moogles' defence, 1.575 s at Narshe) times 0.8 to 1.2, drawn anew for each step and counted
   while standing (read in the original's code: `FieldNonPlayerRouteMoveController`).
-- The moogles' defence begins with party 1 at (14, 15), the others at (13, 14)
-  and (15, 14) (original, 2026-12-25).
+- The moogles' defence begins with party 1 at (14, 15), the others at (13, 13)
+  and (15, 13), on open floor two rows above (case `ff6/moogle-defence`).
 - Trance is offered once the scene in the esper world has added state 56.
 
 ## Gear that teaches (FFVI)
