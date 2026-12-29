@@ -3,14 +3,17 @@
 
   python3 -I tools/baseline.py record           play everything with the program as it is and keep what it did
   python3 -I tools/baseline.py check [--quick]  play it again and compare; exit code 1 when anything differs
-  Both take games (1 to 6) and kinds (robot scripts maps fights selftest) to do only those.
+  python3 -I tools/baseline.py look OLD PIECE …  where the pictures of a program OLD and ours part, in every item of these pieces
+                                                 (`ff2/scripts-003`), with both pictures side by side
+  The first two take games (1 to 6) and kinds (robot scripts maps fights selftest) to do only those.
 
 What is kept, for each piece: the trace (scripts, flags, blows), each sound asked
 for, and a checksum of every picture (FFPR_DIGEST). Runs count frames, never
 seconds, and the dice start the same, so the same program always gives the
 same output. --quick takes the robots and a sixth of the rest.
 Kept in reference/baseline (never in git), with the program that made it: to
-see a difference, play the piece named with both. FFPR_BIN names the program.
+see a difference, play the piece named with both. FFPR_BIN names the program,
+FFPR_KEPT another folder (to compare with a program other than the last release's).
 """
 import os
 import re
@@ -25,7 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import APP, binary, data, scripts, table, workers  # noqa: E402
 
-KEPT = os.path.normpath(os.path.join(APP, "..", "reference", "baseline"))
+KEPT = os.environ.get("FFPR_KEPT") or os.path.normpath(os.path.join(APP, "..", "reference", "baseline"))
 KINDS = ("robot", "scripts", "maps", "fights", "selftest")
 WORKERS = workers()
 ENV = {"FFPR_TRACE": "1", "FFPR_TRACE_SE": "1", "FFPR_DIGEST": "1"}
@@ -96,8 +99,57 @@ def first_difference(a, b):
             return f"{item} line {k + 1}\n      was {x[:150].decode('utf-8', 'replace')}\n      now {y[:150].decode('utf-8', 'replace')}"
 
 
+def look(old, names):
+    """For each item (a scene, a map, a fight) the first picture that differs,
+    counted from the item's own beginning. OLD must know FFPR_DIGEST=each."""
+    into = os.path.join(KEPT, "look")
+    os.makedirs(into, exist_ok=True)
+    todo = [p for p in pieces([1, 2, 3, 4, 5, 6], KINDS) if p[0] in names]
+
+    def items(out):
+        got, now = {}, "start"
+        for l in out.decode("utf-8", "replace").splitlines():
+            if l.startswith("ITEM "):
+                now = l[5:].strip()
+            elif l.startswith("picture "):
+                got.setdefault(now, []).append(l.split()[1:])
+        return got
+
+    def one(piece):
+        name, n, orders, env, secs = piece
+        each = {**env, "FFPR_DIGEST": "each"}
+        a, b = (items(play(e, (name, n, orders, each, secs))) for e in (old, binary()))
+        first, told = {}, []
+        for i in a:
+            for k, (x, y) in enumerate(zip(a[i], b.get(i, []))):
+                if x[1] != y[1]:
+                    first[i] = (x[0], y[0], k)
+                    break
+            else:
+                if len(a[i]) != len(b.get(i, [])):
+                    told.append(f"{name} {i}: same pictures, but {len(a[i])} against {len(b.get(i, []))}")
+        if first:
+            with tempfile.TemporaryDirectory(prefix="look-") as tmp:
+                for side, e in enumerate((old, binary())):
+                    d = os.path.join(tmp, str(side))
+                    os.makedirs(d)
+                    play(e, (name, n, orders, {**each, "FFPR_FRAMES": d + ":" + ",".join(f[side] for f in first.values())}, secs))
+                for i, f in first.items():
+                    p = os.path.join(into, f"{name}-{i}.png".replace("/", "-"))
+                    pair = [os.path.join(tmp, str(s), f[s] + ".png") for s in (0, 1)]
+                    # both pictures, and what differs between them
+                    subprocess.run(["magick", *pair, "(", *pair, "-compose", "difference", "-composite", "-auto-level", ")", "+append", p], check=False)
+                    told.append(f"{name} {i}: from picture {f[2]}   {p}")
+        return told
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for told in pool.map(one, todo):
+            print("\n".join(told), flush=True)
+
+
 def main():
     args = sys.argv[1:]
+    if len(args) > 2 and args[0] == "look":
+        return look(args[1], args[2:])
     if not args or args[0] not in ("record", "check"):
         sys.exit(__doc__)
     quick = "--quick" in args
@@ -132,6 +184,8 @@ def main():
                     bad.append(f"{piece[0]}: {first_difference(was, out)}")
     for b in bad[:40]:
         print("  " + b)
+    if len(bad) > 40:
+        print("  and " + " ".join(b.split(":")[0] for b in bad[40:]))
     for s in slow:
         print("  too slow: " + s)
     did = "recorded" if args[0] == "record" else f"{len(todo) - len(bad)} the same, {len(bad)} different"

@@ -92,6 +92,15 @@ impl Game {
             }
             next = Some((name, self.s.at.map));
         }
+        // Everyone begins a scene where the leader stands (the same routine, in all six games): should
+        // the leader leave in it, the next one leads from there.
+        if !self.f.event {
+            if let Some((lead, rest)) = self.f.men.split_first_mut() {
+                for e in rest {
+                    (e.x, e.y, e.layer, e.dir) = (lead.x, lead.y, lead.layer, lead.dir);
+                }
+            }
+        }
         let mut follows = false;
         while let Some((n, m)) = next.take() {
             let Some(code) = Code::load(self, &n, m) else {
@@ -383,7 +392,7 @@ impl Game {
         }
     }
     /// Takes the leader's present spot as the party's place.
-    fn sync_place(&mut self) {
+    pub(crate) fn sync_place(&mut self) {
         let e = self.man();
         let (x, y, layer, dir) = (e.tx(), e.ty(), e.layer, e.dir);
         if x >= 0 && y >= 0 {

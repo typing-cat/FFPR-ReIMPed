@@ -38,6 +38,18 @@ impl Game {
         let (cid, job) = (c.cid, c.job);
         self.member_field_sheet(cid, job)
     }
+    /// Whose picture the leader has, for the tours.
+    pub fn leader_wears(&mut self) -> String {
+        let own = self.leader_sheet(0);
+        match (self.f.men.first().and_then(|e| e.sheet.clone()), own) {
+            (None, _) => "nothing".into(),
+            (Some(a), Some(b)) if a.img.px == b.img.px => "their own".into(),
+            (Some(a), _) => {
+                let of = (0..self.s.party.len()).find(|&k| self.leader_sheet(k).is_some_and(|s| s.img.px == a.img.px));
+                format!("{} instead of {:?}'s", of.map_or("a stranger's".into(), |k| format!("{}'s", self.s.party[k].cid)), self.s.party.iter().map(|c| c.cid).collect::<Vec<_>>())
+            }
+        }
+    }
     /// Which story actors are the party's own figures: those that the misc file
     /// calls of the corps, while their hero is in the party
     /// (`FieldController.GetResidentPartyEntityId`, the same in all six games).
@@ -46,7 +58,23 @@ impl Game {
         if !self.f.actors_of.is_empty() && self.f.actors_of.iter().copied().eq(party.iter().map(|c| c.cid)) {
             return;
         }
-        let of = party.iter().map(|c| c.cid).collect();
+        let of: Vec<i32> = party.iter().map(|c| c.cid).collect();
+        // Someone left: everyone else keeps their own figure, with its place and
+        // level, and the leader is whoever comes next (`GetPickupCharacterIndex`
+        // passes over the empty place; Celes in the Magitek Factory).
+        let mut moved = false;
+        let was = &self.f.actors_of;
+        let stay: Vec<usize> = (0..was.len()).filter(|&k| of.contains(&was[k])).collect();
+        if self.f.casts.is_empty() && stay.len() < was.len() && !stay.is_empty() && was.len() <= self.f.men.len() && stay.iter().zip(&of).all(|(&k, c)| was[k] == *c) {
+            let mut men: Vec<Option<Ent>> = std::mem::take(&mut self.f.men).into_iter().map(Some).collect();
+            let rest = (0..men.len()).filter(|k| !stay.contains(k));
+            let order: Vec<usize> = stay.iter().copied().chain(rest).collect();
+            self.f.men = order.iter().filter_map(|&k| men[k].take()).collect();
+            for (k, e) in self.f.men.iter_mut().enumerate() {
+                e.id = LEADER - k as i32;
+            }
+            moved = true;
+        }
         let own = |x: &serde_json::Value| {
             let n = |k: &str| x[k].as_i64().unwrap_or(0) as i32;
             let k = party.iter().position(|c| c.cid == n("character_id"))?;
@@ -54,6 +82,10 @@ impl Game {
         };
         self.f.actors = self.d.misc["resident_characters"].as_array().into_iter().flatten().filter_map(own).collect();
         self.f.actors_of = of;
+        // (`rebuild_men` gave them their pictures before they moved up)
+        for k in 0..if moved { self.f.men.len() } else { 0 } {
+            self.f.men[k].sheet = self.leader_sheet(k);
+        }
     }
     /// A story actor: entity -N wears character asset N (FFIV and on).
     pub fn spawn_actor(&mut self, id: i32) {

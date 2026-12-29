@@ -240,6 +240,7 @@ def judge(case):
     if not trouble and os.path.exists(case.orig) and os.path.exists(ours):
         res = compare.compare(case.orig, ours, shots(case))
         res += compare.blows(*(os.path.join(case.dir, f) for f in ("orig.txt", "ours.txt")))
+        res += compare.timers(*(os.path.join(case.dir, f) for f in ("orig.txt", "ours.txt")))
         res += compare.learns(*(os.path.join(case.dir, f) for f in ("orig.txt", "ours.txt")))
     sheet(case)
     lines, ok = [f"{case.name}  [{case.system}]  {case.about}"], not trouble

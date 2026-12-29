@@ -72,7 +72,11 @@ impl Battle {
         match id {
             // Row: the hero steps to the other row at once; Defend guards.
             5 => {
-                self.six_row(g, me);
+                if self.until.is_some() {
+                    self.rows_due.push(me);
+                } else {
+                    self.six_row(g, me);
+                }
                 Some(Act::Nothing)
             }
             2 => Some(Act::Defend),
@@ -83,8 +87,15 @@ impl Battle {
             7 => self.pick_mp_spell(g, k),
             // Dualcast: two spells, one after the other in the same turn.
             31 => {
-                let first = self.pick_mp_spell(g, k)?;
-                let second = self.pick_mp_spell(g, k)?;
+                let first = match self.first_of_two.take() {
+                    Some(a) => a,
+                    None => self.pick_mp_spell(g, k)?,
+                };
+                let second = self.pick_mp_spell(g, k);
+                if self.paused {
+                    self.first_of_two = Some(first);
+                }
+                let second = second?;
                 self.twin.retain(|t| t.0 != me);
                 self.twin.push((me, me, second));
                 Some(first)
@@ -107,11 +118,24 @@ impl Battle {
             22 => {
                 let list: Vec<i32> = g.s.party[k].known.iter().copied().filter(|&a| g.d.i("ability", a, "ability_group_id") == 6).collect();
                 let names: Vec<String> = list.iter().map(|&a| g.d.ability_name(a)).collect();
+                // (the dance being pointed for, if the pointer was out)
+                let mut then = self.trail.pop();
+                if let Some(w) = then.filter(|w| w[1] == 0) {
+                    self.trail.push(w);
+                    then = None;
+                }
                 loop {
-                    let pick = self.six_pick_name(g, k, &list, &names)?;
+                    let pick = match then.take() {
+                        Some(w) => w[0].min(list.len() - 1),
+                        None => self.six_pick_name(g, k, &list, &names)?,
+                    };
                     // (the pointer goes to the dancer, to say yes)
                     if self.aim(g, |b, g| b.pick_target(g, 5, Some(me))).is_some() {
                         return Some(self.dance(g, me, list[pick]));
+                    }
+                    if self.paused {
+                        self.trail.push([pick, 1, 0, 0]);
+                        return None;
                     }
                 }
             }

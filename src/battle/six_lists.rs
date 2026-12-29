@@ -52,6 +52,8 @@ pub(super) enum Left {
     Up,
     Down,
     Key,
+    /// Not left at all: it makes room for a moment (`steps_aside`).
+    Aside,
 }
 
 /// Rows in sight.
@@ -59,6 +61,19 @@ const ROWS: usize = 4;
 const LIST_W: i32 = 510;
 pub(super) const SIDE_X: i32 = 516;
 const WORDS_H: i32 = 60;
+
+/// An entry's place together with the thing on it, since the bag may have
+/// changed when a list opens again: `found` gives the place it has now, and
+/// whether it is still there.
+fn marked(bag: &[(i32, i32)], n: usize) -> usize {
+    bag.get(n).map_or(0, |b| b.0 as usize) << 12 | n
+}
+fn found(bag: &[(i32, i32)], mark: usize) -> (usize, bool) {
+    match bag.iter().position(|b| b.0 as usize == mark >> 12) {
+        Some(n) => (n, true),
+        None => ((mark & 0xfff).min(bag.len().saturating_sub(1)), false),
+    }
+}
 
 impl Battle {
     /// The hero, the command and, for magic, the MP left, at the right.
@@ -155,8 +170,12 @@ impl Battle {
     /// Lets the player go about a list until it is left.
     pub(super) fn six_page(&mut self, g: &mut Game, p: &Page, sel: &mut usize) -> Left {
         let keep = self.low;
-        let mut top = 0;
+        let mut top = self.trail.pop().map_or(0, |w| w[0]);
         let r = loop {
+            if self.steps_aside(g) {
+                self.trail.push([top, 0, 0, 0]);
+                break Left::Aside;
+            }
             let row = *sel / p.cols;
             top = top.min(row).max((row + 1).saturating_sub(ROWS));
             self.low = Low::List;
@@ -239,8 +258,15 @@ impl Battle {
         let mut sel = Self::recalled(g, k, kind).and_then(|a| moves.iter().position(|&m| m as usize == a)).unwrap_or(0);
         // (nothing but the stone: its page comes first, estimated)
         let mut up = moves.is_empty() && magic;
+        // Beyond the list: the move that is being aimed.
+        let mut then = 0;
+        if let Some(w) = self.trail.pop() {
+            (sel, up, then) = (w[0].min(moves.len().saturating_sub(1)), w[1] == 1, w[2] as i32);
+        }
         loop {
-            let (ab, left) = if up {
+            let (ab, left) = if then > 0 {
+                (then, Left::With(sel))
+            } else if up {
                 let list = [if summon > 0 { entry(self, g, summon) } else { Entry { name: g.own(188), side: Side::Nothing, ok: false, about: String::new() } }];
                 let p = Page { list: &list, cols: 1, above: false, below: true, heads: &[], key: None, above_bag: false };
                 (summon, self.six_page(g, &p, &mut 0))
@@ -253,7 +279,13 @@ impl Battle {
                 let left = self.six_page(g, &p, &mut sel);
                 (moves.get(sel).copied().unwrap_or(0), left)
             };
+            then = 0;
+            let place = move |then: i32| [sel, usize::from(up), then as usize, 0];
             match left {
+                Left::Aside => {
+                    self.trail.push(place(0));
+                    return None;
+                }
                 Left::Back => return None,
                 Left::Up => up = true,
                 Left::Down => up = false,
@@ -265,10 +297,12 @@ impl Battle {
                         if let Some(ab) = self.blitz_buttons(g, ab) {
                             return Some(self.at_whom(g, me, ab));
                         }
-                        continue;
-                    }
-                    if let Some(t) = self.aim(g, |b, g| b.pick_ability(g, ab, me)) {
+                    } else if let Some(t) = self.aim(g, |b, g| b.pick_ability(g, ab, me)) {
                         return Some(Act::Cast { ab, target: t, level: if tek { TEK_CAST } else if costs { MP_CAST } else { CMD_CAST } });
+                    }
+                    if self.paused {
+                        self.trail.push(place(ab));
+                        return None;
                     }
                 }
             }
@@ -280,7 +314,14 @@ impl Battle {
         let mut sel = Self::recalled(g, k, kind).and_then(|c| ids.iter().position(|&i| i as usize == c)).unwrap_or(0);
         let list: Vec<Entry> = names.iter().map(|n| Entry { name: n.clone(), side: Side::Nothing, ok: true, about: String::new() }).collect();
         let p = Page { list: &list, cols: 3, above: false, below: false, heads: &[], key: None, above_bag: false };
+        if let Some(w) = self.trail.pop() {
+            sel = w[0].min(ids.len().saturating_sub(1));
+        }
         match self.six_page(g, &p, &mut sel) {
+            Left::Aside => {
+                self.trail.push([sel, 0, 0, 0]);
+                None
+            }
             Left::With(n) => {
                 Self::recall_at(g, k, kind, ids[n] as usize);
                 Some(n)
@@ -298,7 +339,21 @@ impl Battle {
         let mut sel = Self::recalled(g, k, kind).and_then(|c| bag.iter().position(|i| i.0 as usize == c)).unwrap_or(0);
         let list: Vec<Entry> = bag.iter().map(|&(c, n)| Self::thing(g, c, n)).collect();
         let p = Page { list: &list, cols: 2, above: false, below: false, heads: &[], key: None, above_bag: false };
-        while let Left::With(n) = self.six_page(g, &p, &mut sel) {
+        // Beyond the list: the thing that is being aimed.
+        let mut then = false;
+        if let Some(w) = self.trail.pop() {
+            let (n, there) = found(bag, w[0]);
+            (sel, then) = (n, w[1] == 1 && there);
+        }
+        loop {
+            let n = match if std::mem::take(&mut then) { Left::With(sel) } else { self.six_page(g, &p, &mut sel) } {
+                Left::With(n) => n,
+                Left::Aside => {
+                    self.trail.push([marked(bag, sel), 0, 0, 0]);
+                    return None;
+                }
+                _ => return None,
+            };
             let c = bag[n].0;
             Self::recall_at(g, k, kind, c as usize);
             let tool = matches!(act(c, 0), Act::Tool { .. });
@@ -309,8 +364,11 @@ impl Battle {
             if let Some(t) = t {
                 return Some(act(c, t));
             }
+            if self.paused {
+                self.trail.push([marked(bag, n), 1, 0, 0]);
+                return None;
+            }
         }
-        None
     }
     /// The bag, what the hands hold on a page above it, and a key to change that.
     pub(super) fn six_pick_item(&mut self, g: &mut Game, k: usize) -> Option<Act> {
@@ -324,24 +382,47 @@ impl Battle {
         let mut sel = None;
         let mut hand = 0;
         let mut up = false;
+        // Beyond the list: 1 what is being aimed, 2 the change of gear.
+        let mut then = 0;
+        if let Some(w) = self.trail.pop() {
+            let (n, there) = found(&Self::in_bag(g), w[0]);
+            (sel, hand, up, then) = (Some(n), w[1], w[2] == 1, w[3]);
+            if then == 1 && !up && !there {
+                then = 0;
+            }
+        }
         loop {
             let bag = Self::in_bag(g);
             let at = sel.get_or_insert_with(|| Self::recalled(g, k, THING).and_then(|c| bag.iter().position(|i| i.0 as usize == c)).unwrap_or(0));
             *at = (*at).min(bag.len().saturating_sub(1));
             let hands: Vec<i32> = g.s.party[k].gear[..2].to_vec();
-            let left = if up {
+            let left = if then == 1 && (up || *at < bag.len()) {
+                Left::With(if up { hand } else { *at })
+            } else if then == 2 {
+                Left::Key
+            } else if up {
                 let list = self.in_hands(g, k, |c| spell(g, c) > 0);
                 self.six_page(g, &Page { list: &list, cols: 2, above: false, below: true, heads: &[], key: Some(CHANGE), above_bag: true }, &mut hand)
             } else {
                 let list: Vec<Entry> = bag.iter().map(|&(c, n)| Self::thing(g, c, n)).collect();
                 self.six_page(g, &Page { list: &list, cols: 2, above: true, below: false, heads: &[], key: Some(CHANGE), above_bag: false }, at)
             };
+            then = 0;
+            let place = [marked(&bag, *at), hand, usize::from(up), 0];
             match left {
+                Left::Aside => {
+                    self.trail.push(place);
+                    return None;
+                }
                 Left::Back => return None,
                 Left::Up => up = true,
                 Left::Down => up = false,
                 Left::Key => {
-                    if !self.six_change(g, k) {
+                    let on = self.six_change(g, k);
+                    if self.paused {
+                        self.trail.push([place[0], place[1], place[2], 2]);
+                    }
+                    if self.paused || !on {
                         return None;
                     }
                 }
@@ -356,6 +437,10 @@ impl Battle {
                     });
                     if let Some(t) = t {
                         return Some(Act::Item { content: c, target: t });
+                    }
+                    if self.paused {
+                        self.trail.push([place[0], place[1], place[2], 1]);
+                        return None;
                     }
                 }
             }
@@ -388,10 +473,20 @@ impl Battle {
     fn six_change_in(&mut self, g: &mut Game, k: usize) -> bool {
         const ITEMS: i32 = 221;
         let mut hand = 0;
+        // What was marked in the list of gear, if that was open.
+        let mut then = None;
+        if let Some(w) = self.trail.pop() {
+            (hand, then) = (w[0], (w[1] == 1).then_some(w[2]));
+        }
         loop {
             let list = self.in_hands(g, k, |_| true);
             let heads = [g.own(189), g.own(190)];
-            match self.six_page(g, &Page { list: &list, cols: 2, above: false, below: false, heads: &heads, key: Some(ITEMS), above_bag: false }, &mut hand) {
+            let left = if then.is_some() { Left::With(hand) } else { self.six_page(g, &Page { list: &list, cols: 2, above: false, below: false, heads: &heads, key: Some(ITEMS), above_bag: false }, &mut hand) };
+            match left {
+                Left::Aside => {
+                    self.trail.push([hand, 0, 0, 0]);
+                    return false;
+                }
                 Left::Key => return true,
                 Left::With(slot) => {
                     let c = &g.s.party[k];
@@ -399,11 +494,18 @@ impl Battle {
                     bag.sort_by_key(|b| gear_order(&g.d, b.0));
                     bag.insert(0, (0, 0));
                     let list: Vec<Entry> = bag.iter().map(|&(c, n)| if c == 0 { Entry { name: g.own(185), side: Side::Nothing, ok: true, about: String::new() } } else { Self::thing(g, c, n) }).collect();
-                    let mut sel = usize::from(bag.len() > 1);
-                    if let Left::With(n) = self.six_page(g, &Page { list: &list, cols: 2, above: false, below: false, heads: &[], key: None, above_bag: false }, &mut sel) {
-                        let old = g.s.party[k].clone();
-                        g.s.equip(&g.d, k, slot, bag[n].0);
-                        self.regear(g, k, &old);
+                    let mut sel = then.take().map_or(usize::from(bag.len() > 1), |s| found(&bag, s).0);
+                    match self.six_page(g, &Page { list: &list, cols: 2, above: false, below: false, heads: &[], key: None, above_bag: false }, &mut sel) {
+                        Left::Aside => {
+                            self.trail.push([slot, 1, marked(&bag, sel), 0]);
+                            return false;
+                        }
+                        Left::With(n) => {
+                            let old = g.s.party[k].clone();
+                            g.s.equip(&g.d, k, slot, bag[n].0);
+                            self.regear(g, k, &old);
+                        }
+                        _ => {}
                     }
                 }
                 _ => return false,

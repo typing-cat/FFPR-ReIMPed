@@ -396,6 +396,11 @@ impl Robot {
         let home = (g.s.at.x, g.s.at.y, g.s.ride);
         for (_, aim, x, y) in to.into_iter().take(4) {
             *self.lately.entry((map, Aim::Fly(x, y))).or_insert(0) += 1;
+            // (not into the Phoenix Cave: the ending doesn't need it, and its puzzle
+            // for two parties is too much for this; tests/tours/ff6/phoenix-cave.txt)
+            if g.d.game == 6 && g.lands_on(x, y).is_some_and(|n| n.starts_with("sc_e_0792")) {
+                continue;
+            }
             if let Some(name) = g.lands_on(x, y) {
                 println!("[{}]     flies to {name} at {x},{y}", g.frame);
                 g.put_ship(x as f32, y as f32);

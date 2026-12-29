@@ -963,7 +963,7 @@ Both games now write the same frame log: the original's logger (tools/original) 
 - **Spoils.** Window 1 holds Gil and EXP. Window 2 has the headers "EXP" and "Next Level in" with a row per member. The items page has a centred heading and lines "name : count". The original's layout is mapped to ours as x·0.6−24, y·0.6+16.
 - **One-time tiles.** An event object hidden by its script (Hide) stays spent for that map. It is not fired again until the map lays its layer out afresh. This applies to every game.
 - **Riders.** RideVehicleNPC on a scene's actors puts them in armor too, including Biggs and Wedge and the soldiers before the Whelk.
-- **Ymir.** Condition 67 is "hidden": the head is out of reach and takes no turns. The shell's script asks whether the head (place 2) is hidden (IsCondition [2, 2, 67, …]). Every ten seconds it hides the head (776: function 9, condition 67) or brings it out (738: function 11). The shell counters with Mega Volt only once its HP is below 50000. Either part's last move, 735 (SM_ERASER), takes the other with it. IsTimerJump counts again from each jump, and like the gauges it stands still while a script holds the fight (`BattlePause`: the talk before it, however long; `ymir-talk`).
+- **Ymir.** Condition 67 is "hidden": the head is out of reach and takes no turns. The shell's script asks whether the head (place 2) is hidden (IsCondition [2, 2, 67, …]). Every ten seconds of the scripts' clock (13.3 real ones, see *Time*) it hides the head (776: function 9, condition 67) or brings it out (738: function 11). The shell counters with Mega Volt only once its HP is below 50000. Either part's last move, 735 (SM_ERASER), takes the other with it. IsTimerJump counts again from each jump, and like the gauges it stands still while a script holds the fight (`BattlePause`: the talk before it, however long; `ymir-talk`). With nobody acting the head goes in every 27 s in the original, 26 in ours (`ymir-clock`).
 - **Parts of a foe.** A monster with flag 3 in `monster_flag_group` (Ymir's and the Whelk's head, the Blades, Rahu and Ketu, the Missile Bay) stands 10 nearer than its place says; everyone else's depth is 0.05 × height. So a part is drawn over the rest (`ymir-talk`, `parts`).
 - **The list of foes.** A line for each kind of monster, by number, not name: two Cranes have two (`same-names`). Four foes of several parts have one line together, without a number except Erebus: Ymir 257+309, the Whelk 258+310, Chadarnook 287+329, Erebus 295+353 to 355. FFV: Neo Exdeath 387 to 390 and 511 (no number), Dragon Flowers 320 to 324, Launchers 371+372 (`EnemyInfomationData`).
 - **Effect layers (all six games).** `selectedCameraType` 0 to 3 are filmed by cameras of their own (512 × 256 dots) onto planes: 0 (z −100) and 2 (−150) before everyone, 1 (+100) and 3 (+150) behind. 4 is the battle's own camera (384 × 216): such parts stand among the fighters by depth. One as deep as the figure it is laid on covers it (Slime's mud at Ymir, centre 30 dots above the machine's foot, measured). `maxsize` counts in the camera's width (the Flash, 1, covers a 16:9 screen).
@@ -1428,8 +1428,8 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
 
 - **One side or both.** With foes on both sides (pincer), a move for all of them reaches one side only when its range is 6, 14, 16, 20
   or 21 (Bio Blast: 16); range 4 reaches both. With heroes on both sides (side attack), ranges 6 and 20 reach one side of them
-  (`BattleTargetSelectUtility.IsEnemySingleSideAll`, `IsPlayerSingleSideAll`). Left and right choose the side; the order of
-  the steps between one, all, and the middle is `estimated` (case `bio-pincer`).
+  (`BattleTargetSelectUtility.IsEnemySingleSideAll`, `IsPlayerSingleSideAll`). Left and right choose the side, the
+  right one first (case `bio-pincer`); the steps between one foe, all and the middle are `estimated`.
 - `battle_pattern1-6` allow: normal 68, back attack 13, pincer 3, side attack 3, first strike
   13 (weights among those allowed; the sixth is never drawn). Levels don't matter.
   A single foe: no pincer. A single hero: no side attack (but party 470).
@@ -1509,11 +1509,12 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
 - The setting: × 0.5, 0.75, 1 (usual), 1.5, 2, for both sides' gauges and for the
   conditions' clock; moves are shown at one pace (`GetBattleSpeedByConfigValue`).
 - Wait (usual): time stops while a target, an item, a spell or gear is chosen, and runs on
-  the first list of orders. Active: it runs there too (in ours the
-  gauges and conditions do, but foes and orders already given wait for that window to close). Slots and the Blitz input stop it
-  either way (`estimated`). While a hero is asked, a foe whose gauge is full acts, and the
-  list opens again where it was. The original also takes orders while a move is shown; ours
-  can't, so time stands still on the list as long as the hero had to wait (own rule).
+  the first list of orders. Active: it runs there too. Slots and the Blitz input stop it either way
+  (`IsWaiting`, `IsForceWaiting`). What stands still is only the gauges and the clocks: a move under way
+  and turns already due go on beneath the open list (`list-stays`, `empty-turns`). Orders can be given while a move is shown.
+- The scripts' own clock (timers) runs at 0.75 of the gauges' time (`TimeSpeedCorrectionValue`): a script's 10 seconds last 13.3.
+- A move that shows its name lasts a second at least, and the next begins once it has been cleared away. Measured: a
+  monster's empty turn 1.2 s, Ymir's head in or out 4.9, a blow 2.9 to 3.2, Slime 3.7 to 4.6, Defend 0.2.
 - Time goes on while moves are shown (seen in the original too, case `gauges-fill`:
   Locke's gauge fills while Number 024 strikes). It is real time × the battle speed.
 - A move that harms and then lays a condition (Poison) is rolled once: 60 of 60 that harmed also poisoned, and both missed
@@ -1555,6 +1556,9 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
 else the original looks into `resident_characters` of its misc file: if N is there with `is_corps`, and that `character_id` is in the party now, it takes the member's
 figure (`FieldController.GetFieldEntity`, `GetResidentPartyEntityId`), else an actor of its own. So nobody is seen twice, and the leader stands
 afterwards where the scene left them (`bridge-after`, `mine-gate`).
+A figure belongs to its person: when someone leaves, the others keep place, level and picture, and the leader is
+whoever comes next (`GetPickupCharacterIndex` passes over the empty place). So the leader may stand elsewhere than before.
+When a scene begins, everyone is put at the leader's place, level and facing, and only the leader is shown (`Integrator.InitializePlayerPuppetEntities`; not for a script that follows another).
 
 **Layers of an effect.** Its parts say which layer they are on (`place.layer`): 1 to 3 are filmed on planes of their own, so what they take away or turn over is only
 each other; 4 lies among the fighters, straight on the picture. Tiger's sphere (4: `_Src` 4, `_Dst` 6) shows the fight itself as its negative (`tiger`). A cut-off
@@ -1803,6 +1807,7 @@ Measured against the originals on FFVI maps 22-609, FFV 129-629, FFIII 15-60; co
 (`FieldController.SetEventEntityGroup`; tried in the originals of FFI and FFV with the driver's word
 `entities`). Whom a scene wants gone, it hides itself. A set that is on already isn't laid again, and
 whom a scene has hidden stays hidden (FFVI's original, 2026-12-28: case `camp-sabin`).
+Asking for a set again doesn't bring back whom a scene hid (`MapModel.SetEntitiesEnable`, the same in all six; FFVI case `camp-sabin`).
 
 **Who is seen from one scene script to the next.** Only the leader, unless the next script asks to keep the figures
 (`SystemFlag.KeepPlayerPuppet`; `Integrator.InitializePlayerPuppetEntities`). After a fight in a scene companions are gone too (from

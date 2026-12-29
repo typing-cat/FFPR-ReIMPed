@@ -184,7 +184,8 @@ impl Battle {
         let first = foes.first().copied().unwrap_or(0);
         let again = |target: usize| {
             let u = &self.units[target & !ALL];
-            if u.hero.is_none() && !u.up() { first | target & ALL } else { target }
+            // (all of one side: whichever of them stands, `one_side`)
+            if u.hero.is_none() && !u.up() && (target & ALL == 0 || !self.parted(false)) { first | target & ALL } else { target }
         };
         match self.last[k] {
             Act::Cast { ab: six_control::CONTROL, .. } if self.six_game && self.units.iter().any(|u| u.holds.is_some()) => Act::Attack(first),
@@ -234,6 +235,11 @@ impl Battle {
         // The hero steps forward to take orders and back once given them
         // (owner, 2026-12-23), at the pace of the step before a swing.
         let resumed = self.resume.take().filter(|r| r.0 == i);
+        // The command whose list was open.
+        let mut deep = resumed.map_or(0, |r| r.6);
+        if deep == 0 {
+            self.closed();
+        }
         // (FFVI's stands still: logs of tests/cases/ff6/open-side)
         if !self.six_game {
             self.slide_to(g, i, -10.0);
@@ -255,6 +261,27 @@ impl Battle {
             (sel, page, run_held, slid, turn) = (was.1, was.2, was.3, was.4, was.5);
         }
         let r = loop {
+            // (Control may have ended, or an imp's spells gone, meanwhile)
+            if deep != 0 && self.six_game && !self.six_commands(g, k).iter().any(|c| c.0 == deep && c.2) {
+                deep = 0;
+                self.closed();
+            }
+            if deep != 0 {
+                if self.six_game {
+                    let names = self.six_commands(g, k).into_iter().map(|c| (c.1, c.2)).collect();
+                    self.offered = (names, sel);
+                }
+                let a = self.under(g, k, deep);
+                if self.paused {
+                    self.resume = Some((i, sel, page, run_held, slid, turn, deep));
+                    return None;
+                }
+                (deep, turn) = (0, 2);
+                self.closed();
+                if a.is_some() {
+                    break a;
+                }
+            }
             self.flowing = self.six_game && self.owed <= 0.0;
             self.owed = (self.owed - g.dt).max(0.0);
             if self.flowing {
@@ -262,11 +289,11 @@ impl Battle {
             }
             let leaves = match self.until {
                 Some(t) => self.lived >= t,
-                None => self.flowing && self.six_breaks_in(),
+                None => self.flowing && self.six_breaks_in(&g.d),
             };
             if leaves || self.six_game && ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) {
                 (self.paused, self.flowing) = (true, false);
-                self.resume = Some((i, sel, page, run_held, slid, turn));
+                self.resume = Some((i, sel, page, run_held, slid, turn, 0));
                 return None;
             }
             self.draw(g);
@@ -358,16 +385,7 @@ impl Battle {
                 }
                 Self::recall_at(g, k, COMMAND, sel);
                 if atb {
-                    self.flowing = self.six_game && g.settings.atb_active;
-                    self.asked = six[sel].0;
-                    self.offered = if self.six_game { (names.clone(), sel) } else { Default::default() };
-                    let a = self.six_order(g, k, six[sel].0);
-                    self.offered.0.clear();
-                    self.aimed.clear();
-                    turn = 2;
-                    if a.is_some() {
-                        break a;
-                    }
+                    deep = six[sel].0;
                     continue;
                 }
                 let a = match sel {
@@ -383,8 +401,26 @@ impl Battle {
             }
         };
         self.flowing = false;
-        self.slide_to(g, i, 0.0);
+        // (FFVI's never stepped forward, and may be in the middle of a blow)
+        if !self.six_game {
+            self.slide_to(g, i, 0.0);
+        }
         r
+    }
+    /// What a command asks besides: its lists and the pointer.
+    /// Nothing is left open over the commands.
+    fn closed(&mut self) {
+        self.trail.clear();
+        (self.reels, self.first_of_two) = (None, None);
+    }
+    fn under(&mut self, g: &mut Game, k: usize, command: i32) -> Option<Act> {
+        self.flowing = self.six_game && g.settings.atb_active;
+        self.asked = command;
+        let a = self.six_order(g, k, command);
+        self.aimed.clear();
+        self.offered.0.clear();
+        self.flowing &= !self.paused;
+        a
     }
     /// Pointing at whoever a spell or a move may reach (MECHANICS,
     /// "Aiming"): the pointer starts on the side its `system_id` names.
@@ -435,7 +471,20 @@ impl Battle {
         // The pointer starts on the first of them (cases first-battle of I and
         // V, open-* and do-steal of VI).
         let mut sel = [0, mine];
+        if let Some(w) = self.trail.pop() {
+            // (whoever was pointed at may have fallen since)
+            let s = w[0].min(1);
+            if some(s) {
+                (side, all) = (s, w[1] == 1 && may[s][1] || !may[s][0]);
+            }
+            sel = [foes.iter().position(|&f| f == w[2]).unwrap_or(0), heroes.iter().position(|&h| h == w[3]).unwrap_or(mine)];
+        }
         loop {
+            if self.steps_aside(g) {
+                let at = |l: &[usize], n: usize| l.get(n).copied().unwrap_or(usize::MAX);
+                self.trail.push([side, usize::from(all), at(&foes, sel[0]), at(&heroes, sel[1])]);
+                return None;
+            }
             let list = if side == 0 { &foes } else { &heroes };
             let t: Vec<usize> = if all { self.one_side(range, list[sel[side]], list.clone()) } else { vec![list[sel[side]]] };
             self.aimed.clone_from(&t);
@@ -581,6 +630,9 @@ impl Battle {
     /// Pointing where there is nothing to choose: OK or back.
     fn point(&mut self, g: &mut Game, t: Vec<usize>) -> Option<()> {
         loop {
+            if self.steps_aside(g) {
+                return None;
+            }
             self.aimed.clone_from(&t);
             self.draw(g);
             self.pointers(g, &t);

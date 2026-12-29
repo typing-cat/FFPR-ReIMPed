@@ -77,6 +77,7 @@ impl Game {
         if op.i[0] == self.s.armor {
             self.s.armor = 0;
         }
+        self.f.men.iter_mut().filter(|e| e.ride == op.i[0]).for_each(|e| e.ride = 0);
     }
     /// Party members climb into the same machine (FFVI: Biggs
     /// and Wedge in their Magitek armor beside Terra).

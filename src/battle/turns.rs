@@ -57,10 +57,11 @@ impl Battle {
     /// FFVI: orders can be given while others make their moves; the list stays
     /// open through them (pictures of the original: `armor-pincer`,
     /// `armor-fallen`, `condition-words`). Takes them for up to `secs` of the
-    /// move being shown. In a list or while pointing at someone the move's next
-    /// part waits (`estimated`).
+    /// move being shown. A list or the pointer stays open just so
+    /// (`steps_aside`); only the gauges stand still for it (case `list-stays`,
+    /// `BattlePlayController.BattleMainUpdate`).
     fn ask_meanwhile(&mut self, g: &mut Game, secs: f32) {
-        if !self.six_game || self.active.is_some() || self.spoils || self.hide_ui || g.auto_battle || g.alone || self.atb.len() < self.units.len() || self.story.forced > 0 || self.story.held || self.story.drop_acts {
+        if !self.six_game || self.active.is_some() || self.spoils || self.hide_ui || g.auto_battle || g.alone || self.atb.len() < self.units.len() || self.story.forced > 0 || self.story.held || self.story.drop_acts || self.fled {
             return;
         }
         if ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) || self.foes_up().is_empty() {
@@ -71,11 +72,18 @@ impl Battle {
                 self.ready.push(i);
             }
         }
-        // (in the order they came; whoever acts by themselves gets their turn after the move)
-        let Some(&i) = self.ready.first() else { return };
-        if !self.six_full(i) || self.busy.contains(&i) || self.aloft(i) || self.auto.iter().any(|a| a.0 == i) || self.units[i].has(OWN_WAY) || self.willful(&g.d, i) {
+        // Whose list is open, else in the order they came; whoever acts by
+        // themselves gets their turn after the move. One whose state the move
+        // is just changing isn't asked (`six_unshow` puts it back).
+        let changing = |b: &Battle, i: usize| b.come && b.coming.iter().any(|c| c.0 == i && c.1 != b.units[i].cond);
+        if self.resume.is_some_and(|r| changing(self, r.0)) {
             return;
         }
+        let can = |b: &Battle, i: usize| b.ready.contains(&i) && b.six_full(i) && !b.busy.contains(&i) && !b.aloft(i) && !b.own_will(&g.d, i) && !changing(b, i);
+        let open = self.resume.map(|r| r.0).filter(|&i| can(self, i));
+        let Some(i) = open.or_else(|| self.ready.iter().copied().find(|&i| can(self, i))) else { return };
+        self.ready.retain(|&r| r != i);
+        self.ready.insert(0, i);
         let k = self.units[i].hero.unwrap();
         let (listed, speed) = (self.listed, self.speed);
         self.until = Some(self.lived + secs);
@@ -327,6 +335,14 @@ impl Battle {
         }
         false
     }
+    /// Whoever chose Row while a move was shown steps now, once it is over (`estimated`).
+    fn rows_step(&mut self, g: &mut Game) {
+        for i in std::mem::take(&mut self.rows_due) {
+            if self.units.get(i).is_some_and(|u| u.up() && u.hero.is_some()) {
+                self.six_row(g, i);
+            }
+        }
+    }
     fn run_atb(&mut self, g: &mut Game, no_escape: bool, first: bool, ambushed: bool) -> Outcome {
         let mut n = self.units.len();
         self.atb = (0..n)
@@ -340,11 +356,12 @@ impl Battle {
         if g.d.ways.battle == Rules::Six {
             self.side_pass(g);
         }
+        // (before the foes' opening words: a list can be opened during those)
+        self.ready.clear();
         if let Some(o) = self.foes_begin(g, no_escape) {
             return o;
         }
         let mut at = Gauges::default();
-        self.ready.clear();
         loop {
             if self.story.forced > 0 {
                 return Outcome::Won;
@@ -363,6 +380,7 @@ impl Battle {
                 self.all_down();
                 at.queue.clear();
                 self.ready.clear();
+                self.rows_due.clear();
             }
             // Beaten up in the air: down at once.
             for i in (0..n).filter(|&i| self.aloft(i) && !self.units[i].up()).collect::<Vec<_>>() {
@@ -374,9 +392,11 @@ impl Battle {
                 // (an order given before is lost)
                 at.queue.retain(|q| q.0 != i);
                 at.queue.push_back((i, a));
+                self.ready.retain(|&r| r != i);
                 self.cast_at.resize(n.max(self.cast_at.len()), 0.0);
                 self.cast_at[i] = due;
             }
+            self.rows_step(g);
             // The first order given whose casting time is over is carried out.
             let due = at.queue.iter().position(|q| self.clock >= self.cast_at.get(q.0).copied().unwrap_or(0.0));
             self.busy = at.queue.iter().map(|q| q.0).collect();
@@ -386,7 +406,10 @@ impl Battle {
                 let done = self.carry_out(g, i, act, no_escape);
                 self.script_clock_held = false;
                 match done {
-                    Next::End(o) => return o,
+                    Next::End(o) => {
+                        self.rows_step(g);
+                        return o;
+                    }
                     _ => continue,
                 }
             }
@@ -406,8 +429,16 @@ impl Battle {
             }
             // A hero with a full gauge is asked what to do.
             self.ready.retain(|&i| self.units[i].can_act() && !at.queue.iter().any(|q| q.0 == i));
-            if let Some(was) = self.resume.filter(|w| self.ready.first() != Some(&w.0)) {
-                if let Some(u) = self.units.get_mut(was.0) {
+            // Whoever acts by themselves doesn't wait for another's list (`estimated`).
+            if self.six_game {
+                if let Some(p) = self.ready.iter().position(|&i| self.own_will(&g.d, i)) {
+                    let i = self.ready.remove(p);
+                    self.ready.insert(0, i);
+                }
+            }
+            let kept = |b: &Battle, i: usize| b.ready.first() == Some(&i) || b.six_game && b.ready.contains(&i);
+            if let Some(was) = self.resume.filter(|w| !kept(self, w.0)) {
+                if let Some(u) = self.units.get_mut(was.0).filter(|_| !self.six_game) {
                     u.shift = 0.0;
                 }
                 self.resume = None;
@@ -467,6 +498,7 @@ impl Battle {
     }
     /// One order carried out, with all that answers it.
     fn carry_out(&mut self, g: &mut Game, i: usize, act: Act, no_escape: bool) -> Next {
+        let began = self.lived;
         if self.units[i].can_act() {
             let act = if self.units[i].hero.is_none() && !matches!(act, Act::Fall { .. }) { self.foe_choice(g, i) } else { act };
             self.units[i].defending = act == Act::Defend;
@@ -477,9 +509,11 @@ impl Battle {
                 }
             }
             let act = self.told(g, i, act);
+            let (start, seen) = (self.lived, self.units.iter().map(|u| u.hidden).collect::<Vec<_>>());
             if let Some(o) = self.act(g, i, act, no_escape) {
                 return Next::End(o);
             }
+            self.six_lasts(g, i, start, &seen);
             if let Some(o) = self.follow_ups(g, i, act, &before, no_escape) {
                 return Next::End(o);
             }
@@ -503,10 +537,30 @@ impl Battle {
         }
         // (whoever goes into Trance may act again at once: tests/cases/ff6/trance-commands)
         self.atb[i] = if self.six_game && matches!(act, Act::Cast { ab: TRANCE_MOVE, .. }) && self.units[i].has(TRANCE) { 1.0 } else { 0.0 };
+        if std::env::var_os("FFPR_TRACE").is_some() {
+            eprintln!("  done {:.2} {} in {:.2}", self.lived, self.units[i].name, self.lived - began);
+        }
         if let Some(h) = self.units[i].hero {
             self.said[h].clear();
         }
         Next::Again
+    }
+    /// A monster's move takes a second at least, also one that does nothing,
+    /// and is over once whoever it hid or brought out is gone or there
+    /// (`BattleActExection.UpdateActionState`, `UpdateFinishingState`;
+    /// measured: 1.2 s each, case `ymir-clock`).
+    fn six_lasts(&mut self, g: &mut Game, i: usize, start: f32, seen: &[bool]) {
+        const LEAST: f32 = 1.2;
+        if !self.six_game || self.units.get(i).is_none_or(|u| u.hero.is_some()) || self.foes_up().is_empty() || self.story.drop_acts {
+            return;
+        }
+        let left = LEAST - (self.lived - start) / 1.5;
+        if left > 0.0 {
+            self.wait(g, left);
+        }
+        if self.units.iter().zip(seen).any(|(u, &h)| u.hidden != h && u.up()) {
+            self.wait(g, LEAST);
+        }
     }
     /// What comes straight after a move: a second spell, the rest of a
     /// monster's own, the answers of those it struck, and last words.
@@ -848,6 +902,7 @@ impl Battle {
         let ok = !no_escape && g.rng.range(0, 100) <= (self.units[i].luck + base).min(100);
         self.banner = g.d.sys(if ok { 18 } else { 19 }).to_string();
         if ok {
+            self.fled = true;
             g.se(17);
             for k in 0..30 {
                 for h in self.heroes_up() {

@@ -91,6 +91,7 @@ namespace AnimLogger
                 case "static": return Static(w.Length > 1 ? w[1] : "");
                 case "owned": return Everyone();
                 case "foehp": return FoeHp(num(1, 1));
+                case "gauges": Watching = num(1, 1) != 0; return Gauges();
                 case "endbattle": return EndBattle();
                 case "still": return Still(num(1, 1) != 0);
                 case "act": return ActNow(num(1, 1), w.Length > 2 ? w[2] : "h1", w.Length > 3 ? w[3] : "f1");
@@ -672,6 +673,26 @@ namespace AnimLogger
             }
         }
 
+        // gauges [0/1]: every fifth of a second, how full each gauge is (heroes,
+        // then foes), the monster scripts' clock (! while it stands still) and
+        // which step of a move is being done.
+        internal static bool Watching;
+        internal static string Gauges()
+        {
+            var b = Last.Battle.BattlePlugManager.instance;
+            if (b == null || !b.isBattle) return "gauges none";
+            var said = new StringBuilder("gauges clock " + b.elapsedTime.ToString("0.00") + (b.elapsedTimeStop ? "!" : "") + " step " + b.BattleActExection?.nowState);
+            var atb = b.BattleProgress?.TryCast<Last.Battle.BattleProgressATB>();
+            if (atb == null) return said.ToString();
+            void Add(Last.Battle.BattleUnitData u)
+            {
+                if (u != null && atb.gaugeStatusDictionary.TryGetValue(u, out var v)) said.Append(" " + v.ToString("0.0"));
+            }
+            foreach (var u in b.GetPlayerUnits()) Add(u);
+            said.Append(" |");
+            foreach (var u in b.GetEnemyUnits()) Add(u);
+            return said.ToString();
+        }
         static string FoeHp(int n)
         {
             var b = Last.Battle.BattlePlugManager.instance;

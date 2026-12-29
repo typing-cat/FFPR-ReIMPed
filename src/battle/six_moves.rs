@@ -725,8 +725,7 @@ impl Battle {
                 while t < 0.3 {
                     t += g.dt;
                     self.units[i].x = from + ((to - from) as f32 * (t / 0.3).min(1.0)) as i32;
-                    self.draw(g);
-                    g.end_frame();
+                    self.pause(g, 0.001);
                 }
             }
             "BATTLE_FORCE" => self.story.forced = 2,

@@ -132,6 +132,10 @@ impl Game {
             }
             self.s.slots[n - 1].1 = Some(at);
         }
+        if what == "瓦礫の塔" {
+            // From here on the parties themselves stand there.
+            self.f.ents.retain(|e| ![-16, -15].contains(&e.id));
+        }
         self.s.at = here;
         self.s.store_slot();
     }
@@ -354,6 +358,8 @@ impl Game {
                 }
             }
             self.fade_in(0.35);
+            self.sync_place();
+            self.autosave();
         }
         Flow::Go
     }

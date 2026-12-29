@@ -365,6 +365,7 @@ impl Driver for Tour {
             "set" => {
                 match a(1) {
                     "fast" => g.settings.fast = n(2) != 0,
+                    "active" => g.settings.atb_active = n(2) != 0,
                     "bgm" => g.settings.bgm = n(2),
                     "se" => g.settings.se = n(2),
                     _ => g.settings.run = n(2) != 0,
@@ -585,6 +586,7 @@ impl Tour {
                     c.raise_to(&g.d, w.1, &mut g.rng);
                     println!("party {} {} lv{} hp{} mp{}", c.cid, c.name, c.lv, c.mhp, c.mmp);
                 }
+                g.rebuild_men();
             }
             // Puts a thing in one of a member's places: `wear CID CONTENT PLACE`.
             "wear" => {
@@ -748,7 +750,10 @@ impl Tour {
         match a(0) {
             // Everything the party can walk to from where it stands.
             "reach" => println!("reach{}", crate::robot::Robot::reach(g)),
-            "where" => println!("at {},{} facing {} on map {}, ride {}, armor {}, layer {}, step {}, ship {:?} kind {} on {} hidden {}", g.s.at.x, g.s.at.y, g.s.at.dir, g.s.at.map, g.s.ride, g.s.armor, g.s.at.layer, g.s.steps, g.s.airship, g.s.airship_kind, g.s.airship_map, g.s.airship_hidden),
+            "where" => {
+                let wears = g.leader_wears();
+                println!("at {},{} facing {} on map {}, ride {}, armor {}, layer {}, step {}, ship {:?} kind {} on {} hidden {}, wears {}", g.s.at.x, g.s.at.y, g.s.at.dir, g.s.at.map, g.s.ride, g.s.armor, g.s.at.layer, g.s.steps, g.s.airship, g.s.airship_kind, g.s.airship_map, g.s.airship_hidden, wears);
+            }
             // What stands on the map: number, picture, cell, layer, clearness.
             "ents" => {
                 println!("camera {:?}", g.f.cam);
