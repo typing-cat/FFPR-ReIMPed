@@ -550,7 +550,9 @@ and measured in recordings of FFVI, some in FFI and FFIII (2026-12-28; case
   arriving at a map without a tune neither begins. The same again when the way of travel
   changes (there also where the map has no tune), and at no other time: a tune a scene has stopped stays stopped.
 - **Leaving** (`StopBgm`): the tune fades in 1 s and the place's sound stops at once, each
-  only if the next map's differs.
+  only if the next map's differs. A scene's `ChangeMap` with the fifth number set
+  (`LoadData.SkipFadeoutBgm`; 422 of FFVI's 920) lets the tune play on: FFVI's prologue
+  has one tune over three places. The place's sound stops all the same.
 - **A fight**: the place's tune and sounds are held in 0.2 s, sound 13, then the fight's tune
   in the second channel; a won fight's 7 there too. At the end that goes in 0.5 s, and the
   place's go on with a fade of 0.5 s.

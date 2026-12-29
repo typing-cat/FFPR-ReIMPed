@@ -460,10 +460,11 @@ impl Game {
     }
     /// Leaving for another map: the tune goes in a second and the place's
     /// sound at once, unless the next map has the same (`FieldController.StopBgm`).
-    pub fn sounds_leave(&mut self, map: i32) {
+    /// `keep`: the tune stays all the same.
+    pub fn sounds_leave(&mut self, map: i32, keep: bool) {
         let m = self.mixer();
         let (tune, sound) = (self.d.i("map", map, "bgm_id"), self.d.i("map", map, "environmental_se_id"));
-        if m.lock().unwrap().tune(PLACE) != tune {
+        if !keep && m.lock().unwrap().tune(PLACE) != tune {
             self.end_tune(PLACE, 1.0);
         }
         if m.lock().unwrap().place_sound(PLACE) != sound {

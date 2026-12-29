@@ -36,6 +36,7 @@ impl Game {
         let r = &op.r;
         let mx = self.mixer();
         let ch = channel(op.i[0]);
+        self.none_plays(ch);
         let played = move || mx.lock().unwrap().played(ch);
         let p0 = played();
         let mut t = 0.0;
@@ -55,11 +56,19 @@ impl Game {
     /// Until a tune that plays once is over. (Without sound the same time
     /// passes on the scene's clock.)
     pub(super) fn sync_tune(&mut self, ch: usize) {
+        self.none_plays(ch);
         let mut t = 0.0;
         while !self.tune_over(ch) && t < TUNE_MOST {
             self.field_frame();
             self.end_frame();
             t += self.dt;
+        }
+    }
+    /// A scene waits for a tune that nobody began, or that was ended too soon
+    /// (right only for a scene played by itself, without the one before it).
+    fn none_plays(&self, ch: usize) {
+        if crate::watch::on() && self.mixer().lock().unwrap().tune(ch) == 0 {
+            crate::watch::odd("no tune", "the scene waits for one, and none plays".into());
         }
     }
     pub fn tune_over(&self, ch: usize) -> bool {
