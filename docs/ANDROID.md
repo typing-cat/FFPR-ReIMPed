@@ -8,7 +8,7 @@ checkboxes here and the "Now:" line in `STATUS.md`.
 - [x] 3 Getting the game's files on the phone (2026-12-28: all 11785 files as on the PC, byte for byte, in the emulator; copying out of GameNative and playing on the owner's phone: works, but copying takes very long, which the app now says)
 - [x] 4 The 2nd display, on Linux and Windows first (2026-12-29: off, all 990 baseline pieces as in v0.7.1; on, 984 pieces played without a crash; 0.7 ms more per picture at most while walking)
 - [x] 5 Vertical and horizontal, touch (2026-12-29: in the emulator; 984 pieces of all six games played while the phone turned every 97 pictures. Still to try on a real phone: several fingers at once, the vibration, a 120 Hz screen)
-- [ ] 6 Gamepads
+- [x] 6 Gamepads (2026-12-29: in the emulator with simulated pads: Xbox, Switch, 8BitDo, an unknown one, a keyboard, two at once. Real ones still to try)
 - [ ] 7 Dual-screen handhelds
 - [ ] 8 Release
 
@@ -131,8 +131,10 @@ first; does copying from it work; does the advice at the end name the right app.
 ### 6. Gamepads
 - Connecting at any time; touch buttons hide with a pad and return without one. Shown button names follow the last input.
 - 8BitDo's different modes, the Pocket Taco's gamepad and keyboard modes, and Android's Back button (as B).
-- **Pocket Taco:** it clips onto the phone's bottom and may cover part of the 2nd display. Measured on the owner's phone;
-  then a "clip-on pad" setting reserves that space, switched on by itself when the pad is recognised. If too little is left, the 2nd display turns off.
+- How it came out: SDL knows the layouts; a device it doesn't know is read by button numbers, and only that one. A pad (its stick too) or a
+  keyboard hides the touch buttons; a touch, or unplugging the pad, brings them back. To simulate pads in the emulator: `adb shell uinput -`
+  (a stick must move gradually: SDL takes its first value for its rest).
+- **Pocket Taco:** needs no space of its own and no setting (the owner's decision, 2026-12-29).
 
 ### 7. Dual-screen handhelds
 - The 2nd picture goes to the second Android screen (`Presentation`, with its own touch input).
