@@ -4,6 +4,7 @@
 //! runs it, `orders` asks the player, `foes` thinks for the others, `blows`
 //! carries out, `sums` counts, `draw` shows, `end` hands out the winnings.
 //! `five` is FFV's own; `six_*` and `story` (its battle scripts) FFVI's.
+mod below;
 mod blows;
 mod come;
 mod copies;
@@ -90,6 +91,10 @@ pub struct Unit {
     /// weak, resists, safe from, its kinds.
     tame: Option<[Vec<i32>; 6]>,
     fell: bool,
+    /// Its kind when Libra told its HP (0: never).
+    told: i32,
+    /// The kind it was first seen as, and the conditions it had then.
+    born: (i32, Vec<i32>),
     /// FFVI: what time has done to it; stopped, asleep or frozen.
     clock: six_time::Clock,
     still: bool,

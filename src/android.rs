@@ -21,12 +21,17 @@ const OPEN: u32 = 2;
 const COPIED: u32 = 3;
 pub const SAVES_OUT: u32 = 4;
 pub const SAVES_IN: u32 = 5;
+const SHAKE: u32 = 6;
+const SHARE: u32 = 7;
 /// What it answers.
 const PICKED: i32 = 1;
 const OPENED: i32 = 2;
 const DONE: i32 = 3;
 /// Said at any time: what the camera and the system's bars cover.
 const KEEP_FREE: i32 = 4;
+/// There is another screen, or none any more; a touch on it (640x480).
+const OTHER: i32 = 5;
+const TAP: i32 = 6;
 
 static COVERED: Mutex<(i32, i32, i32, i32)> = Mutex::new((0, 0, 0, 0));
 /// At the left, top, right and bottom of the screen, in dots.
@@ -53,8 +58,96 @@ extern "C" fn Java_io_github_typingcat_ffpr_MainActivity_tell(_env: *mut c_void,
         *COVERED.lock().unwrap() = (a >> 16, a & 0xffff, b >> 16, b & 0xffff);
         return;
     }
+    if what == OTHER {
+        crate::platform::OTHER_SCREEN.store(a != 0, std::sync::atomic::Ordering::Relaxed);
+        return;
+    }
+    if what == TAP {
+        *TAPPED.lock().unwrap() = Some((a, b));
+        return;
+    }
     HEARD.lock().unwrap().push([what, a, b]);
     NEWS.notify_all();
+}
+/// Hands the speed test's result to another app of the player's choice.
+pub fn share() {
+    ask(SHARE, 0);
+}
+/// The little shake of a pressed key, if the phone's own settings allow it.
+pub fn shake() {
+    ask(SHAKE, 0);
+}
+#[link(name = "android")]
+extern "C" {
+    fn ANativeWindow_fromSurface(env: *mut c_void, surface: *mut c_void) -> *mut c_void;
+    fn ANativeWindow_release(w: *mut c_void);
+    fn ANativeWindow_setBuffersGeometry(w: *mut c_void, wide: i32, high: i32, format: i32) -> i32;
+    fn ANativeWindow_lock(w: *mut c_void, out: *mut Buffer, dirty: *mut c_void) -> i32;
+    fn ANativeWindow_unlockAndPost(w: *mut c_void) -> i32;
+}
+/// `ANativeWindow_Buffer` (android/native_window.h).
+#[repr(C)]
+struct Buffer {
+    w: i32,
+    h: i32,
+    stride: i32,
+    format: i32,
+    bits: *mut u32,
+    more: [u32; 6],
+}
+/// The other screen's surface (`OtherScreen.java`), and whether it still
+/// waits for its first picture.
+struct Below(*mut c_void, bool);
+// SAFETY: a native window may be used by any thread; the lock lets one at a time
+unsafe impl Send for Below {}
+static BELOW: Mutex<Below> = Mutex::new(Below(std::ptr::null_mut(), false));
+static TAPPED: Mutex<Option<(i32, i32)>> = Mutex::new(None);
+/// Where the other screen has just been touched.
+pub fn tapped() -> Option<(i32, i32)> {
+    TAPPED.lock().unwrap().take()
+}
+#[no_mangle]
+extern "C" fn Java_io_github_typingcat_ffpr_OtherScreen_surface(env: *mut c_void, _class: *mut c_void, surface: *mut c_void) {
+    let mut b = BELOW.lock().unwrap();
+    // SAFETY: Java hands over a live surface or null; the old window is let go once
+    unsafe {
+        if !b.0.is_null() {
+            ANativeWindow_release(b.0);
+        }
+        let w = if surface.is_null() { std::ptr::null_mut() } else { ANativeWindow_fromSurface(env, surface) };
+        if !w.is_null() {
+            // (each dot four times: enlarged further it stays sharp; 2: RGBX)
+            ANativeWindow_setBuffersGeometry(w, 1280, 960, 2);
+        }
+        *b = Below(w, !w.is_null());
+    }
+}
+/// Shows the 2nd display's picture (640x480) on the other screen.
+pub fn show_below(px: &[u32], changed: bool) {
+    let mut b = BELOW.lock().unwrap();
+    if b.0.is_null() || !(changed || b.1) || px.len() != 640 * 480 {
+        return;
+    }
+    let mut to = Buffer { w: 0, h: 0, stride: 0, format: 0, bits: std::ptr::null_mut(), more: [0; 6] };
+    // SAFETY: the window is alive while the lock is held; only rows within what it lent are written
+    unsafe {
+        if ANativeWindow_lock(b.0, &mut to, std::ptr::null_mut()) != 0 {
+            b.1 = true;
+            return;
+        }
+        if !to.bits.is_null() && to.w >= 1280 && to.h >= 960 && to.stride >= 1280 {
+            for (y, row) in px.chunks_exact(640).enumerate() {
+                let two = std::slice::from_raw_parts_mut(to.bits.add(y * 2 * to.stride as usize), to.stride as usize + 1280);
+                let (a, b) = two.split_at_mut(to.stride as usize);
+                for (q, &c) in a.chunks_exact_mut(2).zip(row) {
+                    q.fill(0xff00_0000 | (c & 0xff) << 16 | c & 0xff00 | c >> 16 & 0xff);
+                }
+                b.copy_from_slice(&a[..1280]);
+            }
+        }
+        ANativeWindow_unlockAndPost(b.0);
+    }
+    b.1 = false;
 }
 /// Takes the answer of this kind, if it has come.
 fn heard(what: i32) -> Option<[i32; 3]> {

@@ -69,6 +69,11 @@ scene?".
    Alt+Enter switches full screen at any time. These settings are kept for
    every game in `saves/display.json`.
 
+The **2nd display** (Configuration, off at first) is another 640x480 picture *Below* or to the *Right* of the game. While
+walking it shows the party or the map, whichever you choose; in a fight everyone's HP, MP, gauges and conditions, and an enemy's
+HP once Libra has told it. The menu and the large map open there, and the field stays in sight. A click on the
+page opens it. On the right, the game itself is 640x480.
+
 SDL2 must be installed (it is on almost every Linux handheld system); the
 game loads it when it starts, so the same file runs with or without a screen.
 
@@ -95,6 +100,7 @@ libraries on other drives, and keeps `gamedata/` and `saves/` next to itself.
 | Walk/run by default | F1 | in Configuration |
 | Walking speed, normal or fast | - | in Configuration |
 | Encounters on/off | F3 | in Configuration |
+| 2nd display: menu or map | F4, or click its tabs | right stick, pressed |
 
 ## Saves
 

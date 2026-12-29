@@ -65,6 +65,8 @@ impl Battle {
         let mut sel = 0usize;
         loop {
             g.screen = "halt";
+            // (the 2nd display may have come on meanwhile)
+            self.below(g);
             g.hi.restore(&dark);
             g.hi.text_c(W / 2, 212, &head, WHITE);
             g.hi.window(110, WIN_Y, 424, 108);

@@ -8,7 +8,7 @@ ImageMagick (`magick`) and `ilspycmd` for reading the original's class names.
 |---|---|
 | `sweep.py [GAME …]` | Lists the commands, SysCalls, monster-script lines and ability functions the data uses and our code doesn't name. Writes `docs/SWEEP.md` |
 | `runall.py GAME scripts\|maps\|battles\|fights\|effects` | Plays every one of them in ours, without a window, and lists what goes wrong. `--pace`: also the slowest half second of each, in ms a picture, slowest first (`FFPR_PACE=1` in any tour; `FFPR_LEAN=1..4`: effects at a part of their size, as on a slow machine). `--part K/N`, `--secs S`, `--wait F` |
-| `ffpr-reimped --speed 6` | On the machine itself, in its window: visits the heaviest places by itself and writes `speed-ff6.txt` (`src/speed.rs`). `pace NAME` in a tour measures a place the same way |
+| `ffpr-reimped --speed 6` | On the machine itself, in its window: visits the heaviest places by itself and writes `speed-ff6.txt` (`src/speed.rs`). Also *Speed Test* in the settings behind the title screen, with the result shown there. `pace NAME` in a tour measures a place the same way |
 | `interact.py GAME deeds\|commands\|states\|words\|turns\|buttons\|lists\|walk\|things\|scenes\|story\|parts\|after\|leaving` | System 12: plays what lies where two systems meet, while `src/watch.rs` (`FFPR_WATCH=1`, in any tour or robot run) looks at every picture for what is never right and prints `odd KIND: WHAT`. `FFPR_WATCH=FOLDER` (one that exists) also saves a picture of each finding there |
 | `ends.py OLD GAME` | plays every scene in an older program and in ours and compares where the party stands afterwards: place, level, way, ride |
 | `baseline.py record\|check [--quick] [GAME ...] [KIND ...]` | For tidying: plays scripts, maps, fights, self-tests and the story robot in all six games and shows that traces, sounds and every picture are the same as before |
@@ -20,7 +20,7 @@ ImageMagick (`magick`) and `ilspycmd` for reading the original's class names.
 | `original/` | The driver and frame logger inside the original games ([README](original/README.md)) |
 | `docs/` | Makes the generated pages: `survey.py ff5\|ff6`, `equipment-ff5.py`, `equipment-ff6.py` |
 | `cross/android.sh ffvi\|dev [debug]` | Builds an Android app (`docs/ANDROID.md`) |
-| `cross/build.sh linux\|arm\|windows [public]` | Builds a program; `public`: FFVI alone. `cross/build.sh release` makes both sets for all three systems |
+| `cross/build.sh linux\|arm\|windows\|android [public]` | Builds a program; `public`: FFVI alone. `cross/build.sh release` makes both sets for all four systems. The app is signed with the owner's key (`~/Android/keys`, never in git) and refused if it holds anything unknown (`cross/android.sh`) |
 | `lib.py` | What the tools share: paths, tables, running a tour |
 
 The program tests itself too: `ffpr-reimped --play N --self-test FILE` (new game, walk,
@@ -29,6 +29,10 @@ orders without a window, as fast as it can (all orders: `Tour` in
 `src/selftest.rs`). `FFPR_TRACE=1` prints scripts and whatever isn't handled.
 `FFPR_GLASS=1080x2400:FILE.png` (with `SDL_VIDEODRIVER=dummy`, not in a tour) plays on a window of that size
 and saves what is on it every second: for how displays and touch buttons are placed (`src/layout.rs`).
+`FFPR_TOUCH=1 FFPR_TURN=97` turns the phone every 97 pictures of any run without a window: with `baseline.py record` into a
+folder of its own (`FFPR_KEPT`), it plays everything that way; a crash shows as `panicked` in what is kept.
+`FFPR_APART=1` acts as if the device had another screen for the 2nd display. In the emulator:
+`adb shell settings put global overlay_display_devices 1240x1080/320` (`none` takes it away).
 Use `cargo build --profile fast` for testing: built in seconds, nearly as fast.
 
 
@@ -100,8 +104,10 @@ words of a case mean the same in both games:
 | `script NAME` · `battle PARTY [BG]` | plays a scene; starts a fight |
 | `nofight` | from now on a scene ends where its fight would begin (the original can't begin one from a scene while it may not save) |
 | `walk DIR N` · `press KEY …` · `wait S` · `until free\|battle\|command\|event S` | playing |
+| `wayout MAP POINT` | ours only: where Teleport leads from here (walking in sets it, `goto` doesn't) |
 | `original: popup yes\|no` | answers a Yes / No box that ignores the driver's keys |
 | `log on\|off` · `shot NAME` | the frame log and pictures that are compared |
+| `below N` · `page` · `tap X Y` · `turn` | ours only: the 2nd display off (0), below (1), right (2); its other page; a click on it. `turn` turns the phone (with `FFPR_TOUCH=1`, which also gives a window touch buttons for the mouse). `shot` then saves its picture too, as `NAME-2nd.png`. `FFPR_SECOND=1` switches it on for any run |
 | `original: …` · `ours: …` | one side only, in its own words |
 
 No save game is used or written. While the driver runs, the original's saving,

@@ -222,7 +222,7 @@ impl Game {
                     }
                 }
                 self.scroll_marks(AT, 48, WIDE, 384, top, LINES, lines.len());
-                let (a, b) = if self.p.pad_used { ("LB".into(), "RB".into()) } else { (self.p.binds.key_of(8), self.p.binds.key_of(9)) };
+                let (a, b) = if self.p.on_glass() { ("L".into(), "R".into()) } else if self.p.pad_used { ("LB".into(), "RB".into()) } else { (self.p.binds.key_of(8), self.p.binds.key_of(9)) };
                 self.cap(AT + 26, 16, &a, self.p.pad_used);
                 self.cap(AT + WIDE - 46, 16, &b, self.p.pad_used);
                 let keys = [(Key::Dirs, self.own(425)), (Key::Back, self.t(2))];

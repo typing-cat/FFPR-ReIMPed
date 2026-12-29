@@ -31,6 +31,10 @@ enum Row {
     ReEquip,
     Shape,
     Window,
+    Second,
+    Page,
+    Touch,
+    Shake,
     Brightness,
     Classic,
     Boost,
@@ -39,6 +43,7 @@ enum Row {
     Bestiary,
     SavesOut,
     SavesIn,
+    Speed,
     ToTitle,
     Quit,
 }
@@ -68,10 +73,17 @@ impl Game {
             v.extend([CursorMemory, KeepAuto]);
             v
         };
-        v.extend([Fast, Minimap, Shape, Window, Boost, Gamepad, Keyboard]);
-        if pad::PHONE {
+        v.extend([Fast, Minimap, Shape, Window, Second, Page, Boost, Gamepad, Keyboard]);
+        if pad::phone() {
             v.retain(|r| *r != Window);
+            let at = v.iter().position(|r| *r == Page).unwrap() + 1;
+            v.splice(at..at, [Touch, Shake]);
+        }
+        if pad::PHONE {
             v.extend([SavesOut, SavesIn]);
+        }
+        if !playing && crate::speed::places(self.d.game).is_some() {
+            v.push(Speed);
         }
         if playing && self.d.ways.screens == Screens::Six {
             v.push(Bestiary);
@@ -101,6 +113,7 @@ impl Game {
         let on = |b: bool| cf(if b { 43 } else { 44 });
         let boost = |k: i32| cs(10 + k.clamp(0, 4));
         let gauges = self.d.ways.gauges;
+        let key = self.p.binds.key_of(15);
         match row {
             Row::Master => (cf(13), o.master.to_string(), Some((o.master, 100)), cf(100)),
             Row::Brightness => (cf(11), o.brightness.to_string(), Some((o.brightness, 100)), cf(99)),
@@ -143,8 +156,22 @@ impl Game {
                 }
                 (cf(93), kind, None, "Double-click a borderless window to fill the screen.".into())
             }
+            Row::Second => {
+                if pad::other_screen() {
+                    return ("2nd Display".into(), on(self.p.display.apart), None, "Shows the menu, the map or the fight on the device's other screen.".into());
+                }
+                let what = ["Off", "Below", "Right"][self.p.display.second.min(2) as usize];
+                ("2nd Display".into(), what.into(), None, "Shows the menu, the map or the fight beside the game. On the right, the game itself is 640x480.".into())
+            }
+            Row::Page => {
+                let what = ["Menu", "Map"][self.p.display.page.min(1) as usize];
+                ("2nd Display Shows".into(), what.into(), None, format!("While walking about; {} changes it too, or a click. Fights show their own page.", if self.p.on_glass() { "a tap on its lower edge" } else if self.p.pad_used { "the right stick, pressed," } else { &key }))
+            }
+            Row::Touch => ("Touch Buttons".into(), ["Small", "Medium", "Large"][self.p.display.touch.min(2) as usize].into(), None, "Kept for each way of holding the phone, like the screen's shape and the 2nd display.".into()),
+            Row::Shake => ("Vibration".into(), on(self.p.display.shake), None, "A short shake for each touch button pressed.".into()),
             Row::SavesOut => ("Export Saves".into(), String::new(), None, "Writes all saves to a file. Uninstalling the app deletes them.".into()),
             Row::SavesIn => ("Import Saves".into(), String::new(), None, "Takes saves back from such a file.".into()),
+            Row::Speed => ("Speed Test".into(), String::new(), None, "Visits the heaviest places by itself and shows how fast this device draws them.".into()),
             Row::ToTitle => (cf(6), String::new(), None, cf(106)),
         }
     }
@@ -174,16 +201,23 @@ impl Game {
             Row::CursorMemory => o.cursor_memory = !o.cursor_memory,
             Row::KeepAuto => o.keep_auto = !o.keep_auto,
             Row::ReEquip => o.re_equip_none = !o.re_equip_none,
-            Row::Shape | Row::Window => {
+            Row::Shape | Row::Window | Row::Second | Row::Page | Row::Touch | Row::Shake => {
                 let mut d = self.p.display;
-                if row == Row::Shape {
-                    d.size = (d.size as i32 + step).rem_euclid(3) as u8;
-                } else {
-                    d.window = (d.window as i32 + step).rem_euclid(3) as u8;
+                let turn = |v: u8, n: i32| (v as i32 + step).rem_euclid(n) as u8;
+                match row {
+                    Row::Shape => d.size = turn(d.size, 3),
+                    Row::Window => d.window = turn(d.window, 3),
+                    Row::Second if pad::other_screen() => d.apart = !d.apart,
+                    // (a phone has room for it on one side only)
+                    Row::Second if pad::phone() => d.second = if d.second > 0 { 0 } else if self.p.upright { 1 } else { 2 },
+                    Row::Second => d.second = turn(d.second, 3),
+                    Row::Touch => d.touch = turn(d.touch, 3),
+                    Row::Shake => d.shake = !d.shake,
+                    _ => d.page = turn(d.page, 2),
                 }
                 self.p.set_display(d);
             }
-            Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::SavesOut | Row::SavesIn | Row::ToTitle | Row::Quit => {}
+            Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::SavesOut | Row::SavesIn | Row::Speed | Row::ToTitle | Row::Quit => {}
         }
     }
     /// The settings; true to go back to the title screen.
@@ -297,7 +331,7 @@ impl Game {
             }
             let row = rows[sel];
             match row {
-                Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::SavesOut | Row::SavesIn | Row::ToTitle | Row::Quit => {
+                Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::SavesOut | Row::SavesIn | Row::Speed | Row::ToTitle | Row::Quit => {
                     if self.hit(pad::OK) {
                         self.ok_sound();
                         match row {
@@ -330,6 +364,10 @@ impl Game {
                                 crate::android::saves(&mut self.p, crate::android::SAVES_IN);
                                 self.settings = crate::save::load_options(&self.dirs.saves);
                                 self.volumes();
+                            }
+                            Row::Speed if self.ask_over("This takes a minute and a half. Back stops it. Start?", false) => {
+                                crate::save::save_options(&self.dirs.saves, &self.settings);
+                                std::panic::resume_unwind(Box::new(crate::game::SpeedTest));
                             }
                             Row::ToTitle if self.ask_leave(106) => return true,
                             Row::Quit if self.ask_leave(107) => {

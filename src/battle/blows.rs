@@ -562,6 +562,7 @@ impl Battle {
         let flags = d.group("monster_flag_group", d.i("monster", u.monster, "monster_flag_group_id"), "monster_flag_id");
         let foe = u.hero.is_none() && !sure;
         let mut say = Vec::new();
+        let mut tells = false;
         if foe && flags.contains(&1) {
             say.push(word(if d.ways.battle == Rules::Six { "BATTLE_NO_SCAN" } else { "BATTLE_NO_EFFECT" }));
         } else {
@@ -571,6 +572,7 @@ impl Battle {
             }
             // FFIII's great foes keep theirs to themselves (flag 14).
             let hidden = foe && flags.contains(&14);
+            tells = !hidden;
             say.push(if hidden { word("BATTLE_HP_UNKNOWN") } else { hp });
             if d.ways.battle == Rules::Six {
                 let (mp, most) = u.hero.map_or((u.mp, d.i("monster", u.monster, "mp")), |p| (g.s.party[p].mp, g.s.party[p].mmp));
@@ -596,6 +598,9 @@ impl Battle {
                     }
                 }
             }
+        }
+        if tells {
+            self.units[t].told = self.units[t].monster;
         }
         for line in say.into_iter().filter(|l| !l.is_empty()) {
             self.banner = g.fill_text(&line);

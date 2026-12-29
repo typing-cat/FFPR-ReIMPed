@@ -268,13 +268,15 @@ pub struct Tour {
     left: u64,
     /// The place being measured.
     paced: Option<String>,
+    /// The player may stop it.
+    pub stoppable: bool,
 }
 impl Tour {
     pub fn new(text: &str) -> Tour {
         let orders: std::collections::VecDeque<Vec<String>> = text.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|v| !v.is_empty()).collect();
         // (counting many of a kind takes longer than a tour may)
         let told = orders.iter().filter(|o| o[0] == "act").count() as u64;
-        Tour { robot: None, orders, wait: 0, hold: (0, 0), trace: false, left: 30_000 + told * 300, paced: None }
+        Tour { robot: None, orders, wait: 0, hold: (0, 0), trace: false, left: 30_000 + told * 300, paced: None, stoppable: false }
     }
     fn button(n: &str) -> u32 {
         match n {
@@ -287,6 +289,7 @@ impl Tour {
             "menu" => pad::MENU,
             "x" => pad::AUTO | pad::MAP,
             "map" => pad::MAP,
+            "page" => pad::PAGE,
             "lt" => pad::PGUP,
             "rt" => pad::PGDN,
             "pause" => pad::PAUSE,
@@ -303,6 +306,10 @@ impl Driver for Tour {
     fn frame(&mut self, g: &mut Game) -> bool {
         if let Some(r) = &mut self.robot {
             return r.frame(g);
+        }
+        if self.stoppable && g.p.hit & pad::BACK != 0 {
+            crate::speed::note("stopped by the player");
+            return false;
         }
         (g.p.hit, g.p.held) = (0, 0);
         if crate::trace::on() {
@@ -358,7 +365,13 @@ impl Driver for Tour {
             "log" if a(1) == "off" => crate::trace::stop(),
             "log" => crate::trace::start(&o[1..].join(" ")),
             "shot" => {
-                let _ = save_png(Path::new(&o[1..].join(" ")), g.picture(), g.hi.w as u32, g.hi.h as u32);
+                let file = o[1..].join(" ");
+                let (main, below) = g.both();
+                if g.second_on() {
+                    // (the 2nd display's beside it)
+                    let _ = save_png(Path::new(&file.replace(".png", "-2nd.png")), below, crate::game::W as u32, crate::game::H as u32);
+                }
+                let _ = save_png(Path::new(&file), main, g.main_w() as u32, crate::game::H as u32);
             }
             // Two directions can be held at once: `hold up+right 60`.
             "trace" => (self.trace, self.hold) = (true, (a(1).split('+').map(Self::button).sum(), n(2) as u64)),
@@ -397,6 +410,11 @@ impl Driver for Tour {
                 }
             }
             "pad" => g.p.pad_used = true,
+            // A finger or the mouse on the 2nd display: `tap 320 200`.
+            "tap" => g.p.tap = Some((n(1), n(2))),
+            // The phone is turned (with FFPR_TOUCH=1).
+            "turn" => g.p.turn(),
+            "below" => g.p.display.second = n(1) as u8,
             // Drawing time of the last second.
             "work" => {
                 let l = &g.work[g.work.len().saturating_sub(60)..];
@@ -569,6 +587,11 @@ impl Tour {
                 s.join(d, n(1));
             }
             "gil" => g.s.gil = n(1),
+            // The way Teleport and Exit lead: from this map to map M, point P.
+            "wayout" => {
+                let here = g.s.at.map;
+                g.s.telepo.push([n(1), n(2), here, 1]);
+            }
             "give" | "item" => {
                 if let crate::data::Kind::Esper(e) = g.d.kind(n(1)) {
                     g.s.espers.insert(e);

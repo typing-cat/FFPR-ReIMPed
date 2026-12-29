@@ -445,6 +445,8 @@ pub struct Field {
     pub storm: f32,
     pub storm_to: f32,
     pub chart: Option<crate::minimap::Chart>,
+    /// The whole of it for the 2nd display.
+    pub whole: Option<crate::minimap::Chart>,
     /// The view from the air (ChangeView 1), with the map's sky.
     pub bird: bool,
     /// FFVI's chocobo seen from above, not from behind.

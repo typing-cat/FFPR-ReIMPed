@@ -4,9 +4,10 @@
 #       dist/ffpr-reimped-<ffvi|dev>-android[-debug].apk
 #     debug: also for the emulator (x86_64), quick to build, takes the test switches
 # Needs in ~/Android: jdk/ (Java 21), sdk/ (platform 36, build-tools 36.0.0, ndk 28.2.13676358),
+# keys/release.properties (file, password, alias: signs the released apps; without the same key nobody can update),
 # gradle-*/ and SDL2-2.32.10/ (its source, from libsdl.org).
 set -e
-[ "$1" = ffvi ] || [ "$1" = dev ] || { sed -n 2,7p "$0"; exit 2; }
+[ "$1" = ffvi ] || [ "$1" = dev ] || { sed -n 2,8p "$0"; exit 2; }
 A=${ANDROID_TOOLS:-$HOME/Android}
 SDL=$A/SDL2-2.32.10
 NDK=$A/sdk/ndk/28.2.13676358
@@ -34,9 +35,28 @@ for abi in $abis; do
 done
 ver=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 kind=${2:-release}
+key=$A/keys/release.properties
+if [ $kind = release ]; then
+  [ -f "$key" ] || { echo "the signing key is missing: $key"; exit 1; }
+  more="-Pkey=$key"
+else more=; fi
 "$(ls -d "$A"/gradle-*/bin/gradle | tail -1)" -q -p android "assemble$( [ $1 = ffvi ] && echo Ffvi || echo Dev )$( [ $kind = debug ] && echo Debug || echo Release )" \
-  -PsdlJava="$SDL/android-project/app/src/main/java" -Pver="$ver"
+  -PsdlJava="$SDL/android-project/app/src/main/java" -Pver="$ver" $more
 mkdir -p dist
 made=$(ls android/app/build/outputs/apk/"$1"/"$kind"/*.apk | head -1)
-cp "$made" "dist/ffpr-reimped-$1-android$( [ $kind = debug ] && echo -debug ).apk"
-ls -l dist/ffpr-reimped-"$1"-android*.apk
+[ $kind = debug ] && apk=dist/ffpr-reimped-$1-android-debug.apk || apk=dist/ffpr-reimped-$1-android.apk
+cp "$made" "$apk"
+if [ $kind = release ]; then
+  "$A/sdk/build-tools/36.0.0/apksigner" verify "$apk"
+  # nothing of the games and no folder of the builder's in it
+  python3 -I - "$apk" "$HOME" <<'CHECK'
+import re, sys, zipfile
+z, home = zipfile.ZipFile(sys.argv[1]), sys.argv[2].encode()
+known = r"(AndroidManifest\.xml|resources\.arsc|classes\d*\.dex|res/.*|META-INF/.*|lib/[^/]+/lib(SDL2|ffpr_reimped)\.so|kotlin/.*|DebugProbesKt\.bin)"
+odd = [n for n in z.namelist() if not re.fullmatch(known, n)]
+told = [n for n in z.namelist() if home in z.read(n)]
+if odd or told:
+    sys.exit(f"not to be released: unknown files {odd}, the builder's folder in {told}")
+CHECK
+fi
+ls -l "$apk"
