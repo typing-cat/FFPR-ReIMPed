@@ -69,3 +69,9 @@ can check exactly, and last what touches how data is held. Each step is one or m
 - [ ] 5 fixes: [x] 1 · [x] 2 · [x] 3 · [x] 4 · [x] 5 · [x] 6 · [x] 7 · [x] 8 · [x] 9 · [ ] the full comparison at the end
 
 Bugs found on the way (noted, fixed on their own afterwards):
+
+- III, V: while a member is chosen for Jobs or Abilities, the Menu button does nothing; on every other page it closes
+  the menu (`pick_member_row` isn't named as a page of its own there).
+
+Changed knowingly, for tests only: `FFPR_COVERED` works on Android too; `FFPR_SIZE` above 255 counts as the largest
+size instead of nothing; `FFPR_LEAN` without a number counts as not set.

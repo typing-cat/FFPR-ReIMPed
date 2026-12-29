@@ -119,12 +119,12 @@ impl Game {
     /// The hand moves over the party while command `cmd` waits.
     pub fn pick_member(&mut self, cmd: usize, start: Option<usize>) -> Option<usize> {
         let row = self.menu_row(cmd);
+        self.screen = "member";
         self.pick_member_row(row, start.filter(|_| cmd == ORDER), start)
     }
     /// The same beside any row of the menu; `from`: whom another is to change places with.
     pub fn pick_member_row(&mut self, row: usize, from: Option<usize>, start: Option<usize>) -> Option<usize> {
         let mut sel = start.unwrap_or(0);
-        self.screen = "member";
         loop {
             self.backdrop();
             self.party_panel(Some((sel, false)));
