@@ -168,6 +168,11 @@ struct Screen {
     keys: Vec<P>,
 }
 
+/// The device has another screen (`OtherScreen.java`; tests: FFPR_APART=1).
+pub static OTHER_SCREEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn other_screen() -> bool {
+    OTHER_SCREEN.load(std::sync::atomic::Ordering::Relaxed)
+}
 /// Runs on a phone, or is to act like one (tests: FFPR_TOUCH=1, the mouse is
 /// the finger).
 pub fn phone() -> bool {
@@ -200,10 +205,12 @@ pub struct Display {
     /// when one is pressed.
     pub touch: u8,
     pub shake: bool,
+    /// On a device with two screens: the 2nd display is on the other one.
+    pub apart: bool,
 }
 impl Default for Display {
     fn default() -> Self {
-        Display { size: if phone() { 2 } else { 0 }, window: WINDOWED, second: 0, page: 0, touch: 1, shake: false }
+        Display { size: if phone() { 2 } else { 0 }, window: WINDOWED, second: 0, page: 0, touch: 1, shake: false, apart: true }
     }
 }
 /// What is kept: a phone held upright has settings of its own.
@@ -225,12 +232,15 @@ impl Display {
         (k.across, k.upright.unwrap_or(Self::upright()))
     }
     pub fn second(&self) -> layout::Second {
+        if other_screen() {
+            return if self.apart { layout::Second::Apart } else { layout::Second::Off };
+        }
         [layout::Second::Off, layout::Second::Below, layout::Second::Right][self.second.min(2) as usize]
     }
     /// The width and height of all there is to show, in the pictures' dots.
     fn shape(&self) -> (i32, i32) {
         match self.second() {
-            layout::Second::Off => (self.width(), 480),
+            layout::Second::Off | layout::Second::Apart => (self.width(), 480),
             layout::Second::Below => (self.width().max(640), 960),
             layout::Second::Right => (1280, 480),
         }
@@ -282,6 +292,9 @@ pub struct Platform {
     /// finger or the mouse has just pressed (0-639, 0-479).
     places: layout::Places,
     glass_size: (i32, i32),
+    /// Android: the device's other screen shows something.
+    #[cfg(target_os = "android")]
+    lit: bool,
     /// The last button was one on the glass.
     touched: bool,
     pub tap: Option<(i32, i32)>,
@@ -340,7 +353,7 @@ unsafe extern "C" fn fill(user: P, out: *mut u8, len: c_int) {
 impl Platform {
     pub fn headless() -> Platform {
         let mixer = Arc::new(Mutex::new(Mixer::new(44100)));
-        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, raw: vec![], repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: phone() || cfg!(target_arch = "aarch64"), display: Display::default(), other: Display::upright(), upright: false, touch: Touch::default(), fingers: 0, glass_size: (1, 1), touched: phone(), places: Default::default(), tap: None, stale: true, arrow: 0, display_file: None, tapped: false, away: false, leaving: false, glass: glass(), wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
+        Platform { #[cfg(target_os = "android")] lit: false, api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, raw: vec![], repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: phone() || cfg!(target_arch = "aarch64"), display: Display::default(), other: Display::upright(), upright: false, touch: Touch::default(), fingers: 0, glass_size: (1, 1), touched: phone(), places: Default::default(), tap: None, stale: true, arrow: 0, display_file: None, tapped: false, away: false, leaving: false, glass: glass(), wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
     }
 
     /// The width pictures are drawn at.
@@ -711,6 +724,15 @@ impl Platform {
                 let free = layout::clear_of(covered(), upright);
                 let at = layout::places(&layout::Ask { screen, free, main_w: w, second, upright, touch });
                 (self.places, self.glass_size) = (at, screen);
+                #[cfg(target_os = "android")]
+                if let (Some((px, _)), layout::Second::Apart) = (under, second) {
+                    crate::android::show_below(px, std::mem::take(&mut self.stale));
+                    self.tap = crate::android::tapped();
+                    self.lit = true;
+                } else if std::mem::take(&mut self.lit) {
+                    crate::android::show_below(&[0; 640 * 480], true);
+                    self.stale = true;
+                }
                 (api.RenderClear)(s.ren);
                 Self::show(&api, s, 0, s.tex, w, &at.main);
                 if let (Some((px, _)), Some(to)) = (under.filter(|u| u.0.len() == 640 * 480), at.second) {

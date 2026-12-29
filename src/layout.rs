@@ -40,6 +40,8 @@ pub enum Second {
     Below,
     /// To the right; the main display is 4:3 then.
     Right,
+    /// On another screen of the device: here all is as without it.
+    Apart,
 }
 
 /// What there is to place, and on what.
@@ -88,7 +90,7 @@ pub fn places(a: &Ask) -> Places {
     }
     let touch = a.touch.then_some(room);
     match a.second {
-        Second::Off => Places { main: room.fit(a.main_w, 480), second: None, touch },
+        Second::Off | Second::Apart => Places { main: room.fit(a.main_w, 480), second: None, touch },
         // Both at one scale, so their dots are the same size.
         Second::Below => {
             let all = room.fit(a.main_w.max(640), 960);
@@ -113,7 +115,7 @@ fn upright(a: &Ask, room: Rect) -> Places {
     let mut main = Rect::new(room.x, room.y, room.w, high).fit(a.main_w, 480);
     main.y = room.y;
     let left = room.bottom() - main.bottom();
-    let second = (a.second != Second::Off).then(|| {
+    let second = (!matches!(a.second, Second::Off | Second::Apart)).then(|| {
         let high = (left - buttons).clamp(1, room.w * 480 / 640);
         Rect::new(room.x, main.bottom(), room.w, high).fit(640, 480)
     });

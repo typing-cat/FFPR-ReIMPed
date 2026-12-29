@@ -153,6 +153,9 @@ impl Game {
                 (cf(93), kind, None, "Double-click a borderless window to fill the screen.".into())
             }
             Row::Second => {
+                if pad::other_screen() {
+                    return ("2nd Display".into(), on(self.p.display.apart), None, "Shows the menu, the map or the fight on the device's other screen.".into());
+                }
                 let what = ["Off", "Below", "Right"][self.p.display.second.min(2) as usize];
                 ("2nd Display".into(), what.into(), None, "Shows the menu, the map or the fight beside the game. On the right, the game itself is 640x480.".into())
             }
@@ -199,6 +202,7 @@ impl Game {
                 match row {
                     Row::Shape => d.size = turn(d.size, 3),
                     Row::Window => d.window = turn(d.window, 3),
+                    Row::Second if pad::other_screen() => d.apart = !d.apart,
                     // (a phone has room for it on one side only)
                     Row::Second if pad::phone() => d.second = if d.second > 0 { 0 } else if self.p.upright { 1 } else { 2 },
                     Row::Second => d.second = turn(d.second, 3),
