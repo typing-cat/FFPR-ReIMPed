@@ -11,14 +11,16 @@ impl Game {
     }
     pub(super) fn change_map(&mut self, op: &Op) -> Option<End> {
         let i = &op.i;
-        self.sounds_leave(i[0]);
+        // The fifth number: the tune isn't faded out, as it plays through
+        // several places (`LoadData.SkipFadeoutBgm`; FFVI's prologue).
+        self.sounds_leave(i[0], i[4] > 0);
         if self.f.fade.1 < 1.0 {
             self.fade_out(0xff000000, 0.3);
         }
         let forced = op.s[0].clone();
         let title = std::mem::take(&mut self.f.title);
-        // The fifth number keeps the party on its chocobo (FFV:
-        // Bartz rides Boko into the meteor site).
+        // With it the party also stays on its chocobo (FFV: Bartz rides
+        // Boko into the meteor site; estimated: the number is the tune's).
         let keep = i[4] == 1 && self.s.ride == 5;
         self.s.ride = 1;
         self.enter_map(i[0], i[1]);
@@ -60,6 +62,7 @@ impl Game {
                 line = any[self.rng.range(0, any.len() as i32 - 1) as usize];
             }
         }
+        self.fight_opens = if op.name == "Encount" { i[4] } else { 0 };
         let out = self.fight(line, bg, true, op.name == "EncountBoss");
         self.may_lose = false;
         self.battle_result = match out {

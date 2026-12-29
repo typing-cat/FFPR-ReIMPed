@@ -36,6 +36,7 @@ impl Game {
         let r = &op.r;
         let mx = self.mixer();
         let ch = channel(op.i[0]);
+        self.none_plays(ch);
         let played = move || mx.lock().unwrap().played(ch);
         let p0 = played();
         let mut t = 0.0;
@@ -55,6 +56,10 @@ impl Game {
     /// Until a tune that plays once is over. (Without sound the same time
     /// passes on the scene's clock.)
     pub(super) fn sync_tune(&mut self, ch: usize) {
+        // (or until one just told to end has faded: Thamasa's sc_e_0551_1)
+        if self.music_ends[ch] < self.time {
+            self.none_plays(ch);
+        }
         let mut t = 0.0;
         while !self.tune_over(ch) && t < TUNE_MOST {
             self.field_frame();
@@ -62,10 +67,17 @@ impl Game {
             t += self.dt;
         }
     }
+    /// A scene waits for a tune that nobody began, or that was ended too soon
+    /// (right only for a scene played by itself, without the one before it).
+    fn none_plays(&self, ch: usize) {
+        if crate::watch::on() && self.mixer().lock().unwrap().tune(ch) == 0 {
+            crate::watch::odd("no tune", "the scene waits for one, and none plays".into());
+        }
+    }
     pub fn tune_over(&self, ch: usize) -> bool {
         let m = self.mixer();
         let m = m.lock().unwrap();
-        m.tune_done(ch) || m.tune_secs(ch).is_some_and(|s| self.time - self.music_began[ch] > s + 0.3)
+        m.tune_done(ch) || self.time > self.music_ends[ch] || m.tune_secs(ch).is_some_and(|s| self.time - self.music_began[ch] > s + 0.3)
     }
     /// The place's own sound (FFVI's wind on the cliff), round and
     /// round at the sound's own volume until StopEnvSe.

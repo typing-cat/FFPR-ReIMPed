@@ -1,0 +1,17 @@
+system = "scene scripts"
+about  = "Terra cornered in the cave: who stands and who steps between two moves"
+at     = [21, 1]
+party  = "1:5"
+setup  = "strong"
+checks = []
+open   = ["people", "picture"]
+steps  = """
+flag S1:11 1
+flag S1:12 1
+log on
+goto 317 1 sc_e_0017
+wait 2
+press action
+wait 11
+log off
+"""

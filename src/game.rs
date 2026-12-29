@@ -116,6 +116,8 @@ pub struct Game {
     pub skipping: bool,
     /// The hero fights by themselves (FFVI's Coliseum).
     pub alone: bool,
+    /// How the next fight opens, a row of `encount_effect`; 0 as the place has it.
+    pub fight_opens: i32,
     /// The story goes on after a lost fight: no game over.
     pub may_lose: bool,
     /// The last fight was lost: before the title comes what `defeat.rs` does.
@@ -134,6 +136,8 @@ pub struct Game {
     /// the music keep their pace with no sound device).
     /// When the tunes of both channels began.
     pub music_began: [f32; 2],
+    /// When a tune told to end has faded out (never, for one that plays on).
+    pub music_ends: [f32; 2],
     /// The way of travel the field's sounds were last begun for.
     pub sounded: i32,
     /// With FFPR_TRACE: the script and command being played.
@@ -212,6 +216,7 @@ impl Game {
             skip_to: None,
             skipping: false,
             alone: false,
+            fight_opens: 0,
             may_lose: false,
             lost: false,
             asking_skip: false,
@@ -219,6 +224,7 @@ impl Game {
             battle_result: 0,
             after_fight: None,
             music_began: [0.0; 2],
+            music_ends: [f32::INFINITY; 2],
             sounded: -1,
             at_op: String::new(),
             question: None,
@@ -420,6 +426,7 @@ impl Game {
             .or_else(|| audio::tune(track, rate, looped).map(|s| (s, audio::FULL)));
         m.lock().unwrap().start_tune(ch, src, bgm, fade, seek);
         self.music_began[ch] = self.time;
+        self.music_ends[ch] = f32::INFINITY;
     }
     /// The setting "BGM Type" has changed: what plays now plays so too, from
     /// the top (estimated).
@@ -460,10 +467,11 @@ impl Game {
     }
     /// Leaving for another map: the tune goes in a second and the place's
     /// sound at once, unless the next map has the same (`FieldController.StopBgm`).
-    pub fn sounds_leave(&mut self, map: i32) {
+    /// `keep`: the tune stays all the same.
+    pub fn sounds_leave(&mut self, map: i32, keep: bool) {
         let m = self.mixer();
         let (tune, sound) = (self.d.i("map", map, "bgm_id"), self.d.i("map", map, "environmental_se_id"));
-        if m.lock().unwrap().tune(PLACE) != tune {
+        if !keep && m.lock().unwrap().tune(PLACE) != tune {
             self.end_tune(PLACE, 1.0);
         }
         if m.lock().unwrap().place_sound(PLACE) != sound {
@@ -473,6 +481,7 @@ impl Game {
     pub fn end_tune(&mut self, ch: usize, secs: f32) {
         crate::trace::sound("Stop", &[&CHANNELS[ch], &secs, &false]);
         self.mixer().lock().unwrap().stop_tune(ch, secs);
+        self.music_ends[ch] = self.time + secs;
     }
     pub fn end_place_sound(&mut self, ch: usize, secs: f32) {
         let m = self.mixer();

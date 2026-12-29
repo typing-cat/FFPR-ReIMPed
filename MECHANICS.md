@@ -282,6 +282,11 @@ field's music fades in 0.2 s.
   (`encount_bossec`, 2.7 s): the view rushes toward a point just below the
   middle, whitens from 0.8 to 1.17 s, then a blue light crosses a black screen
   and uncovers the battle. Music starts at 1.13 s, the boss appears from 1.57 s.
+- **A script may ask for another**: the fifth number of `Encount` is a row of `encount_effect.csv`, 0 leaves it to the place.
+  Used are 3 (`encount_dungeon`; FFI, II, IV), 6 (`encount_black`, no sound; FFV sc_e_0162_50 to _53, FFVI Terra's memory), 7 and 8
+  (`encount_noeffect`, with and without sound 13; FFVI): those cut straight to the fight (`estimated`).
+  `encount_black` (case `ff6/scene-flashback`): the field darkens evenly over 1.25 s, stays black to 1.67 s, the battlefield alone
+  comes out of the dark in 0.64 s, and 3.05 s after the start everyone comes in. FFV's file is its own (`encount_edblack`), taken for the same (`estimated`).
 - On a wider screen (720 or 854 across) these openings cover the whole
   picture, not just its middle 640: the falling squares are born on a sheet
   512 units wide, wider than a 4:3 screen, and are drawn out to the edges.
@@ -550,7 +555,9 @@ and measured in recordings of FFVI, some in FFI and FFIII (2026-12-28; case
   arriving at a map without a tune neither begins. The same again when the way of travel
   changes (there also where the map has no tune), and at no other time: a tune a scene has stopped stays stopped.
 - **Leaving** (`StopBgm`): the tune fades in 1 s and the place's sound stops at once, each
-  only if the next map's differs.
+  only if the next map's differs. A scene's `ChangeMap` with the fifth number set
+  (`LoadData.SkipFadeoutBgm`; 422 of FFVI's 920) lets the tune play on: FFVI's prologue
+  has one tune over three places. The place's sound stops all the same.
 - **A fight**: the place's tune and sounds are held in 0.2 s, sound 13, then the fight's tune
   in the second channel; a won fight's 7 there too. At the end that goes in 0.5 s, and the
   place's go on with a fade of 0.5 s.
@@ -629,6 +636,9 @@ Compared with the reference screenshots of the original (`reference/`).
   same place; the neighbours are smaller and fade into the white.
   Nothing else is on the page (no heading, name, dots or arrows), and the
   chosen logo stands in its middle.
+- **Battle windows** (ours, by the owner's wish, 2026-12-29): commands, foes, party, lists and targets use the menus' medium
+  letters (the original's are larger); five heroes (FFIV) stand 18 dots apart instead of 22. MP is shown as "left / most": the
+  originals show only what is left, in FFII, FFIV, FFV and FFVI, and nothing in FFI and FFIII (recordings `first-battle`).
 - **Menu letters**: every menu (main menu and its screens, shops, saving,
   settings) uses medium letters, about 10 dots tall for capitals: the 5×7
   glyphs' dots placed half as far apart again and joined by one-dot strokes,
@@ -1184,6 +1194,11 @@ Wins: DDD 213, CCC 211, BBB 214, AAA 212, HHH 112, 777 216 (the foes die), 77B 2
   second once called, for 26.4 seconds.
 
 ## Scenes inside a fight (FFVI), measured (2026-12-25)
+- **Terra's memory** (sc_b_0017, `SetupTinaRecollection`; case `ff6/scene-flashback`): the whole fight, not its windows, is one colour
+  (1 : 0.9 : 0; brightness 0.49 red + 0.2 green + 0.2 blue, measured), the heroes' window is empty, and Kefka gets the armor's condition.
+  Who joins beside someone in armor rides in from 90 dots right and 140 below in 1.25 s (a step every 0.24 s) and
+  stops 50 left and 20 below the usual place (`InBattleMoveSetting`).
+- **Magitek armor in a fight** goes by condition type 607, not by the field's vehicle.
 
 From recordings of fights 392, 44 and 41 in the original, started by the driver.
 
@@ -1595,6 +1610,14 @@ threshold leaves out everything below it, also at 0.001: what is quite clear is 
 - The Fanatics' Tower forbids by condition 78 (type 670).
 
 ## Scene commands: who, and how much
+- **`Move` with a named walk** steps while going and stands on arrival; a named pose ends its run and holds its last picture
+  (`FieldSpriteEntity.PlayMovingAnim`, play mode 0). `Lerp` with a walk keeps stepping until the next order (case `ff6/scene-cave`).
+- **`HideMob`** darkens everything on the field that is active but still tiles, so fires too (`Entity.HideMob`; seen in the naming scene).
+- **Ours, not the original's: nobody appears from nothing at the edge.** The scripts place Narshe's guards up to two tiles inside
+  the picture and have them walk in from there. Whoever is placed in view out of sight and walks on begins farther back, outside the
+  display whatever its shape (`puppets.rs` `from_outside`): at most two tiles, all from one side by the same number, and never
+  beyond the map (who comes out of a door at its rim stays there).
+- **Ours: two more scenes can be skipped** (`own_skips`): FFV's opening and Terra's memory of Kefka, on to the cave.
 
 Read from FFVI's program (`External.*`), whose engine all six share.
 

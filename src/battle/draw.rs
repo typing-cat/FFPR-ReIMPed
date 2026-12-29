@@ -145,37 +145,50 @@ pub(super) fn ail_word(c: i32) -> Option<i32> {
         Cond::Confuse => 336,
     })
 }
-/// Draws with the menus' small letters if `small`, for names too long.
-pub(super) fn small_if(small: bool, f: impl FnOnce()) {
-    if small {
-        gfx::set_scale(gfx::MEDIUM);
-    }
+/// Where line `k` of a battle window's `n` stands: four as in the original,
+/// five (FFIV's party) closer together.
+pub(super) fn line_at(k: usize, n: usize) -> i32 {
+    WIN_Y + if n > 4 { 9 + k as i32 * 18 } else { 13 + k as i32 * 22 }
+}
+/// Draws with the menus' small letters: all of the battle menu, by the
+/// owner's wish (the original's are large).
+pub(super) fn small(f: impl FnOnce()) {
+    gfx::set_scale(gfx::MEDIUM);
     f();
     gfx::set_scale(2);
 }
-/// One member's HP, MP and time gauge in the party's window (FFV, FFVI).
-pub(super) fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), (hp, mhp, c): (i32, i32, u32), full: f32, trance: bool) {
-    // FFVI (the original, Figaro's desert): name, HP / max, MP,
-    // then the time gauge, silver while filling and gold when full.
-    // Four figures (9999) move the slash and the HP left.
-    let max = mhp.to_string();
-    let slash = (px + 154).min(px + 204 - gfx::text_w(&max) - gfx::text_w("/") - 1);
-    g.hi.text_r(slash - 4, yy, &hp.to_string(), c);
+/// "Now / most", its right edge at `right`, with room for `n` figures each.
+fn points(g: &mut Game, (right, y): (i32, i32), n: usize, (now, most): (i32, i32), (c, whole): (u32, u32)) {
+    let slash = right - gfx::text_w(&"9".repeat(n)) - gfx::text_w("/") - 1;
+    g.hi.text_r(slash - 2, y, &now.to_string(), c);
+    g.hi.text(slash, y, "/", whole);
+    g.hi.text_r(right, y, &most.to_string(), whole);
+}
+/// Whether the party's window shows someone's MP: in FFI and FFIII nobody's
+/// (they have charges), in FFII and FFIV everyone's, in FFV of those with
+/// Magic among their commands, in FFVI by a rule of its own.
+fn shows_mp(g: &Game, ch: &crate::rules::Char) -> bool {
+    match g.d.game {
+        1 | 3 => false,
+        2 | 4 => true,
+        6 => ch.mmp > 0 && g.six_shows_mp(ch),
+        _ => ch.mmp > 0 && (1..=6).any(|n| matches!(g.d.i("character_status", ch.cid, &format!("command_id{n}")), 7 | 31)),
+    }
+}
+/// One member's HP and MP in the party's window. The originals show the MP
+/// left only (`BattlePlayerInfomationContentView` has no field for the most);
+/// "/ most" is ours, by the owner's wish.
+pub(super) fn health(g: &mut Game, k: usize, (px, yy): (i32, i32), (hp, mhp, c): (i32, i32, u32)) {
     // (all grey for who has fallen: case `results`)
     let whole = if c == GREY { GREY } else { WHITE };
-    g.hi.text(slash, yy, "/", whole);
-    g.hi.text_r(px + 204, yy, &max, whole);
-    // Only those with Magic among their commands show MP (FFVI has a rule
-    // of its own: the original shows Terra's, not Locke's).
-    let casts = |ch: &crate::rules::Char| {
-        if g.d.ways.battle == Rules::Six {
-            return g.six_shows_mp(ch);
-        }
-        (1..=6).any(|n| matches!(g.d.i("character_status", ch.cid, &format!("command_id{n}")), 7 | 31))
-    };
-    if let Some(ch) = g.s.party.get(k).filter(|ch| ch.mmp > 0 && casts(ch)) {
-        g.hi.text_r(px + 250, yy, &ch.mp.to_string(), whole);
+    points(g, (px + 174, yy), 4, (hp, mhp), (c, whole));
+    if let Some(mp) = g.s.party.get(k).filter(|ch| shows_mp(g, ch)).map(|ch| (ch.mp, ch.mmp)) {
+        points(g, (px + 254, yy), 3, mp, (whole, whole));
     }
+}
+/// The same with the time gauge, silver while filling and gold when full.
+pub(super) fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), hp: (i32, i32, u32), full: f32, trance: bool) {
+    health(g, k, (px, yy), hp);
     let (gx, gy, gw, gh) = (px + 262, yy + 1, 72, 14);
     if let Some(f) = g.art("ui_common_atbgauge01", gw, gh) {
         g.hi.blit(&f, gx, gy);
@@ -198,14 +211,16 @@ pub fn windows_only(g: &mut Game) {
     g.hi.window(FOES_X, WIN_Y, 162, 108);
     g.hi.window(PARTY_X, WIN_Y, 346, 108);
     let n = crate::data::strip(g.d.msg(g.d.s("monster", 277, "mes_id_name")));
-    let n = g.fit(&n, 120);
-    g.hi.text(FOES_X + 14, WIN_Y + 13, &n, WHITE);
-    for k in 0..g.s.party.len().min(4) {
-        let yy = WIN_Y + 13 + k as i32 * 22;
-        let (name, hp, mhp) = (g.s.party[k].name.clone(), g.s.party[k].hp, g.s.party[k].mhp);
-        g.hi.text(PARTY_X + 14, yy, &name, WHITE);
-        atb_row(g, k, (PARTY_X, yy), (hp, mhp, WHITE), 0.0, false);
-    }
+    small(|| {
+        let n = g.fit(&n, 128);
+        g.hi.text(FOES_X + 12, line_at(0, 1), &n, WHITE);
+        for k in 0..g.s.party.len().min(4) {
+            let yy = line_at(k, 4);
+            let (name, hp, mhp) = (g.s.party[k].name.clone(), g.s.party[k].hp, g.s.party[k].mhp);
+            g.hi.text(PARTY_X + 14, yy, &name, WHITE);
+            atb_row(g, k, (PARTY_X, yy), (hp, mhp, WHITE), 0.0, false);
+        }
+    });
 }
 
 /// How the effects playing change the look of a fighter.
@@ -276,6 +291,9 @@ impl Battle {
         if let Some((x, y)) = self.show.as_ref().map(|s| s.shake()).filter(|s| *s != (0, 0)) {
             let was = g.lo.clone();
             g.lo.blit(&was, x, y);
+        }
+        if self.story.memory {
+            gfx::yellow(&mut g.lo);
         }
         let mut bare = false;
         if let Some((s, figure)) = &self.veil {
@@ -399,8 +417,9 @@ impl Battle {
         let dye = if white > 0.0 { Some(fx::Dye { run: ([1.0; 3], [1.0; 3], 0.0, white), ..dye.unwrap_or(fx::PLAIN) }) } else { dye };
         let looks = Looks { dye, melt, sway, bend };
         let aloft = self.aloft(i);
+        let gone = g.time < self.vanished.1 && self.vanished.0.contains(&i);
         let u = &mut self.units[i];
-        if u.away || u.lost || aloft || u.hero.is_some() && (clear <= 0.0 || self.room.away) {
+        if u.away || u.lost || aloft || gone || u.hero.is_some() && (clear <= 0.0 || self.room.away) {
             return;
         }
         if self.six_game && (self.mech.is_none() || u.hero.is_none()) {
@@ -498,6 +517,7 @@ impl Battle {
     }
     /// The picture that shows how a hero is, and whether it is a walk.
     fn hero_pose(&self, g: &Game, u: &Unit, s: &Sheet, rest: &'static str, cheer: Option<&'static str>) -> (&'static str, bool) {
+        let mech = self.mech.as_ref();
         let pose = if self.story.staged {
             u.pose
         } else if u.has(KO()) || u.hp == 0 {
@@ -515,7 +535,7 @@ impl Battle {
         } else if self.story.runs {
             // Running from the Phantom Train all the while.
             ["WalkL_00", "WalkL_01", "WalkL_00", "WalkL_02"][(g.frame / 8 % 4) as usize]
-        } else if self.six_game && self.mech.is_none() {
+        } else if self.six_game && mech.is_none() {
             rest
         } else {
             "Default_00"
@@ -528,7 +548,7 @@ impl Battle {
         // walks; the machine WalkL_01 standing). Near death the rider sits
         // bowed, knocked out they lie across it (tests/cases/ff6/armor-fallen).
         let walking = pose.starts_with("WalkL_");
-        let pose = match &self.mech {
+        let pose = match mech {
             Some(_) if walking => pose,
             Some(_) if s.rects.contains_key("Idle_00") && matches!(pose, "Default_00" | "Ready_00") => "Idle_00",
             _ => pose,
@@ -558,7 +578,7 @@ impl Battle {
                 fx_paint::melt(&mut im, &by, left);
                 lo.part(&im, 0, 0, im.w, im.h, u.x + u.shift as i32 + six_moves::PAINTED.0 - im.w / 2, u.y + six_moves::PAINTED.1 - im.h, Opt { flip: true, alpha: (clear.clamp(0.0, 1.0) * 256.0) as u32, ..O });
             }
-            if let Some(m) = &self.mech {
+            if let Some(m) = self.mech.as_ref().filter(|_| self.clad(i)) {
                 let k = if walking && m.rects.contains_key(pose) { pose } else { "WalkL_01" };
                 if let Some(&(mx, my, mw, mh)) = m.rects.get(k) {
                     let x = u.x - mw / 2 + u.shift as i32;
@@ -744,7 +764,9 @@ impl Battle {
             self.show = Some(s);
         }
         if self.show.as_mut().is_some_and(|s| !s.step(dt)) {
-            self.show = None;
+            if let Some(s) = self.show.take().filter(|_| g.time < self.vanished.1) {
+                self.vanished.0 = (0..self.units.len()).filter(|&i| s.vanished(i)).collect();
+            }
         }
         self.echoes.retain_mut(|s| s.step(dt));
         self.play_story(g, g.dt);
@@ -815,7 +837,6 @@ impl Battle {
         }
         g.hi.window(foes_x, WIN_Y, 162, 108);
         g.hi.window(party_x, WIN_Y, 346, 108);
-        let row = |k: i32| WIN_Y + 13 + k * 22;
         const MARK: u32 = 0xff5070f0;
         let at: &[usize] = if aim || !self.offered.0.is_empty() { &self.aimed } else { &[] };
         // (by kind: the four Tentacles have a line each, tests/cases/ff6/open-pincer)
@@ -830,22 +851,24 @@ impl Battle {
             }
         }
         self.watch_list(&g.d, &names);
-        small_if(names.iter().any(|n| gfx::text_w(&n.1) > 120), || {
+        small(|| {
             for (k, (m, n, c)) in names.iter().take(4).enumerate() {
                 if at.iter().any(|&i| self.units[i].hero.is_none() && line(self.units[i].monster) == *m) {
-                    g.hi.fill(foes_x + 8, row(k as i32) - 3, 146, 20, MARK);
+                    g.hi.fill(foes_x + 8, line_at(k, 4) - 3, 146, 20, MARK);
                 }
                 let n = g.fit(n, 128);
-                g.hi.text(foes_x + 12, row(k as i32), &n, WHITE);
+                g.hi.text(foes_x + 12, line_at(k, 4), &n, WHITE);
                 if *c > 1 && whole(*m).is_none_or(|w| w.1) {
-                    g.hi.text_r(foes_x + 152, row(k as i32), &c.to_string(), WHITE);
+                    g.hi.text_r(foes_x + 152, line_at(k, 4), &c.to_string(), WHITE);
                 }
             }
         });
-        for i in self.heroes() {
+        let many = self.heroes().count();
+        gfx::set_scale(gfx::MEDIUM);
+        for i in self.heroes().filter(|_| !self.story.memory) {
             let u = &self.units[i];
             let k = u.hero.unwrap();
-            let yy = row(k as i32);
+            let yy = line_at(k, many);
             let six = g.d.ways.battle == Rules::Six;
             let c = if six && u.hp == 0 {
                 GREY
@@ -858,7 +881,7 @@ impl Battle {
                 WHITE
             };
             if at.contains(&i) {
-                g.hi.fill(party_x + 8, yy - 3, 330, 20, MARK);
+                g.hi.fill(party_x + 8, yy - if many > 4 { 1 } else { 3 }, 330, if many > 4 { 17 } else { 20 }, MARK);
             }
             g.hi.text(party_x + 14, yy, &u.name, if self.active == Some(i) { YELLOW } else if u.hp == 0 && !six { RED } else { WHITE });
             if !self.atb.is_empty() {
@@ -867,17 +890,16 @@ impl Battle {
                 atb_row(g, k, (party_x, yy), (u.hp, u.mhp, c), full, trance);
                 continue;
             }
-            g.hi.text_r(PARTY_X + 176, yy, &u.hp.to_string(), c);
-            g.hi.text(PARTY_X + 180, yy, "/", WHITE);
-            g.hi.text_r(PARTY_X + 234, yy, &u.mhp.to_string(), WHITE);
+            health(g, k, (party_x, yy), (u.hp, u.mhp, c));
             let mark = u.cond.iter().find_map(|&(c, _)| ail_word(c));
             let (t, c) = match mark {
                 Some(m) => (g.d.sys(m).to_string(), YELLOW),
                 None => (self.said[k].clone(), WHITE),
             };
-            let t = g.fit(&t, 92);
-            g.hi.text(PARTY_X + 246, yy, &t, c);
+            let t = g.fit(&t, 74);
+            g.hi.text(party_x + 264, yy, &t, c);
         }
+        gfx::set_scale(2);
         self.captions(g);
     }
 }

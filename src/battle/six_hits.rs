@@ -74,7 +74,7 @@ impl Battle {
             show.falls(blade);
         }
         // FFVI's heroes jump, dash and pose as their moves say.
-        let acts = self.six_game && self.mech.is_none() && (self.units[by].hero.is_some() || self.leaps.is_some());
+        let acts = self.six_game && !self.clad(by) && (self.units[by].hero.is_some() || self.leaps.is_some());
         let was = if acts { self.six_begin(by, at, fx_id, g) } else { vec![] };
         if self.leaps.is_some() {
             // (up in the air from the first picture on)

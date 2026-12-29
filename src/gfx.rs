@@ -665,7 +665,6 @@ pub fn wrap(s: &str, w: i32) -> Vec<String> {
     out
 }
 
-/// Grey by brightness (FFVI's monochrome filter, モノクロフィルター).
 /// Rows slid sideways along a slow wave: FFVI's dizzy spell in the sepia
 /// memory (セピア中めまい).  Amount and pace are estimated.
 pub fn sway(img: &mut Img, time: f32) {
@@ -706,6 +705,16 @@ pub fn stretch(img: &mut Img, sx: f32, sy: f32, at: (f32, f32)) {
     }
 }
 
+/// The yellow over the fight in Terra's memory (`SetupTinaRecollection`:
+/// one colour, 1 : 0.9 : 0). How bright each dot comes out is measured
+/// (tests/cases/ff6/scene-flashback, within 5 of 255).
+pub fn yellow(img: &mut Img) {
+    for p in img.px.iter_mut() {
+        let l = ((*p >> 16 & 255) * 124 + (*p >> 8 & 255) * 51 + (*p & 255) * 51) >> 8;
+        *p = (*p & 0xff000000) | l << 16 | (l * 230 >> 8) << 8;
+    }
+}
+/// Grey by brightness (FFVI's monochrome filter, モノクロフィルター).
 pub fn grey(img: &mut Img) {
     for p in img.px.iter_mut() {
         let l = ((*p >> 16 & 255) * 77 + (*p >> 8 & 255) * 150 + (*p & 255) * 29) >> 8;

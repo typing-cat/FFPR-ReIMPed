@@ -35,7 +35,7 @@ Steps mean the same in both games:
   wait S            until free|battle|command|event [S]      say WORDS
   press KEY ...     action cancel menu shortcut up down left right pageup pagedown start select
   walk DIR N        N tiles (each game at its own speed)
-  goto MAP POINT    gotocell MAP X Y [DIR]    script NAME    battle PARTY [BG]
+  goto MAP POINT [SCRIPT]    gotocell MAP X Y [DIR]    script NAME    battle PARTY [BG]
   party 2:7 1:5     item CONTENT N   gil N   strong (9999 HP)   foehp N
   flag S1:41 0|1    log on|off                shot NAME
   foes PARTY MONSTER X Y ... (who is in that formation in this run)     endbattle (as if fled)     row HERO front|back

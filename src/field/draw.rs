@@ -309,7 +309,7 @@ impl Game {
                 for v in &mut scene.v {
                     v.x = (v.x - fx::MIDDLE.0) * k + lo.w as f32 / 2.0;
                     v.y = (v.y - fx::MIDDLE.1) * k + lo.h as f32 / 2.0;
-                    v.c[3] *= e.alpha;
+                    v.c[3] *= e.alpha * (1.0 - e.dark.0);
                 }
                 crate::fx_paint::paint_veiled(&scene, &mut lo);
             }
@@ -693,7 +693,7 @@ impl Game {
                 for v in &mut scene.v {
                     v.x += dx;
                     v.y += dy;
-                    v.c[3] *= e.alpha;
+                    v.c[3] *= e.alpha * (1.0 - e.dark.0);
                     at = [at[0].min(v.x), at[1].min(v.y), at[2].max(v.x), at[3].max(v.y)];
                 }
                 // Painted on a sheet of its own first, as parts of an effect can

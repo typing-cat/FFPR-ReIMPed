@@ -203,7 +203,7 @@ impl Battle {
         let Some(t) = self.stands_in(g, t) else { return };
         self.aim = self.units[t].hero.is_none().then_some(t);
         // FFVI's heroes hop at their foe and back (six_poses.rs).
-        let hops = self.six_game && self.mech.is_none() && self.units[i].hero.is_some();
+        let hops = self.six_game && !self.clad(i) && self.units[i].hero.is_some();
         if !hops {
             self.step_out(g, i, true);
         }
@@ -479,7 +479,7 @@ impl Battle {
             // (Slot, Gil Toss, Pray and Shock come at once, the arms still
             // up: tests/cases/ff6/do-slot, do-rare)
             613 | 614 | 617 | 618 if mine && self.six_game => self.wait(g, 0.14),
-            _ if mine && self.six_game && self.mech.is_none() => {
+            _ if mine && self.six_game && !self.clad(i) => {
                 self.wait(g, six_poses::ARMS_UP);
                 self.units[i].pose = "Default_00";
             }
@@ -503,6 +503,7 @@ impl Battle {
             self.make_room(g, true);
         }
         let seed = g.rng.0;
+        self.vanished.1 = f32::INFINITY;
         let rest = if vis.is_empty() { None } else { self.effect_part(g, g.d.i("ability", ab, "battle_effect_asset_id"), i, &vis) };
         if self.six_game {
             // (as it was worked out)
@@ -527,6 +528,7 @@ impl Battle {
         for &t in &targets {
             self.apply(g, i, t, ab, fg, power);
         }
+        self.vanished = (vec![], 0.0);
         self.shared = false;
         if let Some(rest) = rest {
             self.effect_rest(g, rest);

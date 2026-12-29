@@ -174,7 +174,7 @@ impl Game {
     pub fn travel(&mut self, map: i32, point: i32, gate: i32) -> crate::script::Flow {
         // No sound of its own: doors play the one their map entry names, and
         // map scripts play any others themselves.
-        self.sounds_leave(map);
+        self.sounds_leave(map, false);
         self.fade_out(0xff000000, 0.25);
         self.remember_way(map, point, gate);
         self.arrive(map, point)

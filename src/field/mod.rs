@@ -147,6 +147,8 @@ pub struct Ent {
     /// keeps the walking picture).
     pub walk_t: f32,
     pub still: f32,
+    /// The pose of a `Move`: it ends with the move, on its last picture.
+    pub arrives: bool,
     /// A scene has moved this one: no stepping in place till it is over.
     pub led: bool,
     /// The machine this one sits in (FFVI's RideVehicleNPC: 6 is Magitek
@@ -201,6 +203,7 @@ impl Ent {
             walk_t: 0.0,
             still: 1.0,
             led: false,
+            arrives: false,
             ride: 0,
             back: false,
             pause: 0.0,
@@ -301,6 +304,11 @@ impl Ent {
                 self.y = self.y.round();
                 self.dist = self.dist.round();
                 self.mv = None;
+                if self.arrives && self.forced && self.repeat < 0 {
+                    // The run he is in still ends (`PlayMovingAnim`).
+                    let own = self.anim_secs();
+                    self.repeat = if own > 0.0 { (self.t / own) as i32 + 1 } else { 1 };
+                }
             }
         }
     }
@@ -317,6 +325,7 @@ impl Ent {
         self.forced = !name.is_empty();
         self.t = 0.0;
         self.repeat = repeat;
+        self.arrives = false;
         self.cycle = cycle;
         self.cue = None;
     }
