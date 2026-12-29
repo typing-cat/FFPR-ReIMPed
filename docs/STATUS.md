@@ -351,6 +351,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   own, as in the original (MECHANICS.md); ours left them at level 1.
 - Fixed 2026-12-25, II, IV, V, VI: a spell of an element that monster or armour takes in heals,
   and one it is immune to does nothing. Blows with an element (weapons) don't ask yet.
+- V: five job abilities are known by name only and do nothing yet: Artful Dodger (61), MP +10 % and +30 % (65, 66), Light Step (80), Find Pits (81) (system 9).
 - 49 values in `mechanics.json` are `estimated` (2026-12-27). FFVI has two of its own left, both with a reason: the dizzy sway and the staff roll. The rest are V's and the shared engine's.
 - Fixed 2026-12-26, VI: the opera kept every picture it had cut to size, up to 12 GB; now it stays near 200 MB. Slow
   zooms are drawn from halved copies (89 to 27 ms a frame on the busy laptop, 12 without a zoom),

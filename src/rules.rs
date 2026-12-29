@@ -316,11 +316,6 @@ impl Char {
     pub fn alive(&self) -> bool {
         self.hp > 0 && !self.cond.contains(&KO()) && !self.cond.contains(&STONE())
     }
-    pub fn heal(&mut self, n: i32) {
-        if self.hp > 0 {
-            self.hp = (self.hp + n).clamp(0, self.mhp);
-        }
-    }
     pub fn revive(&mut self, hp: i32) {
         self.cond.remove(&KO());
         self.hp = hp.clamp(1, self.mhp);
@@ -687,7 +682,6 @@ pub mod relic {
     pub const GAUNTLET: i32 = 251;
     pub const GENJI_GLOVE: i32 = 252;
     pub const MASTERS_SCROLL: i32 = 253;
-    pub const MERIT_AWARD: i32 = 254;
     /// Gear that raises maximum HP or MP: the passive ability, and how many
     /// eighths (from the items' own texts: 1/8, 25 %, 50 %).
     pub const MORE_HP: [(i32, i32); 3] = [(245, 1), (286, 2), (288, 4)];
@@ -1242,9 +1236,6 @@ impl State {
             self.items.remove(p);
         }
         true
-    }
-    pub fn all_down(&self) -> bool {
-        self.party.iter().all(|c| !c.alive())
     }
     pub fn average_level(&self) -> i32 {
         self.party.iter().map(|c| c.lv).sum::<i32>() / self.party.len().max(1) as i32

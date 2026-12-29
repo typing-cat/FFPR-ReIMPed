@@ -77,6 +77,8 @@ macro_rules! api { ($($n:ident: fn($($a:ty),*) $(-> $r:ty)?;)*) => {
     #[allow(non_snake_case)]
     struct Api { $($n: unsafe extern "C" fn($($a),*) $(-> $r)?,)* }
     impl Api {
+        // (SDL's own names)
+        #[allow(non_snake_case)]
         fn load() -> Result<Api, String> {
             let mut h = std::ptr::null_mut();
             for n in SDL_NAMES {

@@ -51,8 +51,6 @@ struct Ex<'a> {
     shared: PathBuf,
     /// Bundles already copied into `shared` (by this game or another).
     done: HashSet<String>,
-    /// Which game, 1 to 6.
-    n: u8,
     names: HashMap<String, PathBuf>,
     credits: BTreeMap<String, Vec<String>>,
     warn: Vec<String>,
@@ -681,7 +679,7 @@ fn begin<'a>(n: u8, dir: &'a Path, gamedata: &Path, out: &'a Path) -> Result<Ex<
         std::fs::write(&new, FORMAT).and_then(|_| std::fs::rename(&new, &mark)).map_err(|e| e.to_string())?;
     }
     let done = std::fs::read_to_string(shared.join("bundles.txt")).unwrap_or_default().lines().map(str::to_string).collect();
-    Ok(Ex { dir, out, shared, done, n, names, credits: BTreeMap::new(), warn: vec![] })
+    Ok(Ex { dir, out, shared, done, names, credits: BTreeMap::new(), warn: vec![] })
 }
 
 /// Copies one game: its own tables, maps, menus and music into `gamedata/ffN/`,

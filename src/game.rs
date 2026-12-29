@@ -77,12 +77,10 @@ pub struct Game {
     pub frame: u64,
     /// The picture as it is shown, where that isn't `hi` (`last_look.rs`).
     pub out: Vec<u32>,
-    pub quit: bool,
     /// Milliseconds spent drawing and thinking in the last frames.
     pub work: Vec<f32>,
     began: Instant,
     pub settings: Options,
-    pub menu_mem: std::collections::HashMap<&'static str, usize>,
     /// Which screen is up, for the self-test.
     pub screen: &'static str,
     /// The main menu is open (its screens show "Close Menu").
@@ -199,11 +197,9 @@ impl Game {
             trace_msg: String::new(),
             frame: 0,
             out: Vec::new(),
-            quit: false,
             work: Vec::new(),
             began: Instant::now(),
             settings,
-            menu_mem: Default::default(),
             screen: "start",
             in_menu: false,
             shut_menu: 0,
@@ -804,10 +800,6 @@ impl Game {
             }
         }
     }
-    /// Yes or no, below the message that asked; true for yes.
-    pub fn yes_no(&mut self) -> bool {
-        self.pick_answer(&[], 0) == 0
-    }
     /// One of these answers, or with none given yes or no, below the message
     /// that asked. Yes and no stand in a small window at its corner (measured
     /// in FFV, Tule's piano) and Back means no; a list of answers has a window
@@ -857,9 +849,5 @@ impl Game {
                 return 1;
             }
         }
-    }
-    pub fn ask(&mut self, text: &str) -> bool {
-        self.say(text, None);
-        self.yes_no()
     }
 }

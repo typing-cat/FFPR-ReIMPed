@@ -300,7 +300,6 @@ type Packed = (i64, [f32; 4], [f32; 2], u32);
 #[derive(Clone)]
 pub struct SpriteRef {
     pub name: String,
-    pub id: i64,
     pub w: f32,
     pub h: f32,
     key: ([u32; 4], i64),
@@ -644,7 +643,7 @@ impl Bundle {
         let off = [r.f32()?, r.f32()?];
         r.take(8)?;
         let settings = r.u32()?;
-        Ok(SpriteRef { name, id: o.id, w: rect[2], h: rect[3], key, tex, rect: tr, off, settings, tris })
+        Ok(SpriteRef { name, w: rect[2], h: rect[3], key, tex, rect: tr, off, settings, tris })
     }
 
     /// All sprites with their place in the packed sheet filled in.

@@ -1,7 +1,6 @@
 //! The six Final Fantasy Pixel Remaster games, rebuilt for small screens on one
 //! shared engine. No original files are part of the program: they are read
 //! from the player's own installed copies.
-#![allow(dead_code, non_snake_case, unused_assignments)]
 #[cfg(target_os = "android")]
 mod android;
 mod audio;

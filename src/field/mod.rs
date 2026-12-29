@@ -427,7 +427,6 @@ pub struct Field {
     pub gimmicks: Vec<(&'static str, f32, f32)>,
     /// The floor switch the party stood on before its last step.
     pub on_switch: Option<i32>,
-    pub picked: i32,
     pub blanks: Blanks,
     pub title: Option<(String, f32)>,
     pub last_page: Option<(Option<String>, Vec<String>)>,
@@ -440,7 +439,6 @@ pub struct Field {
     /// Steps still to walk before the next fight.
     pub need: i32,
     pub walked: i32,
-    pub encounters_wait: bool,
     pub church: Option<usize>,
     pub jobs: Vec<crate::script::Job>,
     /// People walking the map's set routes (AssignMoveRoute), round and
@@ -461,7 +459,6 @@ pub struct Field {
     pub fresh: bool,
     /// Buttons pressed during a step, answered when it ends.
     pub asked: u32,
-    pub leaving: bool,
     pub pending_box: i32,
     /// Dark, quick waves, and sand blowing over the picture (opening scene).
     pub rough: bool,

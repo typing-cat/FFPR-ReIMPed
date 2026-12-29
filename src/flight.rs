@@ -148,11 +148,6 @@ fn run(job: &mut Option<(f32, f32, f32, f32)>, v: &mut f32, dt: f32) -> f32 {
 }
 
 impl Flight {
-    /// Seconds the change under way still takes.
-    pub fn left(&self) -> f32 {
-        let l = |j: &Option<(f32, f32, f32, f32)>| j.map_or(0.0, |j| j.1 - j.0);
-        l(&self.turn).max(l(&self.climb)).max(l(&self.lift)).max(self.go.map_or(0.0, |g| g.0))
-    }
     /// The way ahead on the map (x right, y down), one tile long.
     pub fn ahead(&self) -> (f32, f32) {
         let (s, c) = self.heading.to_radians().sin_cos();

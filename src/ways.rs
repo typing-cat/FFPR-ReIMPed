@@ -115,8 +115,6 @@ pub struct Ways {
     pub screens: Screens,
     /// The menu shows its party in panels with faces.
     pub panel: bool,
-    /// Choosing someone twice in the order changes their row.
-    pub row_by_order: bool,
     /// Foes of several parts that share one line in the fight's list, and
     /// whether it says how many (`EnemyInfomationData`).
     pub one_foe: &'static [(&'static [i32], bool)],
@@ -168,7 +166,6 @@ const COMMON: Ways = Ways {
     closes_back: false,
     screens: Screens::One,
     panel: false,
-    row_by_order: false,
     one_foe: &[],
 };
 
@@ -265,7 +262,6 @@ static WAYS: [Ways; 6] = [
         skip_word: 475,
         screens: Screens::Six,
         panel: true,
-        row_by_order: true,
         signs: [0, 3, 4, 2, 0, 0, 1, 5, 6, 7],
         sign_file: "ui_ff6_minimapicon",
         forms: &[(13, "bc_ff6_p016")],

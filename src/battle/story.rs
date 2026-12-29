@@ -291,8 +291,6 @@ pub struct Story {
     turn: usize,
     /// The party's shade over the fight (FadeOut): colour, how far.
     pub shade: (u32, f32),
-    /// The backdrop as it was.
-    scenery: Option<Option<Img>>,
     pub started: bool,
     /// BattleEndEnabled off: the last foe's fall doesn't end the fight.
     goes_on: bool,

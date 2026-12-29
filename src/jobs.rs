@@ -26,12 +26,9 @@ pub mod sup {
     pub const EQUIP_BOWS: i32 = 58;
     pub const EQUIP_WHIPS: i32 = 59;
     pub const EQUIP_HARPS: i32 = 60;
-    pub const ARTFUL_DODGER: i32 = 61;
     pub const HP10: i32 = 62;
     pub const HP20: i32 = 63;
     pub const HP30: i32 = 64;
-    pub const MP10: i32 = 65;
-    pub const MP30: i32 = 66;
     pub const BAREHANDED: i32 = 67;
     pub const TWO_HANDED: i32 = 68;
     pub const PHARMACOLOGY: i32 = 70;
@@ -43,8 +40,6 @@ pub mod sup {
     pub const VIGILANCE: i32 = 77;
     pub const FIRST_STRIKE: i32 = 78;
     pub const FIND_PASSAGES: i32 = 79;
-    pub const LIGHT_STEP: i32 = 80;
-    pub const FIND_PITS: i32 = 81;
     pub const EQUIP_RODS: i32 = 82;
     pub const SPRINT: i32 = 83;
 }

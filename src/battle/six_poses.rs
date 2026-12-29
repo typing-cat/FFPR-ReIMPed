@@ -3,8 +3,6 @@
 use super::*;
 use crate::gfx::Img;
 
-/// How long who walks in takes, and one picture of the walk.
-const WALK_IN: f32 = 0.47;
 const WALK: [&str; 4] = ["WalkL_00", "WalkL_01", "WalkL_02", "WalkL_01"];
 const STEP: f32 = 0.1;
 /// The effect that brings a foe in (`PlayInbattleEffect` names them): the

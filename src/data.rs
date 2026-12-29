@@ -35,9 +35,6 @@ impl Table {
             self.txt[r][c] = v.to_string();
         }
     }
-    pub fn has(&self, id: i32) -> bool {
-        self.rows.contains_key(&id)
-    }
     pub fn i(&self, id: i32, col: &str) -> i32 {
         match (self.rows.get(&id), self.cols.get(col)) {
             (Some(&r), Some(&c)) => self.num[r].get(c).copied().unwrap_or(0),

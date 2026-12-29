@@ -252,9 +252,8 @@ impl Game {
             e.alpha > 0.0 && !e.on_screen() && e.sheet.is_some() && (e.id < -1000 || e.obj.kind() == 5 || e.obj.i("birdview_puppet") != 0 && !parked(m, e))
         };
         for e in self.f.ents.iter().chain(self.f.men.iter()).filter(shown) {
-            let (mut dx, mut dy) = (e.x * 16.0 + 8.0 - at.0, e.y * 16.0 + 8.0 - at.1);
+            let mut dy = e.y * 16.0 + 8.0 - at.1;
             if m.wrap {
-                dx = (dx + w / 2.0).rem_euclid(w) - w / 2.0;
                 dy = (dy + h / 2.0).rem_euclid(h) - h / 2.0;
             }
             v.push((dy, e));
@@ -658,11 +657,6 @@ impl Game {
                 }
             }
         }
-    }
-    /// The picture of the machine the party walks in, if any.
-    fn armor_sheet(&self) -> Option<&Sheet> {
-        let asset = self.d.i("transportation", self.s.armor, "asset_id");
-        self.sheets.peek(self.d.s("field_character_asset", asset, "asset_name"))
     }
     /// The two halves of a chocobo with a rider: the bird, and what of it
     /// lies in front of the rider (FFVI's c01 and c02).
