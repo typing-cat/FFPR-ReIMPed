@@ -205,12 +205,15 @@ pub struct Display {
     /// when one is pressed.
     pub touch: u8,
     pub shake: bool,
+    /// Where A, B, X and Y lie: as on Nintendo's pads (A at the right), or
+    /// as on Xbox's (A at the bottom); the same both ways of holding it.
+    pub xbox: bool,
     /// On a device with two screens: the 2nd display is on the other one.
     pub apart: bool,
 }
 impl Default for Display {
     fn default() -> Self {
-        Display { size: if phone() { 2 } else { 0 }, window: WINDOWED, second: 0, page: 0, touch: 1, shake: false, apart: true }
+        Display { size: if phone() { 2 } else { 0 }, window: WINDOWED, second: 0, page: 0, touch: 1, shake: false, xbox: false, apart: true }
     }
 }
 /// What is kept: a phone held upright has settings of its own.
@@ -364,6 +367,7 @@ impl Platform {
     pub fn set_display(&mut self, d: Display) {
         let was = self.display;
         self.display = d;
+        self.other.xbox = d.xbox;
         if let Some(f) = &self.display_file {
             let (across, up) = if self.upright { (self.other, d) } else { (d, self.other) };
             if let Ok(t) = serde_json::to_vec_pretty(&Kept { across, upright: phone().then_some(up) }) {
@@ -747,7 +751,7 @@ impl Platform {
                         Self::show(&api, s, 1, s.under, 640, &to);
                     }
                 }
-                let moved = self.touch.place(at.touch, upright, self.display.touch);
+                let moved = self.touch.place(at.touch, upright, self.display.touch, self.display.xbox);
                 if moved {
                     // (or a finger would press what has come under it)
                     self.touch.let_go();

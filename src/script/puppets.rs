@@ -10,6 +10,13 @@ pub(super) struct Pup {
     pub(super) moving: bool,
     pub(super) sound: Option<i32>,
     pub(super) done: bool,
+    /// Tiles farther back they begin, to come into view from outside.
+    pub(super) run_up: i32,
+}
+impl Pup {
+    pub(super) fn new(who: i32, pc: usize) -> Pup {
+        Pup { who, pc, wait: 0.0, moving: false, sound: None, done: false, run_up: 0 }
+    }
 }
 
 /// Puppets that carry on while the script goes ahead.
@@ -225,7 +232,9 @@ fn pos_of(g: &mut Game, who: i32) -> (f32, f32) {
     g.f.ent(who).map_or((0.0, 0.0), |e| (e.x, e.y))
 }
 
-fn start_move(g: &mut Game, who: i32, dx: f32, dy: f32, secs: f32, anim: &str) -> bool {
+/// A `Move` ends its picture's walk on arrival (`then_stands`); one that slides
+/// (`Lerp`) steps on till the next order (case `scene-cave`).
+fn start_move(g: &mut Game, who: i32, dx: f32, dy: f32, secs: f32, anim: &str, then_stands: bool) -> bool {
     let left = dx.abs().max(dy.abs());
     if left < 0.01 {
         // Already there: the camera still lets go of the leader.
@@ -244,13 +253,22 @@ fn start_move(g: &mut Game, who: i32, dx: f32, dy: f32, secs: f32, anim: &str) -
     let Some(e) = g.f.ent(who) else { return false };
     e.led |= event;
     e.mv = Some(mv);
-    if !anim.is_empty() {
-        e.set_anim(anim, -1, 0.0);
-    } else if !e.forced || e.anim.starts_with("Walk") || e.anim == "Default" || e.repeat >= 0 || e.cue.is_some() {
+    if let (Some(d), true) = (way_of(anim), then_stands) {
+        // (steps as he goes and stands on arrival, whichever way he looks)
+        (e.dir, e.forced) = (d, false);
+    } else if !anim.is_empty() {
+        if !(then_stands && e.forced && e.anim == anim && e.repeat < 0 && e.arrives) {
+            e.set_anim(anim, -1, 0.0);
+        }
+        e.arrives = then_stands;
+    } else if !e.forced || e.anim.starts_with("Walk") || e.anim == "Default" || e.repeat >= 0 && !e.arrives || e.cue.is_some() {
         // A pose that has played out (FFV's king nodding) gives way to
         // walking the way he goes; only looping ones carry on.
         e.forced = false;
         e.dir = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 2 } else { 0 };
+    } else if e.arrives {
+        // (the pose of the walk before goes on with this one)
+        e.repeat = -1;
     }
     true
 }
@@ -277,6 +295,56 @@ fn own_anim(g: &mut Game, who: i32, name: &str, code: &Code) {
     }
 }
 
+/// A part that places someone (at once, or after a pause) and has them walk
+/// on: where, and which way.
+fn walks_on(code: &Code, from: usize) -> Option<(i32, i32, usize)> {
+    let mut ops = code.ops.get(from..)?.iter().filter(|o| !matches!(o.name.as_str(), "Nop" | "Blank" | "Wait"));
+    let (at, go) = (ops.next()?, ops.next()?);
+    (at.name == "SetPos" && at.i[3] == 0 && go.name == "Move" && go.i[1] > 0).then(|| (at.i[0], at.i[1], (go.i[0] & 3) as usize))
+}
+/// Whoever a scene places at the edge of the display and has walk in begins
+/// outside it. Ours, not the original's: its scripts put Narshe's guards up
+/// to two tiles inside the picture, where they appear from nothing. All who
+/// come from one side begin as much farther back, so they keep their order;
+/// if one would begin beyond the map (they come out of a door at its rim),
+/// all stay. Walls don't count: Narshe's guards come over the cliff.
+/// `were`: where each was seen before the scene gave them their part.
+pub(super) fn from_outside(g: &Game, code: &Code, pups: &mut [Pup], were: &[Option<(f32, f32)>]) {
+    const MOST: i32 = 2;
+    let Some(m) = g.f.map.as_ref().filter(|m| !m.wrap && g.f.fade.1 <= 0.99 && !g.f.bird) else { return };
+    // (the view is about to be put somewhere else)
+    if pups.iter().any(|p| p.who == 0) {
+        return;
+    }
+    let (cx, cy) = g.camera();
+    // How far into the view each edge of the figure is: 16 dots wide, its feet 8
+    // below the tile's top, the head up to 24 above it.
+    let inside = |x: f32, y: f32| {
+        let (x, y) = (x * 16.0 - cx as f32, y * 16.0 - cy as f32);
+        // (from below, the left, above, the right, by the way they walk)
+        [g.lo.h as f32 - (y - 24.0), x + 16.0, y + 8.0, g.lo.w as f32 - x]
+    };
+    let seen = |x: f32, y: f32| inside(x, y).iter().all(|&k| k > 0.0);
+    // Who comes from that edge, and how many tiles inside it they are put.
+    let comes: Vec<_> = pups
+        .iter()
+        .zip(were)
+        .map(|(p, was)| {
+            let (x, y, d) = walks_on(code, p.pc)?;
+            let far = (inside(x as f32, y as f32)[d] / 16.0).ceil() as i32;
+            (far <= MOST && !was.is_some_and(|w| seen(w.0, w.1))).then_some((x, y, d, far))
+        })
+        .collect();
+    for d in 0..4 {
+        let from_there = || comes.iter().flatten().filter(|c| c.2 == d);
+        let back = from_there().filter(|c| seen(c.0 as f32, c.1 as f32)).map(|c| c.3).max().unwrap_or(0);
+        let free = |c: &(i32, i32, usize, i32)| (1..=back).all(|k| m.idx(c.0 - DX[d] * k, c.1 - DY[d] * k).is_some());
+        if back > 0 && from_there().all(free) {
+            pups.iter_mut().zip(&comes).filter(|(_, c)| c.is_some_and(|c| c.2 == d)).for_each(|(p, _)| p.run_up = back);
+        }
+    }
+}
+
 fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code, route: bool) {
     let who = p.who;
     let (i, r) = (&op.i, &op.r);
@@ -286,7 +354,13 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code, route: bool) {
         "Jump" => p.pc = i[0] as usize,
         "Wait" => p.wait = r[0],
         "Hide" | "Show" => fade(g, p, op),
-        "SetPos" => place(g, p, op, code),
+        "SetPos" => {
+            place(g, p, op, code);
+            if let (Some((_, _, d)), Some(e)) = (walks_on(code, p.pc - 1).filter(|_| p.run_up > 0), g.f.ent(who)) {
+                e.x -= (DX[d] * p.run_up) as f32;
+                e.y -= (DY[d] * p.run_up) as f32;
+            }
+        }
         // Flying puppets of the view from the air move the same way.
         "Move" | "MoveBirdView" => {
             let d = (i[0] & 3) as usize;
@@ -294,7 +368,8 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code, route: bool) {
                 own_anim(g, who, &op.s[0], code);
             }
             let pace = if g.f.bird { BIRD_PACE } else { 1.0 };
-            p.moving = start_move(g, who, (DX[d] * i[1]) as f32, (DY[d] * i[1]) as f32, speed(i[2]) * pace, &op.s[0]);
+            let far = i[1] + std::mem::take(&mut p.run_up);
+            p.moving = start_move(g, who, (DX[d] * far) as f32, (DY[d] * far) as f32, speed(i[2]) * pace, &op.s[0], true);
         }
         "MoveTo" => move_to(g, p, op),
         "Route" => {
@@ -321,7 +396,7 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code, route: bool) {
                 let (dx, dy) = (i[0] as f32 - x, i[1] as f32 - y);
                 let (across, along) = (dx.abs() > 0.01, dy.abs() > 0.01);
                 let first = if across && (!along || dy > 0.0 && dx > 0.0) { (dx, 0.0) } else if along { (0.0, dy) } else { (dx, 0.0) };
-                p.moving = start_move(g, who, first.0, first.1, speed(i[3]), "");
+                p.moving = start_move(g, who, first.0, first.1, speed(i[3]), "", true);
                 if across && along {
                     p.pc -= 1;
                 }
@@ -468,7 +543,7 @@ fn move_to(g: &mut Game, p: &mut Pup, op: &Op) {
         _ => i[2] as f32,
     };
     let (dx, dy) = if i[0] == 0 { (target - x, 0.0) } else { (0.0, target - y) };
-    p.moving = start_move(g, who, dx, dy, speed(i[4]), &op.s[0]);
+    p.moving = start_move(g, who, dx, dy, speed(i[4]), &op.s[0], true);
 }
 
 /// A smooth move straight to a spot in a set time, used by the later
@@ -496,7 +571,7 @@ fn glide(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
         own_anim(g, who, &op.s[0], code);
     }
     if left > 0.01 {
-        p.moving = start_move(g, who, dx, dy, r[0].max(0.01) / left, &op.s[0]);
+        p.moving = start_move(g, who, dx, dy, r[0].max(0.01) / left, &op.s[0], false);
     } else {
         if let Some(e) = g.f.ent(who).filter(|_| !op.s[0].is_empty()) {
             e.set_anim(&op.s[0], -1, 0.0);
@@ -578,17 +653,15 @@ fn play_anim(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
     }
 }
 
+/// The way a walk's name looks.
+fn way_of(name: &str) -> Option<u8> {
+    ["WalkB", "WalkR", "Default", "WalkL"].iter().position(|w| *w == name.trim()).map(|d| d as u8)
+}
+
 /// Standing pictures turn the person; everything else is played.
 fn face_or_play(e: &mut Ent, name: &str, repeat: i32, cycle: f32) {
     let known = e.sheet.as_ref().is_some_and(|s| s.anims.contains_key(name));
-    let dir = match name {
-        "Default" => Some(2),
-        "WalkL" => Some(3),
-        "WalkR" => Some(1),
-        "WalkB" => Some(0),
-        _ => None,
-    };
-    if let Some(d) = dir {
+    if let Some(d) = way_of(name) {
         e.dir = d;
         if repeat >= 0 || name.is_empty() {
             e.forced = false;

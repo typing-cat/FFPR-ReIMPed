@@ -1045,7 +1045,7 @@ impl Battle {
         // back (anim logs of the original at Narshe: it stops where its foot
         // is the foe's width and 48 dots right of the foe's, on the foe's
         // row, about 0.37 s each way, stepping WalkL_00, 01, 02, 01).
-        if self.mech.is_some() && self.units[i].hero.is_some() {
+        if self.clad(i) {
             // Facing right (a back attack, or a foe to the right in a pincer)
             // it stops as far left of the foe; with a foe so near it still goes
             // a step of 16 its way (`FF6BattlePlayerAnimatorBase.MoveMagicArmorBeamSetting`,

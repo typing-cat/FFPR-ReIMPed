@@ -146,6 +146,8 @@ pub struct Story {
     /// and whether it trembles.
     pub view: Option<f32>,
     pub trembles: bool,
+    /// Terra's memory: all yellow, and the heroes' window empty.
+    pub memory: bool,
     /// How clear the heroes are, and where that is heading.
     pub party: Option<(f32, f32)>,
     /// How far a foe still hangs above its place (Kefka coming down).
@@ -492,6 +494,19 @@ impl Battle {
         self.units.push(u);
         let last = self.units.len() - 1;
         self.six_stand(i, i + 1, last);
+        // Beside someone in armor they ride in too, from below the display to
+        // nearer the foes (`InBattleMoveSetting`: 40 right, 160 down of their
+        // place, to 50 left, 20 down; log of tests/cases/ff6/scene-flashback).
+        if self.mech.is_some() {
+            const RIDE_IN: f32 = 1.25;
+            const STEP: f32 = 0.24;
+            self.units[last].x -= 50;
+            self.units[last].y += 20;
+            let walk = [25, 26, 27, 26, 25].into_iter().enumerate().map(|(n, m)| Deed::pose(n as f32 * STEP, m));
+            let deeds: Vec<Deed> = std::iter::once(Deed::arrive(RIDE_IN, [90.0, -140.0])).chain(walk).chain([Deed::pose(RIDE_IN, 0)]).collect();
+            let n = deeds.len();
+            self.story.plays.push(Play { who: last, show: None, t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target: None, act: false, way: 1.0 });
+        }
         self.story.home.push((self.units[last].x, self.units[last].y));
         let n = g.d.char_asset(c.cid, c.job).map_or(String::new(), |i| g.d.s("character_asset", i, "asset_name").to_string());
         self.sheets.push(g.sheets.get(&n));
@@ -726,7 +741,7 @@ impl Battle {
                 "BattleForceExitOnSave" => self.story.forced = 1,
                 "BattleAddFellow" => self.add_guest(g, l.i[0], false),
                 "BattleAnim" => {
-                    if let Some(k) = self.named(g, l.i[0], l.i[1]).filter(|_| self.mech.is_none()) {
+                    if let Some(k) = self.named(g, l.i[0], l.i[1]).filter(|&k| !self.clad(k)) {
                         self.act_out(k, l.i[2]);
                     }
                 }
@@ -974,6 +989,7 @@ impl Battle {
         }
         let (first, kefka) = (self.foes().next(), self.named(g, 1, 33));
         match name {
+            "ティナ回想セットアップ" => self.story.memory = true,
             "HideBattleUI" => self.hide_ui = true,
             "ShowBattleUI" => {
                 self.hide_ui = false;

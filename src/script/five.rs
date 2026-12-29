@@ -85,14 +85,4 @@ impl Game {
         }
         true
     }
-    /// The opening (Tycoon, Galuf and Lenna, the meteor) has no skip mark of its
-    /// own; it may be skipped to Bartz on the world map (sc_e_0001_9), as its
-    /// scenes set nothing the story needs.
-    pub(super) fn opening_skip(&mut self, n: &str) {
-        if n == "sc_e_0001" {
-            self.skip_to = Some((1, 1000, "sc_e_0001_9".to_string()));
-        } else if n == "sc_e_0001_9" {
-            self.skip_to = None;
-        }
-    }
 }

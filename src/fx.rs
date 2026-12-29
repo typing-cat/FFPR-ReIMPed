@@ -590,6 +590,12 @@ impl Deed {
     pub fn pose(delay: f32, motion: usize) -> Deed {
         Deed { delay, time: 0.0, pose: Some((motion, false)), go: None, dissolve: false, whirl: None, who: 3 }
     }
+    /// Comes to their place from that far off (right, up), at an even pace.
+    pub fn arrive(time: f32, off: [f32; 2]) -> Deed {
+        let even: Keys = vec![[0.0, 0.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]];
+        let go = Go { x: even.clone(), y: even, from: 0, to: 0, a: [0.0; 2], b: [0.0; 2], a2: off, b2: [0.0; 2], high: 0.0, spot: 0 };
+        Deed { delay: 0.0, time, pose: None, go: Some(go), dissolve: false, whirl: None, who: 3 }
+    }
 }
 impl Effect {
     /// Where the part's own clip has it at that time.
@@ -1507,6 +1513,10 @@ impl Show {
     }
     fn means(&self, r: &React, unit: usize) -> bool {
         (r.who == 0 && self.targets.contains(&unit)) || (r.who == 3 && unit == self.from)
+    }
+    /// It has made this one disappear.
+    pub fn vanished(&self, unit: usize) -> bool {
+        self.leaves(unit).is_some_and(|c| c[3] <= 0.02) || self.melt(unit).is_some_and(|m| m.1 <= 0.0)
     }
     /// How much of someone is left, and the picture of what goes first.
     pub fn melt(&self, unit: usize) -> Option<(Arc<Tex>, f32)> {

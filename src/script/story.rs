@@ -62,6 +62,7 @@ impl Game {
                 line = any[self.rng.range(0, any.len() as i32 - 1) as usize];
             }
         }
+        self.fight_opens = if op.name == "Encount" { i[4] } else { 0 };
         let out = self.fight(line, bg, true, op.name == "EncountBoss");
         self.may_lose = false;
         self.battle_result = match out {

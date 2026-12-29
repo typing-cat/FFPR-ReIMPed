@@ -461,7 +461,7 @@ impl Battle {
     /// after a moment what stopped it (`guard_icon`: shield, cloak, blade; of
     /// several any, `estimated`).
     pub(super) fn six_guard(&mut self, g: &mut Game, t: usize) {
-        let Some(h) = self.units[t].hero.filter(|_| self.mech.is_none() && self.units[t].up()) else { return };
+        let Some(h) = self.units[t].hero.filter(|_| !self.clad(t) && self.units[t].up()) else { return };
         let icons: Vec<i32> = g.s.party[h].gear.iter().map(|&c| match g.d.kind(c) {
             Kind::Weapon(w) => g.d.i("weapon", w, "guard_icon"),
             Kind::Armor(a) => g.d.i("armor", a, "guard_icon"),
@@ -483,7 +483,7 @@ impl Battle {
     pub(super) fn six_reel(&mut self, g: &mut Game, fx: i32, i: usize, t: usize) {
         self.spark(g, fx, i, t);
         let (was, way) = (self.units[t].shift, self.units[t].way());
-        let hero = self.units[t].hero.is_some() && self.mech.is_none();
+        let hero = self.units[t].hero.is_some() && !self.clad(t);
         if hero {
             self.units[t].pose = "Damage_00";
             self.units[t].shift = was + GIVE.0 * way;

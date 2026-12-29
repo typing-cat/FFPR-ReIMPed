@@ -35,6 +35,10 @@ fn blade(kind: i32) -> Option<usize> {
 }
 
 impl Battle {
+    /// A hero in Magitek armor.
+    pub(super) fn clad(&self, i: usize) -> bool {
+        self.mech.is_some() && self.units[i].hero.is_some()
+    }
     pub(super) fn aloft(&self, i: usize) -> bool {
         self.six_game && self.units[i].has(ALOFT)
     }

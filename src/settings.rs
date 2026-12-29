@@ -34,6 +34,7 @@ enum Row {
     Second,
     Page,
     Touch,
+    Letters,
     Shake,
     Brightness,
     Classic,
@@ -77,7 +78,7 @@ impl Game {
         if pad::phone() {
             v.retain(|r| *r != Window);
             let at = v.iter().position(|r| *r == Page).unwrap() + 1;
-            v.splice(at..at, [Touch, Shake]);
+            v.splice(at..at, [Touch, Letters, Shake]);
         }
         if pad::PHONE {
             v.extend([SavesOut, SavesIn]);
@@ -168,6 +169,7 @@ impl Game {
                 ("2nd Display Shows".into(), what.into(), None, format!("While walking about; {} changes it too, or a click. Fights show their own page.", if self.p.on_glass() { "a tap on its lower edge" } else if self.p.pad_used { "the right stick, pressed," } else { &key }))
             }
             Row::Touch => ("Touch Buttons".into(), ["Small", "Medium", "Large"][self.p.display.touch.min(2) as usize].into(), None, "Kept for each way of holding the phone, like the screen's shape and the 2nd display.".into()),
+            Row::Letters => ("Button Layout".into(), ["Nintendo", "Xbox"][self.p.display.xbox as usize].into(), None, "Nintendo: A at the right, B at the bottom. Xbox: A at the bottom, B at the right.".into()),
             Row::Shake => ("Vibration".into(), on(self.p.display.shake), None, "A short shake for each touch button pressed.".into()),
             Row::SavesOut => ("Export Saves".into(), String::new(), None, "Writes all saves to a file. Uninstalling the app deletes them.".into()),
             Row::SavesIn => ("Import Saves".into(), String::new(), None, "Takes saves back from such a file.".into()),
@@ -201,7 +203,7 @@ impl Game {
             Row::CursorMemory => o.cursor_memory = !o.cursor_memory,
             Row::KeepAuto => o.keep_auto = !o.keep_auto,
             Row::ReEquip => o.re_equip_none = !o.re_equip_none,
-            Row::Shape | Row::Window | Row::Second | Row::Page | Row::Touch | Row::Shake => {
+            Row::Shape | Row::Window | Row::Second | Row::Page | Row::Touch | Row::Letters | Row::Shake => {
                 let mut d = self.p.display;
                 let turn = |v: u8, n: i32| (v as i32 + step).rem_euclid(n) as u8;
                 match row {
@@ -212,6 +214,7 @@ impl Game {
                     Row::Second if pad::phone() => d.second = if d.second > 0 { 0 } else if self.p.upright { 1 } else { 2 },
                     Row::Second => d.second = turn(d.second, 3),
                     Row::Touch => d.touch = turn(d.touch, 3),
+                    Row::Letters => d.xbox = !d.xbox,
                     Row::Shake => d.shake = !d.shake,
                     _ => d.page = turn(d.page, 2),
                 }

@@ -1,7 +1,7 @@
 //! A fight on the 2nd display: everyone's numbers and conditions. Nothing the
 //! game keeps to itself: a foe's HP only once Libra has told it, and of its
 //! conditions those that came in the fight.
-use super::draw::{ail_word, atb_row, small_if};
+use super::draw::{ail_word, atb_row};
 use super::*;
 use crate::gfx::CYAN;
 
@@ -90,12 +90,8 @@ impl Battle {
                 let (x, y) = (FOES_X + 14, 24 + n as i32 * step);
                 let u = &me.units[i];
                 let told = told(i);
-                // (one line for the names where there are many)
-                gfx::set_scale(2);
-                small_if(gfx::text_w_k(&u.name, 2) > FOES_W - 28, || {
-                    g.hi.text(x, y, &u.name, WHITE);
-                });
                 gfx::set_scale(gfx::MEDIUM);
+                g.hi.text(x, y, &u.name, WHITE);
                 let mut left = x + 4;
                 if told {
                     let t = format!("{} {}/{}", g.t(53), u.hp.max(0), u.mhp);
@@ -113,7 +109,7 @@ impl Battle {
         let u = &self.units[i];
         let k = u.hero.unwrap();
         let ink = if u.hp == 0 { if self.six_game { GREY } else { RED } } else if g.d.near_death(u.hp, u.mhp) { if self.six_game { RED } else { YELLOW } } else { WHITE };
-        gfx::set_scale(2);
+        gfx::set_scale(gfx::MEDIUM);
         g.hi.text(PARTY_X + 16, y, &u.name, if self.active == Some(i) { YELLOW } else if u.hp == 0 { ink } else { WHITE });
         if !self.atb.is_empty() {
             atb_row(g, k, (PARTY_X + 2, y), (u.hp, u.mhp, ink), full, trance);
@@ -122,7 +118,6 @@ impl Battle {
             g.hi.text(PARTY_X + 210, y, "/", WHITE);
             g.hi.text_r(PARTY_X + 264, y, &u.mhp.to_string(), WHITE);
         }
-        gfx::set_scale(gfx::MEDIUM);
         let mut y = y + 26;
         // (a guest is no longer in the party once the fight is won)
         if let Some(c) = g.s.party.get(k).filter(|c| self.atb.is_empty() && (c.mmp > 0 || c.max_charges.iter().any(|&n| n > 0))) {

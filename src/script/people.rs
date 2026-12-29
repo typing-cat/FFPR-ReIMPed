@@ -17,13 +17,14 @@ impl Game {
             e.way.clear();
         }
         if let Some(c) = route_code(self, i[1]) {
-            let pups = vec![Pup { who: i[0], pc: 0, wait: 0.0, moving: false, sound: None, done: false }];
+            let pups = vec![Pup::new(i[0], 0)];
             self.f.routes.push((Job { code: Rc::new(c), pups, route: true }, i[2] == 1));
         }
     }
     pub(super) fn exec_puppets(&mut self, run: &mut Run, op: &Op) {
         let i = &op.i;
-        let pups: Vec<Pup> = run.queue.drain(..).map(|(_, who, pc)| Pup { who, pc, wait: 0.0, moving: false, sound: None, done: false }).collect();
+        let mut pups: Vec<Pup> = run.queue.drain(..).map(|(_, who, pc)| Pup::new(who, pc)).collect();
+        let were: Vec<_> = pups.iter().map(|p| self.f.ent(p.who).filter(|e| e.alpha > 0.0).map(|e| (e.x, e.y))).collect();
         // Story actors (-N: character asset N) are made when first used.
         for p in &pups {
             if (-99..=-1).contains(&p.who) && self.f.ent(p.who).is_none() {
@@ -32,6 +33,10 @@ impl Game {
             // Whoever gets a part is there from its first line on, hidden
             // before or not (`PuppetCore.Ready`, all six games).
             appear(self, p.who);
+        }
+        // (a part that runs beside the script keeps its time)
+        if i[0] == 0 {
+            puppets::from_outside(self, &run.code, &mut pups, &were);
         }
         let mut job = Job { code: run.code.clone(), pups, route: false };
         if i[0] != 0 {
@@ -57,15 +62,15 @@ impl Game {
             (e.alpha, e.alpha_to) = (0.0, 0.0);
         }
     }
-    /// `HideMob` turns everyone black but up to five who are named (0 names
+    /// `HideMob` turns everyone and everything black but up to five who are named (0 names
     /// nobody, -1001 and -1010 the leader); `RestoreMob` brings them back.
     pub(super) fn hide_others(&mut self, op: &Op) {
         let to = if op.name == "HideMob" { 1.0 } else { 0.0 };
         let pace = 1.0 / op.r[0].max(0.001);
         let named: Vec<i32> = op.i[..5].iter().map(|&n| if n == -1010 { LEADER } else { self.f.actors.iter().find(|a| a.0 == n).map_or(n, |a| LEADER - a.1 as i32) }).collect();
-        // (a scene's own actors have numbers below 0)
-        let mob = self.f.ents.iter_mut().filter(|e| e.id < 0 || matches!(e.obj.kind(), 6 | 17));
-        for e in mob.chain(&mut self.f.men).filter(|e| e.id == 0 || to == 0.0 || !named.contains(&e.id)) {
+        // (fires and other things that move too: `Entity.HideMob` leaves out
+        // nothing but still tiles; case `scene-wake`)
+        for e in self.f.ents.iter_mut().chain(&mut self.f.men).filter(|e| e.id == 0 || to == 0.0 || !named.contains(&e.id)) {
             (e.dark.1, e.dark.2) = (to, pace);
         }
     }
