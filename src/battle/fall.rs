@@ -5,6 +5,7 @@
 //! 3 has an effect of its own; 4 slides off to the left; 5 is 2 after the
 //! ground has flashed twice.
 use super::*;
+use crate::draw::dye;
 
 /// From a number's first dot to the fall (recorded at 30 frames a second, FFVI: 0.95).
 const AFTER_NUMBER: f32 = 0.95;
@@ -20,7 +21,7 @@ const SHAKE: (f32, f32) = (1.0, 0.2);
 /// Off to the left: this far, 0.7 of the way in a second.
 const SLIDE: (f32, f32) = (300.0, 0.7);
 /// What a falling foe looks like: the green taken out (`_DissovleColor`).
-pub const DYE: fx::Dye = fx::Dye { mul: [1.0, 0.0, 1.0, 1.0], ..fx::PLAIN };
+pub const DYE: dye::Dye = dye::Dye { mul: [1.0, 0.0, 1.0, 1.0], ..dye::PLAIN };
 /// Which dots go first, for figures up to 128 dots and for larger ones
 /// (`EntityMeshRenderer.SetDisovleTex`).
 const PICTURES: [&str; 2] = ["monster_dithering_tex_128_custom", "monster_dithering_tex_256_custom"];
@@ -29,7 +30,7 @@ pub fn dots(d: &Data) -> Dots {
     pictures(d, &PICTURES)
 }
 pub fn pictures(d: &Data, names: &[&str]) -> Dots {
-    names.iter().filter_map(|n| Img::load(&crate::games::resolve(&d.root.join("effect").join(format!("{n}.png"))))).collect()
+    names.iter().filter_map(|n| Img::load(&crate::base::games::resolve(&d.root.join("effect").join(format!("{n}.png"))))).collect()
 }
 /// Takes away the dots that have gone when `left` is left: one dot of the
 /// picture to one of the figure, middle on middle. Brighter ones go first.
@@ -64,7 +65,7 @@ pub struct Going {
     pub left: f32,
     pub aside: f32,
     pub down: f32,
-    pub dye: Option<fx::Dye>,
+    pub dye: Option<dye::Dye>,
 }
 impl Fall {
     pub fn of(d: &Data, monster: i32) -> Fall {

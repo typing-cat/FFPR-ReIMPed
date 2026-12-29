@@ -3,12 +3,6 @@
 
 [[allow]]
 rule = "file"
-place = "audio.rs"
-most = 1149
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
 place = "battle/blows.rs"
 most = 1015
 why = "from before the audit (docs/AUDIT.md)"
@@ -16,7 +10,7 @@ why = "from before the audit (docs/AUDIT.md)"
 [[allow]]
 rule = "file"
 place = "battle/draw.rs"
-most = 1006
+most = 1007
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -34,7 +28,7 @@ why = "from before the audit (docs/AUDIT.md)"
 [[allow]]
 rule = "file"
 place = "battle/story.rs"
-most = 1773
+most = 1772
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -45,452 +39,68 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
-place = "extract_fx.rs"
-most = 1097
+place = "device/audio.rs"
+most = 1146
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "file"
+place = "device/platform.rs"
+most = 1062
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
 place = "field/draw.rs"
-most = 1012
+most = 1006
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
-place = "field/mod.rs"
-most = 1007
+place = "fx/mod.rs"
+most = 2841
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
-place = "fx.rs"
-most = 2852
+place = "fx/paint.rs"
+most = 1317
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
-place = "fx_paint.rs"
-most = 1372
+place = "import/effects.rs"
+most = 1097
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
-place = "map.rs"
-most = 1235
+place = "rules/mod.rs"
+most = 1390
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
-place = "menu.rs"
-most = 1529
+place = "screens/menu.rs"
+most = 1464
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
-place = "platform.rs"
+place = "screens/six_menu.rs"
 most = 1060
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
-place = "robot.rs"
+place = "testing/robot.rs"
 most = 1015
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
-place = "rules.rs"
-most = 1399
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "six_menu.rs"
-most = 1060
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "android.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "audio.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "bestiary.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "bird.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "buttons.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "coliseum.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "collection.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "compass.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "crew.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "data.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "defeat.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "extract.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "extract_fx.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "extract_opera.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "flight.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "flight_paths.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "fx.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "fx_bend.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "fx_lean.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "fx_paint.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "fx_quick.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "game.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "games.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "gfx.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "glow.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "hca.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "install.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "jobs.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "last_look.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "layout.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "map.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "map_page.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "menu.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "minimap.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "pace.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "platform.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "rng.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "robot.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "rules.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "save.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "sead.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "second.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "selftest.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "settings.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "shop.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "six_films.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "six_items.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "six_light.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "six_menu.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "six_opera.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "six_pages.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "six_party.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "six_sky.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "speed.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "title.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "touch.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "trace.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "ui.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "unity.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "watch.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "water.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "ways.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "words.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "flat"
-place = "worldmap.rs"
-most = 1
+place = "world/map.rs"
+most = 1246
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -525,8 +135,14 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "function"
-place = "buttons.rs button_page"
-most = 173
+place = "device/platform.rs present"
+most = 280
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "function"
+place = "draw/water.rs draw"
+most = 155
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -538,19 +154,31 @@ why = "from before the audit (docs/AUDIT.md)"
 [[allow]]
 rule = "function"
 place = "lib.rs run_with"
-most = 216
+most = 217
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "function"
-place = "platform.rs present"
-most = 280
+place = "opera/mod.rs opera"
+most = 153
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "function"
-place = "robot.rs choose"
-most = 174
+place = "screens/buttons.rs button_page"
+most = 173
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "function"
+place = "screens/settings.rs settings_page"
+most = 164
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "function"
+place = "screens/six_menu.rs six_ability_page"
+most = 221
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -567,38 +195,20 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "function"
-place = "selftest.rs frame"
+place = "testing/robot.rs choose"
+most = 174
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "function"
+place = "testing/selftest.rs frame"
 most = 161
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "function"
-place = "selftest.rs party_order"
+place = "testing/selftest.rs party_order"
 most = 167
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "settings.rs settings_page"
-most = 164
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "six_menu.rs six_ability_page"
-most = 221
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "six_opera.rs opera"
-most = 153
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "water.rs draw"
-most = 155
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -627,55 +237,25 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "game"
-place = "menu.rs"
+place = "game/ui.rs"
+most = 1
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "game"
+place = "rules/mod.rs"
+most = 1
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "game"
+place = "screens/menu.rs"
 most = 2
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "game"
-place = "robot.rs"
-most = 13
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "game"
-place = "rules.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "game"
 place = "script/mod.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "game"
-place = "selftest.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "game"
-place = "speed.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "game"
-place = "ui.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "global"
-place = "android.rs"
-most = 5
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "global"
-place = "audio.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
@@ -687,67 +267,31 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "global"
+place = "draw/gfx.rs"
+most = 1
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "global"
 place = "field/watching.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "global"
-place = "fx_lean.rs"
+place = "fx/lean.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "global"
-place = "games.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "global"
-place = "gfx.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "global"
-place = "pace.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "global"
-place = "platform.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "global"
-place = "rules.rs"
+place = "rules/mod.rs"
 most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "global"
-place = "speed.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "global"
-place = "trace.rs"
-most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "global"
-place = "watch.rs"
-most = 3
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "layer"
-place = "data.rs rules"
+place = "data/mod.rs rules"
 most = 2
 why = "from before the audit (docs/AUDIT.md)"
 
@@ -759,62 +303,74 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "same"
+place = "draw/gfx.rs"
+most = 1
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "same"
 place = "field/draw.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "same"
-place = "fx.rs"
+place = "fx/mod.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "same"
-place = "game.rs"
+place = "game/mod.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "same"
-place = "gfx.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "same"
-place = "jobs.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "same"
-place = "menu.rs"
+place = "game/ui.rs"
 most = 2
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "same"
-place = "settings.rs"
+place = "screens/jobs.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "same"
-place = "six_menu.rs"
+place = "screens/menu.rs"
 most = 2
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
-rule = "switch"
-place = "android.rs"
+rule = "same"
+place = "screens/settings.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "switch"
-place = "audio.rs"
+place = "base/games.rs"
 most = 1
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "switch"
+place = "base/pace.rs"
+most = 1
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "switch"
+place = "base/trace.rs"
+most = 3
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "switch"
+place = "base/watch.rs"
+most = 2
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -885,25 +441,31 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "switch"
-place = "collection.rs"
-most = 3
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "fx_lean.rs"
-most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "game.rs"
+place = "device/android.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "switch"
-place = "games.rs"
+place = "device/audio.rs"
+most = 1
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "switch"
+place = "device/platform.rs"
+most = 5
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "switch"
+place = "fx/lean.rs"
+most = 2
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "switch"
+place = "game/mod.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
@@ -915,20 +477,8 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "switch"
-place = "pace.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "platform.rs"
-most = 5
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "robot.rs"
-most = 4
+place = "screens/collection.rs"
+most = 3
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -963,42 +513,18 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "switch"
-place = "selftest.rs"
+place = "testing/robot.rs"
 most = 4
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "switch"
-place = "trace.rs"
-most = 3
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "watch.rs"
-most = 2
+place = "testing/selftest.rs"
+most = 4
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "unsafe"
-place = "android.rs"
-most = 9
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "unsafe"
-place = "crew.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "unsafe"
-place = "platform.rs"
-most = 30
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "unsafe"
-place = "six_pages.rs"
+place = "screens/six_pages.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"

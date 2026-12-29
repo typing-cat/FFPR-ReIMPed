@@ -37,7 +37,7 @@ The bugs the owner found in the first hours of play, and those its own first run
 | Bug | Found by |
 |---|---|
 | A confused guard goes on striking the heroes | D |
-| Upright lines in the guard's slash (seen only in his own turn, not by `act`) | F, and its test in `src/fx.rs` |
+| Upright lines in the guard's slash (seen only in his own turn, not by `act`) | F, and its test in `src/fx/mod.rs` |
 | The stride doesn't quicken when running | I |
 | Bio Blast: "Miss" over the damage | E |
 | Terra has no Magic in armor | C |

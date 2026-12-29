@@ -10,7 +10,7 @@ const WAYS: [&str; 4] = ["WalkB", "WalkR", "Default", "WalkL"];
 /// sheets step with the other foot ("WalkB-S" beside "WalkB"); sheets
 /// without those use the one animation throughout (anim logs: the march's
 /// WalkB_01, 00, 02, 00 and the guards' WalkL_02, 01, 00, 01).
-fn step_frame<'a>(s: &'a Sheet, key: &str, e: &Ent) -> Option<&'a crate::map::Frame> {
+fn step_frame<'a>(s: &'a Sheet, key: &str, e: &Ent) -> Option<&'a crate::world::map::Frame> {
     let a = s.anims.get(key)?;
     let walking = e.mv.is_some() || e.still < 0.05;
     // One long walk of many pictures (monsters) runs on from tile to tile by
@@ -37,7 +37,7 @@ fn step_frame<'a>(s: &'a Sheet, key: &str, e: &Ent) -> Option<&'a crate::map::Fr
 const WALK_PICTURE: f32 = 0.15;
 
 /// The standing picture of a walking animation (its last).
-fn rest_frame<'a>(s: &'a Sheet, key: &str) -> Option<&'a crate::map::Frame> {
+fn rest_frame<'a>(s: &'a Sheet, key: &str) -> Option<&'a crate::world::map::Frame> {
     s.anims.get(key).or_else(|| s.anims.get("Default"))?.frames.last()
 }
 
@@ -71,7 +71,7 @@ impl Game {
             let s = t.max(0.0) as i32;
             let txt = format!("{:02}:{:02}", s / 60, s % 60);
             self.hi.window(crate::game::W - 120, 12, 108, 36);
-            self.hi.text_c(crate::game::W - 66, 22, &txt, crate::gfx::WHITE);
+            self.hi.text_c(crate::game::W - 66, 22, &txt, crate::draw::gfx::WHITE);
         }
     }
     pub fn camera(&self) -> (i32, i32) {
@@ -153,7 +153,7 @@ impl Game {
         }
     }
     /// Whether one of the map's near pictures shows now.
-    fn near_on(&self, m: &crate::map::Map, i: usize) -> bool {
+    fn near_on(&self, m: &crate::world::map::Map, i: usize) -> bool {
         self.f.near.get(i).copied().flatten().unwrap_or(m.near[i].on)
     }
     /// The field as it looks right now, `w` by `h` dots around the same middle,
@@ -236,11 +236,11 @@ impl Game {
         let ms = (self.time * 1000.0) as u32;
         self.reveal_passage(m);
         let mut lo = std::mem::replace(&mut self.lo, gfx::Img::new(0, 0));
-        let view = if self.f.march { crate::bird::View::march() } else { crate::bird::View::new(self.f.tilt) };
+        let view = if self.f.march { crate::world::bird::View::march() } else { crate::world::bird::View::new(self.f.tilt) };
         // Changing grounds (the mountain opened to the underworld) as on the flat map.
         let regions = self.f.regions(self.time);
         let open = |x: i32, y: i32| m.norm(x, y).map_or(-1, |p| regions.ms(p));
-        crate::bird::paint(&mut lo, &view, m, self.f.sky.as_deref(), at, crate::map::Moment { ms, time: self.time, rough: self.f.rough }, &open);
+        crate::world::bird::paint(&mut lo, &view, m, self.f.sky.as_deref(), at, crate::world::map::Moment { ms, time: self.time, rough: self.f.rough }, &open);
         // Tilting down, flyers come down to the ground and to their size on the flat map.
         let low = 1.0 - view.tilt();
         let (w, h) = ((m.w * 16) as f32, (m.h * 16) as f32);
@@ -270,9 +270,9 @@ impl Game {
             // The march's walkers keep to the ground.
             let flies = e.obj.i("birdview_puppet") != 0 && !march;
             let size = k * if flies {
-                1.0 - (1.0 - crate::bird::FLYER_SIZE) * low
+                1.0 - (1.0 - crate::world::bird::FLYER_SIZE) * low
             } else if march {
-                crate::bird::MARCH_SIZE
+                crate::world::bird::MARCH_SIZE
             } else {
                 1.0
             };
@@ -294,7 +294,7 @@ impl Game {
             let f = e.pick(a, e.t);
             let (rx, ry, rw, rh) = f.rect;
             let (fw, fh) = ((rw as f32 * size).round() as i32, (rh as f32 * size).round() as i32);
-            let lift = if flies { crate::bird::FLIGHT * k * low } else { 0.0 };
+            let lift = if flies { crate::world::bird::FLIGHT * k * low } else { 0.0 };
             // Flyers are centred on their spot in the air; walkers stand on theirs.
             let foot = if flies { fh as f32 / 2.0 } else { fh as f32 };
             let (mut x, mut y) = (sx - fw as f32 / 2.0 + f.ox * size, sy - foot - lift - f.oy * size);
@@ -329,7 +329,7 @@ impl Game {
                     v.y = (v.y - fx::MIDDLE.1) * k + lo.h as f32 / 2.0;
                     v.c[3] *= e.alpha * (1.0 - e.dark.0);
                 }
-                crate::fx_paint::paint_veiled(&scene, &mut lo);
+                crate::fx::paint::paint_veiled(&scene, &mut lo);
             }
         }
         self.f.wash.paint(&mut lo, None);
@@ -362,8 +362,8 @@ impl Game {
         // is toned and coloured first.
         let dye = |lo: &mut gfx::Img| {
             let plain = lo.px.clone();
-            crate::gfx::sepia(lo);
-            crate::gfx::mix_in(lo, &plain, 1.0 - toned);
+            crate::draw::gfx::sepia(lo);
+            crate::draw::gfx::mix_in(lo, &plain, 1.0 - toned);
             wash.paint(lo, None);
         };
         let brown = (toned > 0.0).then(|| {
@@ -477,23 +477,23 @@ impl Game {
                     for v in &mut scene.v {
                         (v.x, v.y) = (v.x + 256.0 - fx::MIDDLE.0, v.y + 256.0 - fx::MIDDLE.1);
                     }
-                    crate::fx_paint::paint_only(&scene, sheet, &m.pane_seen((lo.w, lo.h), n, (cx, cy), self.time));
+                    crate::fx::paint::paint_only(&scene, sheet, &m.pane_seen((lo.w, lo.h), n, (cx, cy), self.time));
                 }
                 m.draw_pane(&mut lo, n, (cx, cy), self.time, (0.0, 0.0), Some((at, self.f.hole.0)), film.map(|f| &f.1));
             }
         }
         self.draw_sign(&mut lo, cx, cy);
         if self.f.mono {
-            crate::gfx::grey(&mut lo);
+            crate::draw::gfx::grey(&mut lo);
         }
         if self.f.looks[3].0 > 0.0 {
-            crate::gfx::ripple(&mut lo, self.time, self.f.looks[3].0);
+            crate::draw::gfx::ripple(&mut lo, self.time, self.f.looks[3].0);
         }
         if self.f.dizzy {
-            crate::gfx::sway(&mut lo, self.time);
+            crate::draw::gfx::sway(&mut lo, self.time);
         }
         if let Some((now, _, _)) = self.f.zoom {
-            crate::gfx::stretch(&mut lo, now.0, now.1, self.f.zoom_at);
+            crate::draw::gfx::stretch(&mut lo, now.0, now.1, self.f.zoom_at);
         }
         self.lo = lo;
     }
@@ -524,7 +524,7 @@ impl Game {
     }
     /// The map on paper in the corner of towns and caves.
     fn paper_map(&mut self, m: &Map) {
-        use crate::minimap::{Chart, Paper, Signs};
+        use crate::world::minimap::{Chart, Paper, Signs};
         if self.paper.is_none() {
             let d = self.dirs.data.join("effect");
             self.paper = Paper::small(&d).map(|p| (p, Signs::load(&d, self.d.ways)));
@@ -552,9 +552,9 @@ impl Game {
                 self.paper_map(&m);
             } else {
                 let dir = self.map_heading();
-                let row = crate::worldmap::row(&self.d, &self.s, m.id);
+                let row = crate::world::worldmap::row(&self.d, &self.s, m.id);
                 if self.world.as_ref().is_none_or(|w| w.as_ref().is_some_and(|w| w.row != row)) {
-                    self.world = Some(crate::worldmap::World::corner(&self.d, &self.dirs.data.join("effect"), row));
+                    self.world = Some(crate::world::worldmap::World::corner(&self.d, &self.dirs.data.join("effect"), row));
                 }
                 if let Some(w) = self.world.as_ref().unwrap() {
                     w.show(&mut self.hi, &self.d, &self.s, (gw() - 18 - w.side(), 18), w.party(&self.d, &self.s, &m, 0).map(|p| (p, dir)));
@@ -571,21 +571,21 @@ impl Game {
         let many = self.many_parties() && self.s.next_slot().is_some();
         let up = if many || (self.s.ride == 3 || self.s.ride == 5 && self.d.ways.birds_seat) && self.six_view() { 24 } else { 0 };
         self.hi.text(x, 444 - up, &t, gfx::WHITE);
-        let w = self.key_cap(crate::ui::Key::Pause, 0, -100);
-        self.key_cap(crate::ui::Key::Pause, x - (w + 6).max(34), 441 - up);
+        let w = self.key_cap(crate::game::ui::Key::Pause, 0, -100);
+        self.key_cap(crate::game::ui::Key::Pause, x - (w + 6).max(34), 441 - up);
         if many {
             let t = self.d.msg("MSG_SYSTEM_458").to_string();
             let x = gw() - 20 - gfx::text_w(&t);
             self.hi.text(x, 444, &t, gfx::WHITE);
-            self.key_cap(crate::ui::Key::Prev, x - 34, 441);
+            self.key_cap(crate::game::ui::Key::Prev, x - 34, 441);
         }
         if up > 0 && !many {
             let t = self.d.msg("MSG_SYSTEM_435").to_string();
             let x = x.min(gw() - 20 - gfx::text_w(&t));
             // Measured out of sight first: a keyboard's cap is wider.
-            let w = self.key_cap(crate::ui::Key::Back, -400, 441);
+            let w = self.key_cap(crate::game::ui::Key::Back, -400, 441);
             self.hi.text(x, 444, &t, gfx::WHITE);
-            self.key_cap(crate::ui::Key::Back, x - 13 - w, 441);
+            self.key_cap(crate::game::ui::Key::Back, x - 13 - w, 441);
         }
     }
     /// The dots where the head of someone on this layer shows, with their
@@ -737,7 +737,7 @@ impl Game {
                     r.copy_from_slice(&lo.px[rows(y as i32)]);
                 }
                 let bare = (self.tone().brown > 0 && e.obj.affected()).then(|| spot.px.clone());
-                crate::fx_paint::paint(&scene, &mut spot, Some(&mut Vec::new()));
+                crate::fx::paint::paint(&scene, &mut spot, Some(&mut Vec::new()));
                 // In brown memories flames burn brown too: what an effect
                 // changes is toned. A wash leaves them as they are (FFII).
                 if let Some(bare) = bare {
@@ -779,7 +779,7 @@ impl Game {
         self.draw_sheet(lo, e, s, x, y, o);
     }
     /// The picture someone shows now.
-    fn frame_of<'a>(&self, e: &Ent, s: &'a Sheet) -> Option<&'a crate::map::Frame> {
+    fn frame_of<'a>(&self, e: &Ent, s: &'a Sheet) -> Option<&'a crate::world::map::Frame> {
         let key = if e.forced && s.anims.contains_key(&e.anim) { e.anim.as_str() } else { e.facing() };
         let a = s.anims.get(key).or_else(|| s.anims.get("Default")).or_else(|| s.any())?;
         let speed = if e.forced && e.cycle > 0.0 { a.cycle / e.cycle } else { 1.0 };
@@ -934,16 +934,16 @@ impl Game {
         }
     }
     /// Notes a figure drawn as `draw_frame` places it, for the frame log.
-    fn trace_frame(&self, e: &Ent, part: &str, f: &crate::map::Frame, x: f32, y: f32, alpha: u32) {
-        if crate::trace::on() {
+    fn trace_frame(&self, e: &Ent, part: &str, f: &crate::world::map::Frame, x: f32, y: f32, alpha: u32) {
+        if crate::base::trace::on() {
             let (_, _, w, h) = f.rect;
             let px = (x + f.ox).round() as i32 + (16 - w) / 2;
             let py = (y - f.oy).round() as i32 + 16 - h;
             self.trace_rect(e, part, f, (px, py, w, h), alpha, f.flip);
         }
     }
-    fn trace_rect(&self, e: &Ent, part: &str, f: &crate::map::Frame, r: (i32, i32, i32, i32), alpha: u32, flip: bool) {
-        if crate::trace::on() {
+    fn trace_rect(&self, e: &Ent, part: &str, f: &crate::world::map::Frame, r: (i32, i32, i32, i32), alpha: u32, flip: bool) {
+        if crate::base::trace::on() {
             let who = if e.id == LEADER {
                 "player"
             } else if e.id < -1000 {
@@ -951,7 +951,7 @@ impl Game {
             } else {
                 "npc"
             };
-            crate::trace::spr(e.id, &format!("{who}/{part}"), &f.name, r, (e.x * 16.0, e.y * 16.0), alpha as f32 / 256.0 * f.alpha, e.layer, flip);
+            crate::base::trace::spr(e.id, &format!("{who}/{part}"), &f.name, r, (e.x * 16.0, e.y * 16.0), alpha as f32 / 256.0 * f.alpha, e.layer, flip);
         }
     }
     // ---- steps ----------------------------------------------------------
@@ -989,7 +989,7 @@ impl Game {
 }
 
 /// A flyer's shadow, lying on the ground.
-pub(super) fn shadow(lo: &mut gfx::Img, lens: &crate::flight::Lens, s: &gfx::Img, (rx, ry, rw, rh): (i32, i32, i32, i32), (dx, dy): (f32, f32)) {
+pub(super) fn shadow(lo: &mut gfx::Img, lens: &crate::world::flight::Lens, s: &gfx::Img, (rx, ry, rw, rh): (i32, i32, i32, i32), (dx, dy): (f32, f32)) {
     let u = lens.depth(dx, dy);
     let (Some((x, y, k)), Some(a), Some(b)) = (lens.project(dx, dy, 0.0, lo.w), lens.place(u + 4.0, 0.0, 0.0, lo.w), lens.place(u - 4.0, 0.0, 0.0, lo.w))
     else {
@@ -1000,6 +1000,6 @@ pub(super) fn shadow(lo: &mut gfx::Img, lens: &crate::flight::Lens, s: &gfx::Img
 }
 
 /// A picture of something that moves by the clock, not by its steps.
-fn run_frame<'a>(s: &'a Sheet, key: &str, time: f32) -> Option<&'a crate::map::Frame> {
+fn run_frame<'a>(s: &'a Sheet, key: &str, time: f32) -> Option<&'a crate::world::map::Frame> {
     s.anims.get(key).map(|a| a.frame(time, -1))
 }

@@ -25,7 +25,7 @@ The original does these with Unity materials. Ours does each in software:
 | Mono filter (SysCall モノクロフィルターかける / はずす) | Flashbacks | **New:** `gfx::grey` (Rec. 601 brightness) over the whole field |
 | Colour fades (FadeIn/FadeOut, ColorFade) | Everywhere | `Img::fade` |
 | Colour wash (map tint) | Scenes | Map only, as the original |
-| Water (Water op, 35) | Rivers, the Serpent Trench, Lete River | Our water ripple (`water.rs`) for map water. The Water op itself isn't done yet. |
+| Water (Water op, 35) | Rivers, the Serpent Trench, Lete River | Our water ripple (`draw/water.rs`) for map water. The Water op itself isn't done yet. |
 | Dizzy swirl during sepia (セピア中めまい) | Flashbacks | Not done yet |
 | Layer scrolling (レイヤースクロール) | Falling, flying, the Phantom Train | Not done yet |
 | ScreenEffect kind 3 (flashes) | Battles in scenes | Not done yet |
@@ -47,7 +47,7 @@ There are 823 effect files. Each is a timeline of sprite nodes (`mats`, `nodes`)
 | Map effects | `ef_ff6_e_*` (50, such as e_014, the opening's snow), `ef_ff6_m_*` (16, such as Narshe's chimney smoke) |
 | Shared | `ef_ff0_*` items and statuses; FFI/IV/V effects FFVI borrows |
 
-Ours plays the effect timelines in `fx.rs` for spells, items, Magitek and the map effects. The hero skills that aren't commands yet (Tools, Throw, Slot, desperation attacks) have their effects copied but unused.
+Ours plays the effect timelines in `fx/mod.rs` for spells, items, Magitek and the map effects. The hero skills that aren't commands yet (Tools, Throw, Slot, desperation attacks) have their effects copied but unused.
 
 ## Animations
 

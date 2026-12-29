@@ -55,7 +55,7 @@ impl Filmed {
             (v.x, v.y) = (v.x - dx, v.y - dy);
         }
         self.sheet.px.fill(0);
-        crate::fx_paint::paint_film(&scene, &mut self.sheet);
+        crate::fx::paint::paint_film(&scene, &mut self.sheet);
         self.rows.extend(self.sheet.px.chunks(self.sheet.w as usize).map(|r| {
             let from = r.iter().position(|c| *c != 0).unwrap_or(r.len());
             (from as u16, r.iter().rposition(|c| *c != 0).map_or(from, |k| k + 1) as u16)
@@ -76,10 +76,10 @@ impl Filmed {
             let at = ((y + j) * lo.w + x + from) as usize;
             let d = &mut lo.px[at..at + s.len()];
             if k >= 256 {
-                d.iter_mut().zip(s).for_each(|(d, s)| crate::fx_paint::put_sheet(d, *s));
+                d.iter_mut().zip(s).for_each(|(d, s)| crate::draw::gfx::put_sheet(d, *s));
             } else {
                 let less = |s: u32| (((s & 0xff00ff) * k) >> 8 & 0xff00ff) | (((s >> 8 & 0xff00ff) * k) & 0xff00ff00);
-                d.iter_mut().zip(s).for_each(|(d, s)| crate::fx_paint::put_sheet(d, less(*s)));
+                d.iter_mut().zip(s).for_each(|(d, s)| crate::draw::gfx::put_sheet(d, less(*s)));
             }
         }
     }

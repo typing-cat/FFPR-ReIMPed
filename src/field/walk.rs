@@ -115,7 +115,7 @@ impl Game {
                     && (e.layer == layer || !many)
                     && e.covers(x, y)
                     && blocks_ride(e.obj.s("target_transportation_ids"), ride)
-                    && if t <= 1 { whole } else { crate::map::edge(t, side) }
+                    && if t <= 1 { whole } else { crate::world::map::edge(t, side) }
             })
         };
         shut(to.0, to.1, (dir + 2) % 4, true) || shut(from.0, from.1, dir, false)
@@ -130,7 +130,7 @@ impl Game {
                     && e.alpha_to > 0.0
                     && e.covers(x, y)
                     && blocks_ride(e.obj.s("target_transportation_ids"), ride)
-                    && crate::map::edge(e.obj.i("collision_type") as u8, side)
+                    && crate::world::map::edge(e.obj.i("collision_type") as u8, side)
             })
         };
         shut(to.0, to.1, (dir + 2) % 4) || shut(from.0, from.1, dir)
@@ -185,7 +185,7 @@ impl Game {
                 // FFVI's Sprint Shoes: twice the walking speed.
                 // FFV's Sprint (the Thief's own, or set): the same.
                 let sprint = self.s.party.iter().any(|c| c.wears(&self.d, crate::rules::relic::SPRINT_SHOES) > 0)
-                    || self.s.party.first().is_some_and(|c| c.has_support(&self.d, crate::jobs::sup::SPRINT));
+                    || self.s.party.first().is_some_and(|c| c.has_support(&self.d, crate::screens::jobs::sup::SPRINT));
                 let hurry = !self.d.is_world(self.s.at.map) && self.held(pad::BACK) != self.settings.run || sprint;
                 if hurry {
                     usual / 2.0

@@ -1,6 +1,6 @@
-//! What is never right in a fight, looked for on every picture (`watch.rs`).
+//! What is never right in a fight, looked for on every picture (`base/watch.rs`).
 use super::*;
-use crate::watch::odd;
+use crate::base::watch::odd;
 
 /// How it stood when nobody was doing anything, and a picture ago.
 #[derive(Default)]
@@ -41,7 +41,8 @@ impl Battle {
     /// Someone strikes or fires: is the other where they look, and did they
     /// not walk past?
     pub(super) fn watch_deed(&self, i: usize, t: usize, what: &str) {
-        if !crate::watch::on() || i == t || i >= self.units.len() || t >= self.units.len() || self.units[i].hero.is_some() == self.units[t].hero.is_some() {
+        if !crate::base::watch::on() || i == t || i >= self.units.len() || t >= self.units.len() || self.units[i].hero.is_some() == self.units[t].hero.is_some()
+        {
             return;
         }
         let (a, b) = (&self.units[i], &self.units[t]);
@@ -68,7 +69,7 @@ impl Battle {
     }
     /// The picture a hero is drawn with: does it say how they are?
     pub(super) fn watch_pose(&self, i: usize, pose: &str, there: bool) {
-        if !crate::watch::on() {
+        if !crate::base::watch::on() {
             return;
         }
         let u = &self.units[i];
@@ -83,7 +84,7 @@ impl Battle {
         }
     }
     pub(super) fn watch(&self, g: &Game) {
-        if !crate::watch::on() {
+        if !crate::base::watch::on() {
             return;
         }
         SEEN.with(|s| self.look(g, &mut s.borrow_mut()));
@@ -179,7 +180,7 @@ impl Battle {
     /// A foe of several parts: its part lies over the rest, and its name stands
     /// once in the list (`names`: monster, name, how many).
     pub(super) fn watch_parts(&self, d: &Data, order: &[usize]) {
-        if !crate::watch::on() || !self.six_game {
+        if !crate::base::watch::on() || !self.six_game {
             return;
         }
         for (k, &i) in order.iter().enumerate().filter(|(_, i)| self.part_of(d, **i)) {
@@ -193,7 +194,7 @@ impl Battle {
         }
     }
     pub(super) fn watch_list(&self, d: &Data, names: &[(i32, String, i32)]) {
-        if !crate::watch::on() || !self.six_game {
+        if !crate::base::watch::on() || !self.six_game {
             return;
         }
         for i in self.foes_up().into_iter().filter(|&i| self.part_of(d, i)) {

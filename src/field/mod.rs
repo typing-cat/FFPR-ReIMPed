@@ -12,20 +12,21 @@ mod ride;
 pub mod shake;
 mod six;
 mod six_bird;
+pub mod six_sky;
 mod touch;
 mod walk;
-pub mod wash;
 mod watching;
 mod way;
 
-use crate::audio::{OTHER, PLACE};
 use crate::data::Kind;
+use crate::device::audio::{OTHER, PLACE};
+use crate::device::platform as pad;
+use crate::draw::gfx::{self, Opt, O};
 use crate::fx::{self, Effect, Scene, Show};
 use crate::game::Game;
-use crate::gfx::{self, Opt, O};
-use crate::map::{draw_frame, draw_frame_in_trees, read_objs, Map, Obj, Sheet};
-use crate::platform as pad;
 use crate::rules::{Place, POISON, STONE};
+use crate::world::map::{draw_frame, draw_frame_in_trees, read_objs, Map, Obj, Sheet};
+pub use crate::world::map::{Slide, DX, DY};
 pub use cast::*;
 pub use ending::*;
 pub use people::*;
@@ -52,10 +53,6 @@ const RISE: f32 = 24.0;
 pub const FAST: f32 = WALK / 2.0;
 pub const SHIP: f32 = WALK / 2.0;
 pub const AIRSHIP: f32 = WALK / 4.0;
-
-/// Directions are numbered 0 up, 1 right, 2 down, 3 left.
-pub const DX: [i32; 4] = [0, 1, 0, -1];
-pub const DY: [i32; 4] = [-1, 0, 1, 0];
 
 pub fn dir_of_bits(b: i32) -> u8 {
     match b {
@@ -338,7 +335,7 @@ impl Ent {
         self.cue = None;
     }
     /// The picture of an animation showing now.
-    pub fn pick<'a>(&self, a: &'a crate::map::Anim, t: f32) -> &'a crate::map::Frame {
+    pub fn pick<'a>(&self, a: &'a crate::world::map::Anim, t: f32) -> &'a crate::world::map::Frame {
         match self.cue {
             Some(part) if self.forced && !a.frames.is_empty() => &a.frames[((a.frames.len() as f32 * part) as usize).min(a.frames.len() - 1)],
             _ => a.frame(t, if self.forced { self.repeat } else { -1 }),
@@ -393,7 +390,7 @@ pub struct Field {
     /// Screen colour and strength, and where it is heading.
     pub fade: (u32, f32),
     pub fade_to: (f32, f32),
-    pub wash: wash::Wash,
+    pub wash: crate::draw::wash::Wash,
     pub flash: (u32, f32),
     pub open: HashSet<i32>,
     pub region_of: HashMap<(i32, i32), i32>,
@@ -464,9 +461,9 @@ pub struct Field {
     pub rough: bool,
     pub storm: f32,
     pub storm_to: f32,
-    pub chart: Option<crate::minimap::Chart>,
+    pub chart: Option<crate::world::minimap::Chart>,
     /// The whole of it for the 2nd display.
-    pub whole: Option<crate::minimap::Chart>,
+    pub whole: Option<crate::world::minimap::Chart>,
     /// The view from the air (ChangeView 1), with the map's sky.
     pub bird: bool,
     /// FFVI's chocobo seen from above, not from behind.
@@ -476,11 +473,11 @@ pub struct Field {
     pub tilt: f32,
     pub tilt_to: f32,
     /// FFVI's camera over the worlds, and its airship's flight.
-    pub fly: crate::flight::Flight,
+    pub fly: crate::world::flight::Flight,
     /// Changes a scene has lined up for the ship, begun together.
-    pub flights: crate::flight::Flight,
+    pub flights: crate::world::flight::Flight,
     /// A flight along a path of the original's, and seconds into it.
-    pub path: Option<(&'static crate::flight::Path, f32)>,
+    pub path: Option<(&'static crate::world::flight::Path, f32)>,
     /// At a fork of the Serpent Trench: whether right is chosen, seconds asked.
     pub fork: Option<(bool, f32)>,
     /// Its arrows: the row left alone, the chosen row, and the lit head.
@@ -488,7 +485,7 @@ pub struct Field {
     /// The flight towards the imperial capital: seconds since it began to
     /// rise (none before), and its searchlights.
     pub capital: Option<(Option<f32>, Option<Searchlights>)>,
-    pub sky: Option<Rc<crate::bird::Sky>>,
+    pub sky: Option<Rc<crate::world::bird::Sky>>,
     pub sky_dark: bool,
     /// FFVI's march on Narshe: the low camera over a snowfield that goes on,
     /// the skybox picture behind (SysCall スカイボックススクロール：OP).
@@ -554,14 +551,6 @@ pub struct Field {
 }
 
 pub const LEADER: i32 = -1001;
-
-/// Where a layer of the map stands off its place and how fast it slides:
-/// to the left and downwards, in dots and dots a second.
-#[derive(Clone, Copy, Default)]
-pub struct Slide {
-    pub at: (f32, f32),
-    pub v: (f32, f32),
-}
 
 /// One step of a layer's move. Ease 0 even, 1 gathering speed, 2 slowing
 /// down (cubes).
@@ -715,7 +704,7 @@ impl Game {
                 self.f.zoom = None;
             }
         }
-        let step = dt / crate::bird::TILT_SECS;
+        let step = dt / crate::world::bird::TILT_SECS;
         self.f.tilt += (self.f.tilt_to - self.f.tilt).clamp(-step, step);
         // Tilted all the way down the map is the flat one again.
         if self.f.bird && self.f.tilt_to >= 1.0 && self.f.tilt >= 1.0 {
@@ -895,7 +884,7 @@ impl Game {
         }
         // Shortcuts used only when pictures of a screen are wanted.
         if let Some(n) = self.probe.remove("go_parties") {
-            self.form(crate::six_party::Forming::Parties(n as usize), &[]);
+            self.form(crate::screens::six_party::Forming::Parties(n as usize), &[]);
             self.rebuild_men();
             return Some(Flow::Go);
         }

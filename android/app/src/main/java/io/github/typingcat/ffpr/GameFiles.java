@@ -29,7 +29,7 @@ import java.util.concurrent.Executors;
 
 /**
  * The player's own copy of the game: choosing its folder, handing its files to
- * the program one by one (src/android.rs), and what to do with it afterwards.
+ * the program one by one (src/device/android.rs), and what to do with it afterwards.
  */
 final class GameFiles {
     static final int PICK = 71;

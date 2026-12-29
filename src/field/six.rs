@@ -199,23 +199,23 @@ impl Game {
         let out = if self.f.cam.is_some() {
             0.0
         } else if self.saddled() {
-            crate::flight::BIRD_BEHIND
+            crate::world::flight::BIRD_BEHIND
         } else {
-            crate::flight::BEHIND * up
+            crate::world::flight::BEHIND * up
         };
-        let north = crate::flight::AFOOT * (1.0 - up);
+        let north = crate::world::flight::AFOOT * (1.0 - up);
         let at = self.f.cam.unwrap_or(man);
         let mut at = (at.0 * 16.0 + 8.0 + ahead.0 * out, at.1 * 16.0 + 8.0 + ahead.1 * out - north);
         at.0 += self.shake.at.0 as f32;
         at.1 += self.shake.at.1 as f32;
         let regions = self.f.regions(self.time);
         let open = |x: i32, y: i32| m.norm(x, y).map_or(-1, |p| regions.ms(p));
-        lens.paint(&mut lo, m, self.f.sky.as_deref(), at, crate::map::Moment { ms, time: self.time, rough: self.f.rough }, &open);
+        lens.paint(&mut lo, m, self.f.sky.as_deref(), at, crate::world::map::Moment { ms, time: self.time, rough: self.f.rough }, &open);
         if self.f.looks[1].0 > 0.0 || self.f.sepia {
             let plain = lo.px.clone();
-            crate::gfx::sepia(&mut lo);
+            crate::draw::gfx::sepia(&mut lo);
             if !self.f.sepia && self.f.looks[1].0 < 1.0 {
-                crate::gfx::mix_in(&mut lo, &plain, 1.0 - self.f.looks[1].0);
+                crate::draw::gfx::mix_in(&mut lo, &plain, 1.0 - self.f.looks[1].0);
             }
         }
         self.f.wash.paint(&mut lo, None);
@@ -311,38 +311,38 @@ impl Game {
             self.draw_ship(&mut lo, &lens, spot(man.0, man.1));
         }
         if self.f.mono {
-            crate::gfx::grey(&mut lo);
+            crate::draw::gfx::grey(&mut lo);
         }
         if self.f.looks[3].0 > 0.0 {
-            crate::gfx::ripple(&mut lo, self.time, self.f.looks[3].0);
+            crate::draw::gfx::ripple(&mut lo, self.time, self.f.looks[3].0);
         }
         if self.f.dizzy {
-            crate::gfx::sway(&mut lo, self.time);
+            crate::draw::gfx::sway(&mut lo, self.time);
         }
         if let Some((now, _, _)) = self.f.zoom {
-            crate::gfx::stretch(&mut lo, now.0, now.1, self.f.zoom_at);
+            crate::draw::gfx::stretch(&mut lo, now.0, now.1, self.f.zoom_at);
         }
         self.lo = lo;
     }
     /// The capital's searchlights, over the sky only.
-    fn searchlights(&self, lo: &mut gfx::Img, lens: &crate::flight::Lens) {
+    fn searchlights(&self, lo: &mut gfx::Img, lens: &crate::world::flight::Lens) {
         let Some((t, Some(show))) = &self.f.capital else { return };
         let mut scene = Scene::default();
         show.borrow().scene(0, &mut scene);
         // Filmed 512 dots square and shown 477 wide, sinking with the sky.
         let k = 476.9 / 512.0;
-        let v = crate::bird::LIGHTS.0 + crate::bird::LIGHTS.1 * t.unwrap_or(0.0);
+        let v = crate::world::bird::LIGHTS.0 + crate::world::bird::LIGHTS.1 * t.unwrap_or(0.0);
         for p in &mut scene.v {
             p.x = (p.x - fx::MIDDLE.0) * k + lo.w as f32 / 2.0;
             p.y = (p.y - fx::MIDDLE.1) * k + 135.3 + v * 476.9;
         }
         let from = (lens.horizon().clamp(0, lo.h) * lo.w) as usize;
         let ground = lo.px[from..].to_vec();
-        crate::fx_paint::paint(&scene, lo, Some(&mut Vec::new()));
+        crate::fx::paint::paint(&scene, lo, Some(&mut Vec::new()));
         lo.px[from..].copy_from_slice(&ground);
     }
     /// The ship from behind: it looks up, down and into its turns.
-    fn draw_ship(&self, lo: &mut gfx::Img, lens: &crate::flight::Lens, (dx, dy): (f32, f32)) {
+    fn draw_ship(&self, lo: &mut gfx::Img, lens: &crate::world::flight::Lens, (dx, dy): (f32, f32)) {
         let asset = self.d.i("transportation", self.transport(3), "asset_id");
         let Some(s) = self.sheets.peek(self.d.s("field_character_asset", asset, "asset_name")) else { return };
         let fly = &self.f.fly;
@@ -463,7 +463,7 @@ impl Game {
     }
     /// The capital by night, with its searchlights.
     pub(super) fn capital_sky(&mut self, skies: &std::path::Path) {
-        self.f.sky = crate::bird::Sky::capital(skies).map(Rc::new);
+        self.f.sky = crate::world::bird::Sky::capital(skies).map(Rc::new);
         let film = self.fx.lock().unwrap().get("ef_ff6_e_017");
         let here = fx::Spot::default();
         self.f.capital = Some((None, film.map(|f| Rc::new(RefCell::new(Show::new(f, (0, here), &[(0, here)], false, 1))))));

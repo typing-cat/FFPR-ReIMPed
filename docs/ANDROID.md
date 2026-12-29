@@ -5,7 +5,7 @@ can show. The release v0.9.0 is ready; it waits for the owner's try on the phone
 word to publish (`STATUS.md`, "Now:").
 
 **Building:** `tools/cross/android.sh ffvi|dev [debug]`; what it needs is written at its top. The apps are in `android/`,
-the program's way in is `src/android.rs`. A debug app takes the program's options and switches:
+the program's way in is `src/device/android.rs`. A debug app takes the program's options and switches:
 
     adb shell "am start -n io.github.typingcat.ffpr.dev/io.github.typingcat.ffpr.MainActivity --es args '--play 6 --at 21:1' --es FFPR_SEED 1"
     adb shell "run-as io.github.typingcat.ffpr.dev cat files/log.txt"        (what it would say in a terminal)
@@ -45,15 +45,15 @@ Android keeps separate settings for vertical and horizontal. A wider main displa
 
 ## How it is made
 
-**The displays.** `src/layout.rs` is a pure function from the screen's size, safe area, shape, 2nd display and touch to
-rectangles, with tests for many screens. `src/platform.rs` places both pictures by it. `src/second.rs` holds the 2nd display's
+**The displays.** `src/device/layout.rs` is a pure function from the screen's size, safe area, shape, 2nd display and touch to
+rectangles, with tests for many screens. `src/device/platform.rs` places both pictures by it. `src/game/second.rs` holds the 2nd display's
 pages: while the menu or the large map is open, its picture takes the place of `Game::hi`, so those pages draw there
 without knowing. The live page is drawn anew only when what it shows has changed; the paper map strip by strip, nearest the
 party first. A scene begun from the menu (tent, Teleport) plays on the main display. Foes that the fight's own list keeps
 as one (Ymir and his shell) are one line; inborn conditions and HP show after Libra. The page empties while a scene hides
 the fight's windows. A guest leaves the party before the last pictures of a fight: whatever draws them must not count on it.
 
-**The game's files.** `GameFiles.java` finds the folder and hands its files one at a time to `src/android.rs`; `src/install.rs`
+**The game's files.** `GameFiles.java` finds the folder and hands its files one at a time to `src/device/android.rs`; `src/base/install.rs`
 gives the rest of the program the same two calls on every system. `Saves.java` writes and reads the file of saves.
 Copying FFVI took 2.3 GB of memory and takes 280 MB now on a PC, 415 MB in the emulator with everything Android adds.
 Debug builds have a stand-in for the four apps (`TestProvider.java`, "Test runner" in the folder chooser): put the game in the app's
@@ -67,7 +67,7 @@ After copying, once every file is confirmed, the app offers to delete a folder t
 "No" chosen first; never on PCs), or advises uninstalling the game inside the app it came from. Uninstalling the app deletes
 its saves, so they can be exported and imported.
 
-**Touch.** `src/touch.rs` places the buttons (a pure function with tests) and follows the fingers; a held button acts as a pad's, so
+**Touch.** `src/device/touch.rs` places the buttons (a pure function with tests) and follows the fingers; a held button acts as a pad's, so
 the button settings apply to it too. `Display` is kept twice in `saves/display.json`, the second under `upright`. A finger on the 2nd
 display opens or turns its page. The hints name what is on the glass (L, R, Pause). To try it on a PC: `FFPR_TOUCH=1`, best with a window
 of a phone's shape, the mouse as finger; in tours `turn` turns the phone.
@@ -78,7 +78,7 @@ keyboard hides the touch buttons; a touch, or unplugging the pad, brings them ba
 (the owner's decision).
 
 **Dual-screen handhelds.** `OtherScreen.java` opens a page on the second screen that never takes the focus (the pad stays with the game);
-`src/android.rs` draws into it. The setting is On / Off then. The page follows when the screen comes, goes, changes its size or sleeps.
+`src/device/android.rs` draws into it. The setting is On / Off then. The page follows when the screen comes, goes, changes its size or sleeps.
 
 **In the background** sound and game stop, and the autosave is written if the party is on the field: Android may end the app.
 

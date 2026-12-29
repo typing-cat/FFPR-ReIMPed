@@ -5,7 +5,7 @@ impl Game {
     /// FFVI's march on Narshe: the low camera, Narshe's skybox picture.
     pub(super) fn march(&mut self) {
         if !self.f.march {
-            self.f.sky = crate::bird::Sky::backdrop(&self.d.root.join("map").join("sky"), "nalshe_op").map(Rc::new);
+            self.f.sky = crate::world::bird::Sky::backdrop(&self.d.root.join("map").join("sky"), "nalshe_op").map(Rc::new);
             (self.f.bird, self.f.march, self.f.tilt, self.f.tilt_to) = (true, true, 0.0, 0.0);
         }
     }

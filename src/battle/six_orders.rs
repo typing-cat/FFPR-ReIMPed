@@ -155,7 +155,7 @@ impl Battle {
             for (k, &b) in todo.iter().enumerate() {
                 button(g, b, left + k as i32 * 32, 14, if k == 0 { WHITE } else { GREY });
             }
-            g.key_cap(crate::ui::Key::Ok, left + todo.len() as i32 * 32 + 4, 16);
+            g.key_cap(crate::game::ui::Key::Ok, left + todo.len() as i32 * 32 + 4, 16);
             g.end_frame();
             since += g.dt;
             if g.hit(pad::BACK) {
@@ -268,7 +268,7 @@ impl Battle {
                 let top = H1 / 2 - SH / 2 + ((part[r] - k as f32) * SH as f32) as i32;
                 let (from, to) = ((-top).max(0), (H1 - top).min(SH));
                 if from < to {
-                    g.hi.part(&im, ((SW - W1) / 2, from, W1, to - from), x, y + top + from, crate::gfx::O);
+                    g.hi.part(&im, ((SW - W1) / 2, from, W1, to - from), x, y + top + from, crate::draw::gfx::O);
                 }
             }
             g.put_art("ui_common_battleslotline", x - 9, y + H1 / 2 - 4, W1 + 18, 8);

@@ -3,7 +3,7 @@
 //! conditions those that came in the fight.
 use super::draw::{ail_word, atb_row};
 use super::*;
-use crate::gfx::CYAN;
+use crate::draw::gfx::CYAN;
 
 /// The foes' window, and the party's right of it with the fights' own rows,
 /// as in the main window.
@@ -11,7 +11,7 @@ const PARTY_W: i32 = 356;
 const PARTY_X: i32 = W - 8 - PARTY_W;
 const FOES_X: i32 = 8;
 const FOES_W: i32 = PARTY_X - 4 - FOES_X;
-const TALL: i32 = crate::ui::BAR_Y - 12;
+const TALL: i32 = crate::game::ui::BAR_Y - 12;
 
 impl Battle {
     /// The conditions worth a word: their sign and name, each once. The name

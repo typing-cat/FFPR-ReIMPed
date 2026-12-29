@@ -55,7 +55,7 @@ impl Game {
             }
             if let (Some(t), Some(sky)) = (t.as_mut(), self.f.sky.as_mut()) {
                 *t += dt;
-                Rc::make_mut(sky).risen = Some(crate::bird::CAPITAL.0 + crate::bird::CAPITAL.1 * *t);
+                Rc::make_mut(sky).risen = Some(crate::world::bird::CAPITAL.0 + crate::world::bird::CAPITAL.1 * *t);
             }
         }
         let aboard = self.s.ride == 3;
@@ -66,7 +66,7 @@ impl Game {
             self.f.fly.up = self.f.fly.up_to;
         }
         if self.f.fly.up <= 0.0 && self.f.fly.up_to <= 0.0 {
-            self.f.fly = crate::flight::Flight::default();
+            self.f.fly = crate::world::flight::Flight::default();
         }
         if let Some((path, t)) = &mut self.f.path {
             *t += dt;
@@ -123,9 +123,9 @@ impl Game {
             if name.eq_ignore_ascii_case("map_10010_1") {
                 self.capital_sky(&skies);
             } else if name.to_lowercase().starts_with("map_40006") {
-                self.f.sky = crate::bird::Sky::mine(&skies).map(Rc::new);
+                self.f.sky = crate::world::bird::Sky::mine(&skies).map(Rc::new);
             } else {
-                self.f.sky = crate::bird::Sky::load(&skies, &name, self.f.sky_dark).or_else(|| crate::bird::Sky::night(&skies)).map(Rc::new);
+                self.f.sky = crate::world::bird::Sky::load(&skies, &name, self.f.sky_dark).or_else(|| crate::world::bird::Sky::night(&skies)).map(Rc::new);
             }
         }
     }
@@ -213,14 +213,14 @@ impl Game {
             // As sc_e_BJlanding: it sinks, the view swings overhead into the
             // dark, and on foot again the ship comes down beside the party.
             while self.f.fly.alt > 0.0 {
-                self.f.fly.alt = (self.f.fly.alt - crate::flight::SINK * self.dt).max(0.0);
+                self.f.fly.alt = (self.f.fly.alt - crate::world::flight::SINK * self.dt).max(0.0);
                 self.field_frame();
                 self.end_frame();
             }
             self.put_ship(here.0 as f32, here.1 as f32);
             self.swing(1.0);
             self.leave_ship();
-            self.f.fly = crate::flight::Flight::default();
+            self.f.fly = crate::world::flight::Flight::default();
             // The map comes anew, and its script picks tune and wind for those
             // on foot (sc_e_BJlanding_1).
             self.sounds_leave(self.s.at.map, false);

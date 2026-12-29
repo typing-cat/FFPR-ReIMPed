@@ -3,7 +3,7 @@
 //! the entry does above it, the hero and the command at the right.
 use super::orders::{usable, ORDER, THING};
 use super::*;
-use crate::gfx::{set_scale, text_w, CYAN, MEDIUM};
+use crate::draw::gfx::{set_scale, text_w, CYAN, MEDIUM};
 
 /// What the row of windows along the bottom shows.
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
@@ -107,7 +107,7 @@ impl Battle {
         let words = p.list.get(sel).is_some_and(|e| !e.about.is_empty());
         g.hi.window_a(4, WIN_Y - WORDS_H - 2, 634, WORDS_H, if words { 255 } else { 110 });
         if let Some(e) = p.list.get(sel) {
-            for (n, l) in crate::gfx::wrap(&e.about, 606).iter().take(2).enumerate() {
+            for (n, l) in crate::draw::gfx::wrap(&e.about, 606).iter().take(2).enumerate() {
                 g.hi.text(18, WIN_Y - WORDS_H + 10 + n as i32 * 20, l, WHITE);
             }
         }

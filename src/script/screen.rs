@@ -1,6 +1,6 @@
 //! Commands for what the screen shows: fades, tints, the view, the map's look.
 use super::*;
-use crate::field::wash::Wash;
+use crate::draw::wash::Wash;
 
 impl Game {
     /// FFVI stretches the map picture: to [w, h] in r2 seconds,
@@ -154,7 +154,7 @@ impl Game {
     }
     pub(super) fn sandstorm(&mut self) {
         if self.sheets.sand.is_none() {
-            self.sheets.sand = crate::gfx::Img::load(&self.dirs.data.join("map").join("far").join("bg_near_sandstorm.png"));
+            self.sheets.sand = crate::draw::gfx::Img::load(&self.dirs.data.join("map").join("far").join("bg_near_sandstorm.png"));
         }
         self.f.storm_to = 1.0;
     }

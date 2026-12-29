@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """System 12 (docs/INTERACTIONS.md): plays what lies where two systems meet, and
-lists what is never right (`src/watch.rs` looks at every picture).
+lists what is never right (`src/base/watch.rs` looks at every picture).
 
   python3 -I tools/interact.py GAME CHECK [ITEM ...]
 
@@ -358,7 +358,7 @@ def lists(n):
             if len(ms) > 1:
                 seen.add((name, tuple(sorted(ms, key=int))))
     for name, ms in sorted(seen):
-        print(f"  {name}: monsters {', '.join(ms)} fight side by side: compare `one_foe` in src/ways.rs")
+        print(f"  {name}: monsters {', '.join(ms)} fight side by side: compare `one_foe` in src/data/ways.rs")
 
 
 # Where the robot starts each part of FFVI: the flags up to there, who is with it, where.

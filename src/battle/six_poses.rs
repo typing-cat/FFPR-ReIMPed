@@ -1,7 +1,7 @@
 //! How FFVI's heroes come into a fight, stand and step
 //! (`FF6BattlePlayerAnimatorBase`; MECHANICS, "How FFVI's heroes move").
 use super::*;
-use crate::gfx::Img;
+use crate::draw::gfx::Img;
 
 const WALK: [&str; 4] = ["WalkL_00", "WalkL_01", "WalkL_02", "WalkL_01"];
 const STEP: f32 = 0.1;

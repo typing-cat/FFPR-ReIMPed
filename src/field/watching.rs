@@ -1,7 +1,7 @@
-//! What is never right on a map, looked for on every picture (`watch.rs`).
+//! What is never right on a map, looked for on every picture (`base/watch.rs`).
 use super::*;
-use crate::map::{Frame, Sheet};
-use crate::watch::odd;
+use crate::base::watch::odd;
+use crate::world::map::{Frame, Sheet};
 
 /// Someone drawn in this picture.
 struct Fig {
@@ -45,7 +45,7 @@ thread_local! {
 
 impl Game {
     pub(super) fn watch_figure(&self, e: &Ent, s: &Sheet, f: &Frame, at: (f32, f32), alpha: u32) {
-        if !crate::watch::on() {
+        if !crate::base::watch::on() {
             return;
         }
         let key = if e.forced && s.anims.contains_key(&e.anim) { e.anim.as_str() } else { e.facing() };
@@ -82,7 +82,7 @@ impl Game {
     /// A mount looks the way it runs, or the way a scene says.
     pub(super) fn watch_mount(&self, e: &Ent, key: &str) {
         // (someone spoken to in mid-step turns round and ends that step)
-        let Some(m) = e.mv.as_ref().filter(|_| crate::watch::on() && (e.led || !self.f.event)) else { return };
+        let Some(m) = e.mv.as_ref().filter(|_| crate::base::watch::on() && (e.led || !self.f.event)) else { return };
         if (m.dx.abs() - m.dy.abs()).abs() < 0.2 {
             return;
         }
@@ -110,7 +110,7 @@ impl Game {
     }
     /// Called with each picture of a map, a scene's or a walk's.
     pub(crate) fn watch_field(&self) {
-        if !crate::watch::on() || !matches!(self.screen, "walk" | "event") {
+        if !crate::base::watch::on() || !matches!(self.screen, "walk" | "event") {
             return;
         }
         SEEN.with(|s| self.look_field(&mut s.borrow_mut()));

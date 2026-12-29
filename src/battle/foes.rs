@@ -24,7 +24,7 @@ impl Battle {
     pub(super) fn talk(&mut self, g: &mut Game, key: &str) {
         let who = g.d.speaker(key).map(str::to_string);
         let text = g.d.msg(key).to_string();
-        crate::trace::event("msg", key);
+        crate::base::trace::event("msg", key);
         let at = std::mem::replace(&mut g.msg_at, 2);
         for (p, stops) in g.pages_stops(&text) {
             let total: usize = p.iter().map(|l| l.chars().count()).sum();
@@ -59,7 +59,7 @@ impl Battle {
             return None;
         }
         let v: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(crate::games::resolve(&g.d.root.join("ai").join(format!("{name}.json")))).ok()?).ok()?;
+            serde_json::from_slice(&std::fs::read(crate::base::games::resolve(&g.d.root.join("ai").join(format!("{name}.json")))).ok()?).ok()?;
         let nums = |o: &serde_json::Value, k: &str| -> Vec<f64> { o[k].as_array().into_iter().flatten().map(|x| x.as_f64().unwrap_or(0.0)).collect() };
         let lines = v["Mnemonics"].as_array()?.iter().map(|m| {
             let o = &m["operands"];

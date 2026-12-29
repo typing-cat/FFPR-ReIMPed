@@ -1,6 +1,6 @@
 //! The copies a figure leaves behind on its way (`EffectReactionAfterimage`).
 use super::*;
-use crate::gfx::O;
+use crate::draw::gfx::O;
 
 /// Who leaves them, how they looked when it began, where the last one was left.
 pub(super) struct Trail {

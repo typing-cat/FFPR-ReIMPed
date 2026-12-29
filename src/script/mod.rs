@@ -23,12 +23,12 @@ mod three;
 mod two;
 mod words;
 
-use crate::audio::{OTHER, PLACE};
+use crate::data::ways::Screens;
+use crate::device::audio::{OTHER, PLACE};
 use crate::field::{Ent, Mv, DX, DY, LEADER};
 use crate::game::Game;
-use crate::map::Map;
 use crate::rules::{KO, STONE};
-use crate::ways::Screens;
+use crate::world::map::Map;
 pub use load::*;
 pub use pages::*;
 pub use puppets::*;
@@ -92,7 +92,7 @@ impl Game {
     }
     fn play_script(&mut self, name: &str, map: i32) -> Flow {
         self.trace_script = name.to_string();
-        crate::trace::event("script", name);
+        crate::base::trace::event("script", name);
         let mut next = Some((name.to_string(), map));
         // A scene asked for by a picture-taking run plays instead.
         if let Some((map, at, air, name)) = self.jump.take() {

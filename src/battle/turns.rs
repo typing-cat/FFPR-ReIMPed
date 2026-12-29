@@ -172,8 +172,8 @@ impl Battle {
             // (Ninja) makes first strikes likelier, as FFVI's relics do.
             let five = |a: i32| g.s.party.iter().any(|c| c.has_support(&g.d, a));
             let wears = |r: i32| match r {
-                crate::rules::relic::ALARM_EARRING if g.d.ways.battle == Rules::Five => five(crate::jobs::sup::VIGILANCE),
-                crate::rules::relic::GALE_HAIRPIN if g.d.ways.battle == Rules::Five => five(crate::jobs::sup::FIRST_STRIKE),
+                crate::rules::relic::ALARM_EARRING if g.d.ways.battle == Rules::Five => five(crate::screens::jobs::sup::VIGILANCE),
+                crate::rules::relic::GALE_HAIRPIN if g.d.ways.battle == Rules::Five => five(crate::screens::jobs::sup::FIRST_STRIKE),
                 r => g.s.party.iter().any(|c| c.wears(&g.d, r) > 0),
             };
             if wears(crate::rules::relic::ALARM_EARRING) {

@@ -1,5 +1,6 @@
 //! How a fight is made: who stands in it, where, and how it opens.
 use super::*;
+use crate::draw::dye;
 
 /// The scripts' comparisons: ≦ ≧ ＝ ≠ ＜ ＞.
 pub(super) fn compare(a: i32, op: &str, b: i32) -> bool {
@@ -157,7 +158,7 @@ impl Game {
         if std::env::var_os("FFPR_TRACE").is_some() {
             eprintln!("fight {party}: tune {bgm}, playing {}, keeps it {}", m.lock().unwrap().tune(PLACE), b.keep_music);
         }
-        crate::trace::sound("Suspend", &[&"Primary", &0.2]);
+        crate::base::trace::sound("Suspend", &[&"Primary", &0.2]);
         m.lock().unwrap().hold_all(!b.keep_music, 0.2);
         let opens = std::mem::take(&mut self.fight_opens);
         self.se(if opens > 0 { self.d.i("encount_effect", opens, "se_asset_id") } else { 13 });
@@ -232,7 +233,7 @@ impl Game {
             }
         }
         b.banner = self.d.sys(22).to_string();
-        crate::defeat::told(self, &mut |g| b.draw(g));
+        crate::screens::defeat::told(self, &mut |g| b.draw(g));
         self.lost = true;
         self.mixer().lock().unwrap().leave(0.5);
         self.f = Default::default();
@@ -436,11 +437,11 @@ impl Battle {
                     }
                     for (name, &(x, y, w, h)) in &s.rects {
                         u.guises.push((name.clone(), pics.len()));
-                        pics.push(s.img.dyed(x, y, w, h, &fx::PLAIN));
+                        pics.push(s.img.dyed(x, y, w, h, &dye::PLAIN));
                     }
                     u.pose = "Idle_00";
                     let &(x, y, w, h) = s.rects.get(u.pose)?;
-                    Some(s.img.dyed(x, y, w, h, &fx::PLAIN))
+                    Some(s.img.dyed(x, y, w, h, &dye::PLAIN))
                 })
             {
                 pics.push(im);

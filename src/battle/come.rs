@@ -1,6 +1,7 @@
 //! How a foe comes into the fight (`BattleEnemyAnimatorBase.InBattleMoveSetting`),
 //! by the monster's `in_type_id`.
 use super::*;
+use crate::draw::dye;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Way {
@@ -77,7 +78,7 @@ impl Growth {
     /// A foe's picture (or its shadow) `t` seconds after it began to grow.
     pub fn show(&self, im: &Img, way: Way, t: f32, dots: &fall::Dots) -> Img {
         let grey = if way == Way::Boss { (DARK + (1.0 - DARK) * t * 128.0 / im.h.max(1) as f32).min(1.0) } else { 1.0 };
-        let mut out = im.dyed(0, 0, im.w, im.h, &fx::Dye { mul: [grey, grey, grey, 1.0], ..fx::PLAIN });
+        let mut out = im.dyed(0, 0, im.w, im.h, &dye::Dye { mul: [grey, grey, grey, 1.0], ..dye::PLAIN });
         let by = match way {
             Way::Boss => &self.boss,
             Way::Ground => &self.ground,

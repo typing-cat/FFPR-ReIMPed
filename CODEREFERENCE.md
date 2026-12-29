@@ -20,9 +20,9 @@ game, whose parts may use each other. Only `lib.rs` uses `testing/`.
 
 | Folder in `src/` | What it is for |
 |---|---|
-| `base/` | what knows nothing of games: dice, helper threads, the `FFPR_…` switches, where installs are, records (`trace`, `pace`) |
+| `base/` | what knows nothing of games: dice, helper threads, the `FFPR_…` switches, where installs are, records (`trace`, `pace`, `watch`) |
 | `import/` | reads an installed game and writes `gamedata/`: bundles, sounds, effects |
-| `draw/` | pictures and letters: `gfx`, water, glowing tiles, washes of colour |
+| `draw/` | pictures and letters: `gfx`, water, glowing tiles, washes and dyes |
 | `fx/` | battle effects: what moves (`mod`), how its dots are painted (`paint`, `quick`, `lean`, `bend`) |
 | `device/` | window, pads, fingers, speaker, Android |
 | `data/` | the original's tables and texts; `ways.rs`: how the games differ |
@@ -46,9 +46,10 @@ Shared code reaches it through a setting (`g.d.ways.…`), never through a numbe
 | a difference no table names | a named setting in `data/ways.rs`, saying what differs, not who |
 | a new scene command | one function in the file of its subject in `script/`, one line in the list that chooses |
 | a new menu page | its own file in `screens/`, from the pieces in `game/ui.rs` |
+| a button, a key, what it stands for | `device/binds.rs` |
 | a choice from a list | the shared list; never a loop of its own with UP, DOWN, OK and BACK |
 | a switch for tests | `base/switches.rs`, with a line on what it does |
-| a check of what is on the screen | `testing/watch.rs` or a case, not the game |
+| a check of what is on the screen | `battle/watching.rs`, `field/watching.rs` or a case, not the game itself |
 
 ## Writing
 

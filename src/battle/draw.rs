@@ -1,5 +1,6 @@
 //! What a fight looks like: figures, shadows, numbers, effects and windows.
 use super::*;
+use crate::draw::dye;
 
 /// `monster_flag_id` of what belongs to another foe.
 const PART: i32 = 3;
@@ -235,10 +236,10 @@ pub fn windows_only(g: &mut Game) {
 
 /// How the effects playing change the look of a fighter.
 struct Looks {
-    dye: Option<fx::Dye>,
-    melt: Option<(std::sync::Arc<fx_paint::Tex>, f32)>,
+    dye: Option<dye::Dye>,
+    melt: Option<(std::sync::Arc<crate::fx::paint::Tex>, f32)>,
     sway: (f32, f32),
-    bend: crate::fx_bend::Bend,
+    bend: crate::fx::bend::Bend,
 }
 
 impl Battle {
@@ -268,7 +269,7 @@ impl Battle {
         let cheer = self.six_cheer(g);
         let lo = &mut g.lo;
         for d in self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).map(|s| s.backdrop()).chain(self.story.dim) {
-            fx_paint::dye(&mut lo.px, &d);
+            crate::draw::dye::dye(&mut lo.px, &d);
         }
         for b in self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).map(|s| s.bend(None)).filter(|b| !b.still()) {
             let to = b.of(lo, true).0;
@@ -310,7 +311,7 @@ impl Battle {
         let mut bare = false;
         if let Some((s, figure)) = &self.veil {
             s.scene(0, &mut self.scene);
-            fx_paint::paint(&self.scene, &mut g.lo, None);
+            crate::fx::paint::paint(&self.scene, &mut g.lo, None);
             if *figure && s.figure() {
                 let mut lo = std::mem::take(&mut g.lo);
                 g.draw_leader(&mut lo);
@@ -423,8 +424,8 @@ impl Battle {
             .chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()).map(|s| s.dye(i)))
             .chain(self.marks.iter().filter(|m| m.0 == i).map(|m| m.2.dye(i)))
             // What a scene's effect left on them.
-            .chain(self.story.worn.iter().filter(|w| w.0 == i).map(|w| fx::Dye { mul: w.1, ..fx::PLAIN }))
-            .find(|d| *d != fx::PLAIN);
+            .chain(self.story.worn.iter().filter(|w| w.0 == i).map(|w| dye::Dye { mul: w.1, ..dye::PLAIN }))
+            .find(|d| *d != dye::PLAIN);
         let shows = || self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()));
         let melt = shows().find_map(|s| s.melt(i));
         let sway = shows().map(|s| s.sway(i)).find(|w| *w != (0.0, 0.0)).unwrap_or_default();
@@ -434,7 +435,7 @@ impl Battle {
         let aside = shows().map(|s| s.aside(i)).find(|a| *a != (0.0, 0.0)).unwrap_or_default();
         self.leave_copies(g, i, trail);
         let white = if self.units[i].hero.is_some() { self.room.white } else { 0.0 };
-        let dye = if white > 0.0 { Some(fx::Dye { run: ([1.0; 3], [1.0; 3], 0.0, white), ..dye.unwrap_or(fx::PLAIN) }) } else { dye };
+        let dye = if white > 0.0 { Some(dye::Dye { run: ([1.0; 3], [1.0; 3], 0.0, white), ..dye.unwrap_or(dye::PLAIN) }) } else { dye };
         let looks = Looks { dye, melt, sway, bend };
         let aloft = self.aloft(i);
         let gone = g.time < self.vanished.1 && self.vanished.0.contains(&i);
@@ -512,7 +513,7 @@ impl Battle {
         }
         // Lit for the first half of every flash.
         let dye = if u.glow > 0.0 && (u.glow / FLASH_SECS).fract() > 0.5 {
-            Some(fx::ACTING)
+            Some(dye::ACTING)
         } else if let Some(d) = going.as_ref().and_then(|k| k.dye) {
             Some(d)
         } else if u.fade < 1.0 && !u.ends {
@@ -522,12 +523,12 @@ impl Battle {
         };
         if let Some((way, t)) = grows {
             lo.part(&self.growth.show(p, way, t, &self.dots), (0, 0, p.w, p.h), x, u.y - p.h, Opt { flip: turned, ..O });
-            crate::trace::body("foe", i, if u.guises.is_empty() { &u.name } else { u.pose }, (x, u.y - p.h, p.w, p.h), t.min(1.0), false);
+            crate::base::trace::body("foe", i, if u.guises.is_empty() { &u.name } else { u.pose }, (x, u.y - p.h, p.w, p.h), t.min(1.0), false);
             return;
         }
-        let mut dyed = dye.or(melt.as_ref().map(|_| fx::PLAIN)).map(|d| p.dyed(0, 0, p.w, p.h, &d));
+        let mut dyed = dye.or(melt.as_ref().map(|_| dye::PLAIN)).map(|d| p.dyed(0, 0, p.w, p.h, &d));
         if let (Some(im), Some((by, left))) = (dyed.as_mut(), &melt) {
-            fx_paint::melt(im, by, *left);
+            crate::fx::paint::melt(im, by, *left);
         } else if let Some(im) = dyed.as_mut() {
             fall::crumble(im, &self.dots, going.as_ref().map_or(u.fade, |k| k.left));
         }
@@ -539,7 +540,7 @@ impl Battle {
             let (im, px, py) = bend.of(im, false);
             lo.part(&im, (0, 0, im.w, im.h), at.0 - px, at.1 - py, Opt { flip: turned, ..O });
         }
-        crate::trace::body(
+        crate::base::trace::body(
             "foe",
             i,
             if u.guises.is_empty() { &u.name } else { u.pose },
@@ -600,8 +601,8 @@ impl Battle {
             if let Some(l) = self.light.as_ref().filter(|l| l.who == i) {
                 let (x, y) = (x + l.off.0, u.y + l.off.1);
                 lo.fill(x + 8, y - 3, 16, 3, 0x50000000);
-                lo.part(&l.of(s.img.dyed(sx, sy, w, h, &fx::PLAIN)), (0, 0, w, h), x, y - h, Opt { add: true, ..O });
-                crate::trace::body("hero", i, pose, (x, y - h, w, h), 1.0, false);
+                lo.part(&l.of(s.img.dyed(sx, sy, w, h, &dye::PLAIN)), (0, 0, w, h), x, y - h, Opt { add: true, ..O });
+                crate::base::trace::body("hero", i, pose, (x, y - h, w, h), 1.0, false);
                 return;
             }
             let o = Opt {
@@ -612,7 +613,7 @@ impl Battle {
             // (behind the one who paints it)
             if let Some((by, left, clear)) = self.show.as_ref().and_then(|s| s.paints()).filter(|_| self.drawn.0 == Some(i)) {
                 let mut im = self.pics[self.drawn.1].clone();
-                fx_paint::melt(&mut im, &by, left);
+                crate::fx::paint::melt(&mut im, &by, left);
                 lo.part(
                     &im,
                     (0, 0, im.w, im.h),
@@ -629,7 +630,7 @@ impl Battle {
                         Some(d) => lo.part(&m.img.dyed(mx, my, mw, mh, &d), (0, 0, mw, mh), x, u.y - mh, o),
                         None => lo.part(&m.img, (mx, my, mw, mh), x, u.y - mh, o),
                     }
-                    crate::trace::body("armor", i, k, (x, u.y - mh, mw, mh), 1.0, false);
+                    crate::base::trace::body("armor", i, k, (x, u.y - mh, mw, mh), 1.0, false);
                 }
                 // (who lies is seen whole, 4 dots lower)
                 let (rows, up) = if pose == "Down_00" { (h, 20) } else { ((h - 8).max(0), 24) };
@@ -638,20 +639,20 @@ impl Battle {
                     Some(d) => lo.part(&s.img.dyed(sx, sy, w, rows, &d), (0, 0, w, rows), x, top, o),
                     None => lo.part(&s.img, (sx, sy, w, rows), x, top, o),
                 }
-                crate::trace::body("rider", i, pose, (x, top, w, rows), 1.0, false);
+                crate::base::trace::body("rider", i, pose, (x, top, w, rows), 1.0, false);
             } else {
                 if clear >= 1.0 {
                     lo.fill(x + 8, u.y - 3, 16, 3, 0x50000000);
                 }
                 match dye {
                     _ if !looks.bend.still() => {
-                        let (im, px, py) = looks.bend.of(&s.img.dyed(sx, sy, w, h, &dye.unwrap_or(fx::PLAIN)), false);
+                        let (im, px, py) = looks.bend.of(&s.img.dyed(sx, sy, w, h, &dye.unwrap_or(dye::PLAIN)), false);
                         lo.part(&im, (0, 0, im.w, im.h), x - px, u.y - h - py, o);
                     }
                     Some(d) => lo.part(&s.img.dyed(sx, sy, w, h, &d), (0, 0, w, h), x, u.y - h, o),
                     None => lo.part(&s.img, (sx, sy, w, h), x, u.y - h, o),
                 }
-                crate::trace::body("hero", i, pose, (x, u.y - h, w, h), 1.0, false);
+                crate::base::trace::body("hero", i, pose, (x, u.y - h, w, h), 1.0, false);
             }
             self.draw_blade(lo, i);
         }
@@ -726,7 +727,7 @@ impl Battle {
         s.scene(layer, scene);
         // (4 and 5 are among the fighters, straight onto the picture: Tiger's
         // sphere turns the fight itself into its negative, tests/cases/ff6/tiger)
-        fx_paint::paint(scene, lo, (1..=3).contains(&layer).then_some(sheet));
+        crate::fx::paint::paint(scene, lo, (1..=3).contains(&layer).then_some(sheet));
     }
     /// Moves the effects on and keeps the signs of lasting conditions in step
     /// with who has them.

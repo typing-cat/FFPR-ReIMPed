@@ -1,80 +1,33 @@
 //! The six Final Fantasy Pixel Remaster games, rebuilt for small screens on one
 //! shared engine. No original files are part of the program: they are read
 //! from the player's own installed copies.
-#[cfg(target_os = "android")]
-mod android;
-mod audio;
+mod base;
 mod battle;
-mod bestiary;
-mod bird;
-mod buttons;
-mod coliseum;
-mod collection;
-mod compass;
-mod crew;
 mod data;
-mod defeat;
-mod extract;
-mod extract_fx;
-mod extract_opera;
+mod device;
+mod draw;
 mod field;
-mod flight;
-mod flight_paths;
 mod fx;
-mod fx_bend;
-mod fx_lean;
-mod fx_paint;
-mod fx_quick;
 mod game;
-mod games;
-mod gfx;
-mod glow;
-mod hca;
-mod install;
-mod jobs;
-mod last_look;
-mod layout;
-mod map;
-mod map_page;
-mod menu;
-mod minimap;
-mod pace;
-mod platform;
-mod rng;
-mod robot;
+mod import;
+mod opera;
 mod rules;
-mod save;
+mod screens;
 mod script;
-mod sead;
-mod second;
-mod selftest;
-mod settings;
-mod shop;
-mod six_films;
-mod six_items;
-mod six_light;
-mod six_menu;
-mod six_opera;
-mod six_pages;
-mod six_party;
-mod six_sky;
-mod speed;
-mod title;
-mod touch;
-mod trace;
-mod ui;
-mod unity;
-mod watch;
-mod water;
-mod ways;
-mod words;
-mod worldmap;
+mod testing;
+mod world;
 
+use base::{games, rng};
+#[cfg(target_os = "android")]
+use device::android;
+use device::platform;
 use game::{Dirs, Game, SpeedTest, Stop, ToTitle};
 use rules::State;
+use screens::title::Start;
+use screens::{collection, save};
 use script::Flow;
 use std::path::{Path, PathBuf};
-use title::Start;
+use testing::{robot, selftest, speed};
 
 struct Args {
     extract_only: bool,
@@ -90,7 +43,7 @@ struct Args {
     lang: String,
     /// Start this game (1-6) straight away, without the choosing screen.
     play: Option<u8>,
-    /// The speed test (`speed.rs`).
+    /// The speed test (`testing/speed.rs`).
     speed: bool,
 }
 
@@ -166,7 +119,7 @@ fn extract(game: &Path, gamedata: &Path, effects: bool, p: Option<&mut platform:
     let mut last = -1;
     let mut shown = std::time::Instant::now();
     // A copy made before the battle effects were added gets only those.
-    let work = if effects && extract::is_ready(&games::own_dir(gamedata, n)) { extract::run_effects } else { extract::run };
+    let work = if effects && import::is_ready(&games::own_dir(gamedata, n)) { import::run_effects } else { import::run };
     work(game, gamedata, &mut |f, what| {
         let pc = (f * 100.0) as i32;
         if pc / 10 != last / 10 {
@@ -185,15 +138,15 @@ fn extract(game: &Path, gamedata: &Path, effects: bool, p: Option<&mut platform:
 }
 /// The page shown while files are copied.
 fn copying(p: &mut platform::Platform, name: &str, done: f32, what: &str) {
-    let mut img = gfx::Img::zoned(p.width(), 480, 640);
+    let mut img = draw::gfx::Img::zoned(p.width(), 480, 640);
     img.clear(0xff101830);
-    img.text_c(320, 170, name, gfx::WHITE);
-    img.text_c(320, 200, "Copying the game's pictures and sounds from your copy...", gfx::WHITE);
+    img.text_c(320, 170, name, draw::gfx::WHITE);
+    img.text_c(320, 200, "Copying the game's pictures and sounds from your copy...", draw::gfx::WHITE);
     img.fill(120, 240, 400, 20, 0xff303848);
     img.fill(120, 240, (400.0 * done) as i32, 20, 0xff80d8ff);
-    img.text_c(320, 280, what, gfx::GREY);
+    img.text_c(320, 280, what, draw::gfx::GREY);
     if platform::PHONE {
-        img.text_c(320, 320, "This can take several minutes. Keep the app open.", gfx::GREY);
+        img.text_c(320, 320, "This can take several minutes. Keep the app open.", draw::gfx::GREY);
     }
     p.present(&img.px, None);
 }
@@ -306,7 +259,7 @@ fn run_with(raw: Vec<String>) {
     };
     p.display = display;
     if !quiet {
-        fx_lean::free();
+        crate::fx::lean::free();
         let _ = std::fs::create_dir_all(base.join("saves"));
         p.display_file = Some(display_file);
     }
@@ -321,7 +274,7 @@ fn run_with(raw: Vec<String>) {
             android::copied(&mut p);
         }
     }
-    if games::ready(&gamedata).is_empty() {
+    if import::ready(&gamedata).is_empty() {
         p.give_up(&format!("No {} was found. Install it on Steam, or start with --game <folder of the installed game>.", games::WANTED));
     }
     let mut last = std::fs::read_to_string(base.join("saves/last_game.txt")).ok().and_then(|s| s.trim().parse().ok());
@@ -332,7 +285,7 @@ fn run_with(raw: Vec<String>) {
     // The speed test was chosen in the settings.
     let mut measure = false;
     loop {
-        let ready = games::ready(&gamedata);
+        let ready = import::ready(&gamedata);
         let n = match pick.or(again.take()) {
             Some(n) if ready.contains(&n) => n,
             Some(n) => {
@@ -400,6 +353,7 @@ fn run_with(raw: Vec<String>) {
                 g.driver = Some(Box::new(selftest::Test::new(t.clone())));
             }
         }
+        g.can_measure = speed::places(n).is_some();
         g.other_games = pick.is_none() && ready.len() > 1;
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| play(&mut g)));
         if quiet || a.speed || places.is_some() {
@@ -451,7 +405,7 @@ fn run_with(raw: Vec<String>) {
 /// `--list <bundle>`: what is inside one bundle file.
 fn list_bundle(raw: &[String]) {
     if let Some(p) = raw.get(2) {
-        match unity::Bundle::open(Path::new(p)) {
+        match import::unity::Bundle::open(Path::new(p)) {
             Ok(b) => {
                 // `records`: everything in it, as it is laid out.
                 if raw.get(3).is_some_and(|w| w == "records") {
@@ -506,7 +460,7 @@ fn copy_only(a: &Args, found: &[(u8, PathBuf)], gamedata: &Path) {
 /// Everything of a game is there, so the original isn't needed.
 #[cfg(target_os = "android")]
 fn whole(gamedata: &Path, n: u8) -> bool {
-    use extract::*;
+    use import::*;
     let own = games::own_dir(gamedata, n);
     [is_ready, effects_ready, faces_ready, roll_ready, extras_ready, music_ready, arrows_ready].iter().all(|there| there(&own))
         && (n != 6 || opera_ready(&own))
@@ -520,8 +474,8 @@ fn copy_missing(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, p: &
             continue;
         }
         let own = games::own_dir(gamedata, *n);
-        if !extract::is_ready(&own) || !extract::effects_ready(&own) {
-            let fresh = !extract::is_ready(&own);
+        if !import::is_ready(&own) || !import::effects_ready(&own) {
+            let fresh = !import::is_ready(&own);
             if let Err(e) = extract(g, gamedata, !fresh, Some(&mut *p)) {
                 p.tell(&e);
             }
@@ -537,18 +491,18 @@ fn copy_later(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, mut p:
     // music versions, the arrows at the Serpent Trench's forks.
     type Later = (fn(&Path) -> bool, fn(&Path, &Path) -> Result<(), String>);
     let later: [Later; 6] = [
-        (extract::faces_ready, extract::run_faces),
-        (extract::roll_ready, extract::run_roll),
-        (extract::extras_ready, extract::run_extras),
-        (extract::opera_ready, extract::run_opera),
-        (extract::music_ready, extract::run_music),
-        (extract::arrows_ready, extract::run_arrows),
+        (import::faces_ready, import::run_faces),
+        (import::roll_ready, import::run_roll),
+        (import::extras_ready, import::run_extras),
+        (import::opera_ready, import::run_opera),
+        (import::music_ready, import::run_music),
+        (import::arrows_ready, import::run_arrows),
     ];
     let steps = later.len() as f32;
     for (k, (there, take)) in later.into_iter().enumerate() {
         for (n, g) in found.iter().filter(|f| k != 3 || f.0 == 6) {
             let own = games::own_dir(gamedata, *n);
-            if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !there(&own) {
+            if pick.is_none_or(|k| k == *n) && import::is_ready(&own) && !there(&own) {
                 if let Some(p) = p.as_deref_mut() {
                     copying(p, games::edition(*n).name, k as f32 / steps, "The last pieces");
                 }
@@ -562,11 +516,12 @@ fn copy_later(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, mut p:
         }
     }
     // Where sounds loop and how loud they are.
-    let own: Vec<u8> = found.iter().map(|f| f.0).filter(|&n| extract::is_ready(&games::own_dir(gamedata, n))).collect();
-    if !own.is_empty() && !extract::se_extras_ready(gamedata, &own) {
-        if let Err(e) = extract::se_extras(found, gamedata) {
+    let own: Vec<u8> = found.iter().map(|f| f.0).filter(|&n| import::is_ready(&games::own_dir(gamedata, n))).collect();
+    if !own.is_empty() && !import::se_extras_ready(gamedata, &own) {
+        if let Err(e) = import::se_extras(found, gamedata) {
             eprintln!("{e}");
         }
+        device::audio::extras_changed();
     }
 }
 
@@ -650,7 +605,7 @@ impl Game {
     fn resume(&mut self) -> Flow {
         self.shake = Default::default();
         let at = self.s.at;
-        let m = std::rc::Rc::new(map::Map::load(&self.d, at.map).unwrap_or_else(|e| panic!("{e}")));
+        let m = std::rc::Rc::new(world::map::Map::load(&self.d, at.map).unwrap_or_else(|e| panic!("{e}")));
         self.f.fade = (0xff000000, 1.0);
         // The map's own script says which sets of people stand here.
         self.s.events.clear();

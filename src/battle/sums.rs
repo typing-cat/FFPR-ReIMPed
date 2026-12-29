@@ -21,7 +21,7 @@ pub fn swing_count(hits: i32) -> usize {
 }
 
 /// One whole physical attack.
-pub fn physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit {
+pub fn physical(d: &Data, rng: &mut crate::base::rng::Rng, a: &Unit, t: &Unit) -> Hit {
     if d.ways.battle == Rules::Six {
         return six_physical(d, rng, a, t);
     }
@@ -91,7 +91,7 @@ pub fn physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit 
 /// monsters by their own multiplier (`monster.attack_count`).  A hit
 /// lands when 0-99 falls under the weapon's hit rate less the target's
 /// evasion; one blow in 32 is critical (double, defence ignored).
-fn five_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit {
+fn five_physical(d: &Data, rng: &mut crate::base::rng::Rng, a: &Unit, t: &Unit) -> Hit {
     let mut out = Hit::default();
     let hero = a.hero.is_some();
     let (bp, rate) = if hero { (a.six.bp, a.six.hit) } else { (a.st.atk, a.st.acc.max(1)) };
@@ -135,7 +135,7 @@ fn five_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit
 
 /// FFV's spell: (power + up to an eighth - magic defence) × (4 + level ×
 /// magic / 256); double on a weakness, half when warded.
-pub(super) fn five_magic(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit, ab: i32, power: i32, harm: bool) -> i32 {
+pub(super) fn five_magic(d: &Data, rng: &mut crate::base::rng::Rng, a: &Unit, t: &Unit, ab: i32, power: i32, harm: bool) -> i32 {
     let m = 4 + a.lv.max(1) * a.six.mag.max(a.int) / 256;
     let p = power + rng.range(0, (power / 8).max(0));
     let mdef = if harm { t.six.mdef.max(0) } else { 0 };
@@ -172,7 +172,7 @@ pub(super) fn move_flags(d: &Data, ab: i32) -> Vec<i32> {
 }
 
 /// Damage of an attack spell.
-pub fn magic(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit, ab: i32, power: i32) -> i32 {
+pub fn magic(d: &Data, rng: &mut crate::base::rng::Rng, a: &Unit, t: &Unit, ab: i32, power: i32) -> i32 {
     if d.ways.battle == Rules::Six {
         return six_magic(d, rng, a, t, ab, power, true, false);
     }
@@ -212,7 +212,7 @@ pub fn magic(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit, ab: i32, p
     dmg.clamp(1, 9999)
 }
 
-pub fn heal_amount(rng: &mut crate::rng::Rng, int: i32, power: i32, rank: i32, luck: i32) -> i32 {
+pub fn heal_amount(rng: &mut crate::base::rng::Rng, int: i32, power: i32, rank: i32, luck: i32) -> i32 {
     if power >= 999 {
         return power;
     }
@@ -220,7 +220,7 @@ pub fn heal_amount(rng: &mut crate::rng::Rng, int: i32, power: i32, rank: i32, l
 }
 
 /// Whether a spell's condition takes hold.
-pub fn afflicts(d: &Data, rng: &mut crate::rng::Rng, t: &Unit, ab: i32, cond: i32) -> bool {
+pub fn afflicts(d: &Data, rng: &mut crate::base::rng::Rng, t: &Unit, ab: i32, cond: i32) -> bool {
     if t.safe.contains(&cond) || (t.boss && cond == KO() && d.i("ability", ab, "invalid_boss") != 0) {
         return false;
     }

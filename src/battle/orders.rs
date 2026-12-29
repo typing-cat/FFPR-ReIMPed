@@ -673,7 +673,7 @@ impl Battle {
         }
     }
     /// Whom a move of this range reaches, when aimed at `target`.
-    pub(super) fn reach(&self, rng: &mut crate::rng::Rng, i: usize, range: i32, target: usize) -> Vec<usize> {
+    pub(super) fn reach(&self, rng: &mut crate::base::rng::Rng, i: usize, range: i32, target: usize) -> Vec<usize> {
         let (all, t) = (target & ALL != 0, target & !ALL);
         // (a foe under Control aims as the party does, and FFVI's confused)
         let muddled = self.units[i].muddled;
@@ -689,7 +689,7 @@ impl Battle {
         };
         // One of them; if that one is down by now, the first foe or any hero
         // takes the place.
-        let one = |t: usize, rng: &mut crate::rng::Rng| {
+        let one = |t: usize, rng: &mut crate::base::rng::Rng| {
             let u = &self.units[t];
             if (u.up() && !u.hidden || u.hero.is_some() == mine) && !self.aloft(t) {
                 vec![t]

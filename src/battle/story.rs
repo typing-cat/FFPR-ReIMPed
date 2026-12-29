@@ -2,6 +2,7 @@
 //! `ai/sc_b_*.json`): the talk, moves and turns of the story's fights.  A
 //! part of the battle, so that it can reach into it.
 use super::*;
+use crate::draw::dye;
 use crate::fx::Deed;
 
 /// The SysCalls run here, and those that change nothing in ours (`QUIET`).
@@ -308,7 +309,7 @@ pub struct Story {
     /// How far a foe still hangs above its place (Kefka coming down).
     pub above: f32,
     /// How the sky is coloured from now on.
-    pub dim: Option<fx::Dye>,
+    pub dim: Option<dye::Dye>,
     /// The colour an effect left on someone, until another takes over.
     pub worn: Vec<(usize, [f32; 4])>,
     /// Gau has leapt, and whose ways he takes with him.
@@ -344,7 +345,7 @@ fn round(name: &str) -> usize {
 
 /// The lines of a battle script, or none when it holds a call not run here.
 pub fn load(g: &Game, name: &str) -> Vec<Line> {
-    let Some(v) = std::fs::read(crate::games::resolve(&g.d.root.join("ai").join(format!("{name}.json"))))
+    let Some(v) = std::fs::read(crate::base::games::resolve(&g.d.root.join("ai").join(format!("{name}.json"))))
         .ok()
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
     else {
@@ -568,7 +569,7 @@ impl Battle {
             if over {
                 // What the last end did to the sky stays (Kefka's).
                 if p.target.is_some_and(|t| self.units[t].ends) {
-                    self.story.dim = p.show.as_ref().map(|s| s.backdrop()).filter(|d| *d != fx::PLAIN);
+                    self.story.dim = p.show.as_ref().map(|s| s.backdrop()).filter(|d| *d != dye::PLAIN);
                 }
                 p.show = None;
             }
@@ -818,7 +819,7 @@ impl Battle {
             self.side_pc += 1;
             let var = |k: i32| (k.clamp(0, 15)) as usize;
             if self.story.started && !matches!(l.op.as_str(), "Nop" | "Blank" | "Branch" | "SyncBattleAI" | "Jump" | "Call" | "Return") {
-                crate::trace::event("fight", &format!("{} {} {:?}", l.op, l.s[0], &l.i[..5]));
+                crate::base::trace::event("fight", &format!("{} {} {:?}", l.op, l.s[0], &l.i[..5]));
                 if std::env::var_os("FFPR_TRACE").is_some() {
                     eprintln!("  side {} {} {} {:?}", self.side_pc - 1, l.op, l.s[0], &l.i[..5]);
                 }
@@ -893,7 +894,7 @@ impl Battle {
                 },
                 "BattlePause" => self.story.held = l.i[0] != 0,
                 "Wait" => self.rest(g, l.r[0]),
-                "PlaySE" => g.se_how(l.i[0], l.i[2], crate::audio::How { fade: l.r[0], seek: l.r[1], side: 0.0 }),
+                "PlaySE" => g.se_how(l.i[0], l.i[2], crate::device::audio::How { fade: l.r[0], seek: l.r[1], side: 0.0 }),
                 "StopSE" => g.mixer().lock().unwrap().stop_se(l.i[0], l.r[0]),
                 "StopEnvSe" => g.end_place_sound(channel(l.i[0]), l.r[0]),
                 "PlayBGM" => g.music_at(channel(l.i[2]), l.i[0], l.r[0], l.r[1]),
@@ -1315,7 +1316,7 @@ impl Battle {
             "ケフカ指振り終了_0460" => self.story.wags = None,
             "ケフカ驚く_0460" => self.kefka_acts(first, vec![(0.0, "SurpriseR_00"), (0.5, "Fall_00")]),
             // The backdrop's `_TintColor` is red with a weight of 0.7, multiplied.
-            "バトル背景変更：0555" => self.story.dim = Some(fx::Dye { mul: [1.0, 0.3, 0.3, 1.0], ..fx::PLAIN }),
+            "バトル背景変更：0555" => self.story.dim = Some(dye::Dye { mul: [1.0, 0.3, 0.3, 1.0], ..dye::PLAIN }),
             "バトル背景元に戻す" => self.story.dim = None,
             "CheckTimerIsUsing" => self.side_vars[2] = g.s.timer.is_some() as i32,
             "FinishBattleByTimeOut" => self.side_vars[1] = g.s.timer.as_ref().is_some_and(|t| t.0 <= 0.0) as i32,

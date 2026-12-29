@@ -22,7 +22,7 @@ screen returns to that choice.
 - **The developer's** (`ffpr-reimped-dev-…`): all six games, for working on them. This page is about it.
 
 Both come from the same code (`tools/cross/build.sh release`); the public one is built with
-`--features public`, which leaves only FFVI in the list of games (`src/games.rs`).
+`--features public`, which leaves only FFVI in the list of games (`src/base/games.rs`).
 
 ## Where it stands
 

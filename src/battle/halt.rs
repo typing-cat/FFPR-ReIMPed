@@ -3,10 +3,10 @@
 //! `fight-pause`, `fight-captions`; `BattleInfomationController.ShowKeyIcon`).
 
 use super::*;
+use crate::device::platform as pad;
+use crate::draw::gfx::{self, WHITE, YELLOW};
+use crate::game::ui::Key;
 use crate::game::{Game, ToTitle, H, W};
-use crate::gfx::{self, WHITE, YELLOW};
-use crate::platform as pad;
-use crate::ui::Key;
 
 /// How long the caption stands, in the fight's own time.
 const CAPTION: f32 = 3.0;

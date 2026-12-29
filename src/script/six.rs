@@ -12,18 +12,18 @@ impl Game {
     /// fork its last seconds ask for a direction (left if nothing is pressed),
     /// and the map's first variable tells the script which way to go on.
     pub(super) fn ride_trench(&mut self, n: &str) {
-        let Some(way) = crate::flight_paths::path(n).filter(|_| FORKS.contains(&n)) else {
+        let Some(way) = crate::world::flight_paths::path(n).filter(|_| FORKS.contains(&n)) else {
             return self.fly_to(n);
         };
         let ui = self.d.root.join("ui");
         self.f.arrows =
-            ["unselected", "selected02", "selected01"].iter().filter_map(|n| crate::gfx::Img::load(&ui.join(format!("ui_ff6_arrow_{n}.png")))).collect();
+            ["unselected", "selected02", "selected01"].iter().filter_map(|n| crate::draw::gfx::Img::load(&ui.join(format!("ui_ff6_arrow_{n}.png")))).collect();
         self.f.path = Some((way, 0.0));
         while let Some((_, t)) = self.f.path {
             let asked = t - (way.secs() - FORK_SECS);
             if asked >= 0.0 {
                 let now = self.f.fork.is_some_and(|f| f.0);
-                let to = if self.hit(crate::platform::LEFT) { false } else { now || self.hit(crate::platform::RIGHT) };
+                let to = if self.hit(crate::device::platform::LEFT) { false } else { now || self.hit(crate::device::platform::RIGHT) };
                 if to != now {
                     self.move_sound();
                 }

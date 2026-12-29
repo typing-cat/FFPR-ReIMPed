@@ -1,6 +1,6 @@
 //! Naming heroes, teaching them, and switching between parties.
 use super::*;
-use crate::six_party::Forming;
+use crate::screens::six_party::Forming;
 
 impl Game {
     /// Lets the player name a hero (FFVI's name entry in the story).
@@ -73,7 +73,7 @@ impl Game {
             Some(at) if !stay && at != self.s.at => {
                 let m = match &self.f.map {
                     Some(m) if m.id == at.map => m.clone(),
-                    _ => match crate::map::Map::load(&self.d, at.map) {
+                    _ => match crate::world::map::Map::load(&self.d, at.map) {
                         Ok(m) => std::rc::Rc::new(m),
                         Err(_) => return,
                     },

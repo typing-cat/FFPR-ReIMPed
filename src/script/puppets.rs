@@ -159,7 +159,7 @@ fn route_flag(set: i32, n: i32) -> (u8, i32) {
 /// 9 set a flag, 10 wait for one.
 pub(super) fn route_code(g: &Game, id: i32) -> Option<Code> {
     let p = Map::folder(&g.d, g.s.at.map).join(format!("route_instruction_{id}.json"));
-    let v: Value = serde_json::from_slice(&std::fs::read(crate::games::resolve(&p)).ok()?).ok()?;
+    let v: Value = serde_json::from_slice(&std::fs::read(crate::base::games::resolve(&p)).ok()?).ok()?;
     let mut ops = Vec::new();
     for ins in v["instruction_list"].as_array()? {
         let n = |k: &str| ins[k].as_f64().unwrap_or(0.0);
@@ -293,7 +293,7 @@ fn own_anim(g: &mut Game, who: i32, name: &str, code: &Code) {
     for a in &code.anims {
         if a["name"].as_str().map(|s| s.trim()) == Some(name) {
             if let Some((n, a)) = s.parse_anim(a) {
-                let mut c = crate::map::Sheet { img: s.img.clone(), rects: s.rects.clone(), anims: Default::default(), lights: s.lights };
+                let mut c = crate::world::map::Sheet { img: s.img.clone(), rects: s.rects.clone(), anims: Default::default(), lights: s.lights };
                 c.anims.insert(n, a);
                 for (k, v) in &s.anims {
                     c.anims.insert(k.clone(), v.copy());

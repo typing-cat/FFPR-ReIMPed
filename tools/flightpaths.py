@@ -2,7 +2,7 @@
 """Flights of FFVI's airship in its scenes, and the rides along the Serpent
 Trench and in the mine cart, from logs of the original.
 
-    python3 -I tools/flightpaths.py LOG...  > src/flight_paths.rs
+    python3 -I tools/flightpaths.py LOG...  > src/world/flight_paths.rs
 
 LOG is what the driver's `birdlog` wrote while a scene ran.  Each flight to a
 destination is cut out and kept as the few points between which it goes straight.

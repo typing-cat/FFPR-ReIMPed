@@ -1,0 +1,10 @@
+//! What knows nothing of the games' rules: dice, helper threads, where installs are,
+//! and the records that tests read.
+pub mod crew;
+pub mod files;
+pub mod games;
+pub mod install;
+pub mod pace;
+pub mod rng;
+pub mod trace;
+pub mod watch;

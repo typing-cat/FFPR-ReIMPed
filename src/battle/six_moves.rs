@@ -49,7 +49,7 @@ pub(super) fn own_power(d: &Data, by: &mut Unit, ab: i32, power: i32) {
 /// `AddConditionExection`): a rate of 255 always does; else twice the
 /// target's magic evasion off 256, times the rate.  Who sleeps, stands
 /// frozen or can't move is always hit.
-pub(super) fn hits(d: &Data, rng: &mut crate::rng::Rng, t: &Unit, ab: i32) -> bool {
+pub(super) fn hits(d: &Data, rng: &mut crate::base::rng::Rng, t: &Unit, ab: i32) -> bool {
     // Quakes and the like go under who floats (`IsForceMissAbilityForLeviteto`).
     if matches!(ab, 61 | 107 | 211 | 226 | 227 | 325 | 374) && t.afloat(d) {
         return false;

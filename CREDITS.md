@@ -19,7 +19,7 @@ bundle (unscrambled into `gamedata/ffN/bgm/` by the extractor), otherwise the
 rebuild's own simple tunes.
 
 The SEAD sound-bank layout and stream key come from AudioMog by Yoraiz0r
-(https://github.com/Yoraiz0r/AudioMog), ported to Rust in `src/sead.rs`.
+(https://github.com/Yoraiz0r/AudioMog), ported to Rust in `src/import/sead.rs`.
 
 ## FINAL FANTASY: files used
 

@@ -39,18 +39,17 @@ mod sums;
 mod turns;
 mod watching;
 
-use crate::audio::{OTHER, PLACE};
+use crate::data::ways::Rules;
 use crate::data::{Data, Kind};
+use crate::device::audio::{OTHER, PLACE};
+use crate::device::platform as pad;
+use crate::draw::gfx::{self, Img, Opt, CYAN, GREEN, GREY, O, RED, WHITE, YELLOW};
 use crate::fx;
-use crate::fx_paint;
+use crate::game::ui::Key;
 use crate::game::{Game, W};
-use crate::gfx::{self, Img, Opt, CYAN, GREEN, GREY, O, RED, WHITE, YELLOW};
-use crate::map::Sheet;
-use crate::platform as pad;
 use crate::rules::*;
 use crate::script::channel;
-use crate::ui::Key;
-use crate::ways::Rules;
+use crate::world::map::Sheet;
 pub use draw::*;
 use setup::*;
 use six_lists::Low;
@@ -446,7 +445,7 @@ pub enum Act {
 /// What a thing in a list does, at the foot of the list's window; a long text
 /// takes two lines.
 fn about(hi: &mut Img, t: &str) {
-    let lines = crate::gfx::wrap(t, 560);
+    let lines = crate::draw::gfx::wrap(t, 560);
     for (k, l) in lines.iter().take(2).enumerate() {
         hi.text(40, if lines.len() > 1 { 284 + 20 * k as i32 } else { 304 }, l, YELLOW);
     }
@@ -735,7 +734,7 @@ const CMD_CAST: i32 = -5;
 const ON_STAGE: i32 = 81;
 
 /// A character's battle picture turned to face the party.
-fn facing_foe(s: &crate::map::Sheet) -> Option<Img> {
+fn facing_foe(s: &crate::world::map::Sheet) -> Option<Img> {
     let &(x, y, w, h) = s.rects.get("Default_00")?;
     let mut im = Img::new(w, h);
     for q in 0..h {

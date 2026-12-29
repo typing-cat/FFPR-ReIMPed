@@ -18,7 +18,7 @@ impl Regions<'_> {
     pub(super) fn ms(&self, p: (i32, i32)) -> i32 {
         let Some(r) = self.of.get(&p) else { return -1 };
         if let Some(part) = self.cued.get(r) {
-            return crate::map::HELD - (part * 1_000_000.0).round() as i32;
+            return crate::world::map::HELD - (part * 1_000_000.0).round() as i32;
         }
         let back = self.backward.contains(r);
         if self.open.contains(r) == back {
