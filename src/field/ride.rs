@@ -218,7 +218,7 @@ impl Game {
             self.f.fly = crate::flight::Flight::default();
             // The map comes anew, and its script picks tune and wind for those
             // on foot (sc_e_BJlanding_1).
-            self.sounds_leave(self.s.at.map);
+            self.sounds_leave(self.s.at.map, false);
             self.field_sounds();
             let _ = self.map_script();
             self.f.men.iter_mut().for_each(|e| (e.alpha, e.alpha_to) = (0.0, 0.0));

@@ -138,6 +138,7 @@ The bugs the owner found in the first hours of play, and those its own first run
 | Terra invisible in Figaro after Locke, in front, left; Magitek Factory: the next leader wore Celes's picture | `interact.py 6 leaving`, and the whole story from the opening with the watcher on (`story`) |
 | Kefka's Tower: switching parties, a second Locke stayed lying there | the same whole-story runs (`odd left over`, `odd twice`); kept as `tests/tours/ff6/tower-landing.txt` |
 | Terra knocked out, yet sitting upright | B |
+| The prologue's music stops after its first scene (found 2026-12-29 in test7): the scene's order not to fade it was not read | L: `odd no tune` (a scene waits for a tune while none plays), in the runs from the opening (`story`); kept as `tests/tours/ff6/prologue-tune.txt` |
 
 ### The parts of the story
 

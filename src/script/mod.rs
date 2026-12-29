@@ -424,7 +424,7 @@ impl Game {
         for ch in [PLACE, OTHER] {
             self.end_place_sound(ch, 0.3);
         }
-        self.sounds_leave(map);
+        self.sounds_leave(map, false);
         if self.f.fade.1 < 1.0 {
             self.fade_out(0xff000000, 0.3);
         }
