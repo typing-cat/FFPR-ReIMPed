@@ -43,6 +43,7 @@ enum Row {
     Bestiary,
     SavesOut,
     SavesIn,
+    Speed,
     ToTitle,
     Quit,
 }
@@ -80,6 +81,9 @@ impl Game {
         }
         if pad::PHONE {
             v.extend([SavesOut, SavesIn]);
+        }
+        if !playing && crate::speed::places(self.d.game).is_some() {
+            v.push(Speed);
         }
         if playing && self.d.ways.screens == Screens::Six {
             v.push(Bestiary);
@@ -167,6 +171,7 @@ impl Game {
             Row::Shake => ("Vibration".into(), on(self.p.display.shake), None, "A short shake for each touch button pressed.".into()),
             Row::SavesOut => ("Export Saves".into(), String::new(), None, "Writes all saves to a file. Uninstalling the app deletes them.".into()),
             Row::SavesIn => ("Import Saves".into(), String::new(), None, "Takes saves back from such a file.".into()),
+            Row::Speed => ("Speed Test".into(), String::new(), None, "Visits the heaviest places by itself and shows how fast this device draws them.".into()),
             Row::ToTitle => (cf(6), String::new(), None, cf(106)),
         }
     }
@@ -212,7 +217,7 @@ impl Game {
                 }
                 self.p.set_display(d);
             }
-            Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::SavesOut | Row::SavesIn | Row::ToTitle | Row::Quit => {}
+            Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::SavesOut | Row::SavesIn | Row::Speed | Row::ToTitle | Row::Quit => {}
         }
     }
     /// The settings; true to go back to the title screen.
@@ -326,7 +331,7 @@ impl Game {
             }
             let row = rows[sel];
             match row {
-                Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::SavesOut | Row::SavesIn | Row::ToTitle | Row::Quit => {
+                Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::SavesOut | Row::SavesIn | Row::Speed | Row::ToTitle | Row::Quit => {
                     if self.hit(pad::OK) {
                         self.ok_sound();
                         match row {
@@ -359,6 +364,10 @@ impl Game {
                                 crate::android::saves(&mut self.p, crate::android::SAVES_IN);
                                 self.settings = crate::save::load_options(&self.dirs.saves);
                                 self.volumes();
+                            }
+                            Row::Speed if self.ask_over("This takes a minute and a half. Back stops it. Start?", false) => {
+                                crate::save::save_options(&self.dirs.saves, &self.settings);
+                                std::panic::resume_unwind(Box::new(crate::game::SpeedTest));
                             }
                             Row::ToTitle if self.ask_leave(106) => return true,
                             Row::Quit if self.ask_leave(107) => {

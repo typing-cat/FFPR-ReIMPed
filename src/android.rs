@@ -22,6 +22,7 @@ const COPIED: u32 = 3;
 pub const SAVES_OUT: u32 = 4;
 pub const SAVES_IN: u32 = 5;
 const SHAKE: u32 = 6;
+const SHARE: u32 = 7;
 /// What it answers.
 const PICKED: i32 = 1;
 const OPENED: i32 = 2;
@@ -67,6 +68,10 @@ extern "C" fn Java_io_github_typingcat_ffpr_MainActivity_tell(_env: *mut c_void,
     }
     HEARD.lock().unwrap().push([what, a, b]);
     NEWS.notify_all();
+}
+/// Hands the speed test's result to another app of the player's choice.
+pub fn share() {
+    ask(SHARE, 0);
 }
 /// The little shake of a pressed key, if the phone's own settings allow it.
 pub fn shake() {

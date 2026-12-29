@@ -11,13 +11,17 @@ import android.view.DisplayCutout;
 import android.view.HapticFeedbackConstants;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.widget.Toast;
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import org.libsdl.app.SDLActivity;
 
 /** Starts the program (src/android.rs) through SDL's own activity. */
 public class MainActivity extends SDLActivity {
     /** What the program asks for (src/android.rs), counted from SDL's first free number. */
-    private static final int CHOOSE = 1, OPEN = 2, COPIED = 3, SAVES_OUT = 4, SAVES_IN = 5, SHAKE = 6;
+    private static final int CHOOSE = 1, OPEN = 2, COPIED = 3, SAVES_OUT = 4, SAVES_IN = 5, SHAKE = 6, SHARE = 7;
     /** What it is told. */
     static final int PICKED = 1, OPENED = 2, DONE = 3, KEEP_FREE = 4, OTHER = 5, TAP = 6;
 
@@ -38,7 +42,19 @@ public class MainActivity extends SDLActivity {
             case SHAKE:
                 getWindow().getDecorView().performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 return true;
+            case SHARE: share(); return true;
             default: return false;
+        }
+    }
+
+    /** The speed test's result (src/speed.rs) as plain text, to an app the player picks. */
+    private void share() {
+        try {
+            String all = new String(Files.readAllBytes(new File(getFilesDir(), "speed-ff6.txt").toPath()), StandardCharsets.UTF_8);
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, all);
+            startActivity(Intent.createChooser(i, "Speed test"));
+        } catch (IOException | RuntimeException e) {
+            Toast.makeText(this, "The result can't be shared.", Toast.LENGTH_LONG).show();
         }
     }
 
