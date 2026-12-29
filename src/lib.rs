@@ -49,6 +49,7 @@ mod sead;
 mod rules;
 mod save;
 mod script;
+mod second;
 mod speed;
 mod selftest;
 mod title;
@@ -279,6 +280,9 @@ fn run_with(raw: Vec<String>) {
     let mut display: platform::Display = if quiet { None } else { std::fs::read(&display_file).ok().and_then(|b| serde_json::from_slice(&b).ok()) }.unwrap_or_default();
     if let Some(k) = std::env::var("FFPR_SIZE").ok().and_then(|v| v.parse::<u8>().ok()) {
         display.size = k.min(2);
+    }
+    if let Some(k) = std::env::var("FFPR_SECOND").ok().and_then(|v| v.parse::<u8>().ok()) {
+        display.second = k;
     }
     let opened = if alone { Err("self-test".to_string()) } else { platform::Platform::open(a.full, quiet, display) };
     let mut p = match opened {

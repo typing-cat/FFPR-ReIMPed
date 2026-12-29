@@ -132,7 +132,19 @@ pub fn monster_asset(d: &crate::data::Data, a: i32) -> Option<Img> {
     Img::load(&d.root.join("monster").join(format!("{}_{}.png", d.s("monster_asset", a, "group_name"), d.s("monster_asset", a, "asset_name"))))
 }
 
-/// One member's HP, MP and time gauge in the party's window (FFV, FFVI).
+/// The party window's word for a condition (`Data::sys`).
+pub(super) fn ail_word(c: i32) -> Option<i32> {
+    Some(match cond_kind(c)? {
+        Cond::Ko => 39,
+        Cond::Stone => 33,
+        Cond::Poison => 34,
+        Cond::Dark => 35,
+        Cond::Paralysis => 36,
+        Cond::Sleep => 37,
+        Cond::Silence => 38,
+        Cond::Confuse => 336,
+    })
+}
 /// Draws with the menus' small letters if `small`, for names too long.
 pub(super) fn small_if(small: bool, f: impl FnOnce()) {
     if small {
@@ -141,7 +153,8 @@ pub(super) fn small_if(small: bool, f: impl FnOnce()) {
     f();
     gfx::set_scale(2);
 }
-fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), (hp, mhp, c): (i32, i32, u32), full: f32, trance: bool) {
+/// One member's HP, MP and time gauge in the party's window (FFV, FFVI).
+pub(super) fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), (hp, mhp, c): (i32, i32, u32), full: f32, trance: bool) {
     // FFVI (the original, Figaro's desert): name, HP / max, MP,
     // then the time gauge, silver while filling and gold when full.
     // Four figures (9999) move the slash and the HP left.
@@ -215,6 +228,9 @@ impl Battle {
             self.halt(g);
         }
         g.screen = self.screen;
+        if g.second_on() {
+            self.below(g);
+        }
         self.lived += g.dt * self.speed;
         self.six_fill(g);
         g.probe.insert("foe_hp", self.foes().map(|i| self.units[i].hp.max(0)).sum());
@@ -854,16 +870,7 @@ impl Battle {
             g.hi.text_r(PARTY_X + 176, yy, &u.hp.to_string(), c);
             g.hi.text(PARTY_X + 180, yy, "/", WHITE);
             g.hi.text_r(PARTY_X + 234, yy, &u.mhp.to_string(), WHITE);
-            let mark = u.cond.iter().find_map(|&(c, _)| Some(match cond_kind(c)? {
-                Cond::Ko => 39,
-                Cond::Stone => 33,
-                Cond::Poison => 34,
-                Cond::Dark => 35,
-                Cond::Paralysis => 36,
-                Cond::Sleep => 37,
-                Cond::Silence => 38,
-                Cond::Confuse => 336,
-            }));
+            let mark = u.cond.iter().find_map(|&(c, _)| ail_word(c));
             let (t, c) = match mark {
                 Some(m) => (g.d.sys(m).to_string(), YELLOW),
                 None => (self.said[k].clone(), WHITE),

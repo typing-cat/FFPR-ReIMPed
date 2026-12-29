@@ -24,15 +24,23 @@ impl Game {
         if self.out.is_empty() { &self.hi.px } else { &self.out }
     }
     pub fn last_look(&mut self) {
+        let mut out = std::mem::take(&mut self.out);
+        if !self.look_of(&self.hi, &mut out) {
+            out.clear();
+        }
+        self.out = out;
+    }
+    /// The same for any picture; false if it is shown as it is.
+    pub fn look_of(&self, img: &Img, out: &mut Vec<u32>) -> bool {
         let (light, classic) = (factor(self.settings.brightness), self.settings.classic);
         if light == 1.0 && !classic {
-            return self.out.clear();
+            return false;
         }
         let table = |k: f32| -> [u8; 256] { std::array::from_fn(|c| (c as f32 * k).min(255.0) as u8) };
         let (plain, dark) = (table(light), table(light * if classic { DARK_LINE } else { 1.0 }));
-        self.out.resize(self.hi.px.len(), 0);
-        let (from, w) = (&self.hi.px, self.hi.w as usize);
-        strips(&mut self.out, w, |y0, part| {
+        out.resize(img.px.len(), 0);
+        let (from, w) = (&img.px, img.w as usize);
+        strips(out, w, |y0, part| {
             for (k, row) in part.chunks_mut(w).enumerate() {
                 let y = y0 as usize + k;
                 let t = if y >> 1 & 1 == 1 { &dark } else { &plain };
@@ -42,6 +50,7 @@ impl Game {
                 }
             }
         });
+        true
     }
     /// The field or a fight at twice its size.
     pub fn enlarge(&mut self) {

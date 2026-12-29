@@ -282,6 +282,9 @@ impl Game {
     pub fn backdrop(&mut self) {
         // Menus use the small letters throughout (owner's wish, 2026-12-22).
         gfx::set_scale(gfx::MEDIUM);
+        if self.backdrop_below() {
+            return;
+        }
         if self.f.map.is_none() {
             self.hi.clear(0xff000000);
             return;
@@ -461,7 +464,9 @@ impl Game {
             let c = if k == sel { YELLOW } else if *ok { WHITE } else { GREY };
             self.hi.text(32, 22 - (26 - step) + k as i32 * step, t, c);
         }
-        self.hand(31, 22 - (26 - step) + sel as i32 * step, parked);
+        if sel < items.len() {
+            self.hand(31, 22 - (26 - step) + sel as i32 * step, parked);
+        }
         if !four {
             self.hi.window(8, 266, LW, 48);
             // Fire, earth, wind, water: each shines once its fiend is beaten.

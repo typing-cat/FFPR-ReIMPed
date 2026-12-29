@@ -41,6 +41,7 @@ impl Game {
         let Some(m) = self.f.map.clone() else { return };
         self.ok_sound();
         self.screen = "worldmap";
+        self.go_below();
         let mut world = m.world;
         loop {
             let next = if world { self.world_page(&m) } else { self.paper_page(&m) };
@@ -50,6 +51,7 @@ impl Game {
             self.ok_sound();
             world = !world;
         }
+        self.come_back();
         self.back_sound();
         self.screen = "field";
     }

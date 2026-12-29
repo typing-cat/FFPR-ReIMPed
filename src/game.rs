@@ -91,6 +91,8 @@ pub struct Game {
     /// out until the menu is closed (1), and the sound has played (2).
     pub shut_menu: u8,
     /// Numbers the menu just showed, for the self-test.
+    /// The 2nd display (`second.rs`).
+    pub second: crate::second::Second,
     /// The small map's paper and signs, once they are needed.
     pub paper: Option<(crate::minimap::Paper, crate::minimap::Signs)>,
     /// The world in the corner (`None` inside: its pictures are missing).
@@ -196,7 +198,7 @@ impl Game {
             screen: "start",
             in_menu: false,
             shut_menu: 0,
-            paper: None, world: None,
+            paper: None, world: None, second: Default::default(),
             signs,
             shown: Vec::new(),
             probe: Default::default(),
@@ -254,18 +256,27 @@ impl Game {
             let _ = crate::selftest::save_png(&file, self.picture(), self.hi.w as u32, self.hi.h as u32);
         }
         self.last_look();
+        if self.second_on() {
+            self.live_page();
+        }
         let ms = self.began.elapsed().as_secs_f32() * 1000.0;
         crate::fx_lean::next();
         crate::pace::picture(ms);
         self.work.push(ms);
-        self.p.present(if self.out.is_empty() { &self.hi.px } else { &self.out }, None);
+        if self.second_on() {
+            self.show_both();
+        } else {
+            self.p.present(if self.out.is_empty() { &self.hi.px } else { &self.out }, None);
+        }
         if std::mem::take(&mut self.p.leaving) && self.screen == "walk" {
             // (Android may end the app any time from here on)
             self.autosave();
         }
         gfx::set_scale(2);
-        if self.p.width() != self.hi.w {
-            self.fit_screen();
+        if self.p.width() != self.main_w() || self.second.above.is_some() && !self.second_on() {
+            self.reshape();
+        } else {
+            self.settle_below();
         }
         self.began = Instant::now();
         self.frame += 1;
@@ -285,6 +296,7 @@ impl Game {
         if self.p.quit {
             std::panic::resume_unwind(Box::new(Stop));
         }
+        self.second_buttons();
         if self.in_menu && self.screen != "menu" && self.p.hit & pad::MENU != 0 && self.shut_menu == 0 {
             self.shut_menu = 1;
         }

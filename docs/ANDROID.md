@@ -6,7 +6,7 @@ checkboxes here and the "Now:" line in `STATUS.md`.
 - [x] 1 Groundwork (2026-12-28: all 990 baseline pieces identical)
 - [x] 2 The app starts on Android (2026-12-28: self-test, menu, turning, background and return, in the emulator)
 - [x] 3 Getting the game's files on the phone (2026-12-28: all 11785 files as on the PC, byte for byte, in the emulator; copying out of GameNative and playing on the owner's phone: works, but copying takes very long, which the app now says)
-- [ ] 4 The 2nd display, on Linux and Windows first
+- [x] 4 The 2nd display, on Linux and Windows first (2026-12-29: off, all 990 baseline pieces as in v0.7.1; on, 984 pieces played without a crash; 0.7 ms more per picture at most while walking)
 - [ ] 5 Vertical and horizontal, touch (done early: the picture stays clear of the camera and the status bar)
 - [ ] 6 Gamepads
 - [ ] 7 Dual-screen handhelds
@@ -108,6 +108,10 @@ first; does copying from it work; does the advice at the end name the right app.
 - The live pages reuse `party_panel` (`src/ui.rs`), `Chart`/`Paper` (`src/minimap.rs`) and `World` (`src/worldmap.rs`). The
   battle page is new, beside `Battle::panel` (`src/battle/draw.rs`). They are redrawn only when something changed.
 - Settings (`src/settings.rs`, `Display`): "2nd Display" Off / Below / Right, and the page shown on the field.
+- How it came out: the live page is drawn anew only when what it shows has changed; the paper map is drawn strip by strip, nearest the party first.
+  A scene begun from the menu (tent, Teleport) plays on the main display. Foes that the fight's own list keeps as one (Ymir and
+  his shell) are one line; inborn conditions and HP show after Libra. The page empties while a scene hides the fight's windows. A guest leaves
+  the party before the last pictures of a fight: whatever draws them must not count on it.
 - Checked in all six games. With it off, the baseline stays identical.
 - Can be released on its own as **v0.8.0** for Linux, ARM and Windows.
 

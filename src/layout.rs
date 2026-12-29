@@ -21,6 +21,9 @@ impl Rect {
         let (fw, fh) = if w * sh > sw * h { (sw, (h * sw / w).max(1)) } else { ((w * sh / h).max(1), sh) };
         Rect::new(self.x + ((sw - fw) / 2) as i32, self.y + ((sh - fh) / 2) as i32, fw as i32, fh as i32)
     }
+    pub fn has(&self, x: i32, y: i32) -> bool {
+        (self.x..self.right()).contains(&x) && (self.y..self.bottom()).contains(&y)
+    }
     pub fn right(&self) -> i32 {
         self.x + self.w
     }
