@@ -14,7 +14,7 @@
 // Commands, one per line (# starts a comment):
 //   wait S              do nothing for S seconds (real time)
 //   frames N            do nothing for N frames
-//   press KEY [S]       hold a game key for S seconds (default 0.1)
+//   press KEY [S]       hold a game key for S seconds (default 0.1); KEY+KEY holds two
 //   keys K1 K2 ...      tap keys one after another (two frames each, 0.25 s apart);
 //                       Kx3 taps a key three times
 //   KEY names: action cancel menu shortcut up down left right switchleft
@@ -130,8 +130,8 @@ namespace AnimLogger
 
         // ---- the game's input, answered for the held key -------------------------
         static bool Is(Key key, IntPtr p) => key != null && p != IntPtr.Zero && key.Pointer == p;
-        static void KeyPost(Key key, ref bool __result) { _calls[1]++; if (_layers % 2 == 1 && !__result && Down() && Is(key, _held)) __result = true; }
-        static void KeyDownPost(Key key, ref bool __result) { _calls[2]++; if (_layers % 2 == 1 && !__result && Time.frameCount == _downFrame && Is(key, _held)) __result = true; }
+        static void KeyPost(Key key, ref bool __result) { _calls[1]++; if (_layers % 2 == 1 && !__result && Down() && (Is(key, _held) || Is(key, _also))) __result = true; }
+        static void KeyDownPost(Key key, ref bool __result) { _calls[2]++; if (_layers % 2 == 1 && !__result && Time.frameCount == _downFrame && (Is(key, _held) || Is(key, _also))) __result = true; }
         static void KeyUpPost(Key key, ref bool __result) { _calls[3]++; if (_layers % 2 == 1 && !__result && Time.frameCount == _upFrame && Is(key, _upKey)) __result = true; }
         static void AnyPost(ref bool __result) { _calls[4]++; if (_layers % 2 == 1 && Down()) __result = true; }
         static void AnyDownPost(ref bool __result) { _calls[5]++; if (_layers % 2 == 1 && Time.frameCount == _downFrame && _held != IntPtr.Zero) __result = true; }
@@ -145,6 +145,7 @@ namespace AnimLogger
         // how often the game asked each hook: shows which way a screen reads its keys
         static readonly long[] _calls = new long[10];
         static readonly string[] _callNames = { "", "GetKey", "GetKeyDown", "GetKeyUp", "AnyKey", "AnyKeyDown", "System.GetKey", "System.GetKeyDown", "System.GetKeyUp", "System.GetAnyKey" };
+        static IntPtr _also;           // the second of `press A+B`
         static int _heldType = -1, _upType = -1;
         // which input layers answer for the held key: 1 InputListener, 2 InputSystemManager, 3 both
         static int _layers = 3;
@@ -201,9 +202,12 @@ namespace AnimLogger
 
         static bool Hold(string name, float secs)
         {
+            var two = name.Split('+');
+            name = two[0];
             var k = KeyOf(name);
             if (k == null) { Out("unknown key " + name); return false; }
             LetGo();
+            _also = two.Length > 1 ? KeyOf(two[1])?.Pointer ?? IntPtr.Zero : IntPtr.Zero;
             _held = k.Pointer;
             _heldName = name;
             _heldType = ActionType(name);
@@ -384,7 +388,7 @@ namespace AnimLogger
                 case "layers": _layers = a(1) == "listener" ? 1 : a(1) == "system" ? 2 : 3; Out("layers " + _layers); break;
                 case "echo": Out(rest(1)); break;
                 case "quit": Out("quitting"); Application.Quit(); break;
-                case "startat": case "party": case "slot": case "op": case "syscall": case "static": case "owned": case "foehp": case "endbattle": case "still": case "foes": case "row": case "colosseum": case "bird": case "birdlog": case "strong": case "wound": case "gil": case "look": case "se": case "echoes": case "tune": case "quiet": case "item": case "equip": case "command": case "learn": case "goto": case "gotocell": case "vehicle": case "encounters":
+                case "startat": case "party": case "slot": case "op": case "syscall": case "static": case "owned": case "foehp": case "endbattle": case "still": case "foes": case "row": case "colosseum": case "bird": case "birdlog": case "strong": case "trance": case "wound": case "gil": case "look": case "se": case "echoes": case "tune": case "quiet": case "item": case "equip": case "command": case "learn": case "goto": case "gotocell": case "vehicle": case "encounters":
                 case "battle": case "get": case "flags": case "guards": case "presets":
                     Out(AnimLogger.State.Run(w[0].ToLowerInvariant(), w, rest));
                     _until = Time.unscaledTime + 0.3f;
