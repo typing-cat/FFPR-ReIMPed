@@ -4,6 +4,7 @@
 //! small, sharp pieces keep the full size. A fast machine never does this, and
 //! neither does a run without a player, whose pictures must not depend on the
 //! clock (`FFPR_LEAN=1..4` sets the size for one).
+use crate::base::switches;
 use crate::fx::paint::V;
 use crate::fx::{Batch, Scene};
 use std::cell::RefCell;
@@ -29,10 +30,7 @@ struct Judge {
     fixed: Option<usize>,
 }
 thread_local! {
-    static JUDGE: RefCell<Judge> = RefCell::new(Judge::new(match std::env::var("FFPR_LEAN") {
-        Ok(v) => Some(v.parse().unwrap_or(1).clamp(1, 4)),
-        Err(_) => Some(1),
-    }));
+    static JUDGE: RefCell<Judge> = RefCell::new(Judge::new(Some(switches::get().lean.unwrap_or(1).clamp(1, 4))));
 }
 impl Judge {
     fn new(fixed: Option<usize>) -> Judge {
@@ -76,7 +74,7 @@ impl Judge {
 }
 /// From here on a slow machine may paint smaller (someone is playing).
 pub fn free() {
-    if std::env::var_os("FFPR_LEAN").is_none() {
+    if switches::get().lean.is_none() {
         JUDGE.with_borrow_mut(|j| j.fixed = None);
     }
 }

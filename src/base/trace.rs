@@ -7,6 +7,7 @@
 //! picture name, screen rectangle in our low-resolution dots, map position in
 //! dots, alpha, draw order, layer), `fx` (an effect's start and end points in
 //! battle) and `body` (a fighter's rectangle in battle).
+use crate::base::switches;
 use std::cell::RefCell;
 use std::io::Write;
 
@@ -128,10 +129,10 @@ pub fn sound(what: &str, a: &[&dyn std::fmt::Display]) {
 /// FFPR_FRAMES="FOLDER:10,20" keeps the pictures of those frames.
 pub fn digest(frame: u64, px: &[u32], more: u64) {
     use std::cell::Cell;
-    if std::env::var("FFPR_DIGEST").is_ok_and(|v| v == "each") {
+    if switches::get().digest.as_ref().is_some_and(|v| v == "each") {
         let own = px.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &v| (h ^ v as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29));
         eprintln!("picture {frame} {own:016x}");
-        if let Some((dir, some)) = std::env::var("FFPR_FRAMES").ok().as_deref().and_then(|v| v.rsplit_once(':')) {
+        if let Some((dir, some)) = switches::get().frames.as_deref().and_then(|v| v.rsplit_once(':')) {
             if some.split(',').any(|f| f.parse() == Ok(frame)) {
                 let h = 480;
                 let _ = crate::base::files::save_png(&std::path::Path::new(dir).join(format!("{frame}.png")), px, (px.len() / h) as u32, h as u32);
@@ -140,7 +141,7 @@ pub fn digest(frame: u64, px: &[u32], more: u64) {
         return;
     }
     thread_local! {
-        static SUM: Cell<Option<u64>> = Cell::new(std::env::var_os("FFPR_DIGEST").map(|_| 0xcbf2_9ce4_8422_2325));
+        static SUM: Cell<Option<u64>> = Cell::new(switches::get().digest.as_ref().map(|_| 0xcbf2_9ce4_8422_2325));
     }
     let Some(mut sum) = SUM.get() else { return };
     for two in px.chunks(2) {

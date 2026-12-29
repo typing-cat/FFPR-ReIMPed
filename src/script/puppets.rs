@@ -1,6 +1,7 @@
 //! Puppets: people who walk, turn, pose and glide by a script's lines, or by
 //! a map's set routes, while the script waits or goes on.
 use super::*;
+use crate::base::switches;
 
 /// One puppet working through its own lines.
 pub(super) struct Pup {
@@ -398,7 +399,7 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code, route: bool) {
                     way
                 }
             });
-            if way.is_empty() && who != 0 && std::env::var_os("FFPR_TRACE").is_some() && g.f.ent(who).is_some_and(|e| (e.tx(), e.ty()) != (i[0], i[1])) {
+            if way.is_empty() && who != 0 && switches::get().trace && g.f.ent(who).is_some_and(|e| (e.tx(), e.ty()) != (i[0], i[1])) {
                 let from = pos_of(g, who);
                 eprintln!("no way on map {}: {who} from {},{} to {},{}", g.s.at.map, from.0, from.1, i[0], i[1]);
             }

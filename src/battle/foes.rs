@@ -1,5 +1,7 @@
 //! What the foes do: their scripts, reactions and talk.
 use super::*;
+use crate::base::switches;
+use crate::note;
 
 /// One line of a script's table: its order, its numbers and their rates.
 type AiLine = (String, Vec<i32>, Vec<i32>);
@@ -320,7 +322,7 @@ impl Battle {
                 }
             }
         }
-        if std::env::var_os("FFPR_COVER").is_some() {
+        if switches::get().cover {
             eprintln!("  lines {} {seen:?}", g.d.i("monster", self.units[i].monster, "script_id"));
         }
         if !any {
@@ -489,10 +491,8 @@ impl Battle {
     fn script_due(&mut self, now: f32, secs: i32) -> bool {
         let due = self.script_clock >= secs as f32;
         if due {
-            if std::env::var_os("FFPR_TOUR").is_some() {
-                // (read by `compare.py`, timers)
-                eprintln!("timer of {secs} at {now:.2}");
-            }
+            // (read by `compare.py`, timers)
+            note!(tour: "timer of {secs} at {now:.2}");
             (self.script_clock, self.script_clock_held) = (0.0, true);
         }
         due
@@ -695,9 +695,7 @@ impl Battle {
             }
             let Some(v) = self.script_of(g, k) else { continue };
             let acts = self.six_script(g, k, &v, ev, i).unwrap_or_default();
-            if std::env::var_os("FFPR_TOUR").is_some() {
-                eprintln!("tour: {} answers {ev:?} with {acts:?}", self.units[k].name);
-            }
+            note!(tour: "tour: {} answers {ev:?} with {acts:?}", self.units[k].name);
             for a in acts {
                 if self.heroes_up().is_empty() {
                     break;

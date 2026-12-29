@@ -6,5 +6,6 @@ pub mod games;
 pub mod install;
 pub mod pace;
 pub mod rng;
+pub mod switches;
 pub mod trace;
 pub mod watch;

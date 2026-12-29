@@ -2,6 +2,7 @@
 //! (`BattleController.InitBattleFormation`; MECHANICS, "How FFVI's fights
 //! open").  Places are measured from the middle of the screen.
 use super::*;
+use crate::note;
 
 /// `battle_pattern1-6`: the kinds of opening.
 pub(super) const BACK: u8 = 2;
@@ -30,9 +31,7 @@ impl Battle {
         if let Some(&k) = g.probe.get("opening").filter(|&&k| (1..=5).contains(&k)) {
             self.opening = k as u8;
         }
-        if std::env::var_os("FFPR_TOUR").is_some() {
-            eprintln!("tour: opening {} (allowed {allowed:?})", self.opening);
-        }
+        note!(tour: "tour: opening {} (allowed {allowed:?})", self.opening);
         for u in self.units.iter_mut().filter(|u| u.hero.is_some()) {
             // A back attack turns the rows about; surrounded, all stand in front.
             match self.opening {

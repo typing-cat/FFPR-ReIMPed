@@ -1,5 +1,7 @@
 //! Carrying out blows, spells and things, and what they leave behind.
 use super::*;
+use crate::base::switches;
+use crate::note;
 
 /// What came of one effect of a move on one target.
 enum Did {
@@ -225,9 +227,7 @@ impl Battle {
             h.dmg = 0;
             h.added = false;
         }
-        if std::env::var_os("FFPR_TRACE").is_some() {
-            eprintln!("  blow {} on {}: {} x{}{}", self.units[i].name, self.units[t].name, h.dmg, h.hits, if h.crit { " critical" } else { "" });
-        }
+        note!(trace: "  blow {} on {}: {} x{}{}", self.units[i].name, self.units[t].name, h.dmg, h.hits, if h.crit { " critical" } else { "" });
         self.watch_deed(i, t, "blow");
         self.landed = h.hits > 0;
         self.six_struck(g, t, &h);
@@ -436,7 +436,7 @@ impl Battle {
     }
     pub(super) fn cast(&mut self, g: &mut Game, i: usize, ab: i32, aimed: usize, shown: Option<String>) {
         let target = aimed & !ALL;
-        if std::env::var_os("FFPR_TRACE").is_some() {
+        if switches::get().trace {
             let (a, b) = (&self.units[i], &self.units[target]);
             eprintln!("  move {:.1} {} (place {}, {} HP) {ab} on {} vars {:?}", self.clock, a.name, a.place + 1, a.hp, b.name, &a.ai_vars[..12]);
         }

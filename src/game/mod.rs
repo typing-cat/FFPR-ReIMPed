@@ -9,6 +9,7 @@ use crate::device::audio::{self, How, Mixer, Sounds, OTHER, PLACE};
 use crate::device::platform::{self as pad, Platform};
 use crate::draw::gfx::{self, Img, O};
 use crate::field::Field;
+use crate::note;
 use crate::rules::{Options, State};
 use crate::world::map::{Sheet, Sheets};
 use std::path::PathBuf;
@@ -374,9 +375,7 @@ impl Game {
             return None;
         }
         let file = self.d.se_file(id);
-        if std::env::var_os("FFPR_TRACE_SE").is_some() {
-            eprintln!("sound {id} {} at {:.2}", file.display(), self.time);
-        }
+        note!(trace_se: "sound {id} {} at {:.2}", file.display(), self.time);
         self.sounds.get(&file, id)
     }
     /// A place's own sound, round and round, in the first or second channel.

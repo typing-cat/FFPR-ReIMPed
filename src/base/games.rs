@@ -5,6 +5,7 @@
 //! tables, maps, menus and music go in `gamedata/ffN/`. Things the games share
 //! (sound effects, characters, monsters, effect pictures) go once in
 //! `gamedata/shared/`, so nothing is stored twice.
+use crate::base::switches;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -54,7 +55,7 @@ pub fn edition(n: u8) -> Edition {
 
 /// The usual places Steam keeps games.
 pub fn steam_roots() -> Vec<PathBuf> {
-    let home = std::env::var("HOME").unwrap_or_default();
+    let home = switches::user_home();
     let mut roots: Vec<PathBuf> = [
         ".steam/root/steamapps/common",
         ".steam/steam/steamapps/common",

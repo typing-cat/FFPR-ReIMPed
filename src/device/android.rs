@@ -1,6 +1,7 @@
 //! The way in on Android: SDL's activity loads this library and calls
 //! `SDL_main` on a thread of its own (android/, docs/ANDROID.md).
 use crate::base::install;
+use crate::base::switches;
 use crate::device::platform::Platform;
 use crate::draw::gfx::{self, Img};
 use std::collections::HashMap;
@@ -233,8 +234,8 @@ pub fn saves(p: &mut Platform, which: u32) {
 /// What would go to the terminal goes to `log.txt` in the app's folder.
 fn log_to_file() {
     use std::os::fd::IntoRawFd;
-    let Some(home) = std::env::var_os("FFPR_HOME") else { return };
-    if let Ok(f) = std::fs::File::create(std::path::Path::new(&home).join("log.txt")) {
+    let Some(home) = &switches::get().home else { return };
+    if let Ok(f) = std::fs::File::create(home.join("log.txt")) {
         let fd = f.into_raw_fd();
         // SAFETY: an open file takes the place of the two output streams
         unsafe {

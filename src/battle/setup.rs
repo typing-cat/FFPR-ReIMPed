@@ -1,6 +1,7 @@
 //! How a fight is made: who stands in it, where, and how it opens.
 use super::*;
 use crate::draw::dye;
+use crate::note;
 
 /// The scripts' comparisons: ≦ ≧ ＝ ≠ ＜ ＞.
 pub(super) fn compare(a: i32, op: &str, b: i32) -> bool {
@@ -155,9 +156,7 @@ impl Game {
         let bgm = if bgm > 0 { bgm } else { self.d.ways.fight_tune };
         // Without a tune of its own the fight keeps whatever is playing.
         b.keep_music = bgm == 0 && m.lock().unwrap().tune(PLACE) != 0;
-        if std::env::var_os("FFPR_TRACE").is_some() {
-            eprintln!("fight {party}: tune {bgm}, playing {}, keeps it {}", m.lock().unwrap().tune(PLACE), b.keep_music);
-        }
+        note!(trace: "fight {party}: tune {bgm}, playing {}, keeps it {}", m.lock().unwrap().tune(PLACE), b.keep_music);
         crate::base::trace::sound("Suspend", &[&"Primary", &0.2]);
         m.lock().unwrap().hold_all(!b.keep_music, 0.2);
         let opens = std::mem::take(&mut self.fight_opens);

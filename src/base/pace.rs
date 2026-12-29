@@ -1,5 +1,6 @@
 //! How long the pictures take to work out, for finding what is too slow for a
 //! handheld (`FFPR_PACE=1`, `tools/runall.py … --pace`, and `--speed`).
+use crate::base::switches;
 use std::cell::RefCell;
 
 /// So many pictures together are judged: one slow picture isn't seen, half a
@@ -21,7 +22,7 @@ struct Pace {
     gaps: Vec<f32>,
 }
 thread_local! {
-    static PACE: RefCell<Option<Pace>> = RefCell::new(std::env::var_os("FFPR_PACE").map(|_| Pace::default()));
+    static PACE: RefCell<Option<Pace>> = RefCell::new(switches::get().pace.then(Pace::default));
 }
 /// Counts from here on, or from the start again.
 pub fn begin() {

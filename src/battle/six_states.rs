@@ -4,6 +4,7 @@
 //! conditions". Conditions are told by their type (`condition_type`).
 use super::six_time::{FREEZE_T, SLEEP_T, STOP_T};
 use super::*;
+use crate::note;
 
 const PETRIFY_T: i32 = 11;
 const CONTROLLED_T: i32 = 515;
@@ -131,9 +132,7 @@ impl Battle {
         if !self.six_game || !barred(&g.d, &self.units[i], ab) {
             return false;
         }
-        if std::env::var_os("FFPR_TRACE").is_some() {
-            eprintln!("  {} can't do {ab} now", self.units[i].name);
-        }
+        note!(trace: "  {} can't do {ab} now", self.units[i].name);
         let of_scripts = matches!(g.d.i("ability", ab, "type_id"), 34 | 35);
         let sent = has_any(&g.d, &self.units[i], &[CONTROLLED_T]);
         let at = if sent { self.foes_open() } else { self.heroes_open() };

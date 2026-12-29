@@ -1,5 +1,6 @@
 //! Window, pad and speaker through the system's own SDL2, loaded while running so
 //! the same program works on desktops and on handheld firmwares without extras.
+use crate::base::switches;
 use crate::device::audio::Mixer;
 use crate::device::layout::{self, Rect};
 use crate::device::touch::{self, Touch};
@@ -178,8 +179,7 @@ pub fn other_screen() -> bool {
 /// Runs on a phone, or is to act like one (tests: FFPR_TOUCH=1, the mouse is
 /// the finger).
 pub fn phone() -> bool {
-    static ASKED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    PHONE || *ASKED.get_or_init(|| std::env::var_os("FFPR_TOUCH").is_some())
+    PHONE || switches::get().touch
 }
 
 /// The screen widths offered, all 480 dots high: 4:3, 3:2 and 16:9.
@@ -329,23 +329,14 @@ pub struct Platform {
 /// bottom of the screen (tests: FFPR_COVERED=0,110,0,0).
 fn covered() -> (i32, i32, i32, i32) {
     #[cfg(target_os = "android")]
-    return crate::device::android::covered();
+    let by_itself = crate::device::android::covered();
     #[cfg(not(target_os = "android"))]
-    {
-        static ASKED: std::sync::OnceLock<(i32, i32, i32, i32)> = std::sync::OnceLock::new();
-        *ASKED.get_or_init(|| {
-            let v: Vec<i32> = std::env::var("FFPR_COVERED").unwrap_or_default().split(',').filter_map(|n| n.parse().ok()).collect();
-            if let [l, t, r, b] = v[..] {
-                (l, t, r, b)
-            } else {
-                (0, 0, 0, 0)
-            }
-        })
-    }
+    let by_itself = (0, 0, 0, 0);
+    switches::get().covered.unwrap_or(by_itself)
 }
 
 fn glass() -> Option<((i32, i32), std::path::PathBuf)> {
-    let v = std::env::var("FFPR_GLASS").ok()?;
+    let v = switches::get().glass.as_ref()?;
     let (size, file) = v.split_once(':')?;
     let (w, h) = size.split_once('x')?;
     Some(((w.parse().ok()?, h.parse().ok()?), file.into()))
@@ -400,7 +391,7 @@ impl Platform {
             away: false,
             leaving: false,
             glass: glass(),
-            wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)),
+            wav: switches::get().wav.as_ref().and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)),
         }
     }
 
@@ -751,8 +742,7 @@ impl Platform {
         self.shown += 1;
         let Some(api) = self.api.take() else {
             // Tests: FFPR_TURN=97 turns the phone every 97 pictures.
-            static EVERY: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-            let n = *EVERY.get_or_init(|| std::env::var("FFPR_TURN").ok().and_then(|n| n.parse().ok()).unwrap_or(0));
+            let n = switches::get().turn;
             if n > 0 && self.shown.is_multiple_of(n) {
                 self.turn();
             }

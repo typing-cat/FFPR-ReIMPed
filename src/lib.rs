@@ -17,6 +17,7 @@ mod script;
 mod testing;
 mod world;
 
+use crate::base::switches;
 use base::{games, rng};
 #[cfg(target_os = "android")]
 use device::android;
@@ -94,7 +95,7 @@ fn args(given: &[String]) -> Args {
 
 /// The folder that holds `gamedata/`, `saves/` and `music/`.
 fn home() -> PathBuf {
-    if let Some(h) = std::env::var_os("FFPR_HOME") {
+    if let Some(h) = &switches::get().home {
         return h.into();
     }
     let cwd = std::env::current_dir().unwrap_or_default();
@@ -209,12 +210,12 @@ fn run_with(raw: Vec<String>) {
         copy_only(&a, &found, &gamedata);
         return;
     }
-    if let Some(p) = std::env::var_os("FFPR_CHOOSER_SHOT") {
-        collection::snapshot(&gamedata, Path::new(&p));
+    if let Some(p) = &switches::get().chooser_shot {
+        collection::snapshot(&gamedata, p);
         return;
     }
-    let mut tour = std::env::var_os("FFPR_TOUR").and_then(|f| std::fs::read_to_string(f).ok());
-    let story = std::env::var("FFPR_STORY").ok().and_then(|v| v.parse::<u64>().ok());
+    let mut tour = switches::get().tour.as_ref().and_then(|f| std::fs::read_to_string(f).ok());
+    let story = switches::get().story;
     // Played by the program itself, without a window.
     let alone = a.test.is_some() || tour.is_some() || story.is_some();
     let quiet = a.shot.is_some() || alone;
@@ -232,13 +233,13 @@ fn run_with(raw: Vec<String>) {
     // 640x480 unless FFPR_SIZE (0-2) asks for a wider one.
     let display_file = base.join("saves/display.json");
     let (mut display, upright) = platform::Display::load(if quiet { Path::new("") } else { &display_file });
-    if let Some(k) = std::env::var("FFPR_SIZE").ok().and_then(|v| v.parse::<u8>().ok()) {
-        display.size = k.min(2);
+    if let Some(k) = switches::get().size {
+        display.size = k.min(2) as u8;
     }
-    if let Some(k) = std::env::var("FFPR_SECOND").ok().and_then(|v| v.parse::<u8>().ok()) {
+    if let Some(k) = switches::get().second {
         display.second = k;
     }
-    if std::env::var_os("FFPR_APART").is_some() {
+    if switches::get().apart {
         platform::OTHER_SCREEN.store(true, std::sync::atomic::Ordering::Relaxed);
     }
     let opened = if alone { Err("self-test".to_string()) } else { platform::Platform::open(a.full, quiet, display) };
@@ -340,7 +341,7 @@ fn run_with(raw: Vec<String>) {
             }
             if let Some(t) = &tour {
                 // The same tour plays the same way every time (`FFPR_SEED`: another).
-                let dice = std::env::var("FFPR_SEED").ok().and_then(|v| v.parse::<u64>().ok()).map_or(0, |v| v << 32);
+                let dice = switches::get().seed.map_or(0, |v| v << 32);
                 g.rng = rng::Rng::new(20_261_225 ^ dice);
                 g.driver = Some(Box::new(selftest::Tour::new(t)));
             }

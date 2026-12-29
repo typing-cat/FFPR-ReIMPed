@@ -5,6 +5,7 @@
 //! `ActSelectDance`, `DanceActFunction`, `BattleFunction46`,
 //! `ActSelectColosseum`); MECHANICS.md, "FFVI's orders".
 use super::*;
+use crate::note;
 
 /// The failed Blitz, and what it says.
 pub(super) const BLITZ_FAILED: i32 = 255;
@@ -411,9 +412,7 @@ impl Battle {
         } else {
             aimed | wide
         };
-        if std::env::var_os("FFPR_TRACE").is_some() {
-            eprintln!("  move {ab} draws {pick}");
-        }
+        note!(trace: "  move {ab} draws {pick}");
         match pick {
             1 if hero => self.attack(g, i, t & !ALL),
             1 => {
@@ -440,9 +439,7 @@ impl Battle {
             self.units[i].mp -= cost;
             return Some(ab);
         }
-        if std::env::var_os("FFPR_TRACE").is_some() {
-            eprintln!("  {} has {} MP, not the {cost} for {ab}", self.units[i].name, self.units[i].mp);
-        }
+        note!(trace: "  {} has {} MP, not the {cost} for {ab}", self.units[i].name, self.units[i].mp);
         let row = g.d.extra_rows("change_ability_for_mp_shortage_list").find(|r| r["before_ability_id"].as_i64() == Some(ab as i64))?;
         row["after_ability_id"].as_i64().map(|a| a as i32)
     }

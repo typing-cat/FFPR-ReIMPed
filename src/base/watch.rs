@@ -3,21 +3,17 @@
 //! each finding is printed once: `odd KIND: WHAT`. `tools/interact.py` plays
 //! the combinations and gathers them. The fights' part is in
 //! `battle/watching.rs`, the maps' in `field/watching.rs`.
+use crate::base::switches;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 
 thread_local! {
     static NEW: Cell<bool> = const { Cell::new(false) };
-    static ON: Cell<Option<bool>> = const { Cell::new(None) };
     static SAID: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
 }
 
 pub fn on() -> bool {
-    ON.get().unwrap_or_else(|| {
-        let is = std::env::var_os("FFPR_WATCH").is_some();
-        ON.set(Some(is));
-        is
-    })
+    switches::get().watch.is_some()
 }
 pub fn odd(kind: &str, what: String) {
     let line = format!("odd {kind}: {what}");
@@ -31,7 +27,7 @@ pub fn picture() -> Option<std::path::PathBuf> {
     if !NEW.replace(false) {
         return None;
     }
-    let dir = std::path::PathBuf::from(std::env::var_os("FFPR_WATCH")?);
+    let dir = switches::get().watch.as_ref()?;
     let n = SAID.with(|s| s.borrow().len());
     dir.is_dir().then(|| dir.join(format!("{n:03}.png")))
 }

@@ -1,5 +1,6 @@
 //! The player's orders: commands, spells, things and targets.
 use super::*;
+use crate::base::switches;
 
 /// The lists "Cursor Memory" keeps a place in, besides the ability groups.
 const COMMAND: i32 = -1;
@@ -322,7 +323,7 @@ impl Battle {
             let dx = -(SLIDE_DOTS * (1.0 - u * u * (3.0 - 2.0 * u))).round() as i32;
             slid += g.dt * self.speed / 1.5;
             let six = if atb && page == 0 { self.six_commands(g, k) } else { Vec::new() };
-            if !six.is_empty() && std::env::var_os("FFPR_TRACE").is_some() {
+            if !six.is_empty() && switches::get().trace {
                 eprintln!("  offers {} {:?}", g.s.party[k].cid, six.iter().map(|c| c.0).collect::<Vec<_>>());
             }
             let names: Vec<(String, bool)> = if page == 1 && atb {

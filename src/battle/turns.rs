@@ -1,5 +1,7 @@
 //! Whose turn it is: rounds, gauges, one turn from step to step back, and when it is over.
 use super::*;
+use crate::base::switches;
+use crate::note;
 
 /// "atbfull": a hero's orders are asked for (`SystemSeDefine.CommandInputStartId`;
 /// heard in FFVI's log, estimated for FFIV and FFV).
@@ -207,7 +209,7 @@ impl Battle {
             };
             (first, ambushed) = (matches!(pick, 4 | 5), matches!(pick, 2 | 3));
             self.opening = pick as u8;
-            if g.d.ways.battle == Rules::Five && std::env::var_os("FFPR_TOUR").is_some() {
+            if g.d.ways.battle == Rules::Five && switches::get().tour.is_some() {
                 eprintln!("tour: opening {pick} (allowed {allowed:?})");
             }
             // "Back attack!", "Surrounded!", "Side attack!", "Preemptive strike!".
@@ -547,9 +549,7 @@ impl Battle {
         }
         // (whoever goes into Trance may act again at once: tests/cases/ff6/trance-commands)
         self.atb[i] = if self.six_game && matches!(act, Act::Cast { ab: TRANCE_MOVE, .. }) && self.units[i].has(TRANCE) { 1.0 } else { 0.0 };
-        if std::env::var_os("FFPR_TRACE").is_some() {
-            eprintln!("  done {:.2} {} in {:.2}", self.lived, self.units[i].name, self.lived - began);
-        }
+        note!(trace: "  done {:.2} {} in {:.2}", self.lived, self.units[i].name, self.lived - began);
         if let Some(h) = self.units[i].hero {
             self.said[h].clear();
         }
@@ -709,9 +709,7 @@ impl Battle {
                 self.atb[i] = (self.atb[i] + dt * rate).min(1.0);
             }
             if self.atb[i] >= 1.0 {
-                if std::env::var_os("FFPR_TRACE").is_some() {
-                    eprintln!("  full {:.1} {}", self.clock, u.name);
-                }
+                note!(trace: "  full {:.1} {}", self.clock, u.name);
                 if u.hero.is_some() {
                     self.ready.push(i);
                 } else {
@@ -994,9 +992,7 @@ impl Battle {
                 six_sums::gear(&g.d, &g.s.party[h], &mut self.units[i]);
                 self.six_refresh(&g.d, i);
             }
-            if std::env::var_os("FFPR_TRACE").is_some() {
-                eprintln!("  {content} breaks in hand");
-            }
+            note!(trace: "  {content} breaks in hand");
         }
     }
     /// Uses a thing from the bag, or the spell some gear holds.

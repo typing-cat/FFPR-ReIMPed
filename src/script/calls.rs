@@ -1,5 +1,6 @@
 //! SysCalls: special requests of the scripts, by their original (Japanese) names.
 use super::*;
+use crate::note;
 
 impl Game {
     /// One of the scripts' own calls, made from elsewhere.
@@ -218,9 +219,7 @@ impl Game {
             n if self.d.ways.screens == Screens::Two && n.starts_with("OP") => self.opening_line(n),
             n if n.contains("オープニングメッセージ") => self.opening_words(n),
             _ => {
-                if std::env::var_os("FFPR_TRACE").is_some() {
-                    eprintln!("not handled: SysCall {name}");
-                }
+                note!(trace: "not handled: SysCall {name}");
             }
         }
         None

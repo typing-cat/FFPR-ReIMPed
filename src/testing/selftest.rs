@@ -1,5 +1,6 @@
 //! `--screenshot` and `--self-test`: the game plays itself and reports.
 use crate::base::files::save_png;
+use crate::base::switches;
 use crate::device::platform as pad;
 use crate::game::{Driver, Game};
 use std::path::{Path, PathBuf};
@@ -128,10 +129,10 @@ impl Driver for Test {
         g.p.held = 0;
         g.p.hit = 0;
         let screen = g.screen;
-        if std::env::var_os("FFPR_TEST_LOG").is_some() && self.n < 3000 {
+        if switches::get().test_log && self.n < 3000 {
             eprintln!("{} {} {:?}", self.n, screen, g.probe.get("party_sel"));
         }
-        if let Some(dir) = std::env::var_os("FFPR_TEST_SHOTS") {
+        if let Some(dir) = &switches::get().test_shots {
             if self.n.is_multiple_of(1000) {
                 let _ = save_png(&Path::new(&dir).join(format!("t{:05}.png", self.n)), g.picture(), g.hi.w as u32, g.hi.h as u32);
             }
@@ -152,7 +153,7 @@ impl Driver for Test {
             "title" if self.n.is_multiple_of(30) => Self::press(g, pad::OK),
             "battle" => {
                 // For looking at a fight frame by frame: FFPR_SHOTS=<folder>.
-                if let Some(dir) = std::env::var_os("FFPR_SHOTS") {
+                if let Some(dir) = &switches::get().shots {
                     self.shots += 1;
                     if self.shots.is_multiple_of(4) && self.shots < 2400 {
                         let f = Path::new(&dir).join(format!("b{:04}.png", self.shots));
@@ -307,7 +308,7 @@ impl Tour {
 impl Driver for Tour {
     fn no_saves(&self) -> bool {
         // (with it the files go to a temporary folder, never the player's: `main.rs`)
-        std::env::var_os("FFPR_SAVES_OK").is_none()
+        !switches::get().saves_ok
     }
     fn frame(&mut self, g: &mut Game) -> bool {
         if crate::base::trace::on() {

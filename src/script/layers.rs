@@ -1,5 +1,6 @@
 //! FFVI's sliding map layers and its march on Narshe.
 use super::*;
+use crate::base::switches;
 
 impl Game {
     /// FFVI's march on Narshe: the low camera, Narshe's skybox picture.
@@ -102,7 +103,7 @@ impl Game {
 impl Game {
     pub(super) fn path_of_light(&mut self, run: &mut Run) {
         run.local[0] = self.light_caught() as i32;
-        if std::env::var_os("FFPR_TRACE").is_some() {
+        if switches::get().trace {
             let m = &self.f.men[0];
             println!(
                 "[{}]     light {:?}, party {},{} facing {}: {}",

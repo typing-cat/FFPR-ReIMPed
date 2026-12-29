@@ -16,37 +16,37 @@ why = "from before the audit (docs/AUDIT.md)"
 [[allow]]
 rule = "file"
 place = "battle/orders.rs"
-most = 1011
+most = 1012
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
 place = "battle/six_moves.rs"
-most = 1077
+most = 1068
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
 place = "battle/story.rs"
-most = 1772
+most = 1769
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
 place = "battle/turns.rs"
-most = 1153
+most = 1149
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
 place = "device/audio.rs"
-most = 1146
+most = 1141
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "file"
 place = "device/platform.rs"
-most = 1062
+most = 1052
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -94,7 +94,7 @@ why = "from before the audit (docs/AUDIT.md)"
 [[allow]]
 rule = "file"
 place = "testing/robot.rs"
-most = 1015
+most = 1016
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -136,7 +136,7 @@ why = "from before the audit (docs/AUDIT.md)"
 [[allow]]
 rule = "function"
 place = "device/platform.rs present"
-most = 280
+most = 279
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -184,13 +184,13 @@ why = "from before the audit (docs/AUDIT.md)"
 [[allow]]
 rule = "function"
 place = "script/calls.rs sys_call"
-most = 217
+most = 215
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "function"
 place = "script/mod.rs run_code"
-most = 191
+most = 189
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
@@ -347,180 +347,6 @@ why = "from before the audit (docs/AUDIT.md)"
 rule = "same"
 place = "screens/settings.rs"
 most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "base/games.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "base/pace.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "base/trace.rs"
-most = 3
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "base/watch.rs"
-most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "battle/blows.rs"
-most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "battle/foes.rs"
-most = 3
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "battle/orders.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "battle/setup.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "battle/six_moves.rs"
-most = 5
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "battle/six_orders.rs"
-most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "battle/six_places.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "battle/six_states.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "battle/six_time.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "battle/story.rs"
-most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "battle/turns.rs"
-most = 4
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "device/android.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "device/audio.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "device/platform.rs"
-most = 5
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "fx/lean.rs"
-most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "game/mod.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "lib.rs"
-most = 8
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "screens/collection.rs"
-most = 3
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "script/calls.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "script/layers.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "script/mod.rs"
-most = 5
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "script/puppets.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "script/screen.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "testing/robot.rs"
-most = 4
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "switch"
-place = "testing/selftest.rs"
-most = 4
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]

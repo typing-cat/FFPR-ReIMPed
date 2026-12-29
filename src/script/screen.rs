@@ -1,6 +1,7 @@
 //! Commands for what the screen shows: fades, tints, the view, the map's look.
 use super::*;
 use crate::draw::wash::Wash;
+use crate::note;
 
 impl Game {
     /// FFVI stretches the map picture: to [w, h] in r2 seconds,
@@ -76,9 +77,7 @@ impl Game {
     pub(super) fn change_view(&mut self, run: &mut Run, op: &Op) {
         let (i, r) = (&op.i, &op.r);
         let air = i[0] == 1;
-        if std::env::var_os("FFPR_TRACE").is_some() {
-            eprintln!("change view {:?} at frame {}", &i[..2], self.frame);
-        }
+        note!(trace: "change view {:?} at frame {}", &i[..2], self.frame);
         if i[1] == 1 && air != (self.f.bird && self.f.tilt_to < 1.0) {
             if air {
                 self.set_bird(true);

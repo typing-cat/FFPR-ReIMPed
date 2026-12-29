@@ -1018,11 +1018,6 @@ mod tests {
             let pcm = crate::import::hca::decode(&d).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
             let peak = pcm.s.iter().fold(0f32, |m, v| m.max(v.abs()));
             assert!(peak > 0.05 && peak < 1.5, "{}: peak {peak}", p.display());
-            if let Ok(out) = std::env::var("BGM_DUMP") {
-                if p.file_stem().unwrap() == "03" {
-                    std::fs::write(out, crate::import::wav_bytes(&pcm)).unwrap();
-                }
-            }
             let track = p.file_stem().unwrap().to_string_lossy().to_string();
             let mut s = super::game_track(&data, &track, 48000, true).unwrap().0;
             let secs = pcm.s.len() / pcm.ch / pcm.rate as usize + 5;

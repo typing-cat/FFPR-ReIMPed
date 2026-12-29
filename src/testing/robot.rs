@@ -2,6 +2,7 @@
 //! about by the game's own rules, preferring what it hasn't tried since the
 //! story last moved on. It says each flag, map and scene as it comes, so a
 //! place where the story can't go on shows as one where nothing new happens.
+use crate::base::switches;
 use crate::device::platform as pad;
 use crate::game::{Driver, Game};
 use crate::testing::selftest::Test;
@@ -105,8 +106,8 @@ type From = ((i32, i32), usize, i32);
 
 impl Robot {
     pub fn new(frames: u64) -> Robot {
-        let patience = std::env::var("FFPR_PATIENCE").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
-        let seed = std::env::var("FFPR_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+        let patience = switches::get().patience.unwrap_or(400);
+        let seed = switches::get().seed.unwrap_or(1);
         Robot {
             left: frames,
             rng: crate::base::rng::Rng::new(seed * 2),
@@ -682,7 +683,7 @@ impl Robot {
             *self.sides.entry((map, aim, l)).or_insert(0) += 1;
         }
         self.dull += 1;
-        if std::env::var_os("FFPR_TRACE").is_some() {
+        if switches::get().trace {
             println!("[{}]     {aim:?} of {count}, {d} steps from {},{},{}", g.frame, g.s.at.x, g.s.at.y, g.f.men[0].layer);
         }
         (self.still, self.acted) = (0, 0);
@@ -911,7 +912,7 @@ impl Driver for Robot {
             self.stand(g, "THE END, and a new game begins");
             return false;
         }
-        if g.frame.is_multiple_of(3000) && std::env::var_os("FFPR_TRACE").is_some() {
+        if g.frame.is_multiple_of(3000) && switches::get().trace {
             println!(
                 "[{}]     . {} event {} at {},{} still {} {} {} foes {:?}",
                 g.frame,

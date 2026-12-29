@@ -3,6 +3,7 @@
 //! (`BattleProgressATBFF6`, 2026-12-25); MECHANICS.md, "Time in FFVI's fights".
 //! Conditions are told by their type (`condition.condition_type`).
 use super::*;
+use crate::note;
 
 pub(super) const SLEEP_T: i32 = 7;
 const POISON_T: i32 = 10;
@@ -291,9 +292,7 @@ impl Battle {
                 k.vital = 0.0;
             }
             if harm != 0 {
-                if std::env::var_os("FFPR_TRACE").is_some() {
-                    eprintln!("  time {:.1} {} {harm}", self.clock, self.units[i].name);
-                }
+                note!(trace: "  time {:.1} {} {harm}", self.clock, self.units[i].name);
                 self.hurt(i, harm);
                 self.pop(i, harm.abs().to_string(), if harm < 0 { GREEN } else { WHITE });
                 told = true;
