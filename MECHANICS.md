@@ -143,11 +143,10 @@ unless a rule here says otherwise.
 - **The original's field view** in the FFIV screenshots (2560×1600) shows
   7.8 screen dots per map dot, about 328×206 dots of map.
 - **Story actors** (FFIV): entity −N in a scene is the character drawn by
-  `character_asset` N (−3 Kain, −2 Rosa, −6 Cecil as a dark knight), made
-  hidden when a scene first moves it. Placing the leader or an actor in a
-  pose (`SetPos` with an animation name) brings them into view: the throne
-  room scene at Baron hides Cecil, then places him at the door, and never
-  shows him otherwise.
+  `character_asset` N (−3 Kain, −2 Rosa, −6 Cecil as a dark knight). It
+  comes into view when a scene gives it a part (`SetPuppet`), as everyone
+  does: the throne room scene at Baron hides Cecil, then gives him a part
+  at the door, and never shows him otherwise.
 - **Cued pictures**: `CueAnim` on a changing ground (doors, the storage
   room's gate at Baron) sets it to the point of its animation given by its
   first decimal: 0 shut, 1 open. Each visit's map script cues the storeroom
@@ -958,16 +957,18 @@ See `docs/ff6/BATTLE.md`.
 
 Both games now write the same frame log: the original's logger (tools/original) and ours (the tour command `log FILE` / `log off`). `tools/compare.py ORIGINAL OURS` rebuilds both frame by frame and prints PASS/FAIL checks in numbers. It passes 5/5 on the opening march and the Narshe exit, and 4/4 on the guards' battle and the Silver Lobo battle.
 
-- **Field walk.** The walking picture changes every 0.15 s of walking at any pace. The cycle is step-S, rest, step, rest, and the first step uses the `-S` picture. Armor sheet mo_ff6_v006_c00: WalkB [02,00], WalkB-S [01,00]. The rider stands 14 dots above the armor's foot (6 above its top), is drawn in front and is cut by 8 rows. Back view WalkB_00; sideways RideL_00/01. Armors show at full alpha on their first frame.
-- **Battle in armor.** The armors' feet are at (82,16), (92,−3), (102,−22) in the original's battle units, which is (242,100), (252,119), (262,138) on ours. The rider is 24 above the armor (uv offset 0.25: its top 24 rows), drawn in front. It stands on Idle_00 and walks on WalkL_xx; the armor stands on WalkL_01. An acting armor walks to (target.x + w + 48, target.y) in about 0.37 s, then back. The beam (EF_FF6_FireBeam_A00) starts at the armor's foot + (−11, 14 up).
+- **Field walk.** In scenes the walking picture changes every 0.15 s at any pace up to 0.48 s a tile, and slower beyond that (`FieldSpriteEntity.GetAnimTimeScale`). The party's own steps go by distance, a picture every half tile, so twice as quick when running (`stride`; the original 0.10 s walking, 0.067 s running). The cycle is step-S, rest, step, rest, and the first step uses the `-S` picture. Armor sheet mo_ff6_v006_c00: WalkB [02,00], WalkB-S [01,00]. The rider stands 14 dots above the armor's foot (6 above its top), is drawn in front and is cut by 8 rows. Back view WalkB_00; sideways RideL_00/01, mirrored when facing right (RideR names the same pictures). Armors show at full alpha on their first frame.
+- **Battle in armor.** The armors' feet are at (82,16), (92,−3), (102,−22) in the original's battle units, which is (242,100), (252,119), (262,138) on ours. The rider is 24 above the armor (uv offset 0.25: its top 24 rows), drawn in front. It stands on Idle_00 and walks on WalkL_xx; the armor stands on WalkL_01. For the three beams (218 to 220: `IsMagicArmorBeamAbility`; anything else takes the usual step of 16) an armor walks to (target.x + w + 48, target.y) in about 0.37 s, then back, facing the way it goes. Facing right (a back attack, or a foe to the right in a pincer) it stops at target.x − w − 48. With a foe too near for that it still takes a step of 16 toward it, never back past its own place (`FF6BattlePlayerAnimatorBase.MoveMagicArmorBeamSetting`; `armor-pincer`, `armor-back`). Near death the rider sits bowed (Dying_00); knocked out they lie across the machine (Down_00, whole, 20 above its foot; `armor-fallen`). The menu holds what `release_type` leaves: Magitek, Magic (Terra) and Items. The beam (EF_FF6_FireBeam_A00) hangs on the rider's lower left corner, the armor's foot + (−16, 24 up); its parts lie 5 right and 10 down from there, so they start at (−11, 14 up).
 - **Monster places.** Place s gives col = (s−1)/3 and row = (s−1)%3. The base is (−40 − 35·col − 8·(row−1), 35·(1−row)). Add `monsterN_x/y_position` to get the foot (bottom-centre, y up). This fits all four measured monsters exactly, and it puts Ymir's head (place 2, offset 0,−6) at its shell's mouth (place 5, offset 0,−10).
 - **Spoils.** Window 1 holds Gil and EXP. Window 2 has the headers "EXP" and "Next Level in" with a row per member. The items page has a centred heading and lines "name : count". The original's layout is mapped to ours as x·0.6−24, y·0.6+16.
 - **One-time tiles.** An event object hidden by its script (Hide) stays spent for that map. It is not fired again until the map lays its layer out afresh. This applies to every game.
 - **Riders.** RideVehicleNPC on a scene's actors puts them in armor too, including Biggs and Wedge and the soldiers before the Whelk.
-- **Ymir.** Condition 67 is "hidden": the head is out of reach and takes no turns. The shell's script asks whether the head (place 2) is hidden (IsCondition [2, 2, 67, …]). Every ten seconds it hides the head (776: function 9, condition 67) or brings it out (738: function 11). The shell counters with Mega Volt only once its HP is below 50000. Either part's last move, 735 (SM_ERASER), takes the other with it. IsTimerJump counts again from each jump.
+- **Ymir.** Condition 67 is "hidden": the head is out of reach and takes no turns. The shell's script asks whether the head (place 2) is hidden (IsCondition [2, 2, 67, …]). Every ten seconds of the scripts' clock (13.3 real ones, see *Time*) it hides the head (776: function 9, condition 67) or brings it out (738: function 11). The shell counters with Mega Volt only once its HP is below 50000. Either part's last move, 735 (SM_ERASER), takes the other with it. IsTimerJump counts again from each jump, and like the gauges it stands still while a script holds the fight (`BattlePause`: the talk before it, however long; `ymir-talk`). With nobody acting the head goes in every 27 s in the original, 26 in ours (`ymir-clock`).
+- **Parts of a foe.** A monster with flag 3 in `monster_flag_group` (Ymir's and the Whelk's head, the Blades, Rahu and Ketu, the Missile Bay) stands 10 nearer than its place says; everyone else's depth is 0.05 × height. So a part is drawn over the rest (`ymir-talk`, `parts`).
+- **The list of foes.** A line for each kind of monster, by number, not name: two Cranes have two (`same-names`). Four foes of several parts have one line together, without a number except Erebus: Ymir 257+309, the Whelk 258+310, Chadarnook 287+329, Erebus 295+353 to 355. FFV: Neo Exdeath 387 to 390 and 511 (no number), Dragon Flowers 320 to 324, Launchers 371+372 (`EnemyInfomationData`).
 - **Effect layers (all six games).** `selectedCameraType` 0 to 3 are filmed by cameras of their own (512 × 256 dots) onto planes: 0 (z −100) and 2 (−150) before everyone, 1 (+100) and 3 (+150) behind. 4 is the battle's own camera (384 × 216): such parts stand among the fighters by depth. One as deep as the figure it is laid on covers it (Slime's mud at Ymir, centre 30 dots above the machine's foot, measured). `maxsize` counts in the camera's width (the Flash, 1, covers a 16:9 screen).
 - **Parts made while an effect plays.** Reaction 21 (`EffectReactionCreatePrefab`) puts a prefab at the target's (`who` 0) or user's (3) spot plus an offset, turned and scaled; it ends by itself. 23 (`EffectReactionFollow`) keeps one on a figure as it moves, in `LateUpdate`: `followType` 0 a new one, 1 a part already there; to the effect's end, not the reaction's (the lamp of the Flash stays 2.7 s, its reaction 1 s). `individualFollowProperty` has other offsets for some characters (13, Gogo). Both begin at the reaction's delay; the prefab's `delayViewTime` isn't added (do-chainsaw: the saw shows at 0.24 s, both delays 0.2). Edgar's tools, Bushido's and Blitz's trails are such parts, 138 held and 169 made in FFVI.
-- **Where a machine is hit.** Effects meet a hero in armor at the rider, 24 above the armor's foot; effects the hero starts still leave from the gun port, foot + 14.
+- **Where a machine is hit, and fires from.** Effects meet a hero in armor at the rider, 24 above the armor's foot, and leave from there too.
 - **Ymir's places** in the original: shell (−75,−10), head (−40,−6), exactly what the place grid gives. The head is gone from the screen while hidden.
 - **Battle scripts.** A party's `script_name` (sc_b_0011 for the Whelk) runs beside the fight, up to each SyncBattleAI: Branch and Calc on its own variables, Wait, PlaySE, Msg (a window at the bottom, with the speaker) and Hide/ShowBattleUI. A script with any other command is left alone for now (`docs/SWEEP.md` lists them).
 - **<PRESS> in messages** (all games): the text stops there until a key, then goes on in the same window.
@@ -1291,6 +1292,8 @@ through the list and round. Away from the party: the foe three places of the for
 allows it, else the next higher place, else the first. Towards the party: three, then six places back; else over to the party, or to
 the next lower place if only foes may be aimed at.
 
+**Stretched particles** (render mode 1, all games) lie along their flight: the length is height × length scale + speed × speed scale, and what lies across it is the particle's width (`guard-slash`: a flat cut, not a row of upright lines).
+
 ## Battle effects' reactions (all games), read from the original (2026-12-25)
 
 `EffectReactionInspector.currentType`, in the original's own words: 0 CameraShake,
@@ -1423,6 +1426,10 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
 
 ## How FFVI's fights open (`BattlePopPlug.GetWeight`, `BattleController.InitBattleFormation`, 2026-12-26; `six_places.rs`)
 
+- **One side or both.** With foes on both sides (pincer), a move for all of them reaches one side only when its range is 6, 14, 16, 20
+  or 21 (Bio Blast: 16); range 4 reaches both. With heroes on both sides (side attack), ranges 6 and 20 reach one side of them
+  (`BattleTargetSelectUtility.IsEnemySingleSideAll`, `IsPlayerSingleSideAll`). Left and right choose the side, the
+  right one first (case `bio-pincer`); the steps between one foe, all and the middle are `estimated`.
 - `battle_pattern1-6` allow: normal 68, back attack 13, pincer 3, side attack 3, first strike
   13 (weights among those allowed; the sixth is never drawn). Levels don't matter.
   A single foe: no pincer. A single hero: no side attack (but party 470).
@@ -1502,11 +1509,12 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
 - The setting: × 0.5, 0.75, 1 (usual), 1.5, 2, for both sides' gauges and for the
   conditions' clock; moves are shown at one pace (`GetBattleSpeedByConfigValue`).
 - Wait (usual): time stops while a target, an item, a spell or gear is chosen, and runs on
-  the first list of orders. Active: it runs there too (in ours the
-  gauges and conditions do, but foes and orders already given wait for that window to close). Slots and the Blitz input stop it
-  either way (`estimated`). While a hero is asked, a foe whose gauge is full acts, and the
-  list opens again where it was. The original also takes orders while a move is shown; ours
-  can't, so time stands still on the list as long as the hero had to wait (own rule).
+  the first list of orders. Active: it runs there too. Slots and the Blitz input stop it either way
+  (`IsWaiting`, `IsForceWaiting`). What stands still is only the gauges and the clocks: a move under way
+  and turns already due go on beneath the open list (`list-stays`, `empty-turns`). Orders can be given while a move is shown.
+- The scripts' own clock (timers) runs at 0.75 of the gauges' time (`TimeSpeedCorrectionValue`): a script's 10 seconds last 13.3.
+- A move that shows its name lasts a second at least, and the next begins once it has been cleared away. Measured: a
+  monster's empty turn 1.2 s, Ymir's head in or out 4.9, a blow 2.9 to 3.2, Slime 3.7 to 4.6, Defend 0.2.
 - Time goes on while moves are shown (seen in the original too, case `gauges-fill`:
   Locke's gauge fills while Number 024 strikes). It is real time × the battle speed.
 - A move that harms and then lays a condition (Poison) is rolled once: 60 of 60 that harmed also poisoned, and both missed
@@ -1542,6 +1550,24 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
 - What stays through a fall: petrified, imp, zombie, Reraise and what scenes gave.
 - **Reraise** (602): whoever falls with it casts move 290 on themselves, once; the condition is then gone.
 
+**Confused monsters** choose no target of their own: a move for one of the other side goes to a random monster, itself included, and one for its own side to a random hero (`GetAttackTargetDecisionConfusion`). **Near death** is `RATE_HAVE_NEAR_DEATH`: a quarter of the HP in FFI to FFIV, an eighth in FFV and FFVI; FFVI shows the number in red, a fallen one's in grey.
+
+**A story actor whose hero is in the party is the party's own figure** (all six games). A scene names its people by numbers: -N is the character asset N. Before anything
+else the original looks into `resident_characters` of its misc file: if N is there with `is_corps`, and that `character_id` is in the party now, it takes the member's
+figure (`FieldController.GetFieldEntity`, `GetResidentPartyEntityId`), else an actor of its own. So nobody is seen twice, and the leader stands
+afterwards where the scene left them (`bridge-after`, `mine-gate`).
+A figure belongs to its person: when someone leaves, the others keep place, level and picture, and the leader is
+whoever comes next (`GetPickupCharacterIndex` passes over the empty place). So the leader may stand elsewhere than before.
+When a scene begins, everyone is put at the leader's place, level and facing, and only the leader is shown (`Integrator.InitializePlayerPuppetEntities`; not for a script that follows another).
+
+**Layers of an effect.** Its parts say which layer they are on (`place.layer`): 1 to 3 are filmed on planes of their own, so what they take away or turn over is only
+each other; 4 lies among the fighters, straight on the picture. Tiger's sphere (4: `_Src` 4, `_Dst` 6) shows the fight itself as its negative (`tiger`). A cut-off
+threshold leaves out everything below it, also at 0.001: what is quite clear is never painted.
+
+**No names of conditions.** FFVI shows the number alone over one who is harmed and poisoned (`condition-words`).
+
+**One word for a move.** A move that harmed has hit: what follows it (Bio Blast's poison) never says "Miss", whether the target is safe from it, falls of the blow or is a zombie.
+
 ## FFVI's heroes with ways of their own, read from the original (2026-12-25)
 
 - **Umaro** (condition 59, `ActSelectUmalo`) takes no orders. Attack 1 and charge 201, half each;
@@ -1554,7 +1580,9 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
 - **Trance** (condition 56): won fights save up the formation's Magic AP, to 128 at most; the command
   needs 8. It lasts half a second for a point, a whole one after flag 1:41, and what Revert or a fall
   leaves is kept. Blows and magic twice as strong, half the harm from magic. Drawn from
-  `bc_ff6_p001_tr`.
+  `bc_ff6_p001_tr`. In Trance the command gives its place to Revert; whoever goes into it may act again at once, while Revert
+  empties the gauge; the time gauge is green meanwhile (`ui_common_atbgauge04`) and shows the share left of what this
+  Trance began with (`TranceConditionFunction`; `trance-commands`, `trance-gauge`).
 - **Interceptor** (condition 52, Shadow): keeps off half of all blows, and after half of those strikes
   back with Takedown 226 or Wild Fang 227. Not on maps 431, 432, 601, 607, 608, 631, 641.
 - **Black Belt** (48): strikes back at 75 blows in 100. **Barrier Ring** (46) and **Mythril Glove**
@@ -1588,6 +1616,8 @@ Read from FFVI's program (`External.*`), whose engine all six share.
   picture jumps to a chance place on the other side of the middle, in whole dots. It goes on past the scene and over a
   change of map until an order ends it; a fight ends it too, but with `again` it starts anew after that.
   Skipping a scene ends it in ours (`estimated`).
+- `SetPuppet`: whoever gets a part is fully there from its first line on, hidden before or not (`PuppetCore.Ready`,
+  read in all six; Narshe's second ambush needs the two guards whom the first one hid).
 - `Hide`/`Show`: seconds to fade, seconds before it begins; what follows doesn't wait.
   A timed fade is even and starts from nothing (`Show`) or from the full picture (`Hide`), however far
   another had come; who is hidden already stays so (`FieldEntity.Show`, `Hide`, `Fade`).
@@ -1769,11 +1799,21 @@ Measured against the originals on FFVI maps 22-609, FFV 129-629, FFIII 15-60; co
 - Checked in pictures of FFIII, FFV and FFVI; the threshold was read from the
   running original of all six games.
 
+**Numbers of people and things.** −1 means "no number": nothing can call it. Scenes' own actors have −99 to −2, so an object's −1 must not be taken for one (a save point rode in Terra's place before the gate to the Whelk). A scene's actor in the leader's own clothes, seated on her machine, stands for the leader, who isn't drawn meanwhile (`mine-gate`). **A save point** (kind 9) that shows lets the party save while they stand on its tile, whatever the map says; its star changes picture every 0.1 s (`save-point`).
+
 ## Sets of people and things on a map (all games), read and tried (2026-12-25)
 
 `SetEntities` switches one more set (`ev_e_*`) on; those before it stay until the map is left
 (`FieldController.SetEventEntityGroup`; tried in the originals of FFI and FFV with the driver's word
-`entities`). Whom a scene wants gone, it hides itself. A set that is on already isn't laid again.
+`entities`). Whom a scene wants gone, it hides itself. A set that is on already isn't laid again, and
+whom a scene has hidden stays hidden (FFVI's original, 2026-12-28: case `camp-sabin`).
+Asking for a set again doesn't bring back whom a scene hid (`MapModel.SetEntitiesEnable`, the same in all six; FFVI case `camp-sabin`).
+
+**Who is seen from one scene script to the next.** Only the leader, unless the next script asks to keep the figures
+(`SystemFlag.KeepPlayerPuppet`; `Integrator.InitializePlayerPuppetEntities`). After a fight in a scene companions are gone too (from
+the data: the scenes that want them show or place them anew; case `chocobo-escape`). A pose a scene holds the leader in stays until
+he walks (`camp-sabin`). Whom a scene seats (`RideVehicleNPC`), hero or not, is drawn on that mount, and the mount looks the way the scene's named
+walk says. That a set asked for again makes its own trigger tiles work again is `estimated` (FFVI's map 524).
 
 ## Slanting stairs (FFVI), measured (2026-12-25)
 

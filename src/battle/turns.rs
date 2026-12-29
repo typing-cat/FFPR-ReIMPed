@@ -10,8 +10,6 @@ const ORDERS_BEGIN: i32 = 14;
 struct Gauges {
     /// Orders given, in that order.
     queue: std::collections::VecDeque<(usize, Act)>,
-    /// Heroes whose gauge is full, waiting to be given orders.
-    ready: Vec<usize>,
     since_tick: f32,
     /// How long both shoulder buttons have been held.
     held: f32,
@@ -42,6 +40,12 @@ impl Battle {
         self.speed = six_time::pace(g);
         let mut t = 0.0;
         while t < secs {
+            let was = self.lived;
+            self.ask_meanwhile(g, secs - t);
+            if self.lived > was {
+                t += self.lived - was;
+                continue;
+            }
             self.draw(g);
             g.end_frame();
             if g.hit(pad::AUTO) && !self.flags.contains(&AUTO) {
@@ -49,6 +53,76 @@ impl Battle {
             }
             t += g.dt * self.speed;
         }
+    }
+    /// FFVI: orders can be given while others make their moves; the list stays
+    /// open through them (pictures of the original: `armor-pincer`,
+    /// `armor-fallen`, `condition-words`). Takes them for up to `secs` of the
+    /// move being shown. A list or the pointer stays open just so
+    /// (`steps_aside`); only the gauges stand still for it (case `list-stays`,
+    /// `BattlePlayController.BattleMainUpdate`).
+    fn ask_meanwhile(&mut self, g: &mut Game, secs: f32) {
+        if !self.six_game || self.active.is_some() || self.spoils || self.hide_ui || g.auto_battle || g.alone || self.atb.len() < self.units.len() || self.story.forced > 0 || self.story.held || self.story.drop_acts || self.fled {
+            return;
+        }
+        if ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) || self.foes_up().is_empty() {
+            return;
+        }
+        for i in self.heroes_up() {
+            if self.six_full(i) && !self.ready.contains(&i) && !self.busy.contains(&i) {
+                self.ready.push(i);
+            }
+        }
+        // Whose list is open, else in the order they came; whoever acts by
+        // themselves gets their turn after the move. One whose state the move
+        // is just changing isn't asked (`six_unshow` puts it back).
+        let changing = |b: &Battle, i: usize| b.come && b.coming.iter().any(|c| c.0 == i && c.1 != b.units[i].cond);
+        if self.resume.is_some_and(|r| changing(self, r.0)) {
+            return;
+        }
+        let can = |b: &Battle, i: usize| b.ready.contains(&i) && b.six_full(i) && !b.busy.contains(&i) && !b.aloft(i) && !b.own_will(&g.d, i) && !changing(b, i);
+        let open = self.resume.map(|r| r.0).filter(|&i| can(self, i));
+        let Some(i) = open.or_else(|| self.ready.iter().copied().find(|&i| can(self, i))) else { return };
+        self.ready.retain(|&r| r != i);
+        self.ready.insert(0, i);
+        let k = self.units[i].hero.unwrap();
+        let (listed, speed) = (self.listed, self.speed);
+        self.until = Some(self.lived + secs);
+        let act = self.ask_player(g, i, k);
+        self.until = None;
+        (self.active, self.listed, self.speed) = (None, listed, speed);
+        if std::mem::take(&mut self.paused) {
+            return;
+        }
+        match act {
+            Some(a) => {
+                self.ready.remove(0);
+                self.busy.push(i);
+                let due = self.ordered(g, i, k, a);
+                self.later.push((i, a, due));
+            }
+            None if self.ready.len() > 1 => self.ready.rotate_left(1),
+            None => {}
+        }
+    }
+    /// Notes the order a hero was given; when it is due.
+    fn ordered(&mut self, g: &mut Game, i: usize, k: usize, a: Act) -> f32 {
+        self.last[k] = a;
+        self.said[k] = self.word(g, a);
+        // FFV's casting time (`ability.ability_wait`, 0.1 s
+        // each, estimated); FFVI's: `six_wait`.
+        let wait = match a {
+            Act::Attack(_) => g.d.i("ability", 1, "ability_wait"),
+            Act::Cast { ab, .. } => g.d.i("ability", ab, "ability_wait"),
+            _ => 0,
+        };
+        self.clock + if self.six_game { self.six_wait(&g.d, i, a) } else { wait as f32 * 0.1 }
+    }
+    fn ask_player(&mut self, g: &mut Game, i: usize, k: usize) -> Option<Act> {
+        // (a list left open for a moment sounds only the first time)
+        if g.d.ways.gauges && self.resume.as_ref().is_none_or(|r| r.0 != i) {
+            g.se(ORDERS_BEGIN);
+        }
+        self.ask(g, k, false)
     }
     // ---- the fight ----------------------------------------------------------
     pub(super) fn run(&mut self, g: &mut Game, no_escape: bool, scripted: bool) -> Outcome {
@@ -261,6 +335,14 @@ impl Battle {
         }
         false
     }
+    /// Whoever chose Row while a move was shown steps now, once it is over (`estimated`).
+    fn rows_step(&mut self, g: &mut Game) {
+        for i in std::mem::take(&mut self.rows_due) {
+            if self.units.get(i).is_some_and(|u| u.up() && u.hero.is_some()) {
+                self.six_row(g, i);
+            }
+        }
+    }
     fn run_atb(&mut self, g: &mut Game, no_escape: bool, first: bool, ambushed: bool) -> Outcome {
         let mut n = self.units.len();
         self.atb = (0..n)
@@ -274,6 +356,8 @@ impl Battle {
         if g.d.ways.battle == Rules::Six {
             self.side_pass(g);
         }
+        // (before the foes' opening words: a list can be opened during those)
+        self.ready.clear();
         if let Some(o) = self.foes_begin(g, no_escape) {
             return o;
         }
@@ -295,7 +379,8 @@ impl Battle {
             if std::mem::take(&mut self.story.drop_acts) {
                 self.all_down();
                 at.queue.clear();
-                at.ready.clear();
+                self.ready.clear();
+                self.rows_due.clear();
             }
             // Beaten up in the air: down at once.
             for i in (0..n).filter(|&i| self.aloft(i) && !self.units[i].up()).collect::<Vec<_>>() {
@@ -307,9 +392,11 @@ impl Battle {
                 // (an order given before is lost)
                 at.queue.retain(|q| q.0 != i);
                 at.queue.push_back((i, a));
+                self.ready.retain(|&r| r != i);
                 self.cast_at.resize(n.max(self.cast_at.len()), 0.0);
                 self.cast_at[i] = due;
             }
+            self.rows_step(g);
             // The first order given whose casting time is over is carried out.
             let due = at.queue.iter().position(|q| self.clock >= self.cast_at.get(q.0).copied().unwrap_or(0.0));
             self.busy = at.queue.iter().map(|q| q.0).collect();
@@ -319,7 +406,10 @@ impl Battle {
                 let done = self.carry_out(g, i, act, no_escape);
                 self.script_clock_held = false;
                 match done {
-                    Next::End(o) => return o,
+                    Next::End(o) => {
+                        self.rows_step(g);
+                        return o;
+                    }
                     _ => continue,
                 }
             }
@@ -338,15 +428,23 @@ impl Battle {
                 at.held = 0.0;
             }
             // A hero with a full gauge is asked what to do.
-            at.ready.retain(|&i| self.units[i].can_act() && !at.queue.iter().any(|q| q.0 == i));
-            if let Some(was) = self.resume.filter(|w| at.ready.first() != Some(&w.0)) {
-                if let Some(u) = self.units.get_mut(was.0) {
+            self.ready.retain(|&i| self.units[i].can_act() && !at.queue.iter().any(|q| q.0 == i));
+            // Whoever acts by themselves doesn't wait for another's list (`estimated`).
+            if self.six_game {
+                if let Some(p) = self.ready.iter().position(|&i| self.own_will(&g.d, i)) {
+                    let i = self.ready.remove(p);
+                    self.ready.insert(0, i);
+                }
+            }
+            let kept = |b: &Battle, i: usize| b.ready.first() == Some(&i) || b.six_game && b.ready.contains(&i);
+            if let Some(was) = self.resume.filter(|w| !kept(self, w.0)) {
+                if let Some(u) = self.units.get_mut(was.0).filter(|_| !self.six_game) {
                     u.shift = 0.0;
                 }
                 self.resume = None;
             }
             self.due_at = at.queue.iter().map(|q| self.cast_at.get(q.0).copied().unwrap_or(0.0)).fold(f32::MAX, f32::min);
-            if let Some(&i) = at.ready.first() {
+            if let Some(&i) = self.ready.first() {
                 match self.give_orders(g, i, n, &mut at) {
                     Next::End(o) => return o,
                     Next::Again => continue,
@@ -400,6 +498,7 @@ impl Battle {
     }
     /// One order carried out, with all that answers it.
     fn carry_out(&mut self, g: &mut Game, i: usize, act: Act, no_escape: bool) -> Next {
+        let began = self.lived;
         if self.units[i].can_act() {
             let act = if self.units[i].hero.is_none() && !matches!(act, Act::Fall { .. }) { self.foe_choice(g, i) } else { act };
             self.units[i].defending = act == Act::Defend;
@@ -410,9 +509,11 @@ impl Battle {
                 }
             }
             let act = self.told(g, i, act);
+            let (start, seen) = (self.lived, self.units.iter().map(|u| u.hidden).collect::<Vec<_>>());
             if let Some(o) = self.act(g, i, act, no_escape) {
                 return Next::End(o);
             }
+            self.six_lasts(g, i, start, &seen);
             if let Some(o) = self.follow_ups(g, i, act, &before, no_escape) {
                 return Next::End(o);
             }
@@ -434,11 +535,32 @@ impl Battle {
         if self.story.drop_acts || i >= self.units.len() {
             return Next::Again;
         }
-        self.atb[i] = 0.0;
+        // (whoever goes into Trance may act again at once: tests/cases/ff6/trance-commands)
+        self.atb[i] = if self.six_game && matches!(act, Act::Cast { ab: TRANCE_MOVE, .. }) && self.units[i].has(TRANCE) { 1.0 } else { 0.0 };
+        if std::env::var_os("FFPR_TRACE").is_some() {
+            eprintln!("  done {:.2} {} in {:.2}", self.lived, self.units[i].name, self.lived - began);
+        }
         if let Some(h) = self.units[i].hero {
             self.said[h].clear();
         }
         Next::Again
+    }
+    /// A monster's move takes a second at least, also one that does nothing,
+    /// and is over once whoever it hid or brought out is gone or there
+    /// (`BattleActExection.UpdateActionState`, `UpdateFinishingState`;
+    /// measured: 1.2 s each, case `ymir-clock`).
+    fn six_lasts(&mut self, g: &mut Game, i: usize, start: f32, seen: &[bool]) {
+        const LEAST: f32 = 1.2;
+        if !self.six_game || self.units.get(i).is_none_or(|u| u.hero.is_some()) || self.foes_up().is_empty() || self.story.drop_acts {
+            return;
+        }
+        let left = LEAST - (self.lived - start) / 1.5;
+        if left > 0.0 {
+            self.wait(g, left);
+        }
+        if self.units.iter().zip(seen).any(|(u, &h)| u.hidden != h && u.up()) {
+            self.wait(g, LEAST);
+        }
     }
     /// What comes straight after a move: a second spell, the rest of a
     /// monster's own, the answers of those it struck, and last words.
@@ -492,25 +614,17 @@ impl Battle {
         }
         match act {
             Some(a) => {
-                at.ready.remove(0);
-                self.last[k] = a;
-                self.said[k] = self.word(g, a);
-                // FFV's casting time (`ability.ability_wait`, 0.1 s
-                // each, estimated); FFVI's: `six_wait`.
-                let wait = match a {
-                    Act::Attack(_) => g.d.i("ability", 1, "ability_wait"),
-                    Act::Cast { ab, .. } => g.d.i("ability", ab, "ability_wait"),
-                    _ => 0,
-                };
+                self.ready.remove(0);
+                let due = self.ordered(g, i, k, a);
                 if self.cast_at.len() < n {
                     self.cast_at.resize(n, 0.0);
                 }
-                self.cast_at[i] = self.clock + if self.six_game { self.six_wait(&g.d, i, a) } else { wait as f32 * 0.1 };
+                self.cast_at[i] = due;
                 at.queue.push_back((i, a));
                 return Next::Again;
             }
             // Back hands the turn to the next one waiting.
-            None if at.ready.len() > 1 => at.ready.rotate_left(1),
+            None if self.ready.len() > 1 => self.ready.rotate_left(1),
             None => {}
         }
         Next::On
@@ -534,11 +648,7 @@ impl Battle {
                 Some(if self.six_game { self.six_again(g, k, again) } else { again })
             }
         } else {
-            // (a list left open for a moment sounds only the first time)
-            if g.d.ways.gauges && self.resume.as_ref().is_none_or(|r| r.0 != i) {
-                g.se(ORDERS_BEGIN);
-            }
-            self.ask(g, k, false)
+            self.ask_player(g, i, k)
         }
     }
     /// The player waited with a list open.
@@ -557,8 +667,8 @@ impl Battle {
             }
         }
         for i in 0..self.units.len().min(n) {
-            if self.six_full(i) && !at.ready.contains(&i) && !at.queue.iter().any(|q| q.0 == i) {
-                if self.units[i].hero.is_some() { at.ready.push(i) } else { at.queue.push_back((i, Act::Nothing)) }
+            if self.six_full(i) && !self.ready.contains(&i) && !at.queue.iter().any(|q| q.0 == i) {
+                if self.units[i].hero.is_some() { self.ready.push(i) } else { at.queue.push_back((i, Act::Nothing)) }
             }
         }
         if self.clock - at.looked > 0.5 {
@@ -576,7 +686,7 @@ impl Battle {
     fn fill_gauges(&mut self, n: usize, dt: f32, at: &mut Gauges) {
         for i in 0..n {
             let u = &self.units[i];
-            if !u.can_act() || u.away || at.queue.iter().any(|q| q.0 == i) || at.ready.contains(&i) {
+            if !u.can_act() || u.away || at.queue.iter().any(|q| q.0 == i) || self.ready.contains(&i) {
                 continue;
             }
             // (FFVI's fill as they are drawn: `six_fill`)
@@ -589,7 +699,7 @@ impl Battle {
                     eprintln!("  full {:.1} {}", self.clock, u.name);
                 }
                 if u.hero.is_some() {
-                    at.ready.push(i);
+                    self.ready.push(i);
                 } else {
                     at.queue.push_back((i, Act::Nothing));
                 }
@@ -792,6 +902,7 @@ impl Battle {
         let ok = !no_escape && g.rng.range(0, 100) <= (self.units[i].luck + base).min(100);
         self.banner = g.d.sys(if ok { 18 } else { 19 }).to_string();
         if ok {
+            self.fled = true;
             g.se(17);
             for k in 0..30 {
                 for h in self.heroes_up() {
@@ -935,7 +1046,19 @@ impl Battle {
         // is the foe's width and 48 dots right of the foe's, on the foe's
         // row, about 0.37 s each way, stepping WalkL_00, 01, 02, 01).
         if self.mech.is_some() && self.units[i].hero.is_some() {
-            let dest = if out { aim.map(|t| (self.units[t].x + self.units[t].w + 48, self.units[t].y)) } else { None };
+            // Facing right (a back attack, or a foe to the right in a pincer)
+            // it stops as far left of the foe; with a foe so near it still goes
+            // a step of 16 its way (`FF6BattlePlayerAnimatorBase.MoveMagicArmorBeamSetting`,
+            // measured in tests/cases/ff6/armor-pincer).
+            let (own, right) = (self.units[i].x, self.units[i].turn);
+            let dest = if out {
+                aim.map(|t| {
+                    let (u, far) = (&self.units[t], self.units[t].w + 48);
+                    (if right { (u.x - far).max(own + 16) } else { (u.x + far).min(own - 16) }, u.y)
+                })
+            } else {
+                None
+            };
             let home = self.walked.iter().position(|w| w.0 == i);
             let walk = match (dest, home) {
                 (Some((x, y)), _) => Some((x as f32 - self.units[i].x as f32, y)),
@@ -947,6 +1070,10 @@ impl Battle {
                     self.walked.push((i, self.units[i].y));
                 }
                 let (fx, fy) = (self.units[i].shift, self.units[i].y as f32);
+                if !out {
+                    // Home it goes facing the way it walks.
+                    self.units[i].turn = to_x > fx;
+                }
                 let n = 22;
                 for k in 1..=n {
                     let f = k as f32 / n as f32;
@@ -956,6 +1083,7 @@ impl Battle {
                     self.pause(g, 0.016);
                 }
                 self.units[i].pose = "Default_00";
+                self.units[i].turn = right;
                 return;
             }
         }
@@ -968,7 +1096,7 @@ impl Battle {
             0.0
         };
         let from = self.units[i].shift;
-        let walks = self.six_game && self.mech.is_none() && self.units[i].hero.is_some() && from != to;
+        let walks = self.six_game && self.units[i].hero.is_some() && from != to;
         for k in 1..=6 {
             if walks {
                 self.units[i].pose = "WalkL_00";

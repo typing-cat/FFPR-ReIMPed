@@ -140,8 +140,12 @@ impl Battle {
         let Some(want) = BLITZES.get((ab - FIRST_BLITZ) as usize) else { return Some(ab) };
         self.flowing = false;
         self.aimed.clear();
-        let (mut done, mut since) = (0usize, 0.0f32);
+        let (mut done, mut since) = self.trail.pop().map_or((0, 0.0), |w| (w[0], f32::from_bits(w[1] as u32)));
         loop {
+            if self.steps_aside(g) {
+                self.trail.push([done, since.to_bits() as usize, 0, 0]);
+                return None;
+            }
             self.draw(g);
             // The buttons still to press, then OK (case `blitz-buttons`).
             g.hi.window(88, 8, 464, 36);
@@ -180,11 +184,16 @@ impl Battle {
     /// takes what they show.
     pub(super) fn slot_reels(&mut self, g: &mut Game) -> Option<i32> {
         self.flowing = false;
-        let mut at = [0usize; 3].map(|_| g.rng.range(0, 15) as usize);
         // Where the reels stopped so far will rest, and how far each has turned.
-        let mut rest: [Option<usize>; 3] = [None; 3];
-        let mut part = [0.0f32; 3];
+        let (mut at, mut rest, mut part) = match self.reels.take() {
+            Some(was) => was,
+            None => ([0usize; 3].map(|_| g.rng.range(0, 15) as usize), [None; 3], [0.0f32; 3]),
+        };
         loop {
+            if self.steps_aside(g) {
+                self.reels = Some((at, rest, part));
+                return None;
+            }
             self.low = Low::List;
             self.draw(g);
             self.low = Low::Row;
@@ -350,8 +359,7 @@ impl Battle {
                 self.play(g, i, FIRST_GROUND + n - 1, None);
                 let mut t = 0.0;
                 while t < GROUND_TURNS {
-                    self.draw(g);
-                    g.end_frame();
+                    self.pause(g, 0.001);
                     t += g.dt;
                 }
                 let name = g.d.s("battle_background_asset", self.ground.0, "asset_name").to_string();

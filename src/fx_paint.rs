@@ -456,7 +456,9 @@ impl Look {
         let floors = |n: f32| (n > 0.0).then(|| Box::new(std::array::from_fn(|i| ((i as f32 / 255.0 * n + 1e-3).floor() / n * 255.0 + 0.5).min(255.0) as u8)));
         Some(Extra {
             by_alpha: self.by_alpha,
-            cut: (self.cut.max(0.0) * 255.0 + 0.5) as u32,
+            // (at least 1: the lowest threshold still leaves out what is clear,
+            // else Tiger's round outline is a white square: tests/cases/ff6/tiger)
+            cut: ((self.cut.max(0.0) * 255.0 + 0.5) as u32).max((self.cut > 0.0) as u32),
             own: self.premul,
             held: self.held,
             covers: self.covers,

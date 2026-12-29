@@ -365,6 +365,7 @@ impl Driver for Tour {
             "set" => {
                 match a(1) {
                     "fast" => g.settings.fast = n(2) != 0,
+                    "active" => g.settings.atb_active = n(2) != 0,
                     "bgm" => g.settings.bgm = n(2),
                     "se" => g.settings.se = n(2),
                     _ => g.settings.run = n(2) != 0,
@@ -415,6 +416,7 @@ impl Driver for Tour {
                     self.orders.push_front(vec!["await".into(), a(1).into(), (left - 1).to_string()]);
                 }
             }
+            "anew" => crate::watch::anew(),
             "say" => {
                 if let Some(p) = crate::pace::told() {
                     println!("{p}");
@@ -584,6 +586,7 @@ impl Tour {
                     c.raise_to(&g.d, w.1, &mut g.rng);
                     println!("party {} {} lv{} hp{} mp{}", c.cid, c.name, c.lv, c.mhp, c.mmp);
                 }
+                g.rebuild_men();
             }
             // Puts a thing in one of a member's places: `wear CID CONTENT PLACE`.
             "wear" => {
@@ -649,6 +652,22 @@ impl Tour {
                 };
                 g.probe.insert("do_act", n(1) * 10_000 + who(a(2)) * 100 + who(a(3)));
             }
+            // `cond h1|f1 ROW`, in a fight.
+            "cond" => {
+                g.probe.insert("do_cond", (a(1)[1..].parse().unwrap_or(1) + if a(1).starts_with('h') { 0 } else { 10 }) * 10_000 + n(2));
+            }
+            // How everyone is, for what a fight leaves behind.
+            "state" => {
+                for c in &g.s.party {
+                    let mut has: Vec<i32> = c.cond.iter().copied().collect();
+                    has.sort();
+                    println!("state {} hp {}/{} mp {} cond {has:?} back {}", c.cid, c.hp, c.mhp, c.mp, c.back);
+                }
+                for e in g.f.ents.iter().filter(|e| e.obj.kind() == 9) {
+                    println!("state savepoint at {},{} layer {} shown {}; party layer {}", e.x, e.y, e.layer, e.alpha_to, g.man().layer);
+                }
+                println!("state armor {} tune {} saves {}", g.s.armor, g.mixer().lock().unwrap().tune(1), g.may_save());
+            }
             "still" => {
                 g.probe.insert("still", (a(1) != "0") as i32);
             }
@@ -675,6 +694,10 @@ impl Tour {
                     t.put(n(1), &format!("monster{}_y_position", k + 1), n(at + 2));
                     t.put(n(1), &format!("monster{}_group", k + 1), 1);
                 }
+            }
+            // Scenes end where their fight would begin.
+            "nofight" => {
+                g.probe.insert("nofight", 1);
             }
             // Every blow fells a monster from now on, to get on with a scene.
             "frail" => {
@@ -727,7 +750,10 @@ impl Tour {
         match a(0) {
             // Everything the party can walk to from where it stands.
             "reach" => println!("reach{}", crate::robot::Robot::reach(g)),
-            "where" => println!("at {},{} facing {} on map {}, ride {}, armor {}, layer {}, step {}, ship {:?} kind {} on {} hidden {}", g.s.at.x, g.s.at.y, g.s.at.dir, g.s.at.map, g.s.ride, g.s.armor, g.s.at.layer, g.s.steps, g.s.airship, g.s.airship_kind, g.s.airship_map, g.s.airship_hidden),
+            "where" => {
+                let wears = g.leader_wears();
+                println!("at {},{} facing {} on map {}, ride {}, armor {}, layer {}, step {}, ship {:?} kind {} on {} hidden {}, wears {}", g.s.at.x, g.s.at.y, g.s.at.dir, g.s.at.map, g.s.ride, g.s.armor, g.s.at.layer, g.s.steps, g.s.airship, g.s.airship_kind, g.s.airship_map, g.s.airship_hidden, wears);
+            }
             // What stands on the map: number, picture, cell, layer, clearness.
             "ents" => {
                 println!("camera {:?}", g.f.cam);
@@ -777,6 +803,14 @@ impl Tour {
                 (s.at.map, s.at.x, s.at.y, s.at.dir) = (n(1), n(2), n(3), if a(4).is_empty() { s.at.dir } else { crate::field::dir_of_bits(n(4)) });
                 s.events.clear();
                 g.loading = Some(Box::new(s));
+            }
+            // The party stands as high as the thing it stands on (after `gotocell`).
+            "level" => {
+                let at = (g.s.at.x, g.s.at.y);
+                if let Some(l) = g.f.ents.iter().find(|e| e.covers(at.0, at.1)).map(|e| e.layer) {
+                    g.s.at.layer = l;
+                    g.f.men[0].layer = l;
+                }
             }
             // Sets a story flag: `setflag CAT N V` (CAT 1-4 ScenarioFlag, 5 treasure).
             "setflag" => {

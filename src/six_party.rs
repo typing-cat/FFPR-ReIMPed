@@ -76,9 +76,12 @@ impl Page {
     /// The hand goes round in its row, and up or down to the nearest cell; a
     /// row that has none in that column is passed over.
     fn step(&self, nav: u32) -> usize {
+        self.next(self.sel, nav)
+    }
+    fn next(&self, sel: usize, nav: u32) -> usize {
         let rows = self.rows();
-        let Some(r) = rows.iter().position(|r| r.iter().any(|c| c.0 == self.sel)) else { return 0 };
-        let c = rows[r].iter().position(|c| c.0 == self.sel).unwrap_or(0);
+        let Some(r) = rows.iter().position(|r| r.iter().any(|c| c.0 == sel)) else { return 0 };
+        let c = rows[r].iter().position(|c| c.0 == sel).unwrap_or(0);
         let n = rows[r].len();
         if nav & pad::LEFT != 0 {
             return rows[r][(c + n - 1) % n].0;
@@ -90,7 +93,7 @@ impl Page {
         loop {
             to = (to + if nav & pad::UP != 0 { 3 } else { 1 }) % 4;
             if to == r {
-                return self.sel;
+                return sel;
             }
             let near = |of: &[(usize, i32)]| of.iter().min_by_key(|c| (c.1 - x).abs()).map(|c| c.0);
             // (the second row of the list has the first one's columns)
@@ -144,7 +147,13 @@ impl Page {
         } else if row(aim) == row(self.sel) {
             pad::RIGHT
         } else {
-            pad::DOWN
+            // Down, unless that row is passed over from this column.
+            let mut at = self.sel;
+            let there = (0..4).any(|_| {
+                at = self.next(at, pad::DOWN);
+                row(at) == row(aim)
+            });
+            if there { pad::DOWN } else { pad::LEFT }
         }
     }
 }
@@ -342,21 +351,21 @@ impl Game {
         let job = self.job_name(c.job);
         self.hi.text_s(X + 22 + gfx::text_w(&c.name), 61, &job, 0xffc8ccf0, 1);
         self.hi.rule(X + 12, 76, W - 440 - 24);
-        self.six_face(c, X + 8, 100);
+        self.six_face(c, X + 4, 90);
         let mp = self.six_shows_mp(c);
         for (k, (t, a, most)) in [(147, c.hp, c.mhp), (148, c.mp, c.mmp)].into_iter().enumerate().filter(|r| r.0 == 0 || mp) {
             let (y, t) = (88 + k as i32 * 22, self.own(t));
-            self.hi.text(X + 85, y, &t, CYAN);
+            self.hi.text(X + 88, y, &t, CYAN);
             self.hi.text_r(X + 146, y, &a.to_string(), WHITE);
             self.hi.text(X + 149, y, "/", WHITE);
             self.hi.text_r(X + 192, y, &most.to_string(), WHITE);
         }
         let lv = self.own(146);
-        self.hi.text(X + 85, 132, &lv, CYAN);
+        self.hi.text(X + 88, 132, &lv, CYAN);
         self.hi.text_r(X + 146, 132, &c.lv.to_string(), WHITE);
         if c.esper > 0 {
             let n = self.d.plain_name(crate::rules::esper_content(&self.d, c.esper));
-            self.hi.text_s(X + 85, 160, &n, WHITE, 1);
+            self.hi.text_s(X + 88, 160, &n, WHITE, 1);
         }
     }
 }

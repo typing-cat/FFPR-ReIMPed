@@ -1,0 +1,18 @@
+system = "maps"
+about = "A save point: its star moves, and the menu lets one save while standing on it"
+at = [5, 1]
+party = "1:20"
+checks = []
+open = ["picture"]
+steps = """
+gotocell 5 12 13
+until free 20
+wait 1
+log on
+wait 1
+shot star
+press menu
+wait 1.5
+shot menu
+log off
+"""

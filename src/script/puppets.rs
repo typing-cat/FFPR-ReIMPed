@@ -199,7 +199,7 @@ pub(super) fn route_code(g: &Game, id: i32) -> Option<Code> {
         }
         ops.push(op);
     }
-    Some(Code { ops, anims: Vec::new() })
+    Some(Code { ops, anims: Vec::new(), keeps: false })
 }
 
 /// The camera is puppet 0: it glides like a person with nothing to draw.
@@ -234,7 +234,7 @@ fn start_move(g: &mut Game, who: i32, dx: f32, dy: f32, secs: f32, anim: &str) -
         }
         return false;
     }
-    let mv = Mv { dx: dx / left, dy: dy / left, left, secs };
+    let mv = Mv { dx: dx / left, dy: dy / left, left, secs, keyed: false };
     if who == 0 {
         g.f.cam_mv = Some(mv);
         g.f.jobs_cam_moving = true;
@@ -374,14 +374,7 @@ fn fade(g: &mut Game, p: &mut Pup, op: &Op) {
     let who = p.who;
     let r = &op.r;
     let to = if op.name == "Show" { 1.0 } else { 0.0 };
-    // A trigger tile hidden by its own scene is spent (one-time).
-    if g.f.ents.iter().any(|e| e.id == who && e.obj.kind() == 2) && who > 0 {
-        let k = (g.s.at.map, who);
-        g.s.spent.retain(|s| *s != k);
-        if to == 0.0 {
-            g.s.spent.push(k);
-        }
-    }
+    spend(g, who, to == 0.0);
     if let Some(e) = g.f.ent(who) {
         // Seconds to fade, seconds before it begins; the steps that
         // follow don't wait for either.
@@ -395,6 +388,25 @@ fn fade(g: &mut Game, p: &mut Pup, op: &Op) {
                 e.start_fade();
             }
         }
+    }
+}
+
+/// A trigger tile hidden by its own scene is spent (one-time), until shown again.
+fn spend(g: &mut Game, who: i32, gone: bool) {
+    if who > 0 && g.f.ents.iter().any(|e| e.id == who && e.obj.kind() == 2) {
+        let k = (g.s.at.map, who);
+        g.s.spent.retain(|s| *s != k);
+        if gone {
+            g.s.spent.push(k);
+        }
+    }
+}
+
+/// Fully there, at once.
+pub(super) fn appear(g: &mut Game, who: i32) {
+    spend(g, who, false);
+    if let Some(e) = g.f.ent(who) {
+        (e.alpha, e.alpha_to, e.alpha_wait) = (1.0, 1.0, 0.0);
     }
 }
 
@@ -425,9 +437,8 @@ fn place(g: &mut Game, p: &mut Pup, op: &Op, code: &Code) {
             own_anim(g, who, &op.s[0], code);
             if let Some(e) = g.f.ent(who) {
                 face_or_play(e, &op.s[0], 0, 0.0);
-                // The leader and the story actors step onto the
-                // scene when placed in a pose (FFIV's throne room
-                // never shows them otherwise).
+                // (Hidden earlier in the same part, the leader and the story
+                // actors come into view when placed in a pose: `estimated`.)
                 if who < 0 && (who == LEADER || who > -100 || who < -1000 && g.s.armor > 0) {
                     (e.alpha, e.alpha_to) = (1.0, 1.0);
                 }

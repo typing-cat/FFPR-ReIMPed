@@ -36,6 +36,7 @@ mod six_time;
 mod story;
 mod sums;
 mod turns;
+mod watching;
 
 use crate::ways::Rules;
 use crate::audio::{OTHER, PLACE};
@@ -92,6 +93,8 @@ pub struct Unit {
     /// FFVI: what time has done to it; stopped, asleep or frozen.
     clock: six_time::Clock,
     still: bool,
+    /// Confused, and takes its own side for the other (`turns_on_its_own`).
+    muddled: bool,
     zombie: bool,
     /// Banished: out of sight, and nothing raises them.
     lost: bool,
@@ -317,6 +320,13 @@ pub const BETWEEN_SECS: f32 = 0.16;
 
 /// The command window slides in from the left at every hero's turn.
 pub const SLIDE_SECS: f32 = 0.26;
+
+/// An order list left for a moment: whose it was, the place on it, its page, how
+/// long both shoulder buttons were held, how far it had slid in, `turn`, and the
+/// command whose list was open over it (0: none).
+type Left = (usize, usize, usize, f32, f32, u8, i32);
+/// Slot's reels: what each shows, where a stopped one rests, how far it has turned.
+type Reels = ([usize; 3], [Option<usize>; 3], [f32; 3]);
 pub const SLIDE_DOTS: f32 = 53.0;
 
 /// A foe about to strike flashes this many times...
@@ -338,6 +348,9 @@ fn form<'a>(forms: &'a [Option<Rc<Sheet>>; 2], u: &Unit) -> Option<&'a Rc<Sheet>
     }
     forms[0].as_ref().filter(|_| u.has(TRANCE))
 }
+
+/// The move behind the command Trance.
+const TRANCE_MOVE: i32 = 6;
 
 /// Umaro takes no orders (condition type 622).
 const OWN_WAY: i32 = 59;
@@ -439,7 +452,22 @@ pub struct Battle {
     /// both shoulder buttons were held; when the next order given is due.
     flowing: bool,
     paused: bool,
-    resume: Option<(usize, usize, usize, f32)>,
+    resume: Option<Left>,
+    /// Where the lists and the pointer over the commands were left, the
+    /// innermost first (`steps_aside`); a Slot's reels; Dualcast's first spell.
+    trail: Vec<[usize; 4]>,
+    reels: Option<Reels>,
+    first_of_two: Option<Act>,
+    /// Who chose Row while a move was shown: they step after it.
+    rows_due: Vec<usize>,
+    /// The party is running away: no more orders.
+    fled: bool,
+    /// Heroes whose gauge is full, waiting to be given orders.
+    ready: Vec<usize>,
+    /// FFVI: how much of the fight has been drawn, and up to where orders may
+    /// be given while a move is shown (`ask_meanwhile`).
+    lived: f32,
+    until: Option<f32>,
     due_at: f32,
     /// Seconds a hero has been waiting for orders while moves were shown. The
     /// original takes orders meanwhile; here time stands still as long.
@@ -552,6 +580,8 @@ pub struct Battle {
     /// FFVI: what is left of the Trance, in seconds; the rings that cast
     /// Shell or Protect once on who is nearly fallen, and have.
     trance: f32,
+    /// How much this Trance began with: the green gauge shows the share left.
+    tranced: f32,
     rings: Vec<(usize, i32)>,
     /// Terra's sheet in Trance, and the imps'; whom Interceptor jumped at.
     forms: [Option<Rc<Sheet>>; 2],

@@ -249,12 +249,20 @@ impl Game {
             self.work.drain(..300);
         }
         crate::trace::digest(self.frame, &self.hi.px, self.s.gil as u64);
+        self.watch_field();
+        if let Some(file) = crate::watch::picture() {
+            let _ = crate::selftest::save_png(&file, self.picture(), self.hi.w as u32, self.hi.h as u32);
+        }
         self.last_look();
         let ms = self.began.elapsed().as_secs_f32() * 1000.0;
         crate::fx_lean::next();
         crate::pace::picture(ms);
         self.work.push(ms);
-        self.p.present(if self.out.is_empty() { &self.hi.px } else { &self.out });
+        self.p.present(if self.out.is_empty() { &self.hi.px } else { &self.out }, None);
+        if std::mem::take(&mut self.p.leaving) && self.screen == "walk" {
+            // (Android may end the app any time from here on)
+            self.autosave();
+        }
         gfx::set_scale(2);
         if self.p.width() != self.hi.w {
             self.fit_screen();

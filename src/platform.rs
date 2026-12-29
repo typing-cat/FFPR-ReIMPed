@@ -1,6 +1,8 @@
 //! Window, pad and speaker through the system's own SDL2, loaded while running so
 //! the same program works on desktops and on handheld firmwares without extras.
 use crate::audio::Mixer;
+use crate::layout::{self, Rect};
+use crate::gfx::{self, Img};
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -124,12 +126,13 @@ api! {
     SetWindowPosition: fn(P, c_int, c_int);
     DestroyTexture: fn(P);
     CreateRenderer: fn(P, c_int, u32) -> P;
-    RenderSetLogicalSize: fn(P, c_int, c_int) -> c_int;
+    GetRendererOutputSize: fn(P, *mut c_int, *mut c_int) -> c_int;
     CreateTexture: fn(P, u32, c_int, c_int, c_int) -> P;
     UpdateTexture: fn(P, P, *const c_void, c_int) -> c_int;
     RenderClear: fn(P) -> c_int;
-    RenderCopy: fn(P, P, P, P) -> c_int;
+    RenderCopy: fn(P, P, *const Rect, *const Rect) -> c_int;
     RenderPresent: fn(P);
+    RenderReadPixels: fn(P, *const Rect, u32, P, c_int) -> c_int;
     PollEvent: fn(*mut u8) -> c_int;
     ShowCursor: fn(c_int) -> c_int;
     OpenAudioDevice: fn(*const c_char, c_int, *const Spec, *mut Spec, c_int) -> u32;
@@ -148,10 +151,14 @@ struct Screen {
     full: bool,
     /// The picture buffer's width.
     tex_w: i32,
+    /// The 2nd display's picture buffer, once it is needed.
+    under: P,
 }
 
 /// The screen widths offered, all 480 dots high: 4:3, 3:2 and 16:9.
 pub const WIDTHS: [i32; 3] = [640, 720, 854];
+/// Runs on a phone, tablet or Android handheld.
+pub const PHONE: bool = cfg!(target_os = "android");
 /// How the window is shown on a desktop.
 pub const WINDOWED: u8 = 0;
 pub const BORDERLESS: u8 = 1;
@@ -202,11 +209,44 @@ pub struct Platform {
     pub heard: Option<(bool, u32)>,
     /// Screen size and window kind.
     pub display: Display,
+    /// Where the 2nd display goes when there is a picture for it.
+    pub second: layout::Second,
     /// Where the display settings are kept (none in test runs).
     pub display_file: Option<std::path::PathBuf>,
     /// Test runs only: the sound is written here (FFPR_WAV), a frame's worth
     /// each frame, to measure how loud it is.
     wav: Option<(std::fs::File, u32)>,
+    tapped: bool,
+    /// Android has put the app in the background: nothing is drawn, and the
+    /// next look for buttons waits until it is back.
+    away: bool,
+    /// It has just gone there (the game saves then).
+    pub leaving: bool,
+    /// Test runs only (FFPR_GLASS=1080x2400:FILE.png): a window of that size,
+    /// and what is on it, saved every second.
+    glass: Option<((i32, i32), std::path::PathBuf)>,
+}
+
+/// What a camera or the system's bars cover at the left, top, right and
+/// bottom of the screen (tests: FFPR_COVERED=0,110,0,0).
+fn covered() -> (i32, i32, i32, i32) {
+    #[cfg(target_os = "android")]
+    return crate::android::covered();
+    #[cfg(not(target_os = "android"))]
+    {
+        static ASKED: std::sync::OnceLock<(i32, i32, i32, i32)> = std::sync::OnceLock::new();
+        *ASKED.get_or_init(|| {
+            let v: Vec<i32> = std::env::var("FFPR_COVERED").unwrap_or_default().split(',').filter_map(|n| n.parse().ok()).collect();
+            if let [l, t, r, b] = v[..] { (l, t, r, b) } else { (0, 0, 0, 0) }
+        })
+    }
+}
+
+fn glass() -> Option<((i32, i32), std::path::PathBuf)> {
+    let v = std::env::var("FFPR_GLASS").ok()?;
+    let (size, file) = v.split_once(':')?;
+    let (w, h) = size.split_once('x')?;
+    Some(((w.parse().ok()?, h.parse().ok()?), file.into()))
 }
 
 unsafe extern "C" fn fill(user: P, out: *mut u8, len: c_int) {
@@ -222,7 +262,7 @@ unsafe extern "C" fn fill(user: P, out: *mut u8, len: c_int) {
 impl Platform {
     pub fn headless() -> Platform {
         let mixer = Arc::new(Mutex::new(Mixer::new(44100)));
-        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: cfg!(target_arch = "aarch64"), display: Display::default(), display_file: None, wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
+        Platform { api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, joy_only: false, repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: cfg!(target_arch = "aarch64"), display: Display::default(), second: Default::default(), display_file: None, tapped: false, away: false, leaving: false, glass: glass(), wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
     }
 
     /// The width pictures are drawn at.
@@ -264,8 +304,7 @@ impl Platform {
             (api.DestroyTexture)(s.tex);
             s.tex = tex;
             s.tex_w = w;
-            (api.RenderSetLogicalSize)(s.ren, w, 480);
-            if !s.full {
+            if !s.full && !PHONE {
                 let (mut ww, mut wh) = (0, 0);
                 (api.GetWindowSize)(s.win, &mut ww, &mut wh);
                 let nw = wh.max(240) * w / 480;
@@ -279,7 +318,7 @@ impl Platform {
         let api = Api::load()?;
         let mut p = Platform::headless();
         p.display = display;
-        let full = full || display.window == FULLSCREEN;
+        let full = PHONE || full || display.window == FULLSCREEN;
         p.unthrottled = false;
         // SAFETY: plain SDL calls on the main thread, with checked results
         unsafe {
@@ -288,6 +327,10 @@ impl Platform {
                 (api.SetHint)(a.as_ptr(), b.as_ptr());
             };
             hint("SDL_RENDER_SCALE_QUALITY", "0");
+            // Android's Back is a key like others
+            hint("SDL_ANDROID_TRAP_BACK_BUTTON", "1");
+            // (or tilting the phone walks)
+            hint("SDL_ACCELEROMETER_AS_JOYSTICK", "0");
             hint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "0");
             if quiet {
                 hint("SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN", "1");
@@ -301,7 +344,8 @@ impl Platform {
             // Full screen, or a window that can be resized (and borderless).
             let flags = if full { 0x1001 } else { 0x20 | if display.window == BORDERLESS { 0x10 } else { 0 } };
             let (w, h) = (display.width(), 480);
-            let win = (api.CreateWindow)(t.as_ptr(), 0x2fff0000, 0x2fff0000, w, h, flags | 4);
+            let size = p.glass.as_ref().map_or((w, h), |g| g.0);
+            let win = (api.CreateWindow)(t.as_ptr(), 0x2fff0000, 0x2fff0000, size.0, size.1, flags | 4);
             if win.is_null() {
                 return Err(format!("can't open a window: {}", err()));
             }
@@ -312,13 +356,12 @@ impl Platform {
             if ren.is_null() {
                 return Err(format!("can't draw to the window: {}", err()));
             }
-            (api.RenderSetLogicalSize)(ren, w, h);
             let tex = (api.CreateTexture)(ren, 0x16362004, 1, w, h);
             if tex.is_null() {
                 return Err(format!("can't make the picture buffer: {}", err()));
             }
             (api.ShowCursor)(0);
-            p.scr = Some(Screen { win, ren, tex, full, tex_w: w });
+            p.scr = Some(Screen { win, ren, tex, full, tex_w: w, under: std::ptr::null_mut() });
             if !quiet {
                 (api.InitSubSystem)(0x2000 | 0x200);
                 for i in 0..(api.NumJoysticks)() {
@@ -362,8 +405,9 @@ impl Platform {
     }
 
     /// Shows the picture, waits for the next 60th of a second and reads the buttons.
-    pub fn present(&mut self, px: &[u32]) {
-        self.hit = 0;
+    /// `under` is the 2nd display's picture (640x480), if there is one.
+    pub fn present(&mut self, px: &[u32], under: Option<&[u32]>) {
+        (self.hit, self.tapped) = (0, false);
         if let Some((f, n)) = &mut self.wav {
             use std::io::{Seek, SeekFrom, Write};
             let mut buf = [0i16; 735 * 2];
@@ -388,7 +432,7 @@ impl Platform {
         let Some(api) = self.api.take() else { return };
         self.shown += 1;
         // Fast test runs only show every 30th picture, so the screen's refresh does not slow them.
-        let show = !self.unthrottled || self.shown % 30 == 0;
+        let show = !self.away && (!self.unthrottled || self.shown % 30 == 0);
         if let (Some(s), true) = (&mut self.scr, show) {
             let w = (px.len() / 480) as i32;
             if w != s.tex_w {
@@ -398,8 +442,30 @@ impl Platform {
             unsafe {
                 debug_assert_eq!(px.len(), (s.tex_w * 480) as usize);
                 (api.UpdateTexture)(s.tex, std::ptr::null_mut(), px.as_ptr().cast(), s.tex_w * 4);
+                let mut screen = (0, 0);
+                (api.GetRendererOutputSize)(s.ren, &mut screen.0, &mut screen.1);
+                let second = if under.is_some() { self.second } else { layout::Second::Off };
+                let upright = PHONE && screen.1 > screen.0;
+                let free = layout::clear_of(covered(), upright);
+                let at = layout::places(&layout::Ask { screen, free, main_w: w, second, upright, ..Default::default() });
                 (api.RenderClear)(s.ren);
-                (api.RenderCopy)(s.ren, s.tex, std::ptr::null_mut(), std::ptr::null_mut());
+                (api.RenderCopy)(s.ren, s.tex, std::ptr::null(), &at.main);
+                if let (Some(px), Some(to)) = (under, at.second) {
+                    debug_assert_eq!(px.len(), 640 * 480);
+                    if s.under.is_null() {
+                        s.under = (api.CreateTexture)(s.ren, 0x16362004, 1, 640, 480);
+                    }
+                    if !s.under.is_null() {
+                        (api.UpdateTexture)(s.under, std::ptr::null_mut(), px.as_ptr().cast(), 640 * 4);
+                        (api.RenderCopy)(s.ren, s.under, std::ptr::null(), &to);
+                    }
+                }
+                if let Some((_, file)) = self.glass.as_ref().filter(|_| self.shown % 60 == 0) {
+                    let mut px = vec![0u32; (screen.0 * screen.1) as usize];
+                    (api.RenderReadPixels)(s.ren, std::ptr::null(), 0x16362004, px.as_mut_ptr().cast(), screen.0 * 4);
+                    let px = px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, 255]).collect();
+                    let _ = crate::extract::write_png(file, &crate::unity::Image { w: screen.0 as usize, h: screen.1 as usize, px });
+                }
                 (api.RenderPresent)(s.ren);
             }
         }
@@ -420,6 +486,18 @@ impl Platform {
             let u = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
             match u(0) {
                 0x100 => self.quit = true,
+                0x104 => {
+                    (self.away, self.leaving) = (true, true);
+                    (self.held, self.stick) = (0, 0);
+                    break;
+                }
+                0x106 => self.away = false,
+                // Android took the pictures away: they are made anew.
+                0x2001 => {
+                    if let Some(s) = &mut self.scr {
+                        (s.tex_w, s.under) = (0, std::ptr::null_mut());
+                    }
+                }
                 t @ (0x300 | 0x301) => {
                     let (sc, md) = (u(16), b[24] as u32 | (b[25] as u32) << 8);
                     let on = t == 0x300;
@@ -511,10 +589,41 @@ impl Platform {
                         unsafe { self.open_pad(&api, i) };
                     }
                 }
+                // (without touch buttons a tap only answers messages)
+                0x700 => self.tapped = true,
+                // A pad is gone: nobody lets go of what it held.
+                0x654 | 0x606 => (self.held, self.stick) = (0, 0),
                 _ => {}
             }
         }
         self.api = Some(api);
+    }
+
+    /// Says on the screen what went wrong, and waits until a button is
+    /// pressed (without a player it only goes to the terminal).
+    pub fn tell(&mut self, what: &str) {
+        eprintln!("{what}");
+        if self.api.is_none() || self.unthrottled {
+            return;
+        }
+        let mut img = Img::zoned(self.width(), 480, 640);
+        img.clear(0xff101830);
+        let lines = gfx::wrap(what, 560);
+        for (k, l) in lines.iter().enumerate() {
+            img.text_c(320, 200 - lines.len() as i32 * 12 + k as i32 * 24, l, gfx::WHITE);
+        }
+        img.text_c(320, 400, "Press any button", gfx::GREY);
+        loop {
+            self.present(&img.px, None);
+            if self.quit || self.hit != 0 || self.tapped {
+                return;
+            }
+        }
+    }
+    /// Says what went wrong and ends the program.
+    pub fn give_up(&mut self, what: &str) -> ! {
+        self.tell(what);
+        std::process::exit(1)
     }
 
     /// Presses plus auto-repeat for held directions, for moving through lists.

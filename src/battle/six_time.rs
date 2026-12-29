@@ -119,14 +119,40 @@ impl Battle {
     }
     /// The order list is left for a moment: a foe acts, an order given
     /// earlier is due, or time does its work.
-    pub(super) fn six_breaks_in(&self) -> bool {
-        self.six_game && (self.clock >= self.due_at || self.passed > 0.5 || self.foes_up().iter().any(|&k| self.six_full(k)))
+    pub(super) fn six_breaks_in(&self, d: &Data) -> bool {
+        self.six_game
+            && (self.clock >= self.due_at
+                || self.passed > 0.5
+                || self.foes_up().iter().any(|&k| self.six_full(k) && !self.busy.contains(&k))
+                || self.heroes_up().iter().any(|&k| self.six_full(k) && !self.busy.contains(&k) && self.own_will(d, k)))
+    }
+    /// Whether a hero acts without being asked.
+    pub(super) fn own_will(&self, d: &Data, i: usize) -> bool {
+        self.auto.iter().any(|a| a.0 == i) || self.units[i].has(OWN_WAY) || self.willful(d, i)
+    }
+    /// Asked once a picture by every list and the pointer: whether it steps
+    /// aside, for the move being shown under it to go on or for someone's
+    /// turn. It leaves its place in `trail`, as does each list below it, and
+    /// is opened again there, so nobody sees it go.
+    pub(super) fn steps_aside(&mut self, g: &Game) -> bool {
+        if !self.six_game {
+            return false;
+        }
+        if self.flowing {
+            self.listed += g.dt * gauge_pace(g);
+        }
+        self.paused = match self.until {
+            Some(t) => self.lived >= t,
+            None => self.six_breaks_in(&g.d),
+        } || ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k));
+        self.paused
     }
     /// The gauges fill while a move is shown and while the list of orders is
     /// open; not while a target, a spell or an item is chosen, unless the
-    /// setting says so (`BattleProgressATBFF6.Update`).
+    /// setting says so (`BattleProgressATBFF6.Update`), nor in a script's
+    /// `BattlePause` (the talk before Ymir: tests/cases/ff6/ymir-talk).
     pub(super) fn six_fill(&mut self, g: &Game) {
-        if !self.six_game || self.active.is_some() && !self.flowing || self.atb.len() < self.units.len() || self.story.forced > 0 {
+        if !self.six_game || self.active.is_some() && !self.flowing || self.atb.len() < self.units.len() || self.story.forced > 0 || self.story.held {
             return;
         }
         let dt = g.dt * gauge_pace(g);
@@ -136,7 +162,9 @@ impl Battle {
         }
         self.clock += dt;
         if !self.script_clock_held {
-            self.script_clock += dt;
+            // Its seconds are longer than ours: ten of them last 13.3
+            // (`BattleProgressATBFF6.TimeSpeedCorrectionValue`, 0.75).
+            self.script_clock += dt * 0.75;
         }
         if self.active.is_none() && !g.auto_battle {
             self.owed = if self.heroes_up().iter().any(|&k| self.six_full(k) && !self.busy.contains(&k)) { self.owed + g.dt } else { 0.0 };

@@ -283,7 +283,7 @@ impl Battle {
                             first
                         }
                         ("TimerAttackAct", Ev::Turn) => {
-                            let due = !opened && !timed && self.script_due(to);
+                            let due = !opened && !timed && self.script_due(g.time, to);
                             timed |= due;
                             due
                         }
@@ -315,6 +315,11 @@ impl Battle {
         if !any {
             return None;
         }
+        if six_states::turns_on_its_own(&g.d, &self.units[i]) {
+            for (ab, t) in chosen.iter_mut().chain(named.iter_mut()) {
+                *t = self.six_muddled(g, *ab);
+            }
+        }
         let mut acts: Vec<Act> = chosen.into_iter().filter_map(|(ab, t)| self.ai_ability(g, i, t, ab)).collect();
         acts.extend(named.into_iter().map(|(ab, target)| Act::Cast { ab, target, level: -1 }));
         Some(acts)
@@ -335,7 +340,7 @@ impl Battle {
             // last words of Long Arm and Visage).
             "IsOnlyAlive" => Some((self.foes_open().iter().all(|&k| k == i), a(0))),
             // Ymir's head goes in and comes out every ten seconds.
-            "IsTimerJump" => Some((matches!(ev, Ev::Turn) && self.script_due(rv.first().copied().unwrap_or(0)), a(0))),
+            "IsTimerJump" => Some((matches!(ev, Ev::Turn) && self.script_due(g.time, rv.first().copied().unwrap_or(0)), a(0))),
             // [side, who, condition, line, 1 has it / 0 hasn't]: side 2
             // with who 1-9 is the monster in that place of the formation
             // (Ymir's shell asks whether its head, place 2, is hidden);
@@ -428,7 +433,7 @@ impl Battle {
             // [seconds, variable]: it goes up by one once they are over
             // (the Flame Eater's bombs, Dadaluma's half minute).
             "TimerAddValiable" => {
-                if self.script_due(a(0)) {
+                if self.script_due(g.time, a(0)) {
                     self.units[i].ai_vars[a(1).clamp(0, 15) as usize] += 1;
                 }
             }
@@ -445,9 +450,13 @@ impl Battle {
     /// back to 0 and stands still until the move now chosen is done. One clock
     /// serves all monsters of a fight (`BattlePlugManager.ElapsedTimeReset`,
     /// `BattleActExection.InitFinishingState`).
-    fn script_due(&mut self, secs: i32) -> bool {
+    fn script_due(&mut self, now: f32, secs: i32) -> bool {
         let due = self.script_clock >= secs as f32;
         if due {
+            if std::env::var_os("FFPR_TOUR").is_some() {
+                // (read by `compare.py`, timers)
+                eprintln!("timer of {secs} at {now:.2}");
+            }
             (self.script_clock, self.script_clock_held) = (0.0, true);
         }
         due
@@ -463,6 +472,10 @@ impl Battle {
             self.wait(g, turns::speech(g, w, secs));
         }
         self.banner.clear();
+        // (its window goes first: 2.3 s for words of 2, case `ymir-clock`)
+        if self.six_game {
+            self.wait(g, 0.3);
+        }
     }
     /// The moves a line of a turn asks for, and at whom: `named` whatever the
     /// move's own reach.
@@ -681,7 +694,7 @@ impl Battle {
                     return Some(Act::Attack(target));
                 }
                 let target = match g.d.i("ability", ab, "battle_renge_id") {
-                    1 | 2 | 5 => i,
+                    1 | 2 | 5 if !six_states::turns_on_its_own(&g.d, &self.units[i]) => i,
                     _ => target,
                 };
                 Act::Cast { ab, target, level: -1 }

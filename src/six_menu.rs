@@ -8,7 +8,7 @@ use crate::gfx::{self, CYAN, GREEN, GREY, RED, WHITE, YELLOW};
 use crate::platform as pad;
 use crate::rules::*;
 use crate::script::Flow;
-use crate::ui::{Key, BAR_Y, RW, RX};
+use crate::ui::{Key, BAR_Y, RW, RX, SIX_FACE};
 
 /// `command` rows.
 const ITEMS: i32 = 3;
@@ -631,7 +631,7 @@ impl Game {
     fn six_place_allows(&self, script: i32) -> bool {
         let map = self.s.at.map;
         match script {
-            TENT => self.s.ride == 1 && (self.d.is_world(map) || self.d.i("map", map, "save_availability") != 0),
+            TENT => self.s.ride == 1 && self.may_save(),
             TELEPORT => !self.d.is_world(map) && !self.s.telepo.is_empty(),
             _ => true,
         }
@@ -747,7 +747,7 @@ impl Game {
             for k in 0..n {
                 let c = self.s.party[k].clone();
                 let y = top + 8 + k as i32 * step;
-                self.member(&c, if c.hp == 0 { "Down_00" } else if c.hp * LOW <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 40, y);
+                self.member(&c, if c.hp == 0 { "Down_00" } else if self.d.near_death(c.hp, c.mhp) { "Dying_00" } else { "Default_00" }, RX + 40, y);
                 self.hi.text(RX + 120, y + 12, &c.name, WHITE);
                 self.signs(&c, RX + 120, y + 38);
                 let col = hp_colour(&c);
@@ -886,7 +886,7 @@ impl Game {
             let c = self.s.party[w].clone();
             self.member_head(w);
             self.hi.window(RX, 48, RW, 388);
-            if !self.six_face(&c, RX + 110, 56) {
+            if !self.six_face(&c, RX + 106, 52) {
                 self.member(&c, "Default_00", RX + 116, 56);
             }
             self.signs(&c, RX + 16, 64);
@@ -919,7 +919,7 @@ impl Game {
             for (k, t) in names.iter().enumerate() {
                 self.hi.text(x + 40, 166 + k as i32 * 24, t, WHITE);
             }
-            self.hi.rule(x + 24, 290, 186);
+            self.hi.rule(x + 24, 290, RW - 258);
             if !self.s.espers.is_empty() && !NO_STONE.contains(&c.cid) {
                 let (a, b) = (self.own(207), self.own(180));
                 self.hi.text(x + 24, 300, &a, CYAN);
@@ -947,7 +947,7 @@ impl Game {
     pub fn six_face(&mut self, c: &Char, x: i32, y: i32) -> bool {
         let a = self.look(c);
         let Some(n) = a.strip_prefix("bc_ff6_p") else { return false };
-        match self.art(&format!("face/fa_ff6_p{n}_default_00"), 72, 72) {
+        match self.art(&format!("face/fa_ff6_p{n}_default_00"), SIX_FACE, SIX_FACE) {
             Some(i) => {
                 self.hi.blit(&i, x, y);
                 true

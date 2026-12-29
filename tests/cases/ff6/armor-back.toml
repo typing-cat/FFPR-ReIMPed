@@ -1,0 +1,42 @@
+system = "battle layout"
+about = "Magitek armor in a back attack: the riders stand on the left and fire to the right from their own places"
+at = [3, 1]
+party = "1:20 31:20 32:20"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+original: wound 1 9999 258 53
+original: wound 31 9999 0 53
+original: wound 32 9999 0 53
+ours: armor 6
+battle 35
+until command 40
+wait 0.5
+log on
+shot menu
+press action
+wait 0.8
+press action
+wait 0.8
+shot a0
+press action
+wait 0.5
+shot a1
+wait 0.5
+shot a2
+wait 0.5
+shot a3
+wait 0.5
+shot a4
+wait 0.5
+shot a5
+wait 0.5
+shot a6
+wait 0.5
+shot a7
+wait 0.5
+shot a8
+wait 2
+log off
+"""

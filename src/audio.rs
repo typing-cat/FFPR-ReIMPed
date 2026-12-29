@@ -381,6 +381,10 @@ impl Mixer {
                     t.fade.to(Then::End, MAKES_ROOM, r);
                 }
                 self.going.push(t);
+                // (nothing clears them where no sound is put out)
+                if self.going.len() > 8 {
+                    self.going.remove(0);
+                }
             }
         }
         // (without a file its place is still taken, so it isn't sought each frame)

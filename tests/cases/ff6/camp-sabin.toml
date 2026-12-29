@@ -1,0 +1,29 @@
+system = "maps and movement"
+about = "The Imperial camp: a scene hides its crouching Sabin; does the same set of people, switched on once more, show him again?"
+at = [350, 1]
+party = "6:12"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+gotocell 350 2 21
+until free 20
+wait 1
+entities ev_e_0121
+wait 1
+script sc_e_0121
+wait 7
+press action
+wait 1.5
+press action
+wait 2
+until free 40
+wait 1
+shot a
+walk right 3
+wait 1
+shot b
+entities ev_e_0121
+wait 1
+shot c
+"""

@@ -1,0 +1,63 @@
+system = "monster scripts"
+about = "Ymir without his talk: the list of foes, and when he goes into his shell and comes out"
+at = [323, 1]
+party = "1:20 31:20 32:20"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+original: wound 1 9999 258 53
+original: wound 31 9999 0 53
+original: wound 32 9999 0 53
+ours: armor 6
+log on
+battle 3407
+until command 40
+original: texts Ymir
+shot 00
+wait 2
+original: texts Ymir
+shot 02
+wait 2
+original: texts Ymir
+shot 04
+wait 2
+original: texts Ymir
+shot 06
+wait 2
+original: texts Ymir
+shot 08
+wait 2
+original: texts Ymir
+shot 10
+wait 2
+original: texts Ymir
+shot 12
+wait 2
+original: texts Ymir
+shot 14
+wait 2
+original: texts Ymir
+shot 16
+wait 2
+original: texts Ymir
+shot 18
+wait 2
+original: texts Ymir
+shot 20
+wait 2
+original: texts Ymir
+shot 22
+wait 2
+original: texts Ymir
+shot 24
+wait 2
+original: texts Ymir
+shot 26
+wait 2
+original: texts Ymir
+shot 28
+wait 2
+original: texts Ymir
+log off
+"""

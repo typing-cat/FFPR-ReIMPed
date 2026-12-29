@@ -7,6 +7,7 @@ These were measured in the Figaro desert, against a Leaf Bunny and a Darkwind, w
 - **Gauges.** Every hero has an ATB gauge in the party panel: `ui_common_atbgauge01` is the frame (100×36), `02` the silver fill (176×16), `03` the gold fill when full, and `04` green.
 - **Fill rate.** Locke's gauge refills in about 6.85 s, starting after his action ends. That fits a rate of (speed + 20) / 411 of a gauge per second. Ours uses this rate for every hero and monster, × 1, 1.5 or 2 by the battle-speed setting.
 - **Wait mode.** Time flows while the hand is on the main command list. It stops in submenus (Magic, Items …) and while choosing a target.
+- **The menu stays open while others act.** The command list isn't closed by a foe's or a friend's move, and orders can be given during it (pictures of the original: `armor-pincer`, `armor-fallen`, `condition-words`). Ours: `ask_meanwhile`. A list or pointer stays open too while the move goes on beneath it (`steps_aside`; `list-stays`, `empty-turns`).
 - **Start.** A first strike starts the party full. A back attack starts it empty. Otherwise gauges start part full (ours: 0–60 % at random).
 - **Panel.** Each hero shows Name, HP / max HP, MP (only for those who use it: Terra 15, nothing for Locke), and the gauge.
 - **Command window.** It has no "1/2". A dpad icon leads to "More Commands" (page 2 = Defend; ours: Defend only).
@@ -32,7 +33,7 @@ Engine names: `BattleProgressATBFF6.ATBCalc`, `GetChantingTime` (spells take tim
 | Gogo | Magitek, Mimic |
 | Umaro | Magitek |
 
-`command.release_type` 3 means shown only in state 1: id 53 is in Magitek armor, 56 is in Trance. Type 5 means hidden in states 1 and 2. So Magitek shows only in the armor, and Revert only in Trance. Ours applies these rules: in the armor only Magitek and Items show.
+`command.release_type` 3 means shown only in state 1: id 53 is in Magitek armor, 56 is in Trance. Type 5 means hidden in states 1 and 2. So Magitek shows only in the armor, and Revert only in Trance. Ours applies these rules: in the armor Magitek, Magic (Terra) and Items show.
 
 All the command ids: 1 Attack, 2 Defend, 3 Items, 5 Row, 7 Magic, 8 Trance, 9 Revert, 10 Steal, 11 Mug, 12 Bushido, 13 Throw, 14 Tools, 15 Blitz, 16 Runic, 17 Lore, 18 Sketch, 19 Control, 20 Slot, 21 Gil Toss, 22 Dance, 23 Rage, 24 Leap, 25 Mimic, 26 Magitek, 27 Pray, 28 Shock, 29 Possess, 30 Jump, 31 Dualcast. `command.ability_group_id` matches `ability.ability_group_id`.
 

@@ -69,7 +69,7 @@ impl Battle {
             }
         }
         let reverse = self.units[by].hero.is_none() != self.units[by].turn;
-        let mut show = fx::Show::new(e, (by, self.caster_spot(&g.d, by)), &spots, reverse, g.frame as u32 + 1);
+        let mut show = fx::Show::new(e, (by, self.spot(&g.d, by)), &spots, reverse, g.frame as u32 + 1);
         if let Some(blade) = self.falls_with.take() {
             show.falls(blade);
         }

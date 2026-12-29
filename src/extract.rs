@@ -30,15 +30,23 @@ fn has_backdrops(out: &Path, shared: &Path) -> bool {
     std::fs::read_dir(shared.join("monster")).is_ok_and(|mut r| r.any(|e| e.is_ok_and(|e| e.file_name().to_string_lossy().starts_with(&want))))
 }
 
-pub fn write_png(path: &Path, im: &Image) -> Result<(), String> {
+/// Writes a file under another name first: when the program is ended in the
+/// middle (phones do that), nothing half written looks finished.
+fn write_whole(path: &Path, d: &[u8]) -> Result<(), String> {
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
-    let f = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut e = png::Encoder::new(std::io::BufWriter::new(f), im.w as u32, im.h as u32);
+    let mut part = path.as_os_str().to_owned();
+    part.push(".part");
+    std::fs::write(&part, d).and_then(|_| std::fs::rename(&part, path)).map_err(|e| format!("{}: {e}", path.display()))
+}
+pub fn write_png(path: &Path, im: &Image) -> Result<(), String> {
+    let mut out = vec![];
+    let mut e = png::Encoder::new(&mut out, im.w as u32, im.h as u32);
     e.set_color(png::ColorType::Rgba);
     e.set_depth(png::BitDepth::Eight);
-    e.write_header().and_then(|mut w| w.write_image_data(&im.px)).map_err(|e| e.to_string())
+    e.write_header().and_then(|mut w| w.write_image_data(&im.px)).map_err(|e| e.to_string())?;
+    write_whole(path, &out)
 }
 
 struct Ex<'a> {
@@ -60,12 +68,12 @@ impl Ex<'_> {
         let f = self.names.get(&n.to_lowercase()).ok_or_else(|| format!("{n}: not in this copy of the game"))?;
         Bundle::open(&self.dir.join(f))
     }
+    fn open_large(&self, n: &str) -> Result<unity::Large, String> {
+        let f = self.names.get(&n.to_lowercase()).ok_or_else(|| format!("{n}: not in this copy of the game"))?;
+        unity::Large::open(&self.dir.join(f))
+    }
     fn save(&mut self, rel: &str, d: &[u8]) -> Result<(), String> {
-        let p = self.out.join(rel);
-        if let Some(d) = p.parent() {
-            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-        }
-        std::fs::write(&p, d).map_err(|e| format!("{}: {e}", p.display()))
+        write_whole(&self.out.join(rel), d)
     }
     /// Writes a shared file once; a copy from another game is kept.
     fn save_shared(&mut self, rel: &str, d: &[u8]) -> Result<(), String> {
@@ -73,10 +81,7 @@ impl Ex<'_> {
         if p.exists() {
             return Ok(());
         }
-        if let Some(d) = p.parent() {
-            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-        }
-        std::fs::write(&p, d).map_err(|e| format!("{}: {e}", p.display()))
+        write_whole(&p, d)
     }
     fn png_shared(&self, rel: &str, im: &Image) -> Result<(), String> {
         let p = self.shared.join(rel);
@@ -91,12 +96,14 @@ impl Ex<'_> {
             let mut l: Vec<&String> = self.done.iter().collect();
             l.sort();
             let t: String = l.iter().map(|s| format!("{s}\n")).collect();
-            let _ = std::fs::write(self.shared.join("bundles.txt"), t);
+            let _ = write_whole(&self.shared.join("bundles.txt"), t.as_bytes());
         }
     }
     fn credit_list(&self) -> String {
         let mut c = String::new();
         for (b, l) in &self.credits {
+            // (always in the same order, so two copies can be compared)
+            let l: std::collections::BTreeSet<_> = l.iter().collect();
             c += &format!("\n- `{b}`\n");
             for f in l {
                 c += &format!("  - {f}\n");
@@ -189,8 +196,7 @@ pub fn csv(s: &str) -> Vec<HashMap<String, String>> {
 
 fn bundle_names(dir: &Path) -> Result<HashMap<String, PathBuf>, String> {
     let mut names = HashMap::new();
-    for e in std::fs::read_dir(dir).map_err(|e| e.to_string())?.flatten() {
-        let f = e.file_name().to_string_lossy().into_owned();
+    for f in crate::install::names(dir).map_err(|e| e.to_string())? {
         if let Some(k) = f.find("_assets_all") {
             names.insert(f[..k].to_lowercase(), PathBuf::from(&f));
         }
@@ -261,8 +267,8 @@ fn music(x: &mut Ex, n: u8, progress: &mut dyn FnMut(f32, &str)) -> Result<(), S
     let mut loops = String::from(TUNES);
     let rows = std::fs::read_to_string(x.out.join("master/bgm_asset.csv")).map(|s| csv(&s)).unwrap_or_default();
     let bgm = format!("ff{n}_bgm");
-    match x.open(&bgm) {
-        Ok(b) => {
+    match x.open_large(&bgm) {
+        Ok(mut b) => {
             let total = rows.len().max(1) as f32;
             let mut seen = HashSet::new();
             for (i, r) in rows.iter().enumerate() {
@@ -278,18 +284,17 @@ fn music(x: &mut Ex, n: u8, progress: &mut dyn FnMut(f32, &str)) -> Result<(), S
                 let mut loud = None;
                 for (style, needed) in [("", true), ("_original", false)] {
                     let whole = format!("{stem}{style}");
-                    let Some((p, o)) = b.container.iter().find(|(p, _)| {
+                    let Some((p, o)) = b.container().iter().find(|(p, _)| {
                         let n = base(p).to_lowercase();
                         n.strip_prefix(&whole).is_some_and(|t| t.starts_with('.') && t.contains(".mab"))
-                    }) else {
+                    }).cloned() else {
                         if needed {
                             x.warn.push(format!("music {name} isn't in this copy"));
                         }
                         continue;
                     };
-                    let Some(o) = b.get(*o) else { continue };
-                    let (_, d) = b.text(o)?;
-                    match crate::sead::materials(d) {
+                    let Some(d) = b.text(o)? else { continue };
+                    match crate::sead::materials(&d) {
                         Ok(m) if !m.is_empty() => {
                             let m = &m[0];
                             if let Err(e) = crate::hca::Decoder::new(&m.hca) {
@@ -297,9 +302,9 @@ fn music(x: &mut Ex, n: u8, progress: &mut dyn FnMut(f32, &str)) -> Result<(), S
                                 continue;
                             }
                             x.save(&format!("bgm/{track}{style}.hca"), &m.hca)?;
-                            let loud = *loud.get_or_insert_with(|| crate::sead::tune_volume(d).unwrap_or(crate::audio::FULL));
+                            let loud = *loud.get_or_insert_with(|| crate::sead::tune_volume(&d).unwrap_or(crate::audio::FULL));
                             loops += &format!("{track}{style},{},{},{loud:.4}\n", m.loop_start, m.loop_end);
-                            x.credit(&bgm, p);
+                            x.credit(&bgm, &p);
                         }
                         Ok(_) => x.warn.push(format!("{whole}: no music stream inside")),
                         Err(e) => x.warn.push(format!("{whole}: {e}")),
@@ -374,7 +379,7 @@ pub fn run_opera(game: &Path, gamedata: &Path) -> Result<(), String> {
 fn opera(x: &mut Ex) -> Result<(), String> {
     use crate::extract_opera::{Opera, BUNDLES, PARTS};
     let art = x.open("effects_textures")?;
-    let mut all = Opera::new(BUNDLES.iter().map(|b| x.open(b)).collect::<Result<_, _>>()?, fxs::pictures(&art)?);
+    let mut all = Opera::new(BUNDLES.iter().map(|b| x.open(b)).collect::<Result<_, _>>()?, fxs::pictures(&art)?, x.out.join("opera"));
     for (id, name) in PARTS {
         let (t, effects) = all.part(id, name).map_err(|e| format!("opera {name}: {e}"))?;
         x.save(&format!("opera/{id}.json"), t.as_bytes())?;
@@ -392,12 +397,8 @@ fn opera(x: &mut Ex) -> Result<(), String> {
     x.save("opera/effect/pictures.csv", modes.as_bytes())?;
     all.signs();
     let mut rows = serde_json::Map::new();
-    for (file, row, dots) in all.pictures() {
-        write_png(&x.out.join(format!("opera/{file}.png")), dots)?;
+    for (file, row) in all.pictures()? {
         rows.insert(file.to_string(), row.clone());
-    }
-    for (file, dots) in all.reliefs() {
-        write_png(&x.out.join(format!("opera/{file}.png")), dots)?;
     }
     for b in BUNDLES {
         x.credit(b, "scenes and pictures of the opera");
@@ -522,7 +523,9 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
             Err(e) => bad.push(format!("effect picture {n}: {e}")),
         }
     }
-    x.save("effect/pictures.csv", modes.as_bytes())?;
+    let mut rows: Vec<&str> = modes.lines().collect();
+    rows.sort();
+    x.save("effect/pictures.csv", (rows.join("\n") + "\n").as_bytes())?;
     let solid = x.open("effects_meshes")?;
     let mut all = serde_json::Map::new();
     for (n, id) in shapes.iter().filter(|s| !s.0.starts_with("std")) {

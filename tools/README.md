@@ -9,6 +9,8 @@ ImageMagick (`magick`) and `ilspycmd` for reading the original's class names.
 | `sweep.py [GAME …]` | Lists the commands, SysCalls, monster-script lines and ability functions the data uses and our code doesn't name. Writes `docs/SWEEP.md` |
 | `runall.py GAME scripts\|maps\|battles\|fights\|effects` | Plays every one of them in ours, without a window, and lists what goes wrong. `--pace`: also the slowest half second of each, in ms a picture, slowest first (`FFPR_PACE=1` in any tour; `FFPR_LEAN=1..4`: effects at a part of their size, as on a slow machine). `--part K/N`, `--secs S`, `--wait F` |
 | `ffpr-reimped --speed 6` | On the machine itself, in its window: visits the heaviest places by itself and writes `speed-ff6.txt` (`src/speed.rs`). `pace NAME` in a tour measures a place the same way |
+| `interact.py GAME deeds\|commands\|states\|words\|turns\|buttons\|lists\|walk\|things\|scenes\|story\|parts\|after\|leaving` | System 12: plays what lies where two systems meet, while `src/watch.rs` (`FFPR_WATCH=1`, in any tour or robot run) looks at every picture for what is never right and prints `odd KIND: WHAT`. `FFPR_WATCH=FOLDER` (one that exists) also saves a picture of each finding there |
+| `ends.py OLD GAME` | plays every scene in an older program and in ours and compares where the party stands afterwards: place, level, way, ride |
 | `baseline.py record\|check [--quick] [GAME ...] [KIND ...]` | For tidying: plays scripts, maps, fights, self-tests and the story robot in all six games and shows that traces, sounds and every picture are the same as before |
 | `aicover.py GAME WAY [SCRIPT …]` | Fights so that the monsters' scripts reach what they haven't yet (`FFPR_COVER=1` prints the lines read), and lists the moves never reached. The ways: at its top |
 | `scene.py GAME NAME` | What a scene reads, sets, fights and leads to: what a test before it needs |
@@ -17,6 +19,7 @@ ImageMagick (`magick`) and `ilspycmd` for reading the original's class names.
 | `compare.py ORIGINAL OURS` | The checks themselves, on two frame logs |
 | `original/` | The driver and frame logger inside the original games ([README](original/README.md)) |
 | `docs/` | Makes the generated pages: `survey.py ff5\|ff6`, `equipment-ff5.py`, `equipment-ff6.py` |
+| `cross/android.sh ffvi\|dev [debug]` | Builds an Android app (`docs/ANDROID.md`) |
 | `cross/build.sh linux\|arm\|windows [public]` | Builds a program; `public`: FFVI alone. `cross/build.sh release` makes both sets for all three systems |
 | `lib.py` | What the tools share: paths, tables, running a tour |
 
@@ -24,6 +27,8 @@ The program tests itself too: `ffpr-reimped --play N --self-test FILE` (new game
 fight, menu), and `FFPR_TOUR=FILE ffpr-reimped --play N [--at MAP:POINT]` plays a list of
 orders without a window, as fast as it can (all orders: `Tour` in
 `src/selftest.rs`). `FFPR_TRACE=1` prints scripts and whatever isn't handled.
+`FFPR_GLASS=1080x2400:FILE.png` (with `SDL_VIDEODRIVER=dummy`, not in a tour) plays on a window of that size
+and saves what is on it every second: for how displays and touch buttons are placed (`src/layout.rs`).
 Use `cargo build --profile fast` for testing: built in seconds, nearly as fast.
 
 
@@ -82,12 +87,18 @@ words of a case mean the same in both games:
 | `undying [2]` · `auto 0\|1` · `fell PLACE` | ours only: the party's HP come back at once (2: the foes' too); fights by itself; that foe falls |
 | `notunes` · `autosave` | ours only: scenes don't wait for a moment of the music (the ending); saves as a door does, in the test's own folder |
 | `wield WEAPON [HAND]` · `relic ARMOR` | ours only: the first member holds that weapon (its row; hand 0 or 1) or wears that relic |
+| `anew` | ours only: a fresh game, for several tests in one run |
+| `cond h1\|f1 ROW` | ours only: that hero or foe gets the condition of this row (5 in FFVI: knocked out) |
+| `state` | what the party stands on: save point, layer |
+| `level` | ours only, after `gotocell`: the party takes the level of the thing it stands on |
+| `trance` | FFVI: Terra has learnt Trance |
 | `join CID` · `leave CID` | ours only: someone joins or leaves the party |
 | `flag S1:41 1` | a story flag (S1–S4) or treasure (T1) |
 | `goto MAP POINT` · `gotocell MAP X Y [DIR]` | the game's own map change |
 | `ents` | print the camera and everyone and everything standing on the map |
 | `entities EVENTFILE` | the people of that list of the map (`ev_…`) take their places |
 | `script NAME` · `battle PARTY [BG]` | plays a scene; starts a fight |
+| `nofight` | from now on a scene ends where its fight would begin (the original can't begin one from a scene while it may not save) |
 | `walk DIR N` · `press KEY …` · `wait S` · `until free\|battle\|command\|event S` | playing |
 | `original: popup yes\|no` | answers a Yes / No box that ignores the driver's keys |
 | `log on\|off` · `shot NAME` | the frame log and pictures that are compared |
@@ -99,6 +110,9 @@ cloud and achievements are refused.
 Recordings are made from the owner's games, so they stay out of git:
 `../../reference/runs/ffN/CASE/`. A recording counts only while the case's
 steps are the same; a changed case is recorded again.
+
+**Memory.** The tools start only as many games at once as leaves 3 GB free (`workers()` in `lib.py`; `WORKERS=n`
+decides instead). Run one long test at a time, none beside an original, and with `TMPDIR` on the disk where `/tmp` is memory.
 
 `FFPR_BIN=FILE` makes the tools use that copy of the program, so building doesn't
 disturb a long run. `ents` starts with `ahead`: whom OK would act on.
