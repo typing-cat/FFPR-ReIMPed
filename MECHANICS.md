@@ -1426,6 +1426,10 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
 
 ## How FFVI's fights open (`BattlePopPlug.GetWeight`, `BattleController.InitBattleFormation`, 2026-12-26; `six_places.rs`)
 
+- **One side or both.** With foes on both sides (pincer), a move for all of them reaches one side only when its range is 6, 14, 16, 20
+  or 21 (Bio Blast: 16); range 4 reaches both. With heroes on both sides (side attack), ranges 6 and 20 reach one side of them
+  (`BattleTargetSelectUtility.IsEnemySingleSideAll`, `IsPlayerSingleSideAll`). Left and right choose the side; the order of
+  the steps between one, all, and the middle is `estimated` (case `bio-pincer`).
 - `battle_pattern1-6` allow: normal 68, back attack 13, pincer 3, side attack 3, first strike
   13 (weights among those allowed; the sixth is never drawn). Levels don't matter.
   A single foe: no pincer. A single hero: no side attack (but party 470).

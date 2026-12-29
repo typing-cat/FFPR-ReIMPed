@@ -423,6 +423,9 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - Also in all six: who stands visible when one scene hands over to the next. Companions are gone once the next script starts (unless it asks to
   keep them) and after a fight in a scene (a second Terra and Locke stood on foot by the armors in the ride from Figaro, `chocobo-escape`); whom a scene
   hid stays hidden when his set is asked for again (a second Sabin in the Imperial camp, `camp-sabin`); the leader keeps a scene's last pose until he walks.
+- Found by the owner in Narshe, fixed: the command menu closed for every move of someone else (it stays open now, and takes orders meanwhile);
+  Bio Blast and the other moves for one side reached both sides of a pincer. A hero whose target had just fallen struck the next one backwards.
+  Open: whether the original's move goes on while a list is open or someone is pointed at; the exact steps between the sides.
 - What a scene seats on a machine or a chocobo looks the way the scene says (the armors chasing the heroes from Figaro ran left with their backs to
   us, found by the owner; now `odd mount` finds it), and heroes a scene seats ride instead of gliding on foot.
 - A hero between two groups of foes turned to the one who had just fallen and struck the other way; he turns again when his target changes.

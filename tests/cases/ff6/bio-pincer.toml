@@ -1,0 +1,36 @@
+system = "battle order"
+about = "Bio Blast in a pincer: it points at one side, right first or the other with left, and reaches only that side"
+at = [3, 1]
+party = "1:20"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+original: wound 1 9999 258 53
+ours: armor 6
+battle 3035
+until command 40
+wait 0.5
+press action
+wait 0.4
+press down
+wait 0.3
+press action
+wait 0.4
+shot a0
+press right
+wait 0.4
+shot a1
+press left
+wait 0.4
+shot a2
+press action
+wait 5.5
+shot b0
+wait 1
+shot b1
+wait 1
+shot b2
+wait 1
+shot b3
+"""

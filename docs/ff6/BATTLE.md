@@ -7,6 +7,7 @@ These were measured in the Figaro desert, against a Leaf Bunny and a Darkwind, w
 - **Gauges.** Every hero has an ATB gauge in the party panel: `ui_common_atbgauge01` is the frame (100×36), `02` the silver fill (176×16), `03` the gold fill when full, and `04` green.
 - **Fill rate.** Locke's gauge refills in about 6.85 s, starting after his action ends. That fits a rate of (speed + 20) / 411 of a gauge per second. Ours uses this rate for every hero and monster, × 1, 1.5 or 2 by the battle-speed setting.
 - **Wait mode.** Time flows while the hand is on the main command list. It stops in submenus (Magic, Items …) and while choosing a target.
+- **The menu stays open while others act.** The command list isn't closed by a foe's or a friend's move, and orders can be given during it (pictures of the original: `armor-pincer`, `armor-fallen`, `condition-words`). Ours: `ask_meanwhile`. While a list is open or someone is pointed at, the move's next part waits (`estimated`; to compare).
 - **Start.** A first strike starts the party full. A back attack starts it empty. Otherwise gauges start part full (ours: 0–60 % at random).
 - **Panel.** Each hero shows Name, HP / max HP, MP (only for those who use it: Terra 15, nothing for Locke), and the gauge.
 - **Command window.** It has no "1/2". A dpad icon leads to "More Commands" (page 2 = Defend; ours: Defend only).

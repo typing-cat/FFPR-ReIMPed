@@ -126,6 +126,8 @@ Twelve bugs the owner found in the first hour of play. The step is only good if 
 | The save point's star stands still | J |
 | Save stays grey on a save point | J |
 | Before the gate to the Whelk: a star in the saddle, Terra twice | K |
+| Bio Blast reaches both sides of a pincer | A, with every range that takes "all", not only single targets |
+| The command menu goes away while a foe attacks | pictures of the original's fight next to ours: every window, not only what the case is about |
 | Ymir: shell over the head, two lines in the list | H |
 | Ymir hides after his first move: his clock ran during the talk | G |
 | Terra knocked out, yet sitting upright | B |

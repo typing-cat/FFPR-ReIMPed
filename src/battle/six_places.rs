@@ -7,6 +7,8 @@ use super::*;
 pub(super) const BACK: u8 = 2;
 pub(super) const PINCER: u8 = 3;
 pub(super) const SIDE: u8 = 4;
+/// The middle of the field, between the two sides of a pincer or side attack.
+const CENTRE: i32 = 160;
 /// How much further from the foes the back row stands.
 const ROW: i32 = 11;
 
@@ -135,6 +137,29 @@ impl Battle {
         }
     }
     /// Those in the middle turn to whom they aim at (`ChangeAttackUnitDirection`).
+    /// Whether these stand on both sides of the others: FFVI's foes in a pincer,
+    /// its heroes in a side attack.
+    pub(super) fn parted(&self, heroes: bool) -> bool {
+        self.six_game && self.opening == if heroes { SIDE } else { PINCER }
+    }
+    /// The right one of the two sides.
+    pub(super) fn on_right(&self, i: usize) -> bool {
+        self.units[i].x > CENTRE
+    }
+    /// A move for "all" of a range that takes only one side of those who are
+    /// parted (`BattleTargetSelectUtility.IsEnemySingleSideAll`,
+    /// `IsPlayerSingleSideAll`: Bio Blast has 16; 4 takes both sides): the side
+    /// of `t`, or the other once nobody is left there (`estimated`).
+    pub(super) fn one_side(&self, range: i32, t: usize, of: Vec<usize>) -> Vec<usize> {
+        let Some(&first) = of.first() else { return of };
+        let heroes = self.units[first].hero.is_some();
+        if !self.parted(heroes) || !if heroes { matches!(range, 6 | 20) } else { matches!(range, 6 | 14 | 16 | 20 | 21) } {
+            return of;
+        }
+        let t = if t < self.units.len() && self.units[t].hero.is_some() == heroes { t } else { first };
+        let (same, other): (Vec<usize>, Vec<usize>) = of.into_iter().partition(|&k| self.on_right(k) == self.on_right(t));
+        if same.is_empty() { other } else { same }
+    }
     pub(super) fn six_turn_to(&mut self, i: usize, act: Act) {
         let middle = match self.opening {
             PINCER => self.units[i].hero.is_some(),
