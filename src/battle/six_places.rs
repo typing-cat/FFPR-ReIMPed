@@ -136,7 +136,6 @@ impl Battle {
             g.s.party[p].back = if front { self.units[i].six.back } else { !g.s.party[p].back };
         }
     }
-    /// Those in the middle turn to whom they aim at (`ChangeAttackUnitDirection`).
     /// Whether these stand on both sides of the others: FFVI's foes in a pincer,
     /// its heroes in a side attack.
     pub(super) fn parted(&self, heroes: bool) -> bool {

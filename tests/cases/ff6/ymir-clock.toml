@@ -1,0 +1,90 @@
+system = "monster scripts"
+about = "Ymir left alone for over a minute: when his head goes in and comes out (his ten seconds last 13.3)"
+at = [323, 1]
+party = "1:20 31:20 32:20"
+setup = "strong"
+checks = ["timers", "foes"]
+open = ["picture"]
+steps = """
+original: wound 1 9999 258 53
+original: wound 31 9999 0 53
+original: wound 32 9999 0 53
+ours: armor 6
+original: gauges 1
+log on
+battle 3407
+until command 40
+shot 00
+wait 1.8
+shot 02
+wait 1.8
+shot 04
+wait 1.8
+shot 06
+wait 1.8
+shot 08
+wait 1.8
+shot 10
+wait 1.8
+shot 12
+wait 1.8
+shot 14
+wait 1.8
+shot 16
+wait 1.8
+shot 18
+wait 1.8
+shot 20
+wait 1.8
+shot 22
+wait 1.8
+shot 24
+wait 1.8
+shot 26
+wait 1.8
+shot 28
+wait 1.8
+shot 30
+wait 1.8
+shot 32
+wait 1.8
+shot 34
+wait 1.8
+shot 36
+wait 1.8
+shot 38
+wait 1.8
+shot 40
+wait 1.8
+shot 42
+wait 1.8
+shot 44
+wait 1.8
+shot 46
+wait 1.8
+shot 48
+wait 1.8
+shot 50
+wait 1.8
+shot 52
+wait 1.8
+shot 54
+wait 1.8
+shot 56
+wait 1.8
+shot 58
+wait 1.8
+shot 60
+wait 1.8
+shot 62
+wait 1.8
+shot 64
+wait 1.8
+shot 66
+wait 1.8
+shot 68
+wait 1.8
+shot 70
+wait 1.8
+log off
+"""

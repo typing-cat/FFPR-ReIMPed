@@ -625,6 +625,25 @@ def left(path):
     return out
 
 
+def timers(orig, ours):
+    """How long the monsters' scripts wait from one timer coming true to the
+    next: the original's clock is logged by `gauges 1`, ours says it itself.
+    Only the first wait must match: later ones hang on who else had a turn."""
+    try:
+        with open(orig, encoding="utf-8") as f:
+            logged = re.findall(r"^\d+ ([\d.]+) gauges clock [\d.]+(!?)", f.read(), re.M)
+        with open(ours, encoding="utf-8") as f:
+            b = [float(t) for t in re.findall(r"^timer of \d+ at ([\d.]+)", f.read(), re.M)]
+    except OSError:
+        return []
+    a = [float(t) for (_, was), (t, now) in zip(logged, logged[1:]) if now and not was]
+    if len(a) < 2:
+        return []
+    x, y = ([round(q - p, 1) for p, q in zip(t, t[1:])] for t in (a, b))
+    ok = bool(y) and abs(x[0] - y[0]) <= 0.1 * x[0]
+    return [("timers", "PASS" if ok else "FAIL", f"seconds between the scripts' timers: original {x}, ours {y}")]
+
+
 def blows(orig, ours):
     """The same move many times in both: how often it does anything, how hard, and which conditions it leaves.
     Three standard errors (and one in a hundred) are allowed; a kind done fewer than 8 times isn't judged."""

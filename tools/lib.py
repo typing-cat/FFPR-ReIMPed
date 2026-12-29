@@ -55,11 +55,11 @@ def binary():
     return exe
 
 
-def tour(n, orders, at=None, timeout=60, env=None):
+def tour(n, orders, at=None, timeout=60, env=None, exe=None):
     """Plays a tour in ours without a window. Returns (exit code, output);
     -1 when it did not end in time."""
     import tempfile
-    exe = os.environ.get("FFPR_BIN") or os.path.join(APP, "target", "fast", "ffpr-reimped")
+    exe = exe or os.environ.get("FFPR_BIN") or os.path.join(APP, "target", "fast", "ffpr-reimped")
     with tempfile.NamedTemporaryFile("w", suffix=".tour", encoding="utf-8") as f:
         f.write("\n".join(orders) + "\n")
         f.flush()

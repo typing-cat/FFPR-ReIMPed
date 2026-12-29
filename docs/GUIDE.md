@@ -109,11 +109,13 @@ right, so nobody has to know in advance what is wrong. Then the four steps as fo
 | I | **Pace × what is ridden or worn** | walk and run × on foot, armor, chocobo, stairs, Sprint Shoes, led by a scene | pictures that don't follow the pace |
 | J | **Things × standing on them** | every kind of object on a map: seen, stepped on, then the menu opened | one that ought to move and doesn't; a menu line that should have changed |
 | K | **Scenes × who is there** | every scene from the tile that begins it, with the party of that time, riders and leader | someone missing, there twice, or shown as a thing; anyone left over; someone where nobody can stand |
+| M | **Buttons at random** | every kind of command, in Wait and Active, pressed blindly while everyone else goes on (`buttons`) | a fight that hangs, a list lost, an order given twice |
+| N | **The parts of the story** | the robot from a set state at the start of each part (`parts`); each scene's end against the last release (`ends.py`) | a part that can't be finished; a party that stands elsewhere than before without a reason |
 | L | **What carries over** | fight → field → fight, map → map, party → party: HP, conditions, armor, Trance, rows, timers, music | a state that is lost, or that stays |
 
 ### What it is measured by: the bugs of 2026-12-28
 
-Twelve bugs the owner found in the first hour of play. The step is only good if it finds all of these again; put one back to try it.
+The bugs the owner found in the first hours of play, and those its own first run found. The step is only good if it finds all of these again; put one back to try it.
 
 | Bug | Found by |
 |---|---|
@@ -130,6 +132,11 @@ Twelve bugs the owner found in the first hour of play. The step is only good if 
 | The command menu goes away while a foe attacks | pictures of the original's fight next to ours: every window, not only what the case is about |
 | Ymir: shell over the head, two lines in the list | H |
 | Ymir hides after his first move: his clock ran during the talk | G |
+| Ymir's head goes in and out too often | the case's check `timers`: seconds between the scripts' timers, original and ours (the pictures alone had passed) |
+| An open list freezes the move beneath it | `list-stays`, `empty-turns` |
+| The Magitek Factory couldn't be left: after Celes went, the next leader stood on her floor | `tools/ends.py` (where each scene leaves the party, against the last release), and `interact.py 6 parts` |
+| Terra invisible in Figaro after Locke, in front, left; Magitek Factory: the next leader wore Celes's picture | `interact.py 6 leaving`, and the whole story from the opening with the watcher on (`story`) |
+| Kefka's Tower: switching parties, a second Locke stayed lying there | the same whole-story runs (`odd left over`, `odd twice`); kept as `tests/tours/ff6/tower-landing.txt` |
 | Terra knocked out, yet sitting upright | B |
 
 ### The parts of the story

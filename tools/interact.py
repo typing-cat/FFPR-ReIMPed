@@ -9,17 +9,21 @@ lists what is never right (`src/watch.rs` looks at every picture).
   states      D     each condition on a hero and on a monster, over natural turns: a table to read
   words       E     each move with several effects, on foes that live, fall, are undead or a boss, and on heroes
   turns       F,G,H every formation's own turns
+  buttons     B,C   every kind of command, by buttons pressed at random while everyone else goes on: nothing may hang or be lost
   lists       H     foes that share a name: one line or several
+  leaving     K     every scene in which someone leaves, with that one in front: who leads then, and as whom
   walk        I     walking and running, on foot and in armor
   things      J     every map, stood beside its things; every save point
   scenes      K     every scene by itself, with the party of its own
   story       K,L   the story from its start, by the robot (--frames N, default 400000)
+  parts       K,L   each part of the story from a set state, by the robot (--secs S for each, default 250)
   after       L     what a fight leaves behind
 
 Options: --part K/N, --secs S (default 55), as in runall.py. Writes
 reference/runs/ffN/interact-CHECK[-K].txt. The checks that ask for FFVI's own
-rows (deeds, states, commands, walk, after) are written for VI only.
+rows (deeds, states, commands, walk, after) are written for VI only (`buttons` too).
 """
+import functools
 import os
 import re
 import sys
@@ -200,7 +204,56 @@ def after(n):
     return items
 
 
-CHECKS = {"deeds": deeds, "states": states, "words": words, "turns": turns, "walk": walk, "things": things, "scenes": scenes, "after": after}
+def buttons(n):
+    """Four heroes at a time, by random buttons, in Wait and in Active; then
+    everyone is left to fight by themselves, and the fight must come to its end."""
+    import random
+    six(n)
+    groups = {"armor": ["party 1:40 31:40 32:40", "armor 6"], "tools": ["party 5:40 6:40 3:40 1:40"], "gambler": ["party 10:40 4:40 8:40 9:40"], "wild": ["party 12:40 11:40 13:40 14:40"], "mimic": ["party 7:40 2:40 5:40 1:40"]}
+    knows = [f"learn {a} {w}" for w in range(4) for a in (5, 6, 7, 21, 40, 45, 50)] + [f"learn {a} {w}" for w in range(4) for a in (*range(88, 116), *range(164, 172))]
+    things = [f"item {i} 9" for i in (2, 3, 8, 22, *range(31, 39), 94, 159, 160)] + [f"beaten {m}" for m in (1, 2, 3, 9, 20, 78, 83, 90)]
+    keys = ["ok"] * 9 + ["down"] * 4 + ["right"] * 3 + ["up"] * 2 + ["left"] * 2 + ["back"] * 3 + ["lt", "rt", "x"]
+    out = {}
+    for g, who in groups.items():
+        for k in range(6):
+            r = random.Random(f"{g}{k}")
+            press = []
+            for _ in range(220):
+                press += [r.choice(keys), f"wait {r.choice((3, 8, 8, 15, 30, 60))}"]
+            out[f"{g}/{k + 1}"] = ["until walk 1200", *who, "strong", "trance", *knows, *things, "esper 1", *([f"relic {(118, 119, 114, 99)[k % 4]}"] if k % 3 else []),
+                                   f"set active {k % 2}", f"opening {k % 6}", "undying 2", f"battle {(475, 441, 3407, 20, 450, 436)[k]}", "await battle 900", *press,
+                                   *["back", "wait 12"] * 5, "say LEFT", "undying 1", "frail", "auto 1", "until walk 9000", "auto 0", "say OVER"]
+    return out
+
+
+def leaving(n):
+    """Every scene in which someone leaves the party, with that one in front:
+    whoever leads afterwards must be seen, and as themselves."""
+    said = {}
+    for f in ("system", "story_cha", "story_mes"):
+        for l in open(data(n, "message", f + "_ja.txt"), encoding="utf-8"):
+            k, _, v = l.rstrip("\n").partition("\t")
+            said.setdefault(k, v.strip())
+    names = [(said.get(r["mes_id_name"], ""), r["id"]) for r in table(n, "character_status")]
+    names += [(said.get(r["mes_id_name"], ""), r["character_id"]) for r in table(n, "character_default_name")]
+    names = sorted({(a, b) for a, b in names if a and "?" not in a}, key=lambda x: -len(x[0]))
+    out = {}
+    for b, f in scripts(n):
+        with open(f, encoding="utf-8") as h:
+            ops = json.load(h).get("Mnemonics", [])
+        gone = []
+        for x in ops:
+            t = " ".join(v for v in (x.get("operands") or {}).get("sValues", []) if v)
+            if x["mnemonic"] == "SysCall" and ("離脱" in t or "控えに移動" in t) and "同行者" not in t:
+                gone += [c for a, c in names if a in t][:1]
+        gone = list(dict.fromkeys(gone))
+        if gone:
+            party = gone[:3] + [c for c in ("1", "2", "3", "4", "5", "6") if c not in gone][:max(1, 4 - len(gone))]
+            out[b] = ["until walk 1200", "undying", "auto 1", "frail", "strong", "party " + " ".join(c + ":30" for c in party), f"script {b}", "wait 2", "until walk 9000", "wait 60", "where"]
+    return out
+
+
+CHECKS = {"leaving": leaving, "buttons": buttons, "deeds": deeds, "states": states, "words": words, "turns": turns, "walk": walk, "things": things, "scenes": scenes, "after": after}
 
 
 def commands(n):
@@ -241,16 +294,32 @@ def commands(n):
     return items, judge
 
 
+@functools.cache
+def names_of(n):
+    return {b for b, _ in scripts(n)}
+
+
 def told(kind, i, lines):
     """What the watcher and the program said about an item."""
     for l in lines:
         l = l.strip()
         if l.startswith("odd "):
             yield re.sub(r"\+-?[\d.]+,", "+n,", l[4:])
-    yield from runall.problems(lines)
+    # (some of the original's own scenes lead to scripts it doesn't have: named apart)
+    known = names_of(GAME)
+    for p in runall.problems(lines):
+        gone = re.fullmatch(r"script (\S+) is missing", p)
+        # (many maps have no set-up script of their own)
+        if gone and gone[1] not in known and gone[1].startswith("sc_map_"):
+            continue
+        yield p if not gone or gone[1] in known else f"script {gone[1]} is in neither the files nor the data's list"
+    if kind == "buttons" and "OVER" not in [l.strip() for l in lines]:
+        yield "the fight never came to its end"
+    if kind == "leaving":
+        for l in lines:
+            if l.startswith("at ") and not l.endswith("their own"):
+                yield "the leader wears " + l.split("wears ")[-1]
     if kind == "things":
-        for a, b in zip(lines, lines[1:]):
-            pass
         at = [k for k, l in enumerate(lines) if l == "SAVEPOINT"]
         for k in at:
             if not any("saves true" in l for l in lines[k:k + 12]):
@@ -292,23 +361,66 @@ def lists(n):
         print(f"  {name}: monsters {', '.join(ms)} fight side by side: compare `one_foe` in src/ways.rs")
 
 
+# Where the robot starts each part of FFVI: the flags up to there, who is with it, where.
+# (the tower's last floors and the ending: `story`, from the opening)
+SOUTH = [f"join {k}" for k in (3, 7, 11, 12)]
+ALL = [f"join {k}" for k in (3, 6, 7, 8, 9, 10, 11, 12)]
+PARTS = {
+    "narshe": ["goto 611 1"],
+    "sabin": ["upto 90", "party 5:18", "goto 350 1"],
+    "narshe-battle": ["upto 135", "party 1:15 2:15 5:15 6:15", "join 3", "join 12", "join 7", "leave 31", "leave 32", "script sc_e_0256"],
+    "zozo": ["upto 147", "party 2:30 5:30 6:30 12:30", "goto 383 12"],
+    "vector": ["upto 178", "party 7:40 2:40 5:40 6:40", *SOUTH[:1], *SOUTH[2:], "goto 143 1"],
+    "factory": ["upto 183", "party 7:40 2:40 5:40 6:40", *SOUTH[:1], *SOUTH[2:], "goto 398 1"],
+    "sealed-gate": ["upto 216", "party 1:42 2:40 5:40 6:40", *SOUTH, "goto 162 1"],
+    "thamasa": ["upto 226", "party 1:42 2:40 5:40 6:40", "goto 119 1"],
+    "continent": ["upto 290", "setflag 2 31 1", "party 1:34 2:34 5:34", *ALL, "gotocell 431 71 33"],
+    "ruin": ["upto 332", "party 7:42 6:42 5:42", "goto 448 1"],
+    "falcon": ["upto 371", "party 7:50 6:50 5:50 11:50", "setflag 6 136 1", "goto 266 1"],
+    "airship": ["upto 470", "party 1:60 2:60 5:60 6:60", *ALL, "gotocell 2 140 205", "ship 2 2 140 205"],
+    "tower": ["upto 339", "setflag 3 45 1", *ALL, "join 1", "join 2", "join 5", "slot 1 7 6 5 1", "slot 2 2 3 11 12", "slot 3 8 9", "party 7:55 6:55 5:55 1:55", "goto 455 1"],
+}
+
+
+GAME = 6
+
+
 def main():
+    global GAME
     args, opt = sys.argv[1:], {}
     for k in ("--part", "--secs", "--frames"):
         if k in args:
             j = args.index(k)
             opt[k] = args[j + 1]
             del args[j:j + 2]
-    if len(args) < 2 or args[1] not in (*CHECKS, "commands", "lists", "story"):
+    if len(args) < 2 or args[1] not in (*CHECKS, "commands", "lists", "story", "parts"):
         sys.exit(__doc__)
     n, kind, only = int(args[0]), args[1], args[2:]
+    GAME = n
     binary()
     os.environ.setdefault("FFPR_WATCH", "1")
     if kind == "lists":
         return lists(n)
     secs = float(opt.get("--secs", 55))
     tag, judge = "", None
-    if kind == "story":
+    if kind == "parts":
+        six(n)
+        items = [i for i in PARTS if not only or i in only]
+        limit = opt.get("--secs", "250")
+
+        def stretch(i):
+            # (stopped by `timeout`, so that what it wrote until then is kept)
+            _, out = tour(n, ["until walk 1200", *PARTS[i], "wait 60", "story 9000000"], ROOM, timeout=float(limit),
+                          env={"FFPR_TRACE": "1", "FFPR_PATIENCE": os.environ.get("FFPR_PATIENCE", "2500")})
+            with open(os.path.join(RUNS, f"ff{n}", f"part-{i}.txt"), "w", encoding="utf-8") as f:
+                f.write(out)
+            return i, out.splitlines(), True
+        with ThreadPoolExecutor(5) as ex:       # (each takes up to 1 GB)
+            res = list(ex.map(stretch, items))
+        flags = {i: sorted({m[1] for l in ls for m in re.finditer(r"flags .*?\+(1:\d+)", l)}, key=lambda t: int(t[2:])) for i, ls, _ in res}
+        for i, ls, _ in res:
+            print(f"  {i}: {sum('] map' in l for l in ls)} maps, story flags {' '.join(flags[i][-3:]) or 'none'}, {next((l for l in ls if 'STOPPED' in l), 'played on' if sum('] map' in l for l in ls) > 3 else 'WENT NOWHERE')[:150]}")
+    elif kind == "story":
         frames = opt.get("--frames", "400000")
         seeds = only or ["1", "2", "3"]
 

@@ -230,8 +230,14 @@ namespace AnimLogger
         }
 
         // ---- each frame -----------------------------------------------------------
+        static float _gauges;
         internal static void Update()
         {
+            if (AnimLogger.State.Watching && Time.unscaledTime >= _gauges)
+            {
+                _gauges = Time.unscaledTime + 0.2f;
+                Out(AnimLogger.State.Gauges());
+            }
             try
             {
                 if (_held != IntPtr.Zero && Time.unscaledTime >= _release && Time.frameCount >= _releaseFrame) LetGo();
@@ -389,7 +395,7 @@ namespace AnimLogger
                 case "echo": Out(rest(1)); break;
                 case "quit": Out("quitting"); Application.Quit(); break;
                 case "startat": case "party": case "slot": case "op": case "syscall": case "static": case "owned": case "foehp": case "endbattle": case "still": case "foes": case "row": case "colosseum": case "bird": case "birdlog": case "strong": case "trance": case "wound": case "gil": case "look": case "se": case "echoes": case "tune": case "quiet": case "item": case "equip": case "command": case "learn": case "goto": case "gotocell": case "vehicle": case "encounters":
-                case "battle": case "get": case "flags": case "guards": case "presets":
+                case "gauges": case "battle": case "get": case "flags": case "guards": case "presets":
                     Out(AnimLogger.State.Run(w[0].ToLowerInvariant(), w, rest));
                     _until = Time.unscaledTime + 0.3f;
                     break;
