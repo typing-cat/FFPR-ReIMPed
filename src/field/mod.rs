@@ -5,6 +5,7 @@ mod cast;
 mod draw;
 mod ending;
 mod enter;
+mod figures;
 mod filmed;
 mod meet;
 mod people;

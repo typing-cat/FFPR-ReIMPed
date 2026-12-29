@@ -4,4 +4,5 @@ pub mod flight;
 pub mod flight_paths;
 pub mod map;
 pub mod minimap;
+pub mod sheets;
 pub mod worldmap;

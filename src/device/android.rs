@@ -1,7 +1,6 @@
 //! The way in on Android: SDL's activity loads this library and calls
 //! `SDL_main` on a thread of its own (android/, docs/ANDROID.md).
-use crate::base::install;
-use crate::base::switches;
+use crate::base::{install, switches};
 use crate::device::platform::Platform;
 use crate::draw::gfx::{self, Img};
 use std::collections::HashMap;

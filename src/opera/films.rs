@@ -2,8 +2,7 @@
 //! each of them with a small camera of its own onto a square sheet, and hangs
 //! that sheet among the pictures of the stage, sometimes several times.
 use crate::draw::gfx::Img;
-use crate::fx::paint;
-use crate::fx::{Effect, Scene, Show, Store};
+use crate::fx::{paint, Effect, Scene, Show, Store};
 use serde_json::Value;
 use std::path::Path;
 use std::sync::Arc;

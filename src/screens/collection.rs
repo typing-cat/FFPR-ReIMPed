@@ -1,7 +1,6 @@
 //! The opening screen: every Pixel Remaster game found on this computer, side
 //! by side, each shown with its own title logo. The player picks one to play.
-use crate::base::games;
-use crate::base::switches;
+use crate::base::{games, switches};
 use crate::device::audio::Clip;
 use crate::device::platform::{self as pad, Platform};
 use crate::draw::gfx::{Img, O};

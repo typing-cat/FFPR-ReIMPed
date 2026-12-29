@@ -7,6 +7,7 @@ ImageMagick (`magick`) and `ilspycmd` for reading the original's class names.
 | Tool | What it does |
 |---|---|
 | `discipline.py [--quick]` | **Before every commit:** does the code keep to `../CODEREFERENCE.md`? Format, lints, lengths, layers, repeated code; exceptions with their reasons in `discipline.toml` |
+| `moved.py [COMMIT]` | Proves that code was only moved: prints every line that is not the same as in that commit, whichever file it stands in |
 | `sweep.py [GAME …]` | Lists the commands, SysCalls, monster-script lines and ability functions the data uses and our code doesn't name. Writes `docs/SWEEP.md` |
 | `runall.py GAME scripts\|maps\|battles\|fights\|effects` | Plays every one of them in ours, without a window, and lists what goes wrong. `--pace`: also the slowest half second of each, in ms a picture, slowest first (`FFPR_PACE=1` in any tour; `FFPR_LEAN=1..4`: effects at a part of their size, as on a slow machine). `--part K/N`, `--secs S`, `--wait F` |
 | `ffpr-reimped --speed 6` | On the machine itself, in its window: visits the heaviest places by itself and writes `speed-ff6.txt` (`src/testing/speed.rs`). Also *Speed Test* in the settings behind the title screen, with the result shown there. `pace NAME` in a tour measures a place the same way |

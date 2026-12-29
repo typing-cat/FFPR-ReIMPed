@@ -4,8 +4,7 @@
 use crate::base::games::resolve;
 use crate::draw::gfx::{Img, O};
 use crate::fx::bend::{Bend, Wave};
-use crate::fx::paint;
-use crate::fx::{self, Scene, Show};
+use crate::fx::{self, paint, Scene, Show};
 use serde_json::Value;
 use std::sync::Arc;
 

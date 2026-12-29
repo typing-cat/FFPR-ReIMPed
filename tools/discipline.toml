@@ -2,102 +2,6 @@
 # This list only gets shorter: lower `most` or take an entry out, never the other way round.
 
 [[allow]]
-rule = "file"
-place = "battle/blows.rs"
-most = 1015
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "battle/draw.rs"
-most = 1003
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "battle/six_moves.rs"
-most = 1068
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "battle/story.rs"
-most = 1769
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "battle/turns.rs"
-most = 1149
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "device/audio.rs"
-most = 1141
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "device/platform.rs"
-most = 1052
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "field/draw.rs"
-most = 1010
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "fx/mod.rs"
-most = 2832
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "fx/paint.rs"
-most = 1317
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "import/effects.rs"
-most = 1097
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "rules/mod.rs"
-most = 1390
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "screens/menu.rs"
-most = 1425
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "screens/six_menu.rs"
-most = 1049
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "testing/robot.rs"
-most = 1016
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "file"
-place = "world/map.rs"
-most = 1246
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
 rule = "function"
 place = "battle/orders.rs ask_orders"
 most = 173
@@ -105,7 +9,7 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "function"
-place = "battle/six_moves.rs six_effect"
+place = "battle/six_effects.rs six_effect"
 most = 161
 why = "from before the audit (docs/AUDIT.md)"
 
@@ -117,7 +21,7 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "function"
-place = "battle/story.rs side_call"
+place = "battle/story_calls.rs side_call"
 most = 175
 why = "from before the audit (docs/AUDIT.md)"
 
@@ -165,7 +69,7 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "function"
-place = "screens/six_menu.rs six_ability_page"
+place = "screens/six_abilities.rs six_ability_page"
 most = 221
 why = "from before the audit (docs/AUDIT.md)"
 
@@ -201,7 +105,7 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "game"
-place = "battle/draw.rs"
+place = "battle/panel.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
@@ -231,7 +135,7 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "game"
-place = "rules/mod.rs"
+place = "rules/cond.rs"
 most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
@@ -273,8 +177,14 @@ why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]
 rule = "global"
+place = "rules/cond.rs"
+most = 1
+why = "from before the audit (docs/AUDIT.md)"
+
+[[allow]]
+rule = "global"
 place = "rules/mod.rs"
-most = 2
+most = 1
 why = "from before the audit (docs/AUDIT.md)"
 
 [[allow]]

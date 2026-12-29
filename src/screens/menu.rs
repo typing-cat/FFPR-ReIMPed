@@ -2,7 +2,7 @@
 use crate::data::ways::Screens;
 use crate::data::Kind;
 use crate::device::platform as pad;
-use crate::draw::gfx::{self, CYAN, GREEN, GREY, RED, WHITE, YELLOW};
+use crate::draw::gfx::{self, CYAN, GREY, WHITE, YELLOW};
 use crate::game::ui::{Key, RW, RX};
 use crate::game::{Game, W};
 use crate::rules::*;
@@ -10,9 +10,9 @@ use crate::script::Flow;
 
 /// Where each command stands in the left column.
 const ITEMS: usize = 0;
-const MAGIC: usize = 1;
-const EQUIP: usize = 2;
-const STATUS: usize = 3;
+pub(super) const MAGIC: usize = 1;
+pub(super) const EQUIP: usize = 2;
+pub(super) const STATUS: usize = 3;
 pub const ORDER: usize = 4;
 /// The words for the five places gear goes, in the game's own numbers.
 const SLOT_WORDS: [i32; 6] = [71, 72, 74, 73, 75, 75];
@@ -456,7 +456,7 @@ impl Game {
         }
     }
     /// Healing outside of battle.  `who` 9 means everyone.
-    fn field_effect(&mut self, fg: i32, power: i32, caster: usize, who: usize) -> bool {
+    pub(super) fn field_effect(&mut self, fg: i32, power: i32, caster: usize, who: usize) -> bool {
         let targets: Vec<usize> = if who == 9 { (0..self.s.party.len()).collect() } else { vec![who] };
         let int = self.s.party.get(caster).map_or(0, |c| c.int);
         let mut any = false;
@@ -501,148 +501,12 @@ impl Game {
         }
         any
     }
-    fn magic_menu(&mut self) -> Flow {
-        if self.d.ways.screens == Screens::Six {
-            return self.six_abilities();
-        }
-        if self.mp_game() {
-            return self.magic_mp();
-        }
-        let Some(mut w) = self.pick_member(MAGIC, None) else { return Flow::Go };
-        let mut sel = 0;
-        loop {
-            self.screen = "magic";
-            let c = self.s.party[w].clone();
-            // Eight levels, each with its charges and three places.
-            let mut top = 0usize;
-            let pick = loop {
-                let row = sel / 3;
-                top = top.min(row).max((row + 1).saturating_sub(4));
-                self.backdrop();
-                self.left_column(MAGIC, true);
-                self.member_head(w);
-                self.hi.window(RX, 48, RW, 308);
-                for l in top..(top + 4).min(8) {
-                    let y = 58 + (l - top) as i32 * 73;
-                    if l > top {
-                        self.hi.rule(RX + 12, y - 4, RW - 34);
-                    }
-                    let t = format!("{}{}", self.t(52), l + 1);
-                    self.hi.text(RX + 16, y + 6, &t, CYAN);
-                    self.hi.text(RX + 80, y + 6, &format!("{}/{}", c.charges[l], c.max_charges[l]), WHITE);
-                    for k in 0..3usize {
-                        let (x, yy) = (RX + 44 + k as i32 * 136, y + 36);
-                        let s = c.spells[l][k];
-                        let on = sel == l * 3 + k;
-                        if s == 0 {
-                            self.hi.text(x, yy, "-", if on { YELLOW } else { GREY });
-                        } else {
-                            let ok = self.d.i("ability", s, "menu_function_group_id") > 0 && c.charges[l] > 0;
-                            let content = self.d.content_of_ability(s);
-                            self.row_name(
-                                x,
-                                yy,
-                                content,
-                                if on {
-                                    YELLOW
-                                } else if ok {
-                                    WHITE
-                                } else {
-                                    GREY
-                                },
-                            );
-                        }
-                        if on {
-                            self.hand(x - 4, yy, false);
-                        }
-                    }
-                }
-                self.scroll_marks(RX, 48, RW, 308, top, 4, 8);
-                let s = c.spells[sel / 3][sel % 3];
-                let t = if s == 0 { String::new() } else { self.d.info(self.d.content_of_ability(s)).to_string() };
-                self.info_box(&t);
-                self.bar_ok(&[]);
-                self.end_frame();
-                let nav = self.nav();
-                if nav & pad::DIRS != 0 {
-                    self.move_sound();
-                }
-                if nav & pad::UP != 0 {
-                    sel = (sel + 21) % 24;
-                }
-                if nav & pad::DOWN != 0 {
-                    sel = (sel + 3) % 24;
-                }
-                if nav & pad::LEFT != 0 {
-                    sel = sel / 3 * 3 + (sel + 2) % 3;
-                }
-                if nav & pad::RIGHT != 0 {
-                    sel = sel / 3 * 3 + (sel + 1) % 3;
-                }
-                if let Some(n) = self.turn_member(w) {
-                    w = n;
-                    break None;
-                }
-                if self.hit(pad::BACK) {
-                    self.back_sound();
-                    return Flow::Go;
-                }
-                if self.hit(pad::OK) {
-                    if s == 0 {
-                        self.no_sound();
-                        continue;
-                    }
-                    self.ok_sound();
-                    break Some((s, sel / 3));
-                }
-            };
-            let Some((s, l)) = pick else { continue };
-            let fg = self.d.i("ability", s, "menu_function_group_id");
-            if fg == 0 || c.charges[l] == 0 || c.cond.contains(&SILENCE()) {
-                // Unused spells can be forgotten to make room.
-                let q = self.d.sys(64).to_string();
-                if fg == 0 && self.ask_over(&q, false) {
-                    for x in self.s.party[w].spells[l].iter_mut() {
-                        if *x == s {
-                            *x = 0;
-                        }
-                    }
-                }
-                continue;
-            }
-            let f = self.d.functions(fg);
-            if let Some(f) = f.first().filter(|f| f[0] == 28) {
-                // Teleport and Exit, inside dungeons only.
-                let inside = !self.d.is_world(self.s.at.map) && !self.s.telepo.is_empty();
-                if !inside {
-                    self.no_sound();
-                    continue;
-                }
-                self.s.party[w].charges[l] -= 1;
-                let name = if f[1] == 850 { "sc_tp_42" } else { "sc_dtp_47" };
-                self.screen = "field";
-                let map = self.s.at.map;
-                return self.run_script(name, map);
-            }
-            let range = self.d.i("ability", s, "menu_renge_id");
-            let power = self.d.i("ability", s, "standard_value");
-            let t = if range == 2 { Some(9) } else { self.pick_member(MAGIC, Some(w)) };
-            if let Some(t) = t {
-                if self.field_effect(fg, power, w, t) {
-                    self.s.party[w].charges[l] -= 1;
-                    self.se(self.d.i("ability", s, "menu_se_asset_id").max(932));
-                } else {
-                    self.no_sound();
-                }
-            }
-        }
-    }
     /// The name bar with the marks for changing to the next member.
     pub fn member_head(&mut self, w: usize) {
         self.hi.window(RX, 8, RW, 36);
         self.member_line(w, 19);
     }
-    fn member_line(&mut self, w: usize, y: i32) {
+    pub(super) fn member_line(&mut self, w: usize, y: i32) {
         let c = &self.s.party[w];
         let (name, job) = (c.name.clone(), self.job_name(c.job));
         if self.d.ways.screens == Screens::Four {
@@ -679,350 +543,9 @@ impl Game {
     }
 
     // ---- equipment ----------------------------------------------------------
-    /// Attack, accuracy, defence and evasion; with `new`, how each would change.
-    fn stat_box(&mut self, now: &Stats, new: Option<&Stats>) {
-        self.hi.window(RX, 268, RW, 88);
-        let n = new.unwrap_or(now);
-        let v =
-            [(84, now.atk, n.atk, ""), (85, percent(now.acc), percent(n.acc), " %"), (86, now.def, n.def, ""), (87, percent(now.eva), percent(n.eva), " %")];
-        self.hi.fill(RX + RW / 2, 280, 1, 64, 0xffd8dcf0);
-        for (k, (t, a, b, unit)) in v.into_iter().enumerate() {
-            let (x, y) = (RX + 16 + (k as i32 / 2) * (RW / 2), 284 + (k as i32 % 2) * 32);
-            let t = self.t(t);
-            self.hi.text(x, y, &t, CYAN);
-            if new.is_none() {
-                self.hi.text_r(x + 196, y, &format!("{a}{unit}"), WHITE);
-                continue;
-            }
-            self.was_and_is((x, y), (a, b), unit);
-        }
-    }
-    /// A value as it is and as it would be: green and up, or red and down.
-    fn was_and_is(&mut self, (x, y): (i32, i32), (a, b): (i32, i32), unit: &str) {
-        self.hi.text_r(x + 132, y, &a.to_string(), WHITE);
-        let c = match b.cmp(&a) {
-            std::cmp::Ordering::Greater => GREEN,
-            std::cmp::Ordering::Less => RED,
-            std::cmp::Ordering::Equal => WHITE,
-        };
-        if b != a {
-            self.hi.slant(x + 136, y - 1, b > a, c);
-        }
-        self.hi.text_r(x + 196, y, &format!("{b}{unit}"), c);
-    }
-    pub fn equip_menu(&mut self, start: usize) {
-        let mut w = start;
-        let mut mode = 0usize;
-        // `None` while choosing between Equip, Optimal and Remove All.
-        let mut slot: Option<usize> = None;
-        loop {
-            self.screen = "equip";
-            let c = self.s.party[w].clone();
-            self.backdrop();
-            self.left_column(EQUIP, true);
-            self.hi.window(RX, 8, RW, 36);
-            for (k, n) in [44, 66, 68].into_iter().enumerate() {
-                let x = RX + 48 + k as i32 * 140;
-                let t = self.t(n);
-                self.hi.text(x, 19, &t, if k == mode { YELLOW } else { WHITE });
-                if k == mode {
-                    self.hand(x - 4, 19, slot.is_some());
-                }
-            }
-            self.hi.window(RX, 48, RW, 216);
-            self.member_line(w, 60);
-            self.hi.rule(RX + 14, 82, RW - 28);
-            for s in 0..crate::rules::gear_slots(&self.d) {
-                let (x, y) = self.slot_place(s);
-                let t = self.slot_word(w, s);
-                self.label_word(x, y, &t);
-                self.hi.fill(x, y + 40, 172, 1, 0xff7888d8);
-                let on = slot == Some(s);
-                self.gear_name(x + 8, y + 22, s, c.gear[s], if on { YELLOW } else { WHITE });
-                if on {
-                    self.hand(x + 4, y + 22, false);
-                }
-            }
-            self.member(&c, "Default_00", RX + RW / 2 - 32, 136);
-            if self.d.ways.screens == Screens::Four {
-                let st = c.stats4(&self.d);
-                self.stat_box4(&st, None);
-            } else if self.d.ways.screens == Screens::Six {
-                let f = c.six_figures(&self.d);
-                self.stat_box6(f, None);
-            } else {
-                let st = c.stats(&self.d);
-                self.stat_box(&st, None);
-            }
-            let on = slot.map_or(0, |s| c.gear[s]);
-            let t = if on == 0 { String::new() } else { self.gear_about(on) };
-            self.info_box(&t);
-            // (no word for Back then, as in the original)
-            let worn = self.d.ways.screens == Screens::Six && on != 0;
-            if worn {
-                let b = [(Key::X, self.own(226)), (Key::Menu, self.t(105)), (Key::Pause, self.own(185)), (Key::Ok, self.t(184))];
-                self.bar(&b);
-            } else {
-                self.bar_ok(&[]);
-            }
-            self.end_frame();
-            if worn {
-                if self.hit(pad::AUTO) {
-                    self.move_sound();
-                    self.show_words = !self.show_words;
-                }
-                if self.hit(pad::PAUSE) {
-                    self.se(903);
-                    self.put_on(w, slot.unwrap_or(0), 0);
-                    continue;
-                }
-            }
-            if let Some(n) = self.turn_member(w) {
-                w = n;
-                continue;
-            }
-            let nav = self.nav();
-            if nav & pad::DIRS != 0 {
-                self.move_sound();
-            }
-            match slot {
-                None => {
-                    if nav & pad::LEFT != 0 {
-                        mode = (mode + 2) % 3;
-                    }
-                    if nav & pad::RIGHT != 0 {
-                        mode = (mode + 1) % 3;
-                    }
-                    if self.hit(pad::BACK) {
-                        self.back_sound();
-                        return;
-                    }
-                    if self.hit(pad::OK) || mode == 0 && nav & pad::DOWN != 0 {
-                        match mode {
-                            0 => {
-                                self.ok_sound();
-                                slot = Some(0);
-                            }
-                            1 => {
-                                self.se(903);
-                                self.s.equip_best(&self.d, w);
-                            }
-                            _ => {
-                                self.se(903);
-                                for s in 0..crate::rules::gear_slots(&self.d) {
-                                    self.s.equip(&self.d, w, s, 0);
-                                }
-                            }
-                        }
-                        // (FFVI's hand goes back to Equip: case `gear-words`)
-                        if self.d.ways.screens == Screens::Six {
-                            mode = 0;
-                        }
-                    }
-                }
-                Some(s) => {
-                    // Weapon, shield and arms on the left; head and body on the right.
-                    // FFVI's second relic sits under the body, on the right.
-                    let six = self.d.ways.relics;
-                    let mut to = s;
-                    if nav & pad::DOWN != 0 {
-                        to = if six { [1, 4, 5, 2, 0, 3][s] } else { [1, 4, 3, 2, 0][s] };
-                    }
-                    if nav & pad::UP != 0 {
-                        to = if six { [4, 0, 3, 5, 1, 2][s] } else { [4, 0, 3, 2, 1][s] };
-                    }
-                    if nav & (pad::LEFT | pad::RIGHT) != 0 {
-                        to = if six { [3, 2, 1, 0, 5, 4][s] } else { [3, 2, 1, 0, 2][s] };
-                    }
-                    slot = Some(to);
-                    if self.hit(pad::BACK) {
-                        self.back_sound();
-                        slot = None;
-                    } else if self.hit(pad::OK) {
-                        self.ok_sound();
-                        self.pick_gear(w, to);
-                    }
-                }
-            }
-        }
-    }
-    /// The word for an empty place (FFVI: "Empty" for a hand).
-    fn nothing_in(&self, slot: usize) -> String {
-        if self.d.ways.screens == Screens::Six && slot < 2 {
-            self.own(187)
-        } else {
-            self.t(70)
-        }
-    }
-    fn gear_name(&mut self, x: i32, y: i32, slot: usize, content: i32, c: u32) {
-        if content == 0 {
-            let t = self.nothing_in(slot);
-            self.hi.text(x, y, &t, c);
-        } else {
-            self.row_name(x, y, content, c);
-        }
-    }
-    fn put_on(&mut self, w: usize, slot: usize, content: i32) {
-        if self.d.ways.screens == Screens::Six {
-            self.six_put_on(w, slot, content);
-        } else {
-            self.s.equip(&self.d, w, slot, content);
-        }
-    }
-    fn pick_gear(&mut self, w: usize, slot: usize) {
-        const PER: usize = 7;
-        let c = self.s.party[w].clone();
-        let now = c.stats(&self.d);
-        let mut opts: Vec<(i32, i32)> = vec![(0, 0)];
-        opts.extend(self.s.items.iter().copied().filter(|&(x, _)| fits(&self.d, slot, x) && c.can_equip(&self.d, x)));
-        if self.d.ways.screens == Screens::Six {
-            opts[1..].sort_by_key(|&(x, _)| crate::rules::gear_order(&self.d, x));
-        }
-        let n = opts.len();
-        let mut sel = usize::from(n > 1);
-        let mut top = 0usize;
-        loop {
-            top = top.min(sel).max((sel + 1).saturating_sub(PER));
-            self.backdrop();
-            self.left_column(EQUIP, true);
-            self.hi.window(RX, 8, RW, 36);
-            if matches!(self.d.ways.screens, Screens::Four | Screens::Six) {
-                for (k, n) in [44, 66, 68].into_iter().enumerate() {
-                    let x = RX + 48 + k as i32 * 140;
-                    let t = self.t(n);
-                    self.hi.text(x, 19, &t, if k == 0 { YELLOW } else { WHITE });
-                }
-                self.hand(RX + 44, 19, true);
-            } else {
-                let t = self.t(101);
-                self.hi.text(RX + 16, 19, &t, WHITE);
-            }
-            self.hi.window(RX, 48, 244, 216);
-            for (k, &(x, m)) in opts.iter().enumerate().skip(top).take(PER) {
-                let y = 64 + (k - top) as i32 * 27;
-                let col = if k == sel { YELLOW } else { WHITE };
-                if x == 0 {
-                    let t = self.t(67);
-                    self.hi.text(RX + 40, y, &t, col);
-                } else {
-                    self.row_name(RX + 40, y, x, col);
-                    self.hi.text_r(RX + 228, y, &m.to_string(), col);
-                }
-            }
-            self.scroll_marks(RX, 48, 244, 216, top, PER, n);
-            self.hand(RX + 36, 64 + (sel - top) as i32 * 27, false);
-            // The member, the place being changed in full, the rest small.
-            let bx = RX + 248;
-            self.hi.window(bx, 48, RW - 248, 216);
-            self.hi.text_c(bx + (RW - 248) / 2, 60, &c.name, WHITE);
-            self.hi.rule(bx + 12, 80, RW - 272);
-            let t = self.slot_word(w, slot);
-            self.label_word(bx + 14, 90, &t);
-            self.gear_name(bx + 18, 112, slot, c.gear[slot], WHITE);
-            self.member(&c, "Default_00", bx + 10, 160);
-            for (k, s) in (0..crate::rules::gear_slots(&self.d)).filter(|&s| s != slot).enumerate() {
-                let t = if c.gear[s] == 0 { self.nothing_in(s) } else { crate::data::icon_of(self.d.name(c.gear[s])).1.to_string() };
-                self.hi.text_s(bx + 84, 150 + k as i32 * 24, &t, 0xffc8ccf0, 1);
-            }
-            let mut t = c.clone();
-            t.hold(&self.d, slot, opts[sel].0);
-            if self.d.ways.screens == Screens::Four {
-                let (a, b) = (c.stats4(&self.d), t.stats4(&self.d));
-                self.stat_box4(&a, Some(&b));
-            } else if self.d.ways.screens == Screens::Six {
-                let (a, b) = (c.six_figures(&self.d), t.six_figures(&self.d));
-                self.stat_box6(a, Some(b));
-            } else {
-                let after = t.stats(&self.d);
-                self.stat_box(&now, Some(&after));
-            }
-            let on = opts[sel].0;
-            let t = if on == 0 { String::new() } else { self.gear_about(on) };
-            self.info_box(&t);
-            let mut more = Vec::new();
-            if self.d.ways.screens == Screens::Six && on != 0 {
-                more.push((Key::X, self.own(226)));
-            }
-            self.bar_ok(&more);
-            self.end_frame();
-            if !more.is_empty() && self.hit(pad::AUTO) {
-                self.move_sound();
-                self.show_words = !self.show_words;
-            }
-            let nav = self.nav();
-            self.roll(nav, &mut sel, n);
-            if self.hit(pad::BACK) {
-                self.back_sound();
-                return;
-            }
-            if self.hit(pad::OK) {
-                self.se(903);
-                self.put_on(w, slot, opts[sel].0);
-                return;
-            }
-        }
-    }
-    fn status(&mut self, start: usize) {
-        if self.d.ways.screens == Screens::Six {
-            return self.six_status(start);
-        }
-        if self.d.ways.screens == Screens::Four {
-            return self.status4(start);
-        }
-        let mut w = start;
-        self.screen = "status";
-        loop {
-            self.backdrop();
-            self.left_column(STATUS, true);
-            let c = self.s.party[w].clone();
-            let st = c.stats(&self.d);
-            self.member_head(w);
-            self.hi.window(RX, 48, RW, 388);
-            self.member(&c, if c.hp == 0 { "Down_00" } else { "Default_00" }, RX + 24, 62);
-            self.signs(&c, RX + 24, 134);
-            let (l, h, m) = (self.t(52), self.t(53), self.t(283));
-            self.pair(RX + 120, 64, 110, &l, &c.lv.to_string());
-            self.pair(RX + 246, 64, 180, &h, &format!("{} / {}", c.hp, c.mhp));
-            self.hi.text(RX + 120, 90, &m, CYAN);
-            for l in 0..8 {
-                self.hi.text_r(RX + 208 + (l % 4) * 73, 90 + l / 4 * 24, &format!("{}/{}", c.charges[l as usize], c.max_charges[l as usize]), WHITE);
-            }
-            let rows = [(77, c.exp), (78, c.next_exp(&self.d))];
-            for (k, (t, n)) in rows.into_iter().enumerate() {
-                let t = self.t(t);
-                self.pair(RX + 120, 144 + k as i32 * 24, 306, &t, &n.to_string());
-            }
-            self.hi.rule(RX + 14, 194, RW - 28);
-            let left = [(79, c.str_), (80, c.agi), (81, c.int), (82, c.vit), (83, c.luck)];
-            let right = [(84, st.atk, ""), (85, percent(st.acc), " %"), (86, st.def, ""), (87, percent(st.eva), " %"), (235, st.meva, "")];
-            self.hi.fill(RX + RW / 2, 204, 1, 118, 0xffd8dcf0);
-            for k in 0..5usize {
-                let y = 206 + k as i32 * 24;
-                let (a, b) = (self.t(left[k].0), self.t(right[k].0));
-                self.pair(RX + 20, y, RW / 2 - 36, &a, &left[k].1.to_string());
-                self.pair(RX + RW / 2 + 16, y, RW / 2 - 32, &b, &format!("{}{}", right[k].1, right[k].2));
-            }
-            self.hi.rule(RX + 14, 328, RW - 28);
-            for s in 0..crate::rules::gear_slots(&self.d) {
-                let (x, y) = (RX + 20 + (s as i32 % 2) * (RW / 2), 340 + (s as i32 / 2) * 30);
-                self.gear_name(x, y, s, c.gear[s], WHITE);
-            }
-            self.bar_ok(&[]);
-            self.end_frame();
-            if let Some(n) = self.turn_member(w) {
-                w = n;
-                continue;
-            }
-            if self.hit(pad::OK) || self.hit(pad::BACK) {
-                self.back_sound();
-                return;
-            }
-        }
-    }
-
     /// The Magic screen's words in this game's numbering: the command,
     /// "MP", "Cannot use magic." and FFII's "Forget" (0: none).
-    fn magic_words(&self) -> [i32; 4] {
+    pub(super) fn magic_words(&self) -> [i32; 4] {
         match self.d.game {
             2 => [60, 58, 14, 69],
             5 => [132, 143, 154, 0],
@@ -1047,18 +570,18 @@ impl Game {
         crate::data::strip(self.d.msg(&format!("MSG_SYSTEM_{n:03}"))).replace("(HALF_SPACE)", " ")
     }
     /// A small cyan heading in FFIV, a full-size one elsewhere.
-    fn label_word(&mut self, x: i32, y: i32, t: &str) {
+    pub(super) fn label_word(&mut self, x: i32, y: i32, t: &str) {
         if self.d.ways.screens == Screens::Four {
             self.hi.text_s(x, y + 8, t, CYAN, 1);
         } else {
             self.hi.text(x, y, t, CYAN);
         }
     }
-    fn slot_place(&self, s: usize) -> (i32, i32) {
+    pub(super) fn slot_place(&self, s: usize) -> (i32, i32) {
         slot_place(s)
     }
     /// The name of a place for gear; FFIV marks the favoured hand.
-    fn slot_word(&self, w: usize, s: usize) -> String {
+    pub(super) fn slot_word(&self, w: usize, s: usize) -> String {
         // FFVI's own words: R. Hand, L. Hand, Body, Head, then Relics twice.
         if self.d.ways.screens == Screens::Six {
             let n = [189, 190, 192, 191, 136, 136][s.min(5)];
@@ -1075,245 +598,6 @@ impl Game {
         }
         t
     }
-    /// FFIV's numbers under the equipment: attack, defence and magic
-    /// defence, then accuracy, evasion and magic evasion.
-    fn stat_box4(&mut self, now: &Stats4, new: Option<&Stats4>) {
-        self.hi.window(RX, 266, RW, 92);
-        let n = new.unwrap_or(now);
-        let v = [
-            (180, now.atk, n.atk, ""),
-            (182, now.def, n.def, ""),
-            (184, now.mdef, n.mdef, ""),
-            (181, now.acc, n.acc, " %"),
-            (183, now.eva, n.eva, " %"),
-            (185, now.meva, n.meva, " %"),
-        ];
-        self.hi.fill(RX + RW / 2, 278, 1, 68, 0xffd8dcf0);
-        for (k, (t, a, b, unit)) in v.into_iter().enumerate() {
-            let (x, y) = (RX + 16 + (k as i32 / 3) * (RW / 2), 276 + (k as i32 % 3) * 26);
-            let t = self.own(t);
-            if new.is_none() {
-                self.hi.text(x, y, &t, CYAN);
-                self.hi.text_r(x + 196, y, &format!("{a}{unit}"), WHITE);
-                continue;
-            }
-            self.hi.text(x, y, &t, CYAN);
-            self.was_and_is((x, y), (a, b), unit);
-        }
-    }
-    /// FFIV's status page: the face, level and points, the five numbers and
-    /// what they make, the commands, and the experience.
-    fn status4(&mut self, start: usize) {
-        let mut w = start;
-        self.screen = "status";
-        loop {
-            self.backdrop();
-            self.left_column(STATUS, true);
-            let c = self.s.party[w].clone();
-            let st = c.stats4(&self.d);
-            self.member_head(w);
-            self.hi.window(RX, 48, RW, 388);
-            if !self.face(c.cid, RX + 120, 56, 64) {
-                self.member(&c, "Default_00", RX + 136, 56);
-            }
-            self.signs(&c, RX + 20, 64);
-            let lv = self.own(145);
-            self.hi.text(RX + 98, 124, &lv, CYAN);
-            self.hi.text_r(RX + 206, 124, &c.lv.to_string(), WHITE);
-            let x = RX + 230;
-            for (k, (t, a, b)) in [(146, c.hp, c.mhp), (147, c.mp, c.mmp)].into_iter().enumerate() {
-                let (y, t) = (64 + k as i32 * 26, self.own(t));
-                self.hi.text(x, y, &t, CYAN);
-                self.hi.text_r(x + 120, y, &a.to_string(), WHITE);
-                self.hi.text(x + 124, y, "/", WHITE);
-                self.hi.text_r(x + 190, y, &b.to_string(), WHITE);
-            }
-            let hand = self.own(185 + c.hand(&self.d).clamp(1, 3));
-            self.hi.text(x, 124, &hand, CYAN);
-            self.hi.rule(RX + 14, 150, RW - 28);
-            // The five numbers and what they make.
-            let rows: [(i32, Option<i32>, i32, bool); 11] = [
-                (175, None, st.str_, false),
-                (176, None, st.agi, false),
-                (177, None, st.vit, false),
-                (178, None, st.int, false),
-                (179, None, st.spi, false),
-                (180, Some(st.atk_x), st.atk, false),
-                (181, None, st.acc, true),
-                (182, Some(st.def_x), st.def, false),
-                (183, None, st.eva, true),
-                (184, Some(st.mdef_x), st.mdef, false),
-                (185, None, st.meva, true),
-            ];
-            for (k, (t, times, v, pc)) in rows.into_iter().enumerate() {
-                let y = 158 + k as i32 * 24;
-                let t = self.own(t);
-                self.hi.text(RX + 16, y, &t, CYAN);
-                if let Some(n) = times {
-                    self.hi.text_r(RX + 186, y, &n.to_string(), WHITE);
-                    self.hi.text_s(RX + 190, y + 5, "x", WHITE, 1);
-                }
-                self.hi.text_r(RX + 232, y, &v.to_string(), WHITE);
-                if pc {
-                    self.hi.text_s(RX + 236, y + 5, "%", WHITE, 1);
-                }
-            }
-            self.hi.fill(RX + 250, 158, 1, 266, 0xffd8dcf0);
-            // The commands this member has in battle.
-            let t = self.own(190);
-            self.hi.text(RX + 260, 158, &t, CYAN);
-            let mut y = 182;
-            for k in 1..=6 {
-                let cmd = self.d.i("character_status", c.cid, &format!("command_id{k}"));
-                if cmd <= 0 {
-                    continue;
-                }
-                let t = crate::data::strip(self.d.msg(self.d.s("command", cmd, "mes_id_name")));
-                self.hi.text(RX + 276, y, &t, WHITE);
-                y += 24;
-            }
-            self.hi.rule(RX + 260, 318, RW - 274);
-            let (e, n) = (self.own(173), self.own(174));
-            self.pair(RX + 260, 328, RW - 274, &e, &c.exp.to_string());
-            self.pair(RX + 260, 352, RW - 274, &n, &c.next_exp(&self.d).to_string());
-            self.bar(&[(Key::Menu, self.t(105)), (Key::Back, self.t(2))]);
-            self.end_frame();
-            if let Some(n) = self.turn_member(w) {
-                w = n;
-                continue;
-            }
-            if self.hit(pad::OK) || self.hit(pad::BACK) {
-                self.back_sound();
-                return;
-            }
-        }
-    }
-    /// Magic paid for with MP (FFII to FFVI): the member's spells with what
-    /// each costs, or "Cannot use magic." for those who have none.
-    fn magic_mp(&mut self) -> Flow {
-        let Some(mut w) = self.pick_member(MAGIC, None) else { return Flow::Go };
-        const COLS: usize = 2;
-        const PER: usize = 9;
-        let mut sel = 0usize;
-        loop {
-            self.screen = "magic";
-            let c = self.s.party[w].clone();
-            // FFV: the spells the member's job and set abilities let them
-            // cast (White Magic Lv. 2 shows white spells to level 2 …).
-            let spells: Vec<i32> =
-                if self.d.ways.jobs { c.known.iter().copied().filter(|&a| crate::screens::jobs::can_cast(&self.d, &c, a)).collect() } else { c.known.clone() };
-            let n = spells.len();
-            sel = sel.min(n.saturating_sub(1));
-            let row = sel / COLS;
-            let top = row.saturating_sub(PER - 1);
-            self.backdrop();
-            self.left_column(MAGIC, true);
-            // The kind of magic, and the member with their points.
-            let words = self.magic_words();
-            self.hi.window(RX, 8, 150, 72);
-            let t = self.own(words[0]);
-            if words[3] > 0 {
-                // FFII: Use and Forget, one under the other.
-                self.hi.text(RX + 40, 20, &t, if n == 0 { GREY } else { WHITE });
-                let f = self.own(words[3]);
-                self.hi.text(RX + 40, 44, &f, if n == 0 { GREY } else { WHITE });
-                self.hand(RX + 36, 20, n > 0);
-            } else {
-                self.hi.text(RX + 40, 34, &t, if n == 0 { GREY } else { WHITE });
-                self.hand(RX + 36, 34, n > 0);
-            }
-            let bx = RX + 154;
-            self.hi.window(bx, 8, RW - 154, 72);
-            let (name, job) = (c.name.clone(), self.job_name(c.job));
-            let mid = bx + (RW - 154) / 2;
-            self.hi.text(mid - gfx::text_w(&name) / 2 - 30, 18, &name, WHITE);
-            if !self.d.ways.no_levels {
-                self.hi.text_s(mid - gfx::text_w(&name) / 2 - 22 + gfx::text_w(&name), 23, &job, 0xffc8ccf0, 1);
-            }
-            self.hi.tri(bx + 14, 25, 6, 3, WHITE);
-            self.hi.tri(bx + RW - 154 - 14, 25, 6, 1, WHITE);
-            let mp = self.own(words[1]);
-            self.hi.text(bx + 60, 48, &mp, CYAN);
-            self.hi.text_r(bx + 180, 48, &c.mp.to_string(), WHITE);
-            self.hi.text(bx + 184, 48, "/", WHITE);
-            self.hi.text_r(bx + 250, 48, &c.mmp.to_string(), WHITE);
-            self.hi.window(RX, 84, RW, 272);
-            if n == 0 {
-                let t = self.own(words[2]);
-                self.hi.text_c(RX + RW / 2, 210, &t, WHITE);
-            }
-            for (k, &a) in spells.iter().enumerate().skip(top * COLS).take(PER * COLS) {
-                let (x, y) = (RX + 36 + (k % COLS) as i32 * 210, 98 + (k / COLS - top) as i32 * 28);
-                let cost = c.mp_cost(&self.d, self.d.i("ability", a, "use_value"));
-                let ok = self.d.i("ability", a, "menu_function_group_id") > 0 && c.mp >= cost;
-                let col = if k == sel {
-                    YELLOW
-                } else if ok {
-                    WHITE
-                } else {
-                    GREY
-                };
-                let content = self.d.content_of_ability(a);
-                self.row_name(x, y, content, col);
-                self.hi.text_r(x + 186, y, &cost.to_string(), col);
-                if k == sel {
-                    self.hand(x - 4, y, false);
-                }
-            }
-            self.scroll_marks(RX, 84, RW, 272, top, PER, n.div_ceil(COLS));
-            let t = spells.get(sel).map_or(String::new(), |&a| self.d.info(self.d.content_of_ability(a)).to_string());
-            self.info_box(&t);
-            self.bar_ok(&[]);
-            self.end_frame();
-            if let Some(m) = self.turn_member(w) {
-                w = m;
-                continue;
-            }
-            let nav = self.nav();
-            if n > 0 && nav & pad::DIRS != 0 {
-                self.move_sound();
-                if nav & pad::UP != 0 {
-                    sel = (sel + n.div_ceil(COLS) * COLS - COLS) % (n.div_ceil(COLS) * COLS);
-                }
-                if nav & pad::DOWN != 0 {
-                    sel = (sel + COLS) % (n.div_ceil(COLS) * COLS);
-                }
-                if nav & (pad::LEFT | pad::RIGHT) != 0 {
-                    sel ^= 1;
-                }
-                sel = sel.min(n - 1);
-            }
-            if self.hit(pad::BACK) {
-                self.back_sound();
-                return Flow::Go;
-            }
-            if self.hit(pad::OK) {
-                let Some(&a) = spells.get(sel) else {
-                    self.no_sound();
-                    continue;
-                };
-                let fg = self.d.i("ability", a, "menu_function_group_id");
-                let cost = c.mp_cost(&self.d, self.d.i("ability", a, "use_value"));
-                if fg == 0 || c.mp < cost || c.cond.contains(&SILENCE()) {
-                    self.no_sound();
-                    continue;
-                }
-                self.ok_sound();
-                let range = self.d.i("ability", a, "menu_renge_id");
-                let power = self.d.i("ability", a, "standard_value");
-                let t = if range == 2 { Some(9) } else { self.pick_member(MAGIC, Some(w)) };
-                if let Some(t) = t {
-                    if self.field_effect(fg, power, w, t) {
-                        self.s.party[w].mp -= cost;
-                        self.se(self.d.i("ability", a, "menu_se_asset_id").max(932));
-                    } else {
-                        self.no_sound();
-                    }
-                }
-            }
-        }
-    }
-
     /// The small menu on the pause button.
     pub fn pause_menu(&mut self) -> Flow {
         self.screen = "pause";
@@ -1408,7 +692,7 @@ impl Game {
     }
 }
 /// Rates are kept out of 255 and shown as a percentage.
-fn percent(v: i32) -> i32 {
+pub(super) fn percent(v: i32) -> i32 {
     v * 100 / 255
 }
 /// Where each gear slot is drawn.

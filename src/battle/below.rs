@@ -1,7 +1,7 @@
 //! A fight on the 2nd display: everyone's numbers and conditions. Nothing the
 //! game keeps to itself: a foe's HP only once Libra has told it, and of its
 //! conditions those that came in the fight.
-use super::draw::{ail_word, atb_row};
+use super::panel::{ail_word, atb_row};
 use super::*;
 use crate::draw::gfx::CYAN;
 

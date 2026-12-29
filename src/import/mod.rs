@@ -1,4 +1,5 @@
 //! Pulls the needed files out of an installed copy of the game into `gamedata/`.
+mod effect_values;
 pub mod effects;
 pub mod hca;
 pub mod opera;
