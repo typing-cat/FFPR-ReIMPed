@@ -13,6 +13,9 @@ fn pick_move(g: &mut Game, abs: &[i32], rates: &[i32]) -> Option<i32> {
     Some(abs[g.rng.weighted(&rates[..n])])
 }
 
+/// A line of a script: its command, whole numbers and fractions.
+type Line = (String, Vec<i32>, Vec<f32>);
+
 impl Battle {
     // ---- FFVI's battle scripts: story_fight.rs --------------------------------
     /// A battle script's words: the field's message window, low on the
@@ -49,7 +52,7 @@ impl Battle {
     // ---- fights the story plays by itself ------------------------------------
     /// The battle script of a fight marked Auto: `monster_party.script_name`
     /// names a row of `script`, whose file lies in `ai/`.
-    pub(super) fn event_code(&self, g: &Game, party: i32) -> Option<Vec<(String, Vec<i32>, Vec<f32>)>> {
+    pub(super) fn event_code(&self, g: &Game, party: i32) -> Option<Vec<Line>> {
         let id = g.d.i("monster_party", party, "script_name");
         let name = g.d.s("script", id, "script_name").to_lowercase();
         if id == 0 || name.is_empty() || name == "none" {
@@ -81,7 +84,7 @@ impl Battle {
                 .or_else(|| heroes.first().copied())
         } else {
             let foes = self.foes_up();
-            foes.iter().copied().find(|&k| self.units[k].place as i32 == who - 1).or_else(|| foes.first().copied())
+            foes.iter().copied().find(|&k| self.units[k].place == who - 1).or_else(|| foes.first().copied())
         }
     }
     /// Plays a fight's own script (FFIV's Red Wings fights in the opening):
@@ -255,7 +258,7 @@ impl Battle {
             let rv = nums(m, "rValues");
             let words: Vec<String> =
                 m["operands"]["sValues"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|x| !x.is_empty()).map(str::to_string).collect();
-            if let Some((yes, to)) = self.script_asks(g, i, ev, &hit, name, &words, &iv, &rv) {
+            if let Some((yes, to)) = self.script_asks(g, i, ev, &hit, name, &words, (&iv, &rv)) {
                 if yes && to > 0 {
                     pc = to as usize;
                 }
@@ -334,8 +337,7 @@ impl Battle {
     }
     /// The questions a script asks: whether it is so, and the line to go on from
     /// then; None when the line is no question.
-    #[allow(clippy::too_many_arguments)]
-    fn script_asks(&mut self, g: &Game, i: usize, ev: Ev, hit: &Struck, name: &str, words: &[String], iv: &[i32], rv: &[i32]) -> Option<(bool, i32)> {
+    fn script_asks(&mut self, g: &Game, i: usize, ev: Ev, hit: &Struck, name: &str, words: &[String], (iv, rv): (&[i32], &[i32])) -> Option<(bool, i32)> {
         let op = words.first().map_or("", |w| w.as_str());
         let a = |k: usize| iv.get(k).copied().unwrap_or(0);
         let side = |s: i32| -> Vec<usize> {
@@ -432,7 +434,6 @@ impl Battle {
     }
     /// What a script sets on the monster and those about it; false when the line
     /// is something else.
-    #[allow(clippy::too_many_arguments)]
     fn script_sets(&mut self, g: &mut Game, i: usize, name: &str, words: &[String], iv: &[i32], rv: &[i32]) -> bool {
         let op = words.first().map_or("", |w| w.as_str());
         let a = |k: usize| iv.get(k).copied().unwrap_or(0);
@@ -561,7 +562,6 @@ impl Battle {
     }
     /// How a monster answers a blow by this line, if at all; every such line
     /// on the way adds its move.
-    #[allow(clippy::too_many_arguments)]
     fn script_answers(&mut self, g: &mut Game, h: &Struck, name: &str, iv: &[i32], rv: &[i32], target: usize, chosen: &mut Vec<(i32, usize)>) {
         let by = if h.by < self.units.len() { h.by } else { target };
         // Help and harm by condition only (system 2 and 5: Haste, Steal) go
@@ -633,7 +633,7 @@ impl Battle {
     }
     /// What a monster's script line does after the battle so far: counters
     /// from those a hero struck, last attacks from those who fell.
-    pub(super) fn six_react(&mut self, g: &mut Game, i: usize, act: Act, before: &[(i32, Vec<(i32, i32)>, bool)], no_escape: bool) -> Option<Outcome> {
+    pub(super) fn six_react(&mut self, g: &mut Game, i: usize, act: Act, before: &[Before], no_escape: bool) -> Option<Outcome> {
         let mut hit = Struck { by: i, ..Struck::default() };
         match act {
             // Steal is a move of its own (8), not a blow: Locke's merchant
@@ -653,7 +653,7 @@ impl Battle {
             return None;
         }
         for k in self.foes().collect::<Vec<_>>() {
-            let Some((hp0, c0, up0)) = before.get(k) else { continue };
+            let Some(Before { hp: hp0, cond: c0, up: up0 }) = before.get(k) else { continue };
             let u = &self.units[k];
             let fell = *up0 && !u.up();
             // Whoever is aimed at notices, even when nothing changes (Gau at
@@ -663,7 +663,7 @@ impl Battle {
                 // Untouched, but a friend may answer for the one who was hit
                 // (the Dream Stooges).
                 if g.d.ways.battle == Rules::Six && u.can_act() {
-                    let friend = self.foes().filter(|&j| j != k).find(|&j| before.get(j).is_some_and(|b| b.2 && self.units[j].hp < b.0));
+                    let friend = self.foes().filter(|&j| j != k).find(|&j| before.get(j).is_some_and(|b| b.up && self.units[j].hp < b.hp));
                     if let (Some(j), Some(v)) = (friend, self.script_of(g, k)) {
                         let (side, place) = (2, self.units[j].place + 1);
                         let asks = v["Mnemonics"]

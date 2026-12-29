@@ -71,7 +71,7 @@ impl Digits {
         for (k, b) in n.bytes().enumerate() {
             let im = &set[(b - b'0') as usize];
             let (w, h) = (Self::size(im.w), Self::size(im.h));
-            hi.stretch(im, 0, 0, im.w, im.h, at, y - lift(k), w, h, O);
+            hi.stretch(im, (0, 0, im.w, im.h), (at, y - lift(k), w, h), O);
             at += w;
         }
     }
@@ -125,10 +125,10 @@ pub fn ground(lo: &mut Img, b: &Img) {
     let w = lo.w.min(b.w - 40);
     let h = 232.min(b.h - 24);
     let x = (lo.w - w) / 2;
-    lo.part(b, (b.w - w) / 2, 12, w, h, x, 0, O);
+    lo.part(b, ((b.w - w) / 2, 12, w, h), x, 0, O);
     // The last rows are mirrored to reach the edge of a 4:3 screen.
     for k in 0..lo.h - h {
-        lo.part(b, (b.w - w) / 2, 12 + h - 1 - k, w, 1, x, h + k, O);
+        lo.part(b, ((b.w - w) / 2, 12 + h - 1 - k, w, 1), x, h + k, O);
     }
 }
 /// A picture by its row of monster_asset.csv.
@@ -209,7 +209,7 @@ pub(super) fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), hp: (i32, i3
     if let Some(p) = g.art(pic, fw, fh) {
         let w = (fw as f32 * full.clamp(0.0, 1.0)).round() as i32;
         if w > 0 {
-            g.hi.part(&p, 0, 0, w, fh, gx + 4, gy + 4, O);
+            g.hi.part(&p, (0, 0, w, fh), gx + 4, gy + 4, O);
         }
     }
 }
@@ -392,9 +392,9 @@ impl Battle {
                 let top = *self.story.view.get_or_insert((b.h - 216) as f32) as i32 - 8;
                 let jolt = if self.story.trembles { ((g.time * 30.0) as i32 * 7919 % 5) - 2 } else { 0 };
                 let rows = lo.h.min(b.h - top);
-                lo.part(b, (b.w - w) / 2, top, w, rows, x + jolt, 0, O);
+                lo.part(b, ((b.w - w) / 2, top, w, rows), x + jolt, 0, O);
                 for k in rows..lo.h {
-                    lo.part(b, (b.w - w) / 2, 2 * b.h - 1 - top - k, w, 1, x + jolt, k, O);
+                    lo.part(b, ((b.w - w) / 2, 2 * b.h - 1 - top - k, w, 1), x + jolt, k, O);
                 }
             } else {
                 ground(lo, b);
@@ -409,7 +409,7 @@ impl Battle {
             let (w, h) = ((all.w as f32 / size) as i32, (all.h as f32 / size) as i32);
             lo.clear(behind);
             if clear > 0.0 {
-                lo.stretch(&all, (all.w - w) / 2, (all.h - h) / 2, w, h, 0, 0, all.w, all.h, Opt { alpha: (clear.min(1.0) * 256.0) as u32, ..O });
+                lo.stretch(&all, ((all.w - w) / 2, (all.h - h) / 2, w, h), (0, 0, all.w, all.h), Opt { alpha: (clear.min(1.0) * 256.0) as u32, ..O });
             }
         }
     }
@@ -501,10 +501,7 @@ impl Battle {
             };
             lo.part(
                 thin.as_ref().unwrap_or(sh),
-                0,
-                0,
-                sh.w,
-                sh.h,
+                (0, 0, sh.w, sh.h),
                 x + SHADOW_SHIFT,
                 u.y - p.h + foot - u.coming.map_or(0, |(way, t)| way.away(t).1 as i32),
                 Opt { flip: turned, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O },
@@ -524,7 +521,7 @@ impl Battle {
             dye
         };
         if let Some((way, t)) = grows {
-            lo.part(&self.growth.show(p, way, t, &self.dots), 0, 0, p.w, p.h, x, u.y - p.h, Opt { flip: turned, ..O });
+            lo.part(&self.growth.show(p, way, t, &self.dots), (0, 0, p.w, p.h), x, u.y - p.h, Opt { flip: turned, ..O });
             crate::trace::body("foe", i, if u.guises.is_empty() { &u.name } else { u.pose }, (x, u.y - p.h, p.w, p.h), t.min(1.0), false);
             return;
         }
@@ -537,10 +534,10 @@ impl Battle {
         let hollow = u.ghost.then(|| six_states::outline(dyed.as_ref().unwrap_or(p)));
         let (im, at) = (hollow.as_ref().or(dyed.as_ref()).unwrap_or(p), (x + sway.0.round() as i32, u.y - p.h + down - above - sway.1.round() as i32));
         if bend.still() {
-            lo.part(im, 0, 0, p.w, p.h, at.0, at.1, Opt { flip: turned, ..O });
+            lo.part(im, (0, 0, p.w, p.h), at.0, at.1, Opt { flip: turned, ..O });
         } else {
             let (im, px, py) = bend.of(im, false);
-            lo.part(&im, 0, 0, im.w, im.h, at.0 - px, at.1 - py, Opt { flip: turned, ..O });
+            lo.part(&im, (0, 0, im.w, im.h), at.0 - px, at.1 - py, Opt { flip: turned, ..O });
         }
         crate::trace::body(
             "foe",
@@ -603,7 +600,7 @@ impl Battle {
             if let Some(l) = self.light.as_ref().filter(|l| l.who == i) {
                 let (x, y) = (x + l.off.0, u.y + l.off.1);
                 lo.fill(x + 8, y - 3, 16, 3, 0x50000000);
-                lo.part(&l.of(s.img.dyed(sx, sy, w, h, &fx::PLAIN)), 0, 0, w, h, x, y - h, Opt { add: true, ..O });
+                lo.part(&l.of(s.img.dyed(sx, sy, w, h, &fx::PLAIN)), (0, 0, w, h), x, y - h, Opt { add: true, ..O });
                 crate::trace::body("hero", i, pose, (x, y - h, w, h), 1.0, false);
                 return;
             }
@@ -618,10 +615,7 @@ impl Battle {
                 fx_paint::melt(&mut im, &by, left);
                 lo.part(
                     &im,
-                    0,
-                    0,
-                    im.w,
-                    im.h,
+                    (0, 0, im.w, im.h),
                     u.x + u.shift as i32 + six_moves::PAINTED.0 - im.w / 2,
                     u.y + six_moves::PAINTED.1 - im.h,
                     Opt { flip: true, alpha: (clear.clamp(0.0, 1.0) * 256.0) as u32, ..O },
@@ -632,8 +626,8 @@ impl Battle {
                 if let Some(&(mx, my, mw, mh)) = m.rects.get(k) {
                     let x = u.x - mw / 2 + u.shift as i32;
                     match dye {
-                        Some(d) => lo.part(&m.img.dyed(mx, my, mw, mh, &d), 0, 0, mw, mh, x, u.y - mh, o),
-                        None => lo.part(&m.img, mx, my, mw, mh, x, u.y - mh, o),
+                        Some(d) => lo.part(&m.img.dyed(mx, my, mw, mh, &d), (0, 0, mw, mh), x, u.y - mh, o),
+                        None => lo.part(&m.img, (mx, my, mw, mh), x, u.y - mh, o),
                     }
                     crate::trace::body("armor", i, k, (x, u.y - mh, mw, mh), 1.0, false);
                 }
@@ -641,8 +635,8 @@ impl Battle {
                 let (rows, up) = if pose == "Down_00" { (h, 20) } else { ((h - 8).max(0), 24) };
                 let top = u.y - up - rows;
                 match dye {
-                    Some(d) => lo.part(&s.img.dyed(sx, sy, w, rows, &d), 0, 0, w, rows, x, top, o),
-                    None => lo.part(&s.img, sx, sy, w, rows, x, top, o),
+                    Some(d) => lo.part(&s.img.dyed(sx, sy, w, rows, &d), (0, 0, w, rows), x, top, o),
+                    None => lo.part(&s.img, (sx, sy, w, rows), x, top, o),
                 }
                 crate::trace::body("rider", i, pose, (x, top, w, rows), 1.0, false);
             } else {
@@ -652,10 +646,10 @@ impl Battle {
                 match dye {
                     _ if !looks.bend.still() => {
                         let (im, px, py) = looks.bend.of(&s.img.dyed(sx, sy, w, h, &dye.unwrap_or(fx::PLAIN)), false);
-                        lo.part(&im, 0, 0, im.w, im.h, x - px, u.y - h - py, o);
+                        lo.part(&im, (0, 0, im.w, im.h), x - px, u.y - h - py, o);
                     }
-                    Some(d) => lo.part(&s.img.dyed(sx, sy, w, h, &d), 0, 0, w, h, x, u.y - h, o),
-                    None => lo.part(&s.img, sx, sy, w, h, x, u.y - h, o),
+                    Some(d) => lo.part(&s.img.dyed(sx, sy, w, h, &d), (0, 0, w, h), x, u.y - h, o),
+                    None => lo.part(&s.img, (sx, sy, w, h), x, u.y - h, o),
                 }
                 crate::trace::body("hero", i, pose, (x, u.y - h, w, h), 1.0, false);
             }
@@ -676,7 +670,7 @@ impl Battle {
                     let grip = (0..ww).find(|&px| solid(px, foot)).unwrap_or(0);
                     let (hand, y) = (u.x + u.shift as i32 - 8 * u.way() as i32, u.y - 11 - foot);
                     let x = if u.turn { hand - (ww - 1 - grip) } else { hand - grip };
-                    lo.part(&ws.img, wx, wy, ww, wh, x, y, Opt { flip: u.turn, ..O });
+                    lo.part(&ws.img, (wx, wy, ww, wh), x, y, Opt { flip: u.turn, ..O });
                 }
             }
         }
@@ -695,7 +689,7 @@ impl Battle {
                 digits.draw(&mut g.hi, &p.text, p.x * 2 - w / 2, p.y * 2 - 8, p.color == GREEN, &|k| (hop(t - DIGIT_LAG * k as f32) * 2.0).round() as i32);
             } else if let (true, Some(im)) = (p.miss, &digits.miss) {
                 let (w, h) = (Digits::size(im.w), Digits::size(im.h));
-                g.hi.stretch(im, 0, 0, im.w, im.h, p.x * 2 - w / 2, p.y * 2 - 8 - (hop(p.t) * 2.0).round() as i32, w, h, O);
+                g.hi.stretch(im, (0, 0, im.w, im.h), (p.x * 2 - w / 2, p.y * 2 - 8 - (hop(p.t) * 2.0).round() as i32, w, h), O);
             } else {
                 let up = ((p.t * 7.5).min(1.0) * std::f32::consts::PI).sin() * 16.0;
                 g.hi.text_c(p.x * 2, p.y * 2 - 7 - up as i32, &p.text, p.color);
@@ -718,7 +712,7 @@ impl Battle {
                 let nw = digits.width(&n);
                 let left = x - (nw + 2 + ww) / 2;
                 digits.draw(&mut g.hi, &n, left, y, false, &|_| 0);
-                g.hi.stretch(word, 0, 0, word.w, word.h, left + nw + 2, y + Digits::size(10) - wh - 2, ww, wh, O);
+                g.hi.stretch(word, (0, 0, word.w, word.h), (left + nw + 2, y + Digits::size(10) - wh - 2, ww, wh), O);
             } else {
                 let t = g.d.sys(if n == "1" { 41 } else { 288 }).to_string();
                 let w = gfx::text_w(&n);

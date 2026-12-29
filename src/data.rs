@@ -434,7 +434,7 @@ impl Data {
     }
     /// The music file number (as used by the original's own track names).
     pub fn track(&self, bgm: i32) -> u32 {
-        track_of(&self.s("bgm_asset", bgm, "asset_name"))
+        track_of(self.s("bgm_asset", bgm, "asset_name"))
     }
     /// The music file's own name: "07", or "01b" and "01ab_last" for the
     /// versions FFIII and FFVI keep beside their numbered tracks.

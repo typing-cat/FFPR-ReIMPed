@@ -225,7 +225,7 @@ impl Game {
             if let Some(b) = &ring {
                 // Twice its size, its middle in ours.
                 let w = b.w.min(320);
-                self.hi.stretch(b, (b.w - w) / 2, 0, w, b.h, (640 - w * 2) / 2, 20, w * 2, b.h * 2, O);
+                self.hi.stretch(b, ((b.w - w) / 2, 0, w, b.h), ((640 - w * 2) / 2, 20, w * 2, b.h * 2), O);
             }
             self.hi.window(4, 4, 314, 36);
             let secret = "??????".to_string();
@@ -238,7 +238,7 @@ impl Game {
             self.row_name(398, 13, bet, WHITE);
             if let Some(p) = &pic {
                 let (w, h) = (p.w * 2, p.h * 2);
-                self.hi.stretch(p, 0, 0, p.w, p.h, 168 - w / 2, (272 - h).max(44), w, h, O);
+                self.hi.stretch(p, (0, 0, p.w, p.h), (168 - w / 2, (272 - h).max(44), w, h), O);
             }
             self.put_art("coliseum_vs", 320 - 37, 172, 74, 30);
             let who = self.s.party[k].clone();

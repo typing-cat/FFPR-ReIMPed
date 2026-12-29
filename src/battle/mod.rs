@@ -452,6 +452,20 @@ fn about(hi: &mut Img, t: &str) {
     }
 }
 
+/// How a fighter was before a move.
+pub(super) struct Before {
+    hp: i32,
+    cond: Vec<(i32, i32)>,
+    up: bool,
+}
+/// Where fighter `k` stood before their moves began, and where they belong.
+pub(super) struct Stood {
+    k: usize,
+    x: i32,
+    y: i32,
+    shift: f32,
+    home: (i32, i32),
+}
 pub struct Battle {
     /// The words over the party's window.
     caption: halt::Caption,

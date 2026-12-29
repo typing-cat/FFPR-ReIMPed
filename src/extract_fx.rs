@@ -438,12 +438,14 @@ const FLOATS: &[&str] = &[
     "_Whiteness",
 ];
 
+/// Sheet, part of it, size and pivot.
+type Cut = (i64, [f32; 4], [f32; 2], [f32; 2]);
 pub struct Pictures {
     pub names: HashMap<i64, String>,
     pub used: BTreeMap<String, i64>,
     /// Sprites cut from them: the picture, its place there in parts of it
     /// (from the bottom left), size and pivot.
-    pub cuts: HashMap<i64, (i64, [f32; 4], [f32; 2], [f32; 2])>,
+    pub cuts: HashMap<i64, Cut>,
     /// The materials of every effect read so far, as some lend theirs to
     /// others, and those that weren't there when one asked for them.
     mats: HashMap<i64, Val>,

@@ -56,7 +56,7 @@ impl Wash {
     /// One dot in this colour.
     pub fn dot(&self, p: u32) -> u32 {
         if self.times {
-            let k = |i: usize, at: u32| ((p >> at & 255) * (self.now[i].clamp(0.0, 1.0) * 256.0).round() as u32 >> 8) << at;
+            let k = |i: usize, at: u32| (((p >> at & 255) * (self.now[i].clamp(0.0, 1.0) * 256.0).round() as u32) >> 8) << at;
             return 0xff000000 | k(0, 16) | k(1, 8) | k(2, 0);
         }
         let (c, a) = self.pair();

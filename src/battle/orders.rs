@@ -571,7 +571,6 @@ impl Battle {
     /// side; the other way to the ones in the middle, or past them to the
     /// other side (`BattleTargetSelectController`'s SideAttack states; the
     /// order of the steps is `estimated`).
-    #[allow(clippy::type_complexity)]
     fn across_parted(&self, range: i32, lists: [&Vec<usize>; 2], may: [[bool; 2]; 2], at: (usize, bool, [usize; 2]), right: bool) -> (usize, bool, [usize; 2]) {
         let (mut side, mut all, mut sel) = at;
         let some = |s: usize| may[s][0] || may[s][1];

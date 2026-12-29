@@ -110,9 +110,6 @@ impl Game {
         (e.alpha, e.alpha_to) = (0.0, 0.0);
         self.f.ents.push(e);
     }
-    pub fn job_sheet(&mut self, job: i32) -> Option<Rc<Sheet>> {
-        self.member_field_sheet(1, job)
-    }
     pub fn member_field_sheet(&mut self, cid: i32, job: i32) -> Option<Rc<Sheet>> {
         if let Some(s) = self.disguise(cid).and_then(|p| self.sheets.get(&format!("mo_{p}"))) {
             return Some(s);

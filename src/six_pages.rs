@@ -27,7 +27,7 @@ impl Game {
             // Where the face would go.
             let back = self.s.party[sel].back;
             if let Some(i) = self.art("ui_common_arrow01", 8, 13) {
-                self.hi.part(&i, 0, 0, 8, 13, if back { RX + 15 } else { RX + 80 }, y(sel) + 2, Opt { flip: back, ..O });
+                self.hi.part(&i, (0, 0, 8, 13), if back { RX + 15 } else { RX + 80 }, y(sel) + 2, Opt { flip: back, ..O });
             }
             if let Some(p) = picked {
                 self.hand(RX + 12, y(p) - if p == sel { 8 } else { 0 }, true);
@@ -174,7 +174,7 @@ impl Game {
             let left = x + w - 18 - wide;
             for c in 0..wide / 4 {
                 let a = (c * 4 * 255 / (wide / 2)).min(255) as u32;
-                self.hi.part(p, c * 4, 0, 4, TALL, left + c * 4, y + 2, Opt { alpha: a * 200 / 255, ..O });
+                self.hi.part(p, (c * 4, 0, 4, TALL), left + c * 4, y + 2, Opt { alpha: a * 200 / 255, ..O });
             }
         }
         self.hi.text(x + 14, y + 28, &f.when, 0xff7890e8);

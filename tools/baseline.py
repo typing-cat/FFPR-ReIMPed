@@ -2,7 +2,7 @@
 """Shows that tidying the code changed nothing (CODEREFERENCE.md, Changing code).
 
   python3 -I tools/baseline.py record           play everything with the program as it is and keep what it did
-  python3 -I tools/baseline.py check [--quick]  play it again and compare; exit code 1 when anything differs
+  python3 -I tools/baseline.py check [--quick | --spot]  play it again and compare; exit code 1 when anything differs
   python3 -I tools/baseline.py look OLD PIECE …  where the pictures of a program OLD and ours part, in every item of these pieces
                                                  (`ff2/scripts-003`), with both pictures side by side
   The first two take games (1 to 6) and kinds (robot scripts maps fights selftest) to do only those.
@@ -10,7 +10,8 @@
 What is kept, for each piece: the trace (scripts, flags, blows), each sound asked
 for, and a checksum of every picture (FFPR_DIGEST). Runs count frames, never
 seconds, and the dice start the same, so the same program always gives the
-same output. --quick takes the robots and a sixth of the rest.
+same output. --quick takes the robots and a sixth of the rest, --spot the self-tests
+and every fortieth piece (a minute or two), for one small step.
 Kept in reference/baseline (never in git), with the program that made it: to
 see a difference, play the piece named with both. FFPR_BIN names the program,
 FFPR_KEPT another folder (to compare with a program other than the last release's).
@@ -158,6 +159,8 @@ def main():
     todo = list(pieces(games, kinds))
     if quick:
         todo = [p for k, p in enumerate(todo) if "robot" in p[0] or "selftest" in p[0] or k % 6 == 0]
+    if "--spot" in args:
+        todo = [p for k, p in enumerate(todo) if "selftest" in p[0] or k % 40 == 7]
     # the longest first, so nobody waits for one at the end
     todo.sort(key=lambda p: ("robot" not in p[0], "selftest" not in p[0], "scripts" not in p[0]))
     exe, began, bad, slow = binary(), time.time(), [], []

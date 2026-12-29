@@ -69,7 +69,7 @@ impl Game {
         if below && self.second.above.is_none() {
             self.draw_field();
             let mut field = Img::new(W / 2, H / 2);
-            field.part(&self.lo, (self.lo.w - field.w) / 2, 0, field.w, field.h, 0, 0, gfx::O);
+            field.part(&self.lo, ((self.lo.w - field.w) / 2, 0, field.w, field.h), 0, 0, gfx::O);
             self.lo = field.clone();
             self.second.field = field;
             self.second.above = Some(std::mem::replace(&mut self.hi, Img::zoned(W, H, W)));
@@ -236,7 +236,7 @@ impl Game {
         // (every other dot: a step moves one in each picture)
         let key = (at, (dots.0 / 2.0).round() as i32, (dots.1 / 2.0).round() as i32, dir);
         self.draw_below(key, |g| {
-            chart.show(&mut g.hi, &paper, &signs, &m, ((W - paper.w()) / 2, (BAR_Y - paper.side()) / 2), look, dots, Some(dir));
+            chart.show(&mut g.hi, &paper, &signs, &m, ((W - paper.w()) / 2, (BAR_Y - paper.side()) / 2), look, (dots, Some(dir)));
             g.tabs(MAP);
         });
         (self.second.paper, self.f.whole) = (Some((paper, signs)), Some(chart));

@@ -7,11 +7,6 @@ use std::path::{Path, PathBuf};
 
 pub const FORMAT: &str = "9";
 
-/// The first installed game found, for `--game`-less extraction of one game.
-pub fn find_game() -> Option<PathBuf> {
-    crate::games::installed().into_iter().next().map(|g| g.1)
-}
-
 fn bundle_dir(game: &Path) -> Option<PathBuf> {
     crate::games::bundle_dir(game)
 }

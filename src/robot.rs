@@ -100,6 +100,9 @@ fn tag(e: &crate::field::Ent) -> i32 {
     -(1_000_000 + e.y.round() as i32 * 1000 + e.x.round() as i32)
 }
 
+/// How a tile was reached: from where, which way, how many steps.
+type From = ((i32, i32), usize, i32);
+
 impl Robot {
     pub fn new(frames: u64) -> Robot {
         let patience = std::env::var("FFPR_PATIENCE").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
@@ -147,7 +150,7 @@ impl Robot {
     /// reached before it changes again.
     fn hop(&mut self, g: &mut Game) {
         let left = g.f.gimmicks.iter().map(|k| k.1).fold(9.0, f32::min);
-        if left < 2.6 || left > 2.95 {
+        if !(2.6..=2.95).contains(&left) {
             return;
         }
         let home = (g.s.at.x, g.s.at.y);
@@ -163,7 +166,7 @@ impl Robot {
             g.f.ents.iter().filter(|e| e.obj.kind() == 3).map(|e| (e.obj.i("map_id"), e.x.round() as i32, e.y.round() as i32)).collect();
         let Some(out) = outs.iter().copied().max_by_key(|o| (self.closer(g, o.0), -self.seen.get(&o.0).copied().unwrap_or(0))) else { return };
         let spread = |g: &mut Game, start: (i32, i32)| {
-            let mut from: HashMap<(i32, i32), ((i32, i32), usize, i32)> = HashMap::from([(start, (start, 0, 0))]);
+            let mut from: HashMap<(i32, i32), From> = HashMap::from([(start, (start, 0, 0))]);
             let mut line = VecDeque::from([start]);
             while let Some(s) = line.pop_front() {
                 (g.s.at.x, g.s.at.y) = s;
@@ -174,8 +177,8 @@ impl Robot {
                         None => continue,
                     };
                     let n = from[&s].2 + 1;
-                    if !from.contains_key(&to) {
-                        from.insert(to, (s, dir, n));
+                    if let std::collections::hash_map::Entry::Vacant(e) = from.entry(to) {
+                        e.insert((s, dir, n));
                         line.push_back(to);
                     }
                 }
@@ -236,7 +239,7 @@ impl Robot {
             // Chests (5 and up) don't move the story on, nor does a flag that
             // goes on and off: only a state never seen before.
             let state = g.s.flags.iter().filter(|f| f.0 < 5).fold(0u64, |a, f| {
-                a ^ ((f.0 as u64) << 32 | f.1 as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29).wrapping_mul(0xbf58_476d_1ce4_e5b9)
+                a ^ (((f.0 as u64) << 32) | (f.1 as u64 + 1)).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29).wrapping_mul(0xbf58_476d_1ce4_e5b9)
             });
             let story = self.states.insert(state);
             println!("[{}]   flags {}", g.frame, new.join(" "));
@@ -296,8 +299,8 @@ impl Robot {
         loop {
             if line.is_empty() {
                 let Some((n, d, before)) = late.pop_front() else { break };
-                if !dist.contains_key(&n) {
-                    dist.insert(n, d);
+                if let std::collections::hash_map::Entry::Vacant(e) = dist.entry(n) {
+                    e.insert(d);
                     from.insert(n, before);
                     line.push_back(n);
                 }
@@ -380,8 +383,8 @@ impl Robot {
                 }
                 if stop.is_some() {
                     late.push_back((next, d0 + 1, (s, dir)));
-                } else if !dist.contains_key(&next) {
-                    dist.insert(next, d0 + 1);
+                } else if let std::collections::hash_map::Entry::Vacant(e) = dist.entry(next) {
+                    e.insert(d0 + 1);
                     from.insert(next, (s, dir));
                     line.push_back(next);
                 }
@@ -449,7 +452,7 @@ impl Robot {
             let (x, y) = (e.tx(), e.ty());
             let late = self.lately.get(&(map, Aim::Fly(x, y))).copied().unwrap_or(0);
             let way = if let Aim::Exit(m, _) = aim { ways.get(&m).copied().unwrap_or(0) } else { 0 };
-            to.push((late * 400 - way * 100 + seen * 40 + self.rng.range(0, 60) as i32, aim, x, y));
+            to.push((late * 400 - way * 100 + seen * 40 + self.rng.range(0, 60), aim, x, y));
         }
         to.sort_by_key(|t| t.0);
         self.dull += 1;
@@ -715,13 +718,13 @@ impl Robot {
         } else {
             self.waiting = (0, now);
         }
-        if g.screen == "title" && self.left % 600 == 0 {
+        if g.screen == "title" && self.left.is_multiple_of(600) {
             self.stand(g, "back at the title");
             return false;
         }
         // (while the mine's lights come up, OK would count as a try)
         let lights = g.d.game == 6 && g.s.flag(3, 47);
-        if lights || Test::naming(g, g.frame as u64) || g.frame % 6 != 0 {
+        if lights || Test::naming(g, g.frame) || !g.frame.is_multiple_of(6) {
             return true;
         }
         // Asked again, it gives the next answer, later on any.
@@ -757,7 +760,7 @@ impl Robot {
         }
         self.reply = None;
         // A fight goes by itself; a nudge only if it seems to wait.
-        if matches!(g.screen, "command" | "target" | "spells" | "items") && g.probe.contains_key("foe_hp") && g.frame % 900 != 0 {
+        if matches!(g.screen, "command" | "target" | "spells" | "items") && g.probe.contains_key("foe_hp") && !g.frame.is_multiple_of(900) {
             return true;
         }
         let k = match g.screen {
@@ -772,7 +775,7 @@ impl Robot {
             _ => pad::OK,
         };
         Test::press(g, k);
-        return true;
+        true
     }
     /// The next step towards the goal, if there is one still to take.
     fn on_its_way(&mut self, g: &mut Game, at: (i32, i32, i32)) -> bool {
@@ -862,7 +865,7 @@ impl Robot {
             (self.acted, self.still) = (0, 0);
             self.goal = Some(Goal { map, aim, path, look });
         }
-        return true;
+        true
     }
     fn stand(&self, g: &Game, why: &str) {
         println!(
@@ -893,7 +896,7 @@ impl Driver for Robot {
             }
         }
         // A picture of every STOP helps; the frames before it aren't needed.
-        g.blind = self.left > 2 && !(crate::watch::on() && g.frame % 4 == 0);
+        g.blind = self.left > 2 && !(crate::watch::on() && g.frame.is_multiple_of(4));
         g.settings.encounters = Self::wants_gau(g) && g.screen == "walk" && g.on_veldt();
         // Dried meat, as if bought where it is sold (Mobliz).
         if Self::wants_gau(g) && g.s.flag(4, 141) && !g.s.items.iter().any(|i| i.0 == MEAT) {
@@ -908,7 +911,7 @@ impl Driver for Robot {
             self.stand(g, "THE END, and a new game begins");
             return false;
         }
-        if g.frame % 3000 == 0 && std::env::var_os("FFPR_TRACE").is_some() {
+        if g.frame.is_multiple_of(3000) && std::env::var_os("FFPR_TRACE").is_some() {
             println!(
                 "[{}]     . {} event {} at {},{} still {} {} {} foes {:?}",
                 g.frame,

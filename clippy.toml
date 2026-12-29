@@ -1,0 +1,2 @@
+# A function may take this many arguments; from there on they belong together in a struct.
+too-many-arguments-threshold = 8

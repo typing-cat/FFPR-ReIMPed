@@ -295,6 +295,8 @@ pub struct Image {
     pub px: Vec<u8>,
 }
 
+/// Where a sprite is packed: sheet, rectangle, offset, settings.
+type Packed = (i64, [f32; 4], [f32; 2], u32);
 #[derive(Clone)]
 pub struct SpriteRef {
     pub name: String,
@@ -647,7 +649,7 @@ impl Bundle {
 
     /// All sprites with their place in the packed sheet filled in.
     pub fn sprites(&self) -> R<Vec<SpriteRef>> {
-        let mut map: HashMap<([u32; 4], i64), (i64, [f32; 4], [f32; 2], u32)> = HashMap::new();
+        let mut map: HashMap<([u32; 4], i64), Packed> = HashMap::new();
         for o in self.objs.iter().filter(|o| o.class == ATLAS) {
             let mut r = self.reader(o)?;
             r.string()?;
@@ -682,9 +684,9 @@ impl Bundle {
     }
 
     pub fn sprite_image(&self, s: &SpriteRef, cache: &mut HashMap<i64, Image>) -> R<Image> {
-        if !cache.contains_key(&s.tex) {
+        if let std::collections::hash_map::Entry::Vacant(e) = cache.entry(s.tex) {
             let o = self.get(s.tex).ok_or_else(|| format!("sheet for {} is in another bundle", s.name))?;
-            cache.insert(s.tex, self.texture(o)?);
+            e.insert(self.texture(o)?);
         }
         let t = &cache[&s.tex];
         let (w, h) = (s.w.round().max(1.0) as usize, s.h.round().max(1.0) as usize);

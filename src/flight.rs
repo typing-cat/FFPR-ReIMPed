@@ -9,7 +9,7 @@
 //! from the air. On foot the ground is laid wider (`WIDE_AFOOT`).
 use crate::bird::Sky;
 use crate::gfx::Img;
-use crate::map::Map;
+use crate::map::{Map, Moment};
 
 /// The camera's distance from its point.
 const DISTANCE: f32 = 155.885;
@@ -430,8 +430,15 @@ impl Lens {
     }
 
     /// Paints sky and ground.  `at` is the camera's point on the map in dots.
-    #[allow(clippy::too_many_arguments)]
-    pub fn paint(&self, dst: &mut Img, m: &Map, sky: Option<&Sky>, at: (f32, f32), ms: u32, time: f32, rough: bool, open: &(dyn Fn(i32, i32) -> i32 + Sync)) {
+    pub fn paint(
+        &self,
+        dst: &mut Img,
+        m: &Map,
+        sky: Option<&Sky>,
+        at: (f32, f32),
+        Moment { ms, time, rough }: Moment,
+        open: &(dyn Fn(i32, i32) -> i32 + Sync),
+    ) {
         let (w, h) = (dst.w, dst.h);
         let half = w as f32 / 2.0 + SPARE as f32;
         let far = self.rows.iter().flatten().map(|(u, k)| u.hypot(k * half)).fold(0.0, f32::max);
@@ -478,7 +485,7 @@ impl Lens {
         };
         crate::water::strips(&mut dst.px, w as usize, |y0, part| {
             for (j, row) in part.chunks_mut(w as usize).enumerate() {
-                line(y0 as i32 + j as i32, row);
+                line(y0 + j as i32, row);
             }
         });
     }

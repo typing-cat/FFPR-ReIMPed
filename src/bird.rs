@@ -9,7 +9,7 @@
 //! 121, 139 and 160 and spread 24 and 49.5 dots, and the sky meets the ground
 //! on row 23 (of 240).
 use crate::gfx::Img;
-use crate::map::Map;
+use crate::map::{Map, Moment};
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -318,8 +318,7 @@ pub fn blend(d: u32, s: u32, a: u32) -> u32 {
 /// Paints the whole view: sky, then the ground with its haze.  `at` is the
 /// camera's point on the map in dots.
 /// `open` tells which changing grounds are open, as for the flat map.
-#[allow(clippy::too_many_arguments)]
-pub fn paint(dst: &mut Img, v: &View, m: &Map, sky: Option<&Sky>, at: (f32, f32), ms: u32, time: f32, rough: bool, open: &(dyn Fn(i32, i32) -> i32 + Sync)) {
+pub fn paint(dst: &mut Img, v: &View, m: &Map, sky: Option<&Sky>, at: (f32, f32), Moment { ms, time, rough }: Moment, open: &(dyn Fn(i32, i32) -> i32 + Sync)) {
     let (w, h) = (dst.w, dst.h);
     // The sky goes up out of sight as the camera tilts down, and the haze thins.
     let top = v.horizon;

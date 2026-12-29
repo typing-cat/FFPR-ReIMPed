@@ -237,6 +237,15 @@ pub enum Cover {
 /// See `field::Regions::ms`.
 pub const HELD: i32 = -100;
 
+/// When a picture is painted, for what moves by itself: the clock of the changing tiles in
+/// milliseconds, the seconds since the start, and whether the sea is rough.
+#[derive(Clone, Copy)]
+pub struct Moment {
+    pub ms: u32,
+    pub time: f32,
+    pub rough: bool,
+}
+
 pub struct Map {
     pub id: i32,
     pub dir: PathBuf,
@@ -420,7 +429,7 @@ pub fn edge(wall: u8, side: usize) -> bool {
         0 => false,
         1 => true,
         2..=5 => side == wall as usize - 2,
-        6 => side % 2 == 0,
+        6 => side.is_multiple_of(2),
         7 => side % 2 == 1,
         8..=11 => true,
         _ => false,
@@ -567,7 +576,7 @@ impl Map {
                 }
             }
             let n = (solid as u32).max(1);
-            m.means.push(((solid as u32 * 255 / 256) << 24) | (sum[0] / n) << 16 | (sum[1] / n) << 8 | sum[2] / n);
+            m.means.push(((solid as u32 * 255 / 256) << 24) | (sum[0] / n) << 16 | (sum[1] / n) << 8 | (sum[2] / n));
             m.cover.push(match (seen, full) {
                 (0, _) => Cover::Clear,
                 (_, 256) => Cover::Solid,
@@ -840,7 +849,7 @@ impl Map {
     pub fn draw_far(&self, dst: &mut Img, camx: i32, camy: i32, time: f32, rough: bool, shift: (f32, f32), show: &dyn Fn(&Pane) -> bool) {
         dst.clear(self.backdrop.load(std::sync::atomic::Ordering::Relaxed));
         for p in self.far.iter().filter(|p| show(p)) {
-            self.draw_pane(dst, p, camx, camy, time, shift, None, None);
+            self.draw_pane(dst, p, (camx, camy), time, shift, None, None);
         }
         if let Some(sea) = &self.sea {
             let covered = |x: i32, y: i32| {
@@ -899,7 +908,16 @@ impl Map {
     /// second (measured in FFVI, maps 609, 178, 66 and 334). Our view is
     /// taller: the same picture shows in its middle. `hole` is where the
     /// party stands on the screen and how wide its mask is opened.
-    pub fn draw_pane(&self, dst: &mut Img, p: &Pane, camx: i32, camy: i32, time: f32, shift: (f32, f32), hole: Option<((f32, f32), f32)>, film: Option<&Img>) {
+    pub fn draw_pane(
+        &self,
+        dst: &mut Img,
+        p: &Pane,
+        (camx, camy): (i32, i32),
+        time: f32,
+        shift: (f32, f32),
+        hole: Option<((f32, f32), f32)>,
+        film: Option<&Img>,
+    ) {
         if p.film > 0 && film.is_none() {
             return;
         }
@@ -951,7 +969,7 @@ impl Map {
     pub fn draw_layer(&self, dst: &mut Img, n: usize, camx: i32, camy: i32, ms: u32, open: &dyn Fn(i32, i32) -> i32) {
         let l = &self.layers[n];
         if !l.is_empty() {
-            self.draw_tiles(dst, l, n, camx, camy, ms, open, if n >= 2 { Pick::Shut } else { Pick::All });
+            self.draw_tiles(dst, l, n, (camx, camy), ms, open, if n >= 2 { Pick::Shut } else { Pick::All });
         }
         if n < 3 && !self.water[n].is_empty() {
             self.draw_water(dst, n, camx, camy, ms, open);
@@ -959,7 +977,6 @@ impl Map {
     }
     /// A layer that a scene slides: off its place, and round and round while
     /// it moves by itself.
-    #[allow(clippy::too_many_arguments)]
     pub fn draw_slid(&self, dst: &mut Img, n: usize, camx: i32, camy: i32, ms: u32, open: &dyn Fn(i32, i32) -> i32, by: &crate::field::Slide) {
         let (x, y) = (camx + by.at.0.floor() as i32, camy - by.at.1.floor() as i32);
         if by.v == (0.0, 0.0) || self.wrap {
@@ -978,7 +995,7 @@ impl Map {
     /// under them, so they are seen going through.
     pub fn draw_passages(&self, dst: &mut Img, n: usize, camx: i32, camy: i32, ms: u32, open: bool) {
         if !self.passage_tiles.is_empty() && !self.layers[n].is_empty() {
-            self.draw_tiles(dst, &self.layers[n], n, camx, camy, ms, &|_, _| -1, if open { Pick::Open } else { Pick::Cover });
+            self.draw_tiles(dst, &self.layers[n], n, (camx, camy), ms, &|_, _| -1, if open { Pick::Open } else { Pick::Cover });
         }
     }
     /// Whether a place's tile covers the hidden passage the party is in.
@@ -1024,8 +1041,7 @@ impl Map {
         }
         Some(t)
     }
-    #[allow(clippy::too_many_arguments)]
-    fn draw_tiles(&self, dst: &mut Img, l: &[u16], n: usize, camx: i32, camy: i32, ms: u32, open: &dyn Fn(i32, i32) -> i32, pick: Pick) {
+    fn draw_tiles(&self, dst: &mut Img, l: &[u16], n: usize, (camx, camy): (i32, i32), ms: u32, open: &dyn Fn(i32, i32) -> i32, pick: Pick) {
         for ty in camy.div_euclid(16)..=(camy + dst.h - 1).div_euclid(16) {
             for tx in camx.div_euclid(16)..=(camx + dst.w - 1).div_euclid(16) {
                 let Some(i) = self.idx(tx, ty) else { continue };
@@ -1057,7 +1073,7 @@ impl Map {
                         dst.px[o..o + n].copy_from_slice(&self.sheet.px[s..s + n]);
                     }
                 } else {
-                    dst.part(&self.sheet, sx, sy, 16, 16, dx, dy, O);
+                    dst.part(&self.sheet, (sx, sy, 16, 16), dx, dy, O);
                 }
             }
         }
@@ -1094,7 +1110,7 @@ impl Map {
                     wet.push(Wet { x: tx * 16 - camx, y: ty * 16 - camy, mask: (0, 0), ground: self.tile_at(g) });
                 }
             }
-            pool.draw(dst, &self.sheet, &now, &look, &wet, Some(&masks), (camx, camy), ms as f32 / 1000.0);
+            pool.draw(dst, &self.sheet, &now, &look, (&wet, Some(&masks)), (camx, camy), ms as f32 / 1000.0);
             return;
         }
         for ty in camy.div_euclid(16)..=(camy + dst.h - 1).div_euclid(16) {
@@ -1106,7 +1122,7 @@ impl Map {
             }
         }
         if !wet.is_empty() {
-            pool.draw(dst, &self.sheet, &now, &look, &wet, None, (camx, camy), ms as f32 / 1000.0);
+            pool.draw(dst, &self.sheet, &now, &look, (&wet, None), (camx, camy), ms as f32 / 1000.0);
         }
     }
     /// The tiles one place of the map shows, top layer first (the view from
@@ -1175,7 +1191,7 @@ pub fn draw_frame(dst: &mut Img, s: &Sheet, f: &Frame, x: f32, y: f32, o: Opt) {
     let px = (x + f.ox).round() as i32 + (16 - w) / 2;
     let py = (y - f.oy).round() as i32 + 16 - h;
     let alpha = (o.alpha as f32 * f.alpha) as u32;
-    dst.part(&s.img, rx, ry, w, h, px, py, Opt { flip: f.flip != o.flip, alpha, ..o });
+    dst.part(&s.img, (rx, ry, w, h), px, py, Opt { flip: f.flip != o.flip, alpha, ..o });
 }
 
 /// Share of a walker's picture, from the feet up, that is see-through in a forest.
@@ -1197,9 +1213,9 @@ pub fn draw_frame_in_trees(dst: &mut Img, s: &Sheet, f: &Frame, x: f32, y: f32, 
     let py = (y - f.oy).round() as i32 + 16 - h;
     let alpha = (o.alpha as f32 * f.alpha) as u32;
     let flip = f.flip != o.flip;
-    dst.part(&s.img, rx, ry, w, h - low, px, py, Opt { flip, alpha, ..o });
+    dst.part(&s.img, (rx, ry, w, h - low), px, py, Opt { flip, alpha, ..o });
     let faint = (alpha as f32 * FOREST_ALPHA) as u32;
-    dst.part(&s.img, rx, ry + h - low, w, low, px, py + h - low, Opt { flip, alpha: faint, ..o });
+    dst.part(&s.img, (rx, ry + h - low, w, low), px, py + h - low, Opt { flip, alpha: faint, ..o });
 }
 
 #[cfg(test)]

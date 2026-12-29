@@ -69,7 +69,7 @@ impl Bend {
         }
         if field {
             // (above and below the picture there is more of the same)
-            let done = |r: i32| ((0..im.h).find(|&i| (i as f32 + (phase + i as f32 * wave.often).sin() * wave.far[1]).round() as i32 == r)).is_some();
+            let done = |r: i32| (0..im.h).any(|i| (i as f32 + (phase + i as f32 * wave.often).sin() * wave.far[1]).round() as i32 == r);
             for r in (0..im.h).filter(|&r| r < wave.far[1].abs().ceil() as i32 || r >= im.h - wave.far[1].abs().ceil() as i32) {
                 if !done(r) {
                     let i = if r < im.h / 2 { 0 } else { im.h - 1 };

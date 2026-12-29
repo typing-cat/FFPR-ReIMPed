@@ -234,13 +234,13 @@ impl Game {
         let at = self.f.cam.unwrap_or_else(|| self.f.men.first().map_or((0.0, 0.0), |e| (e.x, e.y)));
         let at = (at.0 * 16.0 + 8.0, at.1 * 16.0 + 8.0);
         let ms = (self.time * 1000.0) as u32;
-        self.reveal_passage(&m);
+        self.reveal_passage(m);
         let mut lo = std::mem::replace(&mut self.lo, gfx::Img::new(0, 0));
         let view = if self.f.march { crate::bird::View::march() } else { crate::bird::View::new(self.f.tilt) };
         // Changing grounds (the mountain opened to the underworld) as on the flat map.
         let regions = self.f.regions(self.time);
         let open = |x: i32, y: i32| m.norm(x, y).map_or(-1, |p| regions.ms(p));
-        crate::bird::paint(&mut lo, &view, m, self.f.sky.as_deref(), at, ms, self.time, self.f.rough, &open);
+        crate::bird::paint(&mut lo, &view, m, self.f.sky.as_deref(), at, crate::map::Moment { ms, time: self.time, rough: self.f.rough }, &open);
         // Tilting down, flyers come down to the ground and to their size on the flat map.
         let low = 1.0 - view.tilt();
         let (w, h) = ((m.w * 16) as f32, (m.h * 16) as f32);
@@ -284,14 +284,8 @@ impl Game {
                     // The flat map shows no shadows under them.
                     lo.stretch(
                         &s.img,
-                        rx,
-                        ry,
-                        rw,
-                        rh,
-                        (sx - sw as f32 / 2.0).round() as i32,
-                        (sy - sh as f32 / 2.0).round() as i32,
-                        sw,
-                        sh,
+                        (rx, ry, rw, rh),
+                        ((sx - sw as f32 / 2.0).round() as i32, (sy - sh as f32 / 2.0).round() as i32, sw, sh),
                         Opt { alpha: (o.alpha as f32 / 2.0 * low) as u32, ..O },
                     );
                 }
@@ -316,7 +310,12 @@ impl Game {
                     (x, y) = (x + (x1 - x) * e_, y + (y1 - y) * e_);
                 }
             }
-            lo.stretch(&s.img, rx, ry, rw, rh, x.round() as i32, y.round() as i32, fw, fh, Opt { flip: f.flip, alpha: (o.alpha as f32 * f.alpha) as u32, ..o });
+            lo.stretch(
+                &s.img,
+                (rx, ry, rw, rh),
+                (x.round() as i32, y.round() as i32, fw, fh),
+                Opt { flip: f.flip, alpha: (o.alpha as f32 * f.alpha) as u32, ..o },
+            );
         }
         // The falling snow of the march lies over the whole view: its film
         // (128 dots across) stretched to the screen's width.
@@ -444,7 +443,7 @@ impl Game {
                 m.draw_slid(l, 3, cx, cy, ms, &open, &self.f.slides[3]);
             });
             let a = (self.f.roof * 256.0) as u32;
-            lo.part(&up, 0, 0, up.w, up.h, 0, 0, Opt { alpha: a, ..O });
+            lo.part(&up, (0, 0, up.w, up.h), 0, 0, Opt { alpha: a, ..O });
         }
         if self.f.roof < 1.0 {
             washed(&mut lo, &|l| {
@@ -481,7 +480,7 @@ impl Game {
                     }
                     crate::fx_paint::paint_only(&scene, sheet, &m.pane_seen((lo.w, lo.h), n, (cx, cy), self.time));
                 }
-                m.draw_pane(&mut lo, n, cx, cy, self.time, (0.0, 0.0), Some((at, self.f.hole.0)), film.map(|f| &f.1));
+                m.draw_pane(&mut lo, n, (cx, cy), self.time, (0.0, 0.0), Some((at, self.f.hole.0)), film.map(|f| &f.1));
             }
         }
         self.draw_sign(&mut lo, cx, cy);
@@ -517,7 +516,7 @@ impl Game {
             while y < lo.h {
                 let mut x = ox - s.w;
                 while x < lo.w {
-                    lo.part(s, 0, 0, s.w, s.h, x, y, Opt { alpha: (self.f.storm * a) as u32, ..O });
+                    lo.part(s, (0, 0, s.w, s.h), x, y, Opt { alpha: (self.f.storm * a) as u32, ..O });
                     x += s.w;
                 }
                 y += s.h;
@@ -529,13 +528,13 @@ impl Game {
         use crate::minimap::{Chart, Paper, Signs};
         if self.paper.is_none() {
             let d = self.dirs.data.join("effect");
-            self.paper = Paper::small(&d).map(|p| (p, Signs::load(&d, &self.d.ways)));
+            self.paper = Paper::small(&d).map(|p| (p, Signs::load(&d, self.d.ways)));
         }
         let Some((paper, signs)) = &self.paper else { return };
         let c = self.f.chart.get_or_insert_with(|| Chart::small(m));
         let e = &self.f.men[0];
         let at = (e.x * 16.0 + 8.0, e.y * 16.0 + 8.0);
-        c.show(&mut self.hi, paper, signs, m, (gw() - 18 - paper.side(), 18), at, at, Some(e.dir));
+        c.show(&mut self.hi, paper, signs, m, (gw() - 18 - paper.side(), 18), at, (at, Some(e.dir)));
     }
     /// Where the party's arrow points on the world's picture: aboard FFVI's
     /// airship where that heads.
@@ -690,7 +689,7 @@ impl Game {
         let Some(a) = s.anims.get(key).or_else(|| s.anims.get("Default")) else { return };
         if air > 0.0 {
             if let Some(sh) = s.rects.get("Shadow_00") {
-                lo.part(&s.img, sh.0, sh.1, sh.2, sh.3, x as i32 + (16 - sh.2) / 2, y as i32 + 16 - sh.3, Opt { alpha: 140, ..O });
+                lo.part(&s.img, (sh.0, sh.1, sh.2, sh.3), x as i32 + (16 - sh.2) / 2, y as i32 + 16 - sh.3, Opt { alpha: 140, ..O });
             } else {
                 lo.fill(x as i32 + 2, y as i32 + 10, 12, 4, 0x60000000);
             }
@@ -788,7 +787,7 @@ impl Game {
     /// The picture someone shows now.
     fn frame_of<'a>(&self, e: &Ent, s: &'a Sheet) -> Option<&'a crate::map::Frame> {
         let key = if e.forced && s.anims.contains_key(&e.anim) { e.anim.as_str() } else { e.facing() };
-        let Some(a) = s.anims.get(key).or_else(|| s.anims.get("Default")).or_else(|| s.any()) else { return None };
+        let a = s.anims.get(key).or_else(|| s.anims.get("Default")).or_else(|| s.any())?;
         let speed = if e.forced && e.cycle > 0.0 { a.cycle / e.cycle } else { 1.0 };
         let man = e.id < -1000;
         // Walkers change their picture with the step itself (anim logs of
@@ -863,7 +862,7 @@ impl Game {
             let (rx, ry, w, h) = rf.rect;
             let px = (x + rf.ox).round() as i32 + (16 - w) / 2;
             let py = (y - rf.oy).round() as i32 + 16 - h - if saddled { 9 } else { 13 };
-            lo.part(&s.img, rx, ry, w, (h - 8).max(0), px, py, Opt { flip: rf.flip != o.flip, alpha: (o.alpha as f32 * rf.alpha) as u32, ..o });
+            lo.part(&s.img, (rx, ry, w, (h - 8).max(0)), px, py, Opt { flip: rf.flip != o.flip, alpha: (o.alpha as f32 * rf.alpha) as u32, ..o });
             self.trace_rect(e, "rider", rf, (px, py, w, h - 8), o.alpha, rf.flip);
             if let Some(ff) = running(front).or_else(|| step_frame(front, k, e)).or_else(|| rest_frame(front, k)) {
                 draw_frame(lo, front, ff, x, y, o);
@@ -902,7 +901,7 @@ impl Game {
             let (rx, ry, w, h) = rf.rect;
             let px = (x + rf.ox).round() as i32 + (16 - w) / 2;
             let py = (y - rf.oy).round() as i32 + 16 - h - 14;
-            lo.part(&s.img, rx, ry, w, (h - 8).max(0), px, py, Opt { flip, alpha: (o.alpha as f32 * rf.alpha) as u32, ..o });
+            lo.part(&s.img, (rx, ry, w, (h - 8).max(0)), px, py, Opt { flip, alpha: (o.alpha as f32 * rf.alpha) as u32, ..o });
             self.trace_rect(e, "rider", rf, (px, py, w, h - 8), o.alpha, rf.flip != turned);
         } else if man && self.in_trees(e) {
             draw_frame_in_trees(lo, s, f, x, y, o);
@@ -991,7 +990,7 @@ impl Game {
         // all five).
         let up = if person && !self.d.ways.high_signs { 0 } else { e.obj.i("interactive_icon_v_offset") };
         let y = (e.y * 16.0) as i32 - cy - 12 - up;
-        lo.part(p, k * 17, 0, 17, 15, x, y, O);
+        lo.part(p, (k * 17, 0, 17, 15), x, y, O);
     }
 }
 
@@ -1003,7 +1002,7 @@ pub(super) fn shadow(lo: &mut gfx::Img, lens: &crate::flight::Lens, s: &gfx::Img
         return;
     };
     let (w, h) = ((rw as f32 * k).round() as i32, ((b.1 - a.1) * rh as f32 / (8.0 * lens.wide)).round() as i32);
-    lo.stretch(s, rx, ry, rw, rh, (x - w as f32 / 2.0).round() as i32, (y - h as f32 / 2.0).round() as i32, w, h, Opt { alpha: 140, ..O });
+    lo.stretch(s, (rx, ry, rw, rh), ((x - w as f32 / 2.0).round() as i32, (y - h as f32 / 2.0).round() as i32, w, h), Opt { alpha: 140, ..O });
 }
 
 /// A picture of something that moves by the clock, not by its steps.

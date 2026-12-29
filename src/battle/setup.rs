@@ -501,7 +501,7 @@ impl Battle {
             // places 2, 4, 5 and 9). The spot is the picture's foot, in the
             // original's battle measure (0,0 the middle, our 160,116).
             for u in units.iter_mut() {
-                (u.x, u.y) = foe_spot(d, party, u.place as i32 + 1);
+                (u.x, u.y) = foe_spot(d, party, u.place + 1);
             }
         }
         (units, pics)

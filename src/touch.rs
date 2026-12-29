@@ -208,7 +208,7 @@ pub fn picture(b: &Button) -> Vec<u32> {
             let d = deep((i % w) as f32 + 0.5, (i / w) as f32 + 0.5);
             let edge = (rim - d + 1.0).clamp(0.0, 1.0);
             let ink = 0x28 + (edge * (255 - 0x28) as f32) as u32;
-            ((d.clamp(0.0, 1.0) * (0.7 + 0.2 * edge) * 255.0) as u32) << 24 | ink * 0x10101
+            (((d.clamp(0.0, 1.0) * (0.7 + 0.2 * edge) * 255.0) as u32) << 24) | (ink * 0x10101)
         })
         .collect();
     let word = b.word();

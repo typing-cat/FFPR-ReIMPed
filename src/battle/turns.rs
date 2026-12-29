@@ -512,7 +512,7 @@ impl Battle {
         if self.units[i].can_act() {
             let act = if self.units[i].hero.is_none() && !matches!(act, Act::Fall { .. }) { self.foe_choice(g, i) } else { act };
             self.units[i].defending = act == Act::Defend;
-            let before: Vec<(i32, Vec<(i32, i32)>, bool)> = self.units.iter().map(|u| (u.hp, u.cond.clone(), u.up())).collect();
+            let before: Vec<Before> = self.units.iter().map(|u| Before { hp: u.hp, cond: u.cond.clone(), up: u.up() }).collect();
             if let (6, Some(h), Act::Cast { ab, .. }) = (g.d.game, self.units[i].hero, act) {
                 if g.d.i("ability", ab, "ability_group_id") == 1 {
                     self.story.casters.push(g.s.party[h].cid);
@@ -574,7 +574,7 @@ impl Battle {
     }
     /// What comes straight after a move: a second spell, the rest of a
     /// monster's own, the answers of those it struck, and last words.
-    fn follow_ups(&mut self, g: &mut Game, i: usize, act: Act, before: &[(i32, Vec<(i32, i32)>, bool)], no_escape: bool) -> Option<Outcome> {
+    fn follow_ups(&mut self, g: &mut Game, i: usize, act: Act, before: &[Before], no_escape: bool) -> Option<Outcome> {
         // FFVI: Dualcast's second spell, a controlled monster's move.
         while let Some(p) = self.twin.iter().position(|t| t.0 == i) {
             let (_, who, a) = self.twin.remove(p);
@@ -937,7 +937,7 @@ impl Battle {
         if self.six_barred(g, i, ab, target) {
             return None;
         }
-        let Some(ab) = self.foe_pays(g, i, ab) else { return None };
+        let ab = self.foe_pays(g, i, ab)?;
         // The later games pay with MP (`ability.use_value`).
         if let (Some(h), true) = (self.units[i].hero, level == MP_CAST) {
             if self.units[i].has(SILENCE()) {

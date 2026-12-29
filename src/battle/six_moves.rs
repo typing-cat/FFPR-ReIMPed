@@ -67,6 +67,9 @@ pub(super) fn hits(d: &Data, rng: &mut crate::rng::Rng, t: &Unit, ab: i32) -> bo
 /// Where a painted monster's foot stands, from its painter's (`do-sketch`).
 pub(super) const PAINTED: (i32, i32) = (12, -3);
 
+/// Who goes from where to where, and how high the bow is.
+type Hop = (usize, (f32, f32), (f32, f32), f32);
+
 impl Battle {
     /// The weapons in a hero's hands: their rows.
     pub(super) fn six_arms(&self, g: &Game, i: usize) -> Vec<i32> {
@@ -234,8 +237,8 @@ impl Battle {
         self.units[k].cond.retain(|c| c.0 != SLEEP() && c.0 != CONFUSE());
         self.wait(g, POP_SECS);
     }
-    /// Moves fighters from one place to another in a bow this high.
-    fn six_hop(&mut self, g: &mut Game, ways: &[(usize, (f32, f32), (f32, f32), f32)], secs: f32) {
+    /// Moves fighters from one place to another in a bow.
+    fn six_hop(&mut self, g: &mut Game, ways: &[Hop], secs: f32) {
         let n = (secs * 60.0).round() as i32;
         for s in 1..=n {
             let f = s as f32 / n as f32;
@@ -280,7 +283,7 @@ impl Battle {
     }
     /// The Black Belt strikes back at 75 of 100 blows from the other side
     /// (`ActUtility.GetBlackBeltCounterAct`).
-    pub(super) fn six_answer(&mut self, g: &mut Game, i: usize, act: Act, before: &[(i32, Vec<(i32, i32)>, bool)]) {
+    pub(super) fn six_answer(&mut self, g: &mut Game, i: usize, act: Act, before: &[Before]) {
         let dog = self.dog.take();
         let drew_blow = std::mem::take(&mut self.drew_blow);
         if i >= self.units.len() || self.units[i].hero.is_some() {
@@ -300,7 +303,7 @@ impl Battle {
             _ => false,
         } || drew_blow;
         for k in self.heroes_up() {
-            let hit = before.get(k).is_some_and(|b| self.units[k].hp < b.0) || self.landed && act == Act::Attack(k);
+            let hit = before.get(k).is_some_and(|b| self.units[k].hp < b.hp) || self.landed && act == Act::Attack(k);
             if blow && hit && self.units[k].has(COUNTERS) && self.units[k].can_act() && self.units[i].up() && !self.units[i].hidden && g.rng.range(0, 99) < 75 {
                 if std::env::var_os("FFPR_TRACE").is_some() {
                     eprintln!("  {} strikes back", self.units[k].name);

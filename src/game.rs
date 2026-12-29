@@ -2,7 +2,7 @@
 use crate::audio::{self, How, Mixer, Sounds, OTHER, PLACE};
 use crate::data::{icon_of, Data};
 use crate::field::Field;
-use crate::gfx::{self, Img, Opt, O};
+use crate::gfx::{self, Img, O};
 use crate::map::{Sheet, Sheets};
 use crate::platform::{self as pad, Platform};
 use crate::rng::Rng;
@@ -531,7 +531,7 @@ impl Game {
     pub fn icon_s(&mut self, name: &str, x: i32, y: i32, size: i32) {
         if let Some(s) = &self.icons {
             if let Some(&(sx, sy, w, h)) = s.rects.get(name) {
-                self.hi.stretch(&s.img, sx, sy, w, h, x, y, size, size, O);
+                self.hi.stretch(&s.img, (sx, sy, w, h), (x, y, size, size), O);
             }
         }
     }
@@ -641,15 +641,6 @@ impl Game {
             1 => (H - MSG_H) / 2,
             2 => H - MSG_Y - MSG_H - 18,
             _ => MSG_Y,
-        }
-    }
-    /// Where a list of choices goes: under a window at the top, over one
-    /// lower down.
-    pub fn choice_y(&self, n: usize) -> i32 {
-        if self.msg_at == 0 {
-            MSG_Y + MSG_H + 6
-        } else {
-            self.msg_y() - 6 - (n as i32 * 26 + 24)
         }
     }
     pub fn draw_message_as(&mut self, who: Option<&str>, lines: &[String], shown: usize, bare: bool) {
@@ -762,7 +753,7 @@ impl Game {
         self.end_frame();
         let pick = self.choose(MSG_X + MSG_W - 130, MSG_Y + MSG_H + 6, 130, &items, 1, &mut |g| {
             g.draw_field();
-            g.draw_message(None, &[q.clone()], usize::MAX);
+            g.draw_message(None, std::slice::from_ref(&q), usize::MAX);
         });
         self.asking_skip = false;
         self.msg_at = at;
@@ -870,11 +861,5 @@ impl Game {
     pub fn ask(&mut self, text: &str) -> bool {
         self.say(text, None);
         self.yes_no()
-    }
-    /// Draws a sprite-sheet animation on the big picture at twice its size.
-    pub fn sprite_hi(&mut self, sheet: &Sheet, rect: &str, x: i32, y: i32, o: Opt) {
-        if let Some(&(sx, sy, w, h)) = sheet.rects.get(rect) {
-            self.hi.stretch(&sheet.img, sx, sy, w, h, x, y, w * 2, h * 2, o);
-        }
     }
 }

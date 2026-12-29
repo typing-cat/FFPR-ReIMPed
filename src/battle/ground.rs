@@ -60,7 +60,7 @@ impl Ground {
             // (the field is 232 rows high; the wave counts from its foot)
             let h = lo.h.min(232);
             let mut field = Img::new(lo.w, h);
-            field.part(lo, 0, 0, lo.w, h, 0, 0, O);
+            field.part(lo, (0, 0, lo.w, h), 0, 0, O);
             let done = Bend { wave: Some((w, self.t * w.speed)), ..Bend::default() }.of(&field, true).0;
             lo.px[..done.px.len()].copy_from_slice(&done.px);
         }

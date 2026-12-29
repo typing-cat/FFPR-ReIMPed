@@ -135,7 +135,7 @@ impl Arm {
         Some(Arm { x: at.0.round() as i32 - left, y: at.1.round() as i32 - p.1, img, flip })
     }
     pub(super) fn draw(&self, lo: &mut Img) {
-        lo.part(&self.img, 0, 0, self.img.w, self.img.h, self.x, self.y, Opt { flip: self.flip, ..O });
+        lo.part(&self.img, (0, 0, self.img.w, self.img.h), self.x, self.y, Opt { flip: self.flip, ..O });
     }
 }
 /// What a hero strikes with: its row, its sheet, how it is moved
@@ -434,7 +434,7 @@ impl Battle {
     }
     /// Sets a hero's own moves going (`Battle::act_moves`); who takes part, and
     /// where they stood, for `six_finish`.
-    pub(super) fn six_begin(&mut self, by: usize, at: &[usize], fx: i32, g: &Game) -> Vec<(usize, i32, i32, f32, (i32, i32))> {
+    pub(super) fn six_begin(&mut self, by: usize, at: &[usize], fx: i32, g: &Game) -> Vec<Stood> {
         let Some(e) = g.effect(fx) else { return vec![] };
         if e.deeds().is_empty() {
             return vec![];
@@ -444,7 +444,7 @@ impl Battle {
             .iter()
             .map(|&k| {
                 let u = &mut self.units[k];
-                let old = (k, u.x, u.y, u.shift, self.story.home.get(k).copied().unwrap_or((u.x, u.y)));
+                let old = Stood { k, x: u.x, y: u.y, shift: u.shift, home: self.story.home.get(k).copied().unwrap_or((u.x, u.y)) };
                 // (the moves know of places, not of steps)
                 u.x += u.shift as i32;
                 u.shift = 0.0;
@@ -458,14 +458,14 @@ impl Battle {
         was
     }
     /// The moves come to their end and everyone is back in place.
-    pub(super) fn six_finish(&mut self, g: &mut Game, was: Vec<(usize, i32, i32, f32, (i32, i32))>) {
-        let who: Vec<(usize, i32)> = was.iter().map(|w| (w.0, 0)).collect();
+    pub(super) fn six_finish(&mut self, g: &mut Game, was: Vec<Stood>) {
+        let who: Vec<(usize, i32)> = was.iter().map(|w| (w.k, 0)).collect();
         let mut t = 0.0;
         while t < 10.0 && self.plays_on(&who) {
             self.pause(g, 0.001);
             t += g.dt;
         }
-        for (k, x, y, shift, home) in was {
+        for Stood { k, x, y, shift, home } in was {
             self.story.plays_end(k);
             let u = &mut self.units[k];
             (u.x, u.y, u.shift, u.pose, u.flip) = (x, y, shift, "Default_00", false);

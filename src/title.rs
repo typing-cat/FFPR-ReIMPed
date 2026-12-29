@@ -7,7 +7,7 @@ use crate::ui::Key;
 
 pub enum Start {
     New(Vec<Char>),
-    Load(State),
+    Load(Box<State>),
     /// Back to the screen that chooses between the games.
     OtherGame,
 }
@@ -20,7 +20,7 @@ impl Game {
     fn draw_title(&mut self, items: &[(String, bool)], sel: usize, a: f32) {
         self.hi.clear(0xffffffff);
         if let Some(l) = self.logo(764) {
-            self.hi.part(&l, 0, 0, l.w, l.h, (W - l.w) / 2, 8, gfx::Opt { alpha: (a * 256.0) as u32, ..gfx::O });
+            self.hi.part(&l, (0, 0, l.w, l.h), (W - l.w) / 2, 8, gfx::Opt { alpha: (a * 256.0) as u32, ..gfx::O });
         }
         if a < 1.0 {
             return;
@@ -110,7 +110,7 @@ impl Game {
                     (true, _) => (options, sel) = (false, 2),
                     (_, 0) => {
                         if let Some(s) = self.save_screen(true) {
-                            return Start::Load(s);
+                            return Start::Load(Box::new(s));
                         }
                         self.screen = "title";
                     }
@@ -214,7 +214,7 @@ impl Game {
             self.finger(20 + (k % 2) * 308 + 132, 58 + (k / 2) * 146 + 30 + c * 60);
         }
         let mut b = Vec::new();
-        if sel < 8 && sel % 2 == 0 {
+        if sel < 8 && sel.is_multiple_of(2) {
             b.push((Key::X, self.t(193)));
         }
         if sel != 8 {
@@ -265,7 +265,7 @@ impl Game {
             }
             // Done (the menu key) checks the party at once, as in the original.
             let done = self.hit(pad::MENU) || sel == 8 && self.hit(pad::OK);
-            if self.hit(pad::AUTO) && sel < 8 && sel % 2 == 0 && !ideas.is_empty() {
+            if self.hit(pad::AUTO) && sel < 8 && sel.is_multiple_of(2) && !ideas.is_empty() {
                 // Another name from the game's own list, never one already taken.
                 self.ok_sound();
                 for _ in 0..20 {
@@ -558,9 +558,7 @@ impl Game {
             }
             if self.hit(pad::BACK) {
                 self.back_sound();
-                if name.pop().is_none() {
-                    return None;
-                }
+                name.pop()?;
             }
             let ok = self.hit(pad::OK);
             let on = if cy == rows - 1 { cx as i32 } else { -1 };

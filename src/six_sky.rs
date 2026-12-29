@@ -26,11 +26,11 @@ impl Game {
         let (x, y) = (self.s.at.x + dx, self.s.at.y + dy);
         for e in self.f.ents.iter_mut().filter(|e| DEATHGAZE.contains(&e.id)) {
             let (ex, ey) = ((e.x - fx) as i32, (e.y - fy) as i32);
-            e.x = (x + ex).rem_euclid(m.w as i32) as f32;
-            e.y = (y + ey).rem_euclid(m.h as i32) as f32;
+            e.x = (x + ex).rem_euclid(m.w) as f32;
+            e.y = (y + ey).rem_euclid(m.h) as f32;
         }
         for e in self.f.ents.iter_mut().filter(|e| SHOWN.contains(&e.id)) {
-            (e.x, e.y) = (x.rem_euclid(m.w as i32) as f32, y.rem_euclid(m.h as i32) as f32);
+            (e.x, e.y) = (x.rem_euclid(m.w) as f32, y.rem_euclid(m.h) as f32);
         }
     }
     /// The scene the airship flies into: events that name its way of travel.

@@ -44,6 +44,9 @@ const LOW: u32 = 0x0fff_ffff;
 /// The slopes and the shade a material adds to its picture.
 type Maps = (i64, i64);
 
+/// A film's file and the effect in it.
+type Film = (String, String);
+
 /// The records of all three; their numbers are unique across them.
 pub struct Books {
     list: Vec<Bundle>,
@@ -464,7 +467,7 @@ impl Opera {
     }
     /// The films of the part just read: what stands before each camera is an
     /// effect, saved as `<part>_<node>`.
-    fn filmed(&mut self, id: i32, nodes: &mut [Value], tracks: &[Value]) -> Result<(Vec<Value>, Vec<(String, String)>), String> {
+    fn filmed(&mut self, id: i32, nodes: &mut [Value], tracks: &[Value]) -> Result<(Vec<Value>, Vec<Film>), String> {
         let (mut films, mut files) = (vec![], vec![]);
         // One that is never switched on shows nothing; the shooting star is
         // switched on by the animation.

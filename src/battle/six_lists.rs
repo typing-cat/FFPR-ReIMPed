@@ -571,7 +571,6 @@ impl Battle {
     /// three or six places of the formation further on, or else all of them
     /// or the next there is; towards the party the same way back, then over
     /// to the party if it may be aimed at.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn six_next(&self, list: &[usize], sel: usize, nav: u32, heroes: bool, out: bool, to_all: bool, over: bool) -> Option<usize> {
         let n = list.len();
         let to = if nav & pad::UP != 0 {

@@ -61,7 +61,7 @@ impl Game {
 
     fn paper_page(&mut self, m: &Map) -> Next {
         let d = self.dirs.data.join("effect");
-        let (Some(paper), signs) = (Paper::large(&d), Signs::load(&d, &self.d.ways)) else { return Next::Field };
+        let (Some(paper), signs) = (Paper::large(&d), Signs::load(&d, self.d.ways)) else { return Next::Field };
         let Some((at, dir)) = self.f.men.first().map(|e| ((e.x * 16.0 + 8.0, e.y * 16.0 + 8.0), e.dir)) else { return Next::Field };
         let mut chart = Chart::whole(m);
         let mut look = chart.held(&paper, m, at);
@@ -73,7 +73,7 @@ impl Game {
             if drawn != now {
                 drawn = now;
                 self.backdrop();
-                chart.show(&mut self.hi, &paper, &signs, m, ((W - paper.w()) / 2, (BAR_Y - paper.side()) / 2), look, at, Some(dir));
+                chart.show(&mut self.hi, &paper, &signs, m, ((W - paper.w()) / 2, (BAR_Y - paper.side()) / 2), look, (at, Some(dir)));
                 let zoom = self.t(if chart.zoom == 1 { 285 } else { 286 });
                 self.bar(&[(Key::Menu, self.t(358)), (Key::Dirs, self.t(357)), (Key::Ok, zoom), (Key::Back, self.t(2))]);
             }
@@ -256,5 +256,5 @@ impl Game {
 /// The shops' signs in the order the page shows them.
 fn shop_pictures(g: &Game) -> Vec<Option<Img>> {
     let d = g.dirs.data.join("effect");
-    (1..=7).map(|n| Img::load(&d.join(crate::minimap::shop_file(&g.d.ways, n)))).collect()
+    (1..=7).map(|n| Img::load(&d.join(crate::minimap::shop_file(g.d.ways, n)))).collect()
 }

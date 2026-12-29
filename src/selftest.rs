@@ -110,7 +110,7 @@ impl Test {
                 true
             }
             "party" => {
-                if n % 12 == 0 {
+                if n.is_multiple_of(12) {
                     let at = g.probe.get("party_sel").copied().unwrap_or(0);
                     match g.probe.get("party_next").copied().unwrap_or(-1) {
                         -1 if at == 8 => Self::press(g, pad::OK),
@@ -123,14 +123,14 @@ impl Test {
                 true
             }
             "confirm" => {
-                if n % 12 == 0 {
+                if n.is_multiple_of(12) {
                     Self::press(g, if g.probe.get("yes") == Some(&1) { pad::OK } else { pad::LEFT });
                 }
                 true
             }
             "name" => {
                 // Done, with the name offered (FFVI names heroes in its story).
-                if n % 6 == 0 {
+                if n.is_multiple_of(6) {
                     Self::press(g, if g.d.game == 6 { pad::MENU } else { pad::BACK });
                 }
                 true
@@ -152,7 +152,7 @@ impl Driver for Test {
             eprintln!("{} {} {:?}", self.n, screen, g.probe.get("party_sel"));
         }
         if let Some(dir) = std::env::var_os("FFPR_TEST_SHOTS") {
-            if self.n % 1000 == 0 {
+            if self.n.is_multiple_of(1000) {
                 let _ = save_png(&Path::new(&dir).join(format!("t{:05}.png", self.n)), g.picture(), g.hi.w as u32, g.hi.h as u32);
             }
         }
@@ -169,12 +169,12 @@ impl Driver for Test {
             return true;
         }
         match screen {
-            "title" if self.n % 30 == 0 => Self::press(g, pad::OK),
+            "title" if self.n.is_multiple_of(30) => Self::press(g, pad::OK),
             "battle" => {
                 // For looking at a fight frame by frame: FFPR_SHOTS=<folder>.
                 if let Some(dir) = std::env::var_os("FFPR_SHOTS") {
                     self.shots += 1;
-                    if self.shots % 4 == 0 && self.shots < 2400 {
+                    if self.shots.is_multiple_of(4) && self.shots < 2400 {
                         let f = Path::new(&dir).join(format!("b{:04}.png", self.shots));
                         let _ = save_png(&f, g.picture(), g.hi.w as u32, g.hi.h as u32);
                     }
@@ -186,7 +186,7 @@ impl Driver for Test {
                             Step { passed: true, detail: format!("attacked in battle {}: the enemies' total HP went from {first} to {hp}", self.battles + 1) };
                     }
                 }
-                if self.n % 10 == 0 {
+                if self.n.is_multiple_of(10) {
                     Self::press(g, pad::OK);
                 }
             }
@@ -220,14 +220,14 @@ impl Driver for Test {
                         pad::DOWN
                     } else if !self.moved.passed || self.walk_frames < 400 && start.2 > at.2 {
                         pad::UP
-                    } else if ((self.walk_frames - 80) / 90) % 2 == 0 {
+                    } else if ((self.walk_frames - 80) / 90).is_multiple_of(2) {
                         pad::RIGHT
                     } else {
                         pad::LEFT
                     };
                     g.p.held |= d;
                     // Monsters leave a chocobo alone (FFV starts on Boko): get off.
-                    if g.s.ride == 5 && self.moved.passed && self.walk_frames % 60 == 0 {
+                    if g.s.ride == 5 && self.moved.passed && self.walk_frames.is_multiple_of(60) {
                         g.p.held &= !d;
                         Self::press(g, if g.d.ways.birds_seat { pad::BACK } else { pad::OK });
                     }
@@ -270,7 +270,7 @@ impl Driver for Test {
             "menu" | "title" | "party" | "confirm" | "name" => {}
             _ => {
                 // Story scenes: keep reading.
-                if self.n % 15 == 0 {
+                if self.n.is_multiple_of(15) {
                     self.ok_presses += 1;
                     Self::press(g, pad::OK);
                 }
@@ -416,7 +416,7 @@ impl Driver for Tour {
             "until" => {
                 if g.screen != a(1) {
                     // Naming goes the self-test's way: suggested names, Done.
-                    if a(2) != "quiet" && !Test::naming(g, g.frame as u64) && self.left % 15 == 0 {
+                    if a(2) != "quiet" && !Test::naming(g, g.frame) && self.left.is_multiple_of(15) {
                         // Out of a shop, and with the first hero as the party.
                         let k = match g.screen {
                             "shop" => pad::BACK,

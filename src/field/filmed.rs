@@ -78,7 +78,7 @@ impl Filmed {
             if k >= 256 {
                 d.iter_mut().zip(s).for_each(|(d, s)| crate::fx_paint::put_sheet(d, *s));
             } else {
-                let less = |s: u32| ((s & 0xff00ff) * k >> 8 & 0xff00ff) | ((s >> 8 & 0xff00ff) * k & 0xff00ff00);
+                let less = |s: u32| (((s & 0xff00ff) * k) >> 8 & 0xff00ff) | (((s >> 8 & 0xff00ff) * k) & 0xff00ff00);
                 d.iter_mut().zip(s).for_each(|(d, s)| crate::fx_paint::put_sheet(d, less(*s)));
             }
         }

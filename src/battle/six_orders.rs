@@ -268,7 +268,7 @@ impl Battle {
                 let top = H1 / 2 - SH / 2 + ((part[r] - k as f32) * SH as f32) as i32;
                 let (from, to) = ((-top).max(0), (H1 - top).min(SH));
                 if from < to {
-                    g.hi.part(&im, (SW - W1) / 2, from, W1, to - from, x, y + top + from, crate::gfx::O);
+                    g.hi.part(&im, ((SW - W1) / 2, from, W1, to - from), x, y + top + from, crate::gfx::O);
                 }
             }
             g.put_art("ui_common_battleslotline", x - 9, y + H1 / 2 - 4, W1 + 18, 8);

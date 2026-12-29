@@ -188,7 +188,7 @@ impl Sea {
         let mut net = Vec::with_capacity(side * side);
         for (j, u) in upwards.iter().enumerate() {
             for (i, a) in across.iter().enumerate() {
-                let k = self.guide.px[((gy + j as i32 + 2 & 511) * 512 + (gx + i as i32 & 511)) as usize];
+                let k = self.guide.px[(((gy + j as i32 + 2) & 511) * 512 + ((gx + i as i32) & 511)) as usize];
                 let wave = 0.5 + 0.5 * (a.0 * u.1 + a.1 * u.0);
                 net.push((wave * (1.0 - (ch(k, 3) - 0.2) * 1.25), ch(k, 1) * ch(k, 3) * m.river));
             }
@@ -206,7 +206,6 @@ impl Sea {
         }
         Round { sea: self, m, pattern, net, gx, gy, side, slow: drift(time, 1.0 / 20.0, 1024.0) }
     }
-    #[allow(clippy::too_many_arguments)]
     fn paint(&self, dst: &mut Img, camx: i32, camy: i32, time: f32, rough: bool, land: &(dyn Fn(i32, i32) -> bool + Sync), even: bool) {
         let m = &self.moods[usize::from(rough)];
         let gain = &self.gain[usize::from(rough)];
@@ -228,7 +227,7 @@ impl Sea {
         for j in 0..gh {
             for i in 0..gw {
                 let (kx, ky) = (gx + i as i32, gy + j as i32);
-                let k = self.guide.px[((ky + 2 & 511) * 512 + (kx & 511)) as usize];
+                let k = self.guide.px[(((ky + 2) & 511) * 512 + (kx & 511)) as usize];
                 let (x, y) = ((kx * STEP + 4) as f32 / 4096.0, (ky * STEP + 20) as f32 / 4096.0);
                 let wave = 0.5 + 0.5 * ((x * c + y * s) / m.wave + phase).sin();
                 let river = ch(k, 1) * ch(k, 3) * m.river;
@@ -245,9 +244,9 @@ impl Sea {
             let (u, v) = (camx as f32 + sway + shift, up + sway + shift - 0.5);
             let (ui, vi) = (u.floor() as i32, v.floor() as i32);
             let (uf, vf) = (((u - u.floor()) * 256.0) as i32, ((v - v.floor()) * 256.0) as i32);
-            let (r0, r1) = (((vi & 127) * 128) as usize, ((vi + 1 & 127) * 128) as usize);
+            let (r0, r1) = (((vi & 127) * 128) as usize, (((vi + 1) & 127) * 128) as usize);
             for (x, l) in line.iter_mut().enumerate() {
-                let k = (ui + x as i32 & 127) as usize;
+                let k = ((ui + x as i32) & 127) as usize;
                 *l = self.grain[r0 + k] * (256 - vf) + self.grain[r1 + k] * vf;
             }
             let gv = (up - (gy * STEP + 12) as f32) / STEP as f32;
@@ -275,14 +274,14 @@ impl Sea {
                     let part = ((camx + x - 12 - i * STEP) as f32 + 0.5) / STEP as f32;
                     let sx = (x as f32 + 0.5) / w as f32 - m.sun.0;
                     let sun = if even { EVEN_SUN } else { far - sx * sx / m.sun.2 };
-                    let n = (line[x as usize] * (256 - uf) + line[x as usize + 1] * uf >> 8) - 32640;
-                    let tx = su.wrapping_add(x << 16).wrapping_sub(n * hu >> 8) >> 16 & 127;
-                    let ty = sv.wrapping_sub(n * hv >> 8) >> 16 & 127;
+                    let n = ((line[x as usize] * (256 - uf) + line[x as usize + 1] * uf) >> 8) - 32640;
+                    let tx = su.wrapping_add(x << 16).wrapping_sub((n * hu) >> 8) >> 16 & 127;
+                    let ty = sv.wrapping_sub((n * hv) >> 8) >> 16 & 127;
                     let g = &gain[(ty << 7 | tx) as usize];
                     // Never darker than the sea's own ground colour (the
                     // ruined world's far corners).
                     let lum = ((a.0 + (b.0 - a.0) * part + sun).max(0.0) * 256.0) as i32;
-                    let mut o = [0, 1, 2].map(|i| (base[i] + (g[i] * lum >> 8) >> 8).clamp(0, 255));
+                    let mut o = [0, 1, 2].map(|i| ((base[i] + ((g[i] * lum) >> 8)) >> 8).clamp(0, 255));
                     if any && (a.1 > 0.0 || b.1 > 0.0) {
                         self.river(&mut o, a.1 + (b.1 - a.1) * part, (camx + x, top - y), slow, sun);
                     }
@@ -330,7 +329,7 @@ impl Round<'_> {
         let mix = |v: [f32; 4]| (v[0] * (1.0 - fx) + v[1] * fx) * (1.0 - fy) + (v[2] * (1.0 - fx) + v[3] * fx) * fy;
         let lum = ((mix(four.map(|v| v.0)) + sun).max(0.0) * 256.0) as i32;
         let g = &self.pattern[((up & 127) << 7 | wx & 127) as usize];
-        let mut o: [i32; 3] = std::array::from_fn(|i| ((self.m.base[i] * 65280.0) as i32 + (g[i] * lum >> 8) >> 8).clamp(0, 255));
+        let mut o: [i32; 3] = std::array::from_fn(|i| (((self.m.base[i] * 65280.0) as i32 + ((g[i] * lum) >> 8)) >> 8).clamp(0, 255));
         if four.iter().any(|v| v.1 > 0.0) {
             self.sea.river(&mut o, mix(four.map(|v| v.1)), (wx, up), self.slow, sun);
         }
@@ -406,6 +405,9 @@ impl Look {
     }
 }
 
+/// A tile that says where water is: its place, and where on the sheet its shape lies.
+type Apart = (i32, i32, (i32, i32));
+
 impl Look {
     /// One of the settings the command Water names (colours 0 to 255).
     pub fn set(&mut self, name: &str, v: f32) {
@@ -451,15 +453,13 @@ impl Pool {
     }
     /// Draws the water of one layer.  `wet` lists its tiles in view, `now` gives
     /// a dot of the sheet its colour of the moment (glow.rs).
-    #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
         dst: &mut Img,
         sheet: &Img,
         now: &(dyn Fn(u32) -> u32 + Sync),
         l: &Look,
-        wet: &[Wet],
-        apart: Option<&[(i32, i32, (i32, i32))]>,
+        (wet, apart): (&[Wet], Option<&[Apart]>),
         cam: (i32, i32),
         time: f32,
     ) {
@@ -605,7 +605,7 @@ impl Pool {
         if few {
             job(0, &mut dst.px);
         } else {
-            strips(&mut dst.px, w as usize, &job);
+            strips(&mut dst.px, w as usize, job);
         }
     }
 }

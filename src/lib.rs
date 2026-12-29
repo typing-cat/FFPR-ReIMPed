@@ -587,7 +587,7 @@ fn play(g: &mut Game) {
                 g.new_game()
             }
             Start::Load(s) => {
-                g.s = s;
+                g.s = *s;
                 g.resume()
             }
         };

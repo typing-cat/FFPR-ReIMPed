@@ -20,7 +20,7 @@ impl Game {
             let mut put = |p: &gfx::Img, off: i32| {
                 let (w, h) = (own(p.w), own(p.h));
                 let x = if side { zone / 2 + from + own(row.w) - off - w } else { zone / 2 - from - own(row.w) + off };
-                self.hi.stretch(p, 0, 0, p.w, p.h, x, 240 - h / 2, w, h, gfx::Opt { flip: side, ..gfx::O });
+                self.hi.stretch(p, (0, 0, p.w, p.h), (x, 240 - h / 2, w, h), gfx::Opt { flip: side, ..gfx::O });
             };
             if side != right {
                 put(idle, 0);
@@ -210,7 +210,7 @@ impl Game {
         at.1 += self.shake.at.1 as f32;
         let regions = self.f.regions(self.time);
         let open = |x: i32, y: i32| m.norm(x, y).map_or(-1, |p| regions.ms(p));
-        lens.paint(&mut lo, m, self.f.sky.as_deref(), at, ms, self.time, self.f.rough, &open);
+        lens.paint(&mut lo, m, self.f.sky.as_deref(), at, crate::map::Moment { ms, time: self.time, rough: self.f.rough }, &open);
         if self.f.looks[1].0 > 0.0 || self.f.sepia {
             let plain = lo.px.clone();
             crate::gfx::sepia(&mut lo);
@@ -294,27 +294,15 @@ impl Game {
                 let Some((sx, sy, _)) = lens.project(dx, dy, self.f.fly.hangs().max(12.0), lo.w) else { continue };
                 lo.stretch(
                     &s.img,
-                    rx,
-                    ry,
-                    rw,
-                    rh,
-                    (sx - fw as f32 / 2.0).round() as i32,
-                    (sy - fh as f32 / 2.0).round() as i32,
-                    fw,
-                    fh,
+                    (rx, ry, rw, rh),
+                    ((sx - fw as f32 / 2.0).round() as i32, (sy - fh as f32 / 2.0).round() as i32, fw, fh),
                     Opt { flip: f.flip, ..o },
                 );
             } else {
                 lo.stretch(
                     &s.img,
-                    rx,
-                    ry,
-                    rw,
-                    rh,
-                    (sx - fw as f32 / 2.0 + f.ox * k).round() as i32,
-                    (sy - fh as f32 - f.oy * k).round() as i32,
-                    fw,
-                    fh,
+                    (rx, ry, rw, rh),
+                    ((sx - fw as f32 / 2.0 + f.ox * k).round() as i32, (sy - fh as f32 - f.oy * k).round() as i32, fw, fh),
                     Opt { flip: f.flip, alpha: (o.alpha as f32 * f.alpha) as u32, ..o },
                 );
             }
@@ -380,14 +368,8 @@ impl Game {
         let (w, h) = ((rw as f32 * k).round() as i32, (rh as f32 * k).round() as i32);
         lo.stretch(
             &s.img,
-            rx,
-            ry,
-            rw,
-            rh,
-            (sx - w as f32 / 2.0).round() as i32,
-            (sy - h as f32 / 2.0).round() as i32,
-            w,
-            h,
+            (rx, ry, rw, rh),
+            ((sx - w as f32 / 2.0).round() as i32, (sy - h as f32 / 2.0).round() as i32, w, h),
             Opt { flip: fly.bank < 0.0 && side, ..O },
         );
     }

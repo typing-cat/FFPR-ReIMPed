@@ -108,7 +108,7 @@ fn five_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit
     }
     let crit = rng.range(0, 31) == 0;
     let def = if crit { 0 } else { t.defence(d) };
-    let m = if hero { 2 + lv * a.six.vig / 128 + if a.six.reach { 0 } else { 0 } } else { a.st.hits.max(1) };
+    let m = if hero { 2 + lv * a.six.vig / 128 } else { a.st.hits.max(1) };
     let mut dmg = (atk - def).max(0) * m;
     if a.six.grip {
         dmg *= 2;

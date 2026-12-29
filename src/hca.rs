@@ -292,7 +292,7 @@ impl Decoder {
             for c in self.cs.iter_mut() {
                 let s = &mut c.spec[sub];
                 *s = [0.0; 128];
-                for i in 0..c.coded {
+                for (i, out) in s.iter_mut().enumerate().take(c.coded) {
                     let r = c.res[i] as usize;
                     if r == 0 {
                         continue;
@@ -314,7 +314,7 @@ impl Decoder {
                             b.p -= 1;
                         }
                     }
-                    s[i] = c.gain[i] * q as f32;
+                    *out = c.gain[i] * q as f32;
                 }
             }
         }
@@ -377,6 +377,8 @@ pub fn find_stream(d: &[u8]) -> Option<&[u8]> {
 }
 
 /// Overlap window, measured by fitting this decoder's transform output against a reference decode.
+// (the format's table, digit for digit)
+#[allow(clippy::excessive_precision)]
 #[rustfmt::skip]
 pub const WINDOW: [f32; 128] = [
     -0.00069054, -0.00197622, -0.00367386, -0.00572425, -0.00809670, -0.01077321, -0.01374248, -0.01699788,

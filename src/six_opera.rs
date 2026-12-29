@@ -285,7 +285,7 @@ fn between(s: &Img, at: (f32, f32)) -> u32 {
     if a < 128 {
         0
     } else {
-        (a / 256) << 24 | (c[0] / a) << 16 | (c[1] / a) << 8 | c[2] / a
+        (a / 256) << 24 | (c[0] / a) << 16 | (c[1] / a) << 8 | (c[2] / a)
     }
 }
 fn resized(s: &Img, w: i32, h: i32, flip: [bool; 2]) -> Img {
@@ -341,7 +341,7 @@ fn resized(s: &Img, w: i32, h: i32, flip: [bool; 2]) -> Img {
             o.px[y * w as usize + x] = if q[0] < 0.5 {
                 0
             } else {
-                (q[0] + 0.5) as u32 * 0x100_0000 | (q[1] / q[0] + 0.5) as u32 * 0x1_0000 | (q[2] / q[0] + 0.5) as u32 * 0x100 | (q[3] / q[0] + 0.5) as u32
+                ((q[0] + 0.5) as u32) << 24 | ((q[1] / q[0] + 0.5) as u32) << 16 | ((q[2] / q[0] + 0.5) as u32) << 8 | (q[3] / q[0] + 0.5) as u32
             };
         }
     }
@@ -349,12 +349,14 @@ fn resized(s: &Img, w: i32, h: i32, flip: [bool; 2]) -> Img {
 }
 /// Which way a picture lies on the screen: file, size, turned over.
 type Cut = (String, i32, i32, [bool; 2]);
+/// The picture cut to size, its lit copy, the draw it was last used in, and how often.
+type Sized = (Rc<Img>, Option<Rc<Img>>, u32, u32);
 pub struct Stage {
     dir: std::path::PathBuf,
     rows: Value,
     pics: HashMap<String, Option<Rc<Pic>>>,
     /// The pictures cut to size, with the draw they were last used in and how often.
-    cuts: HashMap<Cut, (Rc<Img>, Option<Rc<Img>>, u32, u32)>,
+    cuts: HashMap<Cut, Sized>,
     drawn: u32,
     /// Sizes asked for: when last, and in how many pictures running.
     asked: HashMap<Cut, (u32, u32)>,
@@ -371,7 +373,7 @@ impl Stage {
         self.drawn += 1;
         let now = self.drawn;
         self.asked.retain(|_, a| a.0 + 1 >= now);
-        let dots = |c: &HashMap<Cut, (Rc<Img>, Option<Rc<Img>>, u32, u32)>| c.values().map(|e| e.0.px.len() * (1 + usize::from(e.1.is_some()))).sum::<usize>();
+        let dots = |c: &HashMap<Cut, Sized>| c.values().map(|e| e.0.px.len() * (1 + usize::from(e.1.is_some()))).sum::<usize>();
         let last = self.drawn - 1;
         if dots(&self.cuts) > KEPT {
             self.cuts.retain(|_, e| e.2 >= last || e.3 > 1);
@@ -658,7 +660,7 @@ impl Game {
             // (made before the phone was turned)
             let h = (shot.h * self.hi.w / shot.w.max(1)).min(self.hi.h);
             let (w, top) = (self.hi.w, (self.hi.h - h) / 2);
-            self.hi.stretch(shot, 0, 0, shot.w, shot.h, 0, top, w, h, gfx::O);
+            self.hi.stretch(shot, (0, 0, shot.w, shot.h), (0, top, w, h), gfx::O);
             if black > 0.0 {
                 self.hi.fade(0xff00_0000, black);
             }
@@ -700,7 +702,7 @@ impl Game {
         self.hi.disc(x, y, 19, 0xffd8_d0f0);
         self.hi.disc(x, y, 17, top);
         if let Some(p) = st.pic(name) {
-            self.hi.stretch(&p.img, 0, 0, p.img.w, p.img.h, x - p.img.w * 2 / 3, y - p.img.h * 2 / 3, p.img.w * 4 / 3, p.img.h * 4 / 3, gfx::O);
+            self.hi.stretch(&p.img, (0, 0, p.img.w, p.img.h), (x - p.img.w * 2 / 3, y - p.img.h * 2 / 3, p.img.w * 4 / 3, p.img.h * 4 / 3), gfx::O);
         }
         if bright {
             self.key_cap(crate::ui::Key::Ok, x - 12, y + 36);

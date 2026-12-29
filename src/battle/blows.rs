@@ -640,11 +640,9 @@ impl Battle {
         let mut done = false;
         // FFVI's Lv. 3/4/5 Lore only reach those whose level is a multiple
         // of it (`process_prog` LEVEL3, LEVEL4, LEVEL5).
-        if g.d.ways.battle == Rules::Six {
-            if !self.six_level(g, t, ab) {
-                self.miss(g, t);
-                return;
-            }
+        if g.d.ways.battle == Rules::Six && !self.six_level(g, t, ab) {
+            self.miss(g, t);
+            return;
         }
         // (FFVI: some that don't strike wake as blows do)
         let before = (self.six_game && !g.d.functions(fg).iter().any(|f| f[0] == 2)).then(|| (self.units[t].hp, self.units[t].cond.clone(), self.mp_of(g, t)));
@@ -852,7 +850,7 @@ impl Battle {
                 self.own_death(g, t);
             }
         }
-        return Did::Enough;
+        Did::Enough
     }
     /// Puts a condition on.
     fn effect_afflict(&mut self, g: &mut Game, i: usize, t: usize, ab: i32, f: [i32; 4], hit: bool) -> Did {

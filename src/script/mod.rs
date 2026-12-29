@@ -24,7 +24,7 @@ mod two;
 mod words;
 
 use crate::audio::{OTHER, PLACE};
-use crate::field::{dir_of_bits, Ent, Mv, DX, DY, LEADER};
+use crate::field::{Ent, Mv, DX, DY, LEADER};
 use crate::game::Game;
 use crate::map::Map;
 use crate::rules::{KO, STONE};

@@ -73,7 +73,7 @@ impl Tex {
                 for x in 0..w2 {
                     let at = |i: i32, j: i32| px[((y * 2 + j) * w + x * 2 + i) as usize];
                     let four = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
-                    let s = |sh: u32| (four.iter().map(|c| c >> sh & 255).sum::<u32>() + 2) / 4 << sh;
+                    let s = |sh: u32| ((four.iter().map(|c| c >> sh & 255).sum::<u32>() + 2) / 4) << sh;
                     o.push(s(24) | s(16) | s(8) | s(0));
                 }
             }
@@ -782,7 +782,6 @@ fn rush(r: &Rush, tex: &Tex, dst: &mut [u32], w: usize, y0: i32, y1: i32) {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn tri<const PLAIN: bool>(
     l: &Look,
     tex: &Tex,
@@ -861,6 +860,9 @@ fn tri<const PLAIN: bool>(
     }
 }
 
+/// A strip of the picture: its first row, its dots, and those of the sheet apart.
+type Strip<'a> = (usize, &'a mut [u32], Option<&'a mut [u32]>);
+
 /// How many dots a scene touches, roughly.
 fn load(s: &Scene) -> f32 {
     s.batches.iter().map(|b| dots(s, b)).sum()
@@ -919,7 +921,7 @@ fn paint_lean(scene: &Scene, dst: &mut Img, apart: bool, n: usize) {
         }
         let less = |a: u32, b: u32| (0..3).map(|i| (a >> (8 * i) & 255).saturating_sub(b >> (8 * i) & 255) << (8 * i)).sum::<u32>();
         // What is still seen of the picture, and what came to it or went.
-        let left = |s: u32, w: u32| (0..3).map(|i| ((w >> (8 * i) & 255) * (255 - (s >> 24)) + 127) / 255 << (8 * i)).sum::<u32>();
+        let left = |s: u32, w: u32| (0..3).map(|i| (((w >> (8 * i) & 255) * (255 - (s >> 24)) + 127) / 255) << (8 * i)).sum::<u32>();
         let more: Vec<u32> = sheet.px.iter().zip(&was).map(|(s, w)| s & 0xff00_0000 | less(*s, left(*s, *w))).collect();
         let gone: Vec<u32> = sheet.px.iter().zip(&was).map(|(s, w)| less(left(*s, *w), *s)).collect();
         if more.iter().any(|p| *p != 0) {
@@ -949,7 +951,7 @@ fn paint_full(scene: &Scene, dst: &mut Img, apart: Option<&mut Vec<u32>>, dots: 
             }
         }
     };
-    let mut parts: Vec<(usize, &mut [u32], Option<&mut [u32]>)> = vec![];
+    let mut parts: Vec<Strip> = vec![];
     match apart {
         None => parts.extend(dst.px.chunks_mut(tall * w).enumerate().map(|(i, d)| (i * tall, d, None))),
         Some(s) => {
@@ -1136,8 +1138,8 @@ pub fn paint_film(scene: &Scene, dst: &mut Img) {
 pub fn put_sheet(d: &mut u32, s: u32) {
     let i = 256 - ((s >> 24) + (s >> 31));
     let o = *d;
-    let rb = ((o & 0xff00ff) * i >> 8) & 0xff00ff;
-    let g = ((o & 0xff00) * i >> 8) & 0xff00;
+    let rb = (((o & 0xff00ff) * i) >> 8) & 0xff00ff;
+    let g = (((o & 0xff00) * i) >> 8) & 0xff00;
     let add = |sh: u32| (((rb | g) >> sh & 255) + (s >> sh & 255)).min(255) << sh;
     *d = 0xff000000 | add(16) | add(8) | add(0);
 }
@@ -1185,7 +1187,7 @@ pub fn dye(px: &mut [u32], k: &Dye) {
             let to = r[((q[0] * 56 + q[1] * 181 + q[2] * 18) >> 8).min(255) as usize];
             q = [0, 1, 2].map(|i| (q[i] as f32 + (to[i] - q[i] as f32) * k.run.3).clamp(0.0, 255.0) as u32);
         }
-        *p = (a * alpha >> 8) << 24 | t[0][q[0] as usize] << 16 | t[1][q[1] as usize] << 8 | t[2][q[2] as usize];
+        *p = ((a * alpha) >> 8) << 24 | t[0][q[0] as usize] << 16 | t[1][q[1] as usize] << 8 | t[2][q[2] as usize];
     }
 }
 /// Takes away the dots a picture is brightest at first (`Dissolve`).
@@ -1304,7 +1306,7 @@ mod tests {
     /// Laid on a clear sheet first, a piece comes to the same as laid directly.
     #[test]
     fn a_sheet_is_the_same() {
-        let px = (0..32 * 32u32).map(|i| (i * 7 % 256) << 24 | (i * 5 % 256) << 16 | (i * 3 % 256) << 8 | i * 11 % 256).collect();
+        let px = (0..32 * 32u32).map(|i| (i * 7 % 256) << 24 | (i * 5 % 256) << 16 | (i * 3 % 256) << 8 | (i * 11 % 256)).collect();
         let t = Arc::new(Tex { levels: vec![(32, 32, px)], smooth: false, wrap: [0; 2] });
         for (src, dst) in [(5, 1), (1, 10), (5, 10), (1, 1), (3, 1), (6, 1), (10, 1), (0, 1), (0, 10)] {
             for (k, bright) in [(0, 0.5), (1, 1.0), (2, 3.0)] {

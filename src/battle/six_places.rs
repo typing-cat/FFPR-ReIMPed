@@ -73,7 +73,7 @@ impl Battle {
     }
     /// Puts a foe in the place the formation gives it.
     pub(super) fn six_foe_stands(&mut self, d: &Data, i: usize) {
-        let slot = self.units[i].place as i32 + 1;
+        let slot = self.units[i].place + 1;
         let (mut x, mut y) = foe_spot(d, self.formation, slot);
         let mid = fx::MIDDLE.0 as i32;
         let first = d.i("monster_party", self.formation, &format!("monster{slot}_group")) != 2;

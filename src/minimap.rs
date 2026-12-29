@@ -243,8 +243,7 @@ impl Chart {
     }
     /// Puts paper, chart, signs and the party (`at`) on the screen at `x`, `y`,
     /// with `look` in the middle.
-    #[allow(clippy::too_many_arguments)]
-    pub fn show(&self, d: &mut Img, p: &Paper, signs: &Signs, m: &Map, (x, y): (i32, i32), look: (f32, f32), at: (f32, f32), dir: Option<u8>) {
+    pub fn show(&self, d: &mut Img, p: &Paper, signs: &Signs, m: &Map, (x, y): (i32, i32), look: (f32, f32), (at, dir): ((f32, f32), Option<u8>)) {
         // Places on the chart count from the corner of the map's own part.
         let (left, up) = ((m.range.0 * 16) as f32, (m.range.1 * 16) as f32);
         let (at, look) = ((at.0 - left, at.1 - up), (look.0 - left, look.1 - up));
@@ -271,7 +270,7 @@ impl Chart {
                 d.px[t..t + n].copy_from_slice(&self.img.px[s..s + n]);
             }
             for (l, r) in [(0, from), (to, p.w)] {
-                d.part(&p.sheet, l, sy, r - l, 1, x + l, py, O);
+                d.part(&p.sheet, (l, sy, r - l, 1), x + l, py, O);
             }
             for sx in (0..from).chain(to..p.w) {
                 let mut a = p.mask[(sy * p.w + sx) as usize] as u32;
@@ -292,7 +291,7 @@ impl Chart {
                     continue;
                 }
                 let t = &mut d.px[(py * d.w + px) as usize];
-                let f = |s: u32| ((*t >> s & 255) * (255 - a) + (c >> s & 255) * a) / 255 << s;
+                let f = |s: u32| (((*t >> s & 255) * (255 - a) + (c >> s & 255) * a) / 255) << s;
                 *t = 0xff000000 | f(16) | f(8) | f(0);
             }
         }
@@ -312,7 +311,7 @@ impl Chart {
                 // Signs near the rim are cut off with the map.
                 let (l, t) = ((kx - i.w / 2).max(0), (ky - i.h / 2).max(0));
                 let (r, b) = ((kx - i.w / 2 + i.w).min(p.w), (ky - i.h / 2 + i.h).min(p.h));
-                d.part(i, l - (kx - i.w / 2), t - (ky - i.h / 2), r - l, b - t, x + l, y + t, O);
+                d.part(i, (l - (kx - i.w / 2), t - (ky - i.h / 2), r - l, b - t), x + l, y + t, O);
             }
         };
         for o in m.objs.iter().filter(|o| o.kind() == 18) {
@@ -326,7 +325,7 @@ impl Chart {
         }
         for (sy, &(from, to)) in p.bare.iter().enumerate() {
             for (l, r) in [(0, from), (to, p.w)] {
-                d.part(&p.veil, l, sy as i32, r - l, 1, x + l, y + sy as i32, O);
+                d.part(&p.veil, (l, sy as i32, r - l, 1), x + l, y + sy as i32, O);
             }
         }
     }

@@ -55,9 +55,12 @@ pub fn mix(d: u32, s: u32, a: u32) -> u32 {
 }
 #[inline]
 fn add(d: u32, s: u32, a: u32) -> u32 {
-    let f = |sh: u32| ((d >> sh & 255) + ((s >> sh & 255) * a >> 8)).min(255) << sh;
+    let f = |sh: u32| ((d >> sh & 255) + (((s >> sh & 255) * a) >> 8)).min(255) << sh;
     0xff000000 | f(16) | f(8) | f(0)
 }
+
+/// A rectangle of a picture: x, y, width, height.
+pub type Area = (i32, i32, i32, i32);
 
 impl Img {
     pub fn new(w: i32, h: i32) -> Img {
@@ -118,7 +121,7 @@ impl Img {
         } else {
             self.clear(0xff000000);
             let ox = std::mem::replace(&mut self.ox, 0);
-            self.part(from, (from.w - self.w).max(0) / 2, 0, from.w.min(self.w), from.h.min(self.h), (self.w - from.w).max(0) / 2, 0, O);
+            self.part(from, ((from.w - self.w).max(0) / 2, 0, from.w.min(self.w), from.h.min(self.h)), (self.w - from.w).max(0) / 2, 0, O);
             self.ox = ox;
         }
     }
@@ -159,16 +162,16 @@ impl Img {
     /// from `before`.
     pub fn multiply(&mut self, before: Option<&Img>, c: [f32; 3]) {
         let k = c.map(|v| (v.clamp(0.0, 1.0) * 256.0).round() as u32);
-        let by = |p: u32| 0xff000000 | ((p >> 16 & 255) * k[0] >> 8) << 16 | ((p >> 8 & 255) * k[1] >> 8) << 8 | (p & 255) * k[2] >> 8;
+        let by = |p: u32| 0xff000000 | (((p >> 16 & 255) * k[0]) >> 8) << 16 | (((p >> 8 & 255) * k[1]) >> 8) << 8 | ((p & 255) * k[2]) >> 8;
         match before {
             None => self.px.iter_mut().for_each(|p| *p = by(*p)),
             Some(b) => self.px.iter_mut().zip(&b.px).filter(|(p, b)| p != b).for_each(|(p, _)| *p = by(*p)),
         }
     }
     pub fn blit(&mut self, s: &Img, x: i32, y: i32) {
-        self.part(s, 0, 0, s.w, s.h, x, y, O);
+        self.part(s, (0, 0, s.w, s.h), x, y, O);
     }
-    pub fn part(&mut self, s: &Img, sx: i32, sy: i32, w: i32, h: i32, x: i32, y: i32, o: Opt) {
+    pub fn part(&mut self, s: &Img, (sx, sy, w, h): Area, x: i32, y: i32, o: Opt) {
         if sx < 0 || sy < 0 || sx + w > s.w || sy + h > s.h || o.alpha == 0 {
             return;
         }
@@ -198,7 +201,7 @@ impl Img {
                 }
                 let c = if toned { o.tone.of(c) } else { c };
                 let c = if o.tint.1 > 0 { mix(c, o.tint.0, o.tint.1) } else { c };
-                let a = (a + (a >> 7)) * o.alpha >> 8;
+                let a = ((a + (a >> 7)) * o.alpha) >> 8;
                 *p = if o.add { add(*p, c, a) } else { mix(*p, c, a) };
             }
         }
@@ -214,20 +217,20 @@ impl Img {
         o
     }
     /// Any size, nearest pixel.
-    pub fn stretch(&mut self, s: &Img, sx: i32, sy: i32, sw: i32, sh: i32, x: i32, y: i32, w: i32, h: i32, o: Opt) {
+    pub fn stretch(&mut self, s: &Img, (sx, sy, sw, sh): Area, (x, y, w, h): Area, o: Opt) {
         if w <= 0 || h <= 0 || sw <= 0 || sh <= 0 || sx < 0 || sy < 0 || sx + sw > s.w || sy + sh > s.h {
             return;
         }
         if w == sw && h == sh {
-            return self.part(s, sx, sy, sw, sh, x, y, o);
+            return self.part(s, (sx, sy, sw, sh), x, y, o);
         }
         let x = if w == self.w { x } else { x + self.ox };
         let (dx, dy) = ((sw << 16) / w, (sh << 16) / h);
         let toned = !o.tone.none();
         for yy in y.max(0)..(y + h).min(self.h) {
-            let r = (sy + ((yy - y) * dy >> 16)) * s.w + sx;
+            let r = (sy + (((yy - y) * dy) >> 16)) * s.w + sx;
             for xx in x.max(0)..(x + w).min(self.w) {
-                let k = (xx - x) * dx >> 16;
+                let k = ((xx - x) * dx) >> 16;
                 let c = s.px[(r + if o.flip { sw - 1 - k } else { k }) as usize];
                 let a = c >> 24;
                 if a == 0 {
@@ -235,7 +238,7 @@ impl Img {
                 }
                 let c = if toned { o.tone.of(c) } else { c };
                 let c = if o.tint.1 > 0 { mix(c, o.tint.0, o.tint.1) } else { c };
-                let a = (a + (a >> 7)) * o.alpha >> 8;
+                let a = ((a + (a >> 7)) * o.alpha) >> 8;
                 let p = &mut self.px[(yy * self.w + xx) as usize];
                 *p = if a >= 256 && !o.add {
                     c
@@ -283,7 +286,7 @@ impl Img {
                     }
                 }
                 if a > 0 {
-                    o.px[(y * w + x) as usize] = (a / n) << 24 | (r / a) << 16 | (g / a) << 8 | b / a;
+                    o.px[(y * w + x) as usize] = (a / n) << 24 | (r / a) << 16 | (g / a) << 8 | (b / a);
                 }
             }
         }
@@ -726,7 +729,7 @@ pub fn stretch(img: &mut Img, sx: f32, sy: f32, at: (f32, f32)) {
 pub fn yellow(img: &mut Img) {
     for p in img.px.iter_mut() {
         let l = ((*p >> 16 & 255) * 124 + (*p >> 8 & 255) * 51 + (*p & 255) * 51) >> 8;
-        *p = (*p & 0xff000000) | l << 16 | (l * 230 >> 8) << 8;
+        *p = (*p & 0xff000000) | l << 16 | ((l * 230) >> 8) << 8;
     }
 }
 /// Grey by brightness (FFVI's monochrome filter, モノクロフィルター).

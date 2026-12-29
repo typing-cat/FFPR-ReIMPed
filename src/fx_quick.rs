@@ -169,13 +169,11 @@ impl Quick<'_> {
             }
             let (rb, g) = if white {
                 (s & 0x00ff_00ff, s >> 8 & 255)
+            } else if LAY == 2 {
+                // (made clearer before it is held to full brightness)
+                (clear(s >> 16 & 255, kr, whole) << 16 | clear(s & 255, kb, whole), clear(s >> 8 & 255, kg, whole))
             } else {
-                if LAY == 2 {
-                    // (made clearer before it is held to full brightness)
-                    (clear(s >> 16 & 255, kr, whole) << 16 | clear(s & 255, kb, whole), clear(s >> 8 & 255, kg, whole))
-                } else {
-                    (one(s >> 16 & 255, kr) << 16 | one(s & 255, kb), one(s >> 8 & 255, kg))
-                }
+                (one(s >> 16 & 255, kr) << 16 | one(s & 255, kb), one(s >> 8 & 255, kg))
             };
             let ag = a << 16 | g;
             let (drb, dag) = (*d & 0x00ff_00ff, *d >> 8 & 0x00ff_00ff);
@@ -234,7 +232,7 @@ impl Quick<'_> {
                     push = ((t >> 16 & 255) as i32 * 2 - 255, (t >> 8 & 255) as i32 * 2 - 255);
                     if x.by_alpha {
                         let left = 256 - (k[3] as i32).min(256);
-                        push = (push.0 * left >> 8, push.1 * left >> 8);
+                        push = ((push.0 * left) >> 8, (push.1 * left) >> 8);
                     }
                     (u1, v1) = (u1.wrapping_add(push.0 * m.push[0].0), v1.wrapping_add(push.1 * m.push[0].1));
                 }
@@ -267,7 +265,7 @@ impl Quick<'_> {
                     let over = (raw + (k[3] * 255)).saturating_sub(256 * 255).min(256 * 255 * 8);
                     // (of 1024, over an edge that is itself a share of the cover)
                     let t = ((over << 10) / ((k[3] * edge * 255) >> 8).max(1)).min(1024);
-                    let soft = (t * t >> 10) * (3072 - 2 * t) >> 10;
+                    let soft = (((t * t) >> 10) * (3072 - 2 * t)) >> 10;
                     (soft * keep * 255 + (1 << 17)) >> 18
                 }
             };

@@ -376,6 +376,12 @@ pub struct Blanks {
     pub num: i32,
 }
 
+pub type Searchlights = Rc<RefCell<Show>>;
+/// One page of the staff roll: its lines with their colours.
+pub type Card = Vec<(String, u32)>;
+/// The size now, the size wanted (across, down), and the change a second.
+pub type Zoom = ((f32, f32), (f32, f32), f32);
+
 /// The map now being walked and everything showing on it.
 #[derive(Default)]
 pub struct Field {
@@ -484,7 +490,7 @@ pub struct Field {
     pub arrows: Vec<gfx::Img>,
     /// The flight towards the imperial capital: seconds since it began to
     /// rise (none before), and its searchlights.
-    pub capital: Option<(Option<f32>, Option<Rc<RefCell<Show>>>)>,
+    pub capital: Option<(Option<f32>, Option<Searchlights>)>,
     pub sky: Option<Rc<crate::bird::Sky>>,
     pub sky_dark: bool,
     /// FFVI's march on Narshe: the low camera over a snowfield that goes on,
@@ -492,7 +498,7 @@ pub struct Field {
     pub march: bool,
     /// The opening's staff names over the march: each card's lines with
     /// their colours, and when the scene's fade-in began.
-    pub staff: Option<(Vec<Vec<(String, u32)>>, f32)>,
+    pub staff: Option<(Vec<Card>, f32)>,
     /// The map drawn in sepia (ScreenEffect 1).
     pub sepia: bool,
     /// Everything in grey (FFVI's monochrome filter: memories and dreams).
@@ -539,7 +545,7 @@ pub struct Field {
     /// The map picture stretched (ChangeMapRenderArea [w, h, seconds]):
     /// the size now, the size it heads for, and how much it moves a second.
     /// Read as a scale about the point zoom_at (estimated).
-    pub zoom: Option<((f32, f32), (f32, f32), f32)>,
+    pub zoom: Option<Zoom>,
     pub zoom_at: (f32, f32),
     /// The ending's name over each hero's scene (ED名前*): what it does, whose
     /// it is, and for how long.

@@ -165,7 +165,7 @@ impl Game {
                 .filter_map(|d| Self::step_from(&m, (x, y), d, layer).map(|s| (d, s)))
                 .filter(|&(_, s)| {
                     let to = (x + s.0, y + s.1);
-                    to != me && !self.someone_at(to.0, to.1, i as i32) && !m.objs.iter().any(|o| matches!(o.kind(), 2 | 3 | 4) && o.covers(to.0, to.1))
+                    to != me && !self.someone_at(to.0, to.1, i as i32) && !m.objs.iter().any(|o| matches!(o.kind(), 2..=4) && o.covers(to.0, to.1))
                 })
                 .map(|(d, s)| (if d % 2 == dir % 2 { 2 } else { 0 } + if self.within(i, x + s.0, y + s.1) { 0 } else { 1 }, s))
                 .collect();

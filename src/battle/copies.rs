@@ -39,7 +39,7 @@ impl Battle {
         let Some(&(sx, sy, w, h)) = s.rects.get(c.pose) else { return };
         for &(x, y, flip, left) in &c.left {
             let alpha = clear * if left < fading { left / fading } else { 1.0 };
-            g.lo.part(&s.img, sx, sy, w, h, x - w / 2, y - h, Opt { flip, alpha: (alpha.clamp(0.0, 1.0) * 256.0) as u32, ..O });
+            g.lo.part(&s.img, (sx, sy, w, h), x - w / 2, y - h, Opt { flip, alpha: (alpha.clamp(0.0, 1.0) * 256.0) as u32, ..O });
         }
     }
 }

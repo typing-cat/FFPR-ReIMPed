@@ -167,8 +167,8 @@ impl Shades {
         if !self.c.is_empty() {
             let i = self.c.iter().position(|k| k[0] >= t).unwrap_or(self.c.len());
             let (a, b, f) = mix(i, self.c.len(), &|i| self.c[i][0]);
-            for k in 0..3 {
-                o[k] = self.c[a][k + 1] + (self.c[b][k + 1] - self.c[a][k + 1]) * f;
+            for (k, o) in o.iter_mut().enumerate().take(3) {
+                *o = self.c[a][k + 1] + (self.c[b][k + 1] - self.c[a][k + 1]) * f;
             }
         }
         if !self.a.is_empty() {
@@ -1107,11 +1107,23 @@ struct Source {
     size: f32,
     done: bool,
 }
+/// A trail left by a dot that is gone: its points with their widths, colour, age and length of life.
+type Wake = (Vec<(V3, f32)>, [f32; 4], f32, f32);
+/// A dot's child in another system: `follows` its parent, or is left where that one ended.
+struct Born {
+    node: usize,
+    pos: V3,
+    vel: V3,
+    col: [f32; 4],
+    size: f32,
+    id: u32,
+    follows: bool,
+}
 #[derive(Default)]
 struct Sys {
     dots: Vec<Dot>,
     src: Vec<Source>,
-    left: Vec<(Vec<(V3, f32)>, [f32; 4], f32, f32)>,
+    left: Vec<Wake>,
     last_at: Option<V3>,
     scroll: f32,
     clock: f32,
@@ -1850,7 +1862,7 @@ impl Show {
                 let fade = on_keys(&r.fade, t / r.time).clamp(0.0, 1.0);
                 let step = (t / r.each.max(0.03)) as u32;
                 let far = if r.shake >= 5 { 4.0 } else { 2.0 } * fade;
-                let (a, b) = (of(step, 7) * 2.0 - 1.0, if step % 2 == 0 { 1.0 } else { -1.0 });
+                let (a, b) = (of(step, 7) * 2.0 - 1.0, if step.is_multiple_of(2) { 1.0 } else { -1.0 });
                 return ((a * far * 0.5).round() as i32, (b * far).round() as i32);
             }
         }
@@ -1925,7 +1937,7 @@ fn birth(s: &Shape, d: &mut Dice, part: f32, spread: f32) -> (V3, V3, [f32; 2]) 
     let disc = |d: &mut Dice| (hole * hole + (1.0 - hole * hole) * d.f()).sqrt();
     let mut uv = [0.0; 2];
     let (mut p, mut w): (V3, V3) = match s.kind {
-        0 | 1 | 2 | 3 => {
+        0..=3 => {
             let mut v = ball(d);
             if s.arc < TAU - 0.01 {
                 let r = (v[0] * v[0] + v[1] * v[1]).sqrt();
@@ -2021,7 +2033,7 @@ fn run_system(fx: &Effect, root: usize, nodes: &mut [State], me: usize, dt: f32,
     let Some(p) = &x.ps else { return };
     let mut sys = std::mem::take(&mut nodes[me].sys);
     sys.clock += dt;
-    let mut born: Vec<(usize, V3, V3, [f32; 4], f32, u32, bool)> = vec![];
+    let mut born: Vec<Born> = vec![];
     // ---- those already there
     let q = nodes[me].wq;
     let scale = nodes[me].scale_for(p);
@@ -2042,7 +2054,7 @@ fn run_system(fx: &Effect, root: usize, nodes: &mut [State], me: usize, dt: f32,
         let o = sys.dots.swap_remove(i);
         for &(node, _, takes, chance) in p.subs.iter().filter(|s| s.1 == 2) {
             if dice.f() <= chance {
-                born.push((node, o.pos, o.went, tone(p, &o), takes_size(p, &o, takes), o.id, false));
+                born.push(Born { node, pos: o.pos, vel: o.went, col: tone(p, &o), size: takes_size(p, &o, takes), id: o.id, follows: false });
             }
         }
         if p.trail.as_ref().is_some_and(|m| !m.die && o.trail.len() > 1) {
@@ -2069,7 +2081,15 @@ fn run_system(fx: &Effect, root: usize, nodes: &mut [State], me: usize, dt: f32,
         let o = new_dot(p, &nodes[me], &sys.src[si], scale, (part, late, spread), *next, dice, seen);
         for &(node, _, takes, chance) in p.subs.iter().filter(|s| s.1 == 0) {
             if dice.f() <= chance {
-                born.push((node, o.pos, o.vel, if takes & 1 != 0 { o.col } else { [1.0; 4] }, if takes & 2 != 0 { o.size[0] } else { 1.0 }, o.id, true));
+                born.push(Born {
+                    node,
+                    pos: o.pos,
+                    vel: o.vel,
+                    col: if takes & 1 != 0 { o.col } else { [1.0; 4] },
+                    size: if takes & 2 != 0 { o.size[0] } else { 1.0 },
+                    id: o.id,
+                    follows: true,
+                });
             }
         }
         sys.dots.push(o);
@@ -2078,7 +2098,7 @@ fn run_system(fx: &Effect, root: usize, nodes: &mut [State], me: usize, dt: f32,
         sys.src.retain(|s| !s.done);
     }
     // ---- hand over to the systems that follow these dots
-    for (node, pos, vel, col, size, id, follows) in born {
+    for Born { node, pos, vel, col, size, id, follows } in born {
         let Some(k) = node.checked_sub(root).filter(|k| *k < nodes.len() && *k != me) else { continue };
         let Some(child) = &fx.nodes[node].ps else { continue };
         if !child.emits {
@@ -2235,7 +2255,6 @@ fn slowed(o: &mut Dot, m: &Limit, mut go: V3, t: f32, dt: f32) -> V3 {
 }
 /// The dots each source gives in this step: how far along it is, how long ago,
 /// which source, and its share of the burst.
-#[allow(clippy::too_many_arguments)]
 fn due(fx: &Effect, root: usize, nodes: &[State], p: &System, sys: &mut Sys, moved: f32, dt: f32, dice: &mut Dice) -> Vec<(f32, f32, usize, f32)> {
     let mut made: Vec<(f32, f32, usize, f32)> = vec![];
     for (si, s) in sys.src.iter_mut().enumerate() {
@@ -2470,7 +2489,6 @@ impl Show {
         out.batches.sort_by(|a, b| (a.key.0, a.key.1).cmp(&(b.key.0, b.key.1)).then(a.key.2.total_cmp(&b.key.2)).then(a.key.3.cmp(&b.key.3)));
     }
     /// The triangles since `from` become one batch, drawn with their material.
-    #[allow(clippy::too_many_arguments)]
     fn batch(&self, out: &mut Scene, s: &State, mat: Option<usize>, order: i32, z: f32, from: usize, thin: bool) {
         if let Some(l) = mat.and_then(|m| self.fx.looks.get(m)).filter(|_| out.tris.len() > from) {
             let mut look = l.clone();
@@ -2498,7 +2516,7 @@ impl Show {
         }
         if mat.is_some() && d.mode != 5 {
             for o in &dots {
-                draw_dot(out, s, d, p, sheet, &self.fx.cells, o, turned, broad);
+                draw_dot(out, s, d, p, (sheet, &self.fx.cells), o, turned, broad);
             }
         }
         // (single pictures bring their own sheet along)
@@ -2670,8 +2688,7 @@ fn stretched(at: (f32, f32), (wide, high): (f32, f32), (ux, uy): (f32, f32), spe
     [[hx - nx, hy - ny], [tx - nx, ty - ny], [hx + nx, hy + ny], [tx + nx, ty + ny]]
 }
 
-#[allow(clippy::too_many_arguments)]
-fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, sheet: Option<&Tiles>, cells: &[Cell], o: &Dot, flip: bool, broad: f32) {
+fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, (sheet, cells): (Option<&Tiles>, &[Cell]), o: &Dot, flip: bool, broad: f32) {
     let t = (o.age / o.life).min(1.0);
     let col = tone(p, o);
     if col[3] <= 0.002 {
@@ -2790,7 +2807,6 @@ fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, sheet: Option<&Til
 }
 
 /// A ribbon through the points, oldest first, always seen flat.
-#[allow(clippy::too_many_arguments)]
 fn tape(out: &mut Scene, line: &[V3], to: impl Fn(V3) -> V3, w: f32, col: [f32; 4], width: &Curve, along: &Colour, r: f32) {
     let p: Vec<V3> = line.iter().rev().map(|v| to(*v)).collect();
     let mut far = vec![0.0];

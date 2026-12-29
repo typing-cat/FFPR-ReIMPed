@@ -257,6 +257,8 @@ impl Display {
     }
 }
 
+/// What SDL's own thread is handed: a place that stays where it is, pointing at the mixer.
+type Mixing = Arc<Mutex<Mixer>>;
 pub struct Platform {
     api: Option<Api>,
     scr: Option<Screen>,
@@ -268,7 +270,7 @@ pub struct Platform {
     /// run as fast as possible (tests)
     pub unthrottled: bool,
     pub mixer: Arc<Mutex<Mixer>>,
-    _mix: Box<Arc<Mutex<Mixer>>>,
+    _mix: Box<Mixing>,
     /// The connected devices whose layout SDL doesn't know: their buttons are
     /// taken by number.
     raw: Vec<i32>,
@@ -749,13 +751,13 @@ impl Platform {
             // Tests: FFPR_TURN=97 turns the phone every 97 pictures.
             static EVERY: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
             let n = *EVERY.get_or_init(|| std::env::var("FFPR_TURN").ok().and_then(|n| n.parse().ok()).unwrap_or(0));
-            if n > 0 && self.shown % n == 0 {
+            if n > 0 && self.shown.is_multiple_of(n) {
                 self.turn();
             }
             return;
         };
         // Fast test runs only show every 30th picture, so the screen's refresh does not slow them.
-        let show = !self.away && (!self.unthrottled || self.shown % 30 == 0);
+        let show = !self.away && (!self.unthrottled || self.shown.is_multiple_of(30));
         if let (Some(s), true) = (&mut self.scr, show) {
             let w = (px.len() / 480) as i32;
             if w != s.tex_w {
@@ -828,7 +830,7 @@ impl Platform {
                     (api.SetTextureColorMod)(t, 255, 255, if on { 110 } else { 255 });
                     (api.RenderCopy)(s.ren, t, std::ptr::null(), &b.at);
                 }
-                if let Some((_, file)) = self.glass.as_ref().filter(|_| self.shown % 60 == 0) {
+                if let Some((_, file)) = self.glass.as_ref().filter(|_| self.shown.is_multiple_of(60)) {
                     let mut px = vec![0u32; (screen.0 * screen.1) as usize];
                     (api.RenderReadPixels)(s.ren, std::ptr::null(), 0x16362004, px.as_mut_ptr().cast(), screen.0 * 4);
                     let px = px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, 255]).collect();

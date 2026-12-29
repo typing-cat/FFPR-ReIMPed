@@ -411,7 +411,7 @@ impl Game {
         let behind = most.is_none().then(|| self.hi.clone());
         loop {
             if let Some(b) = &behind {
-                self.hi.restore(&b);
+                self.hi.restore(b);
             } else {
                 self.draw_shop(v, true, false);
             }

@@ -1278,9 +1278,9 @@ impl State {
         let was = self.party[who].gear;
         let (genji, gauntlet) = (self.party[who].relic_fn(d, relic::GENJI_GLOVE), self.party[who].relic_fn(d, relic::GAUNTLET));
         if d.ways.relics {
-            for slot in 0..slots {
+            for (slot, &worn) in was.iter().enumerate().take(slots) {
                 // (never one that would be lost to a full bag)
-                if self.count(was[slot]) < 99 {
+                if self.count(worn) < 99 {
                     self.equip(d, who, slot, 0);
                 }
             }

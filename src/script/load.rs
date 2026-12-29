@@ -161,8 +161,3 @@ pub fn category(s: &str) -> u8 {
         _ => 6,
     }
 }
-
-#[allow(dead_code)]
-pub fn bits(b: i32) -> u8 {
-    dir_of_bits(b)
-}

@@ -48,7 +48,7 @@ impl Game {
             self.field_frame();
             if let Some(l) = &logo {
                 let a = ((t - 0.5f32) / 1.0).min(4.5 - t).clamp(0.0, 1.0);
-                self.hi.part(l, 0, 0, l.w, l.h, 320 - l.w / 2, 200 - l.h / 2, crate::gfx::Opt { alpha: (a * 256.0) as u32, ..crate::gfx::O });
+                self.hi.part(l, (0, 0, l.w, l.h), 320 - l.w / 2, 200 - l.h / 2, crate::gfx::Opt { alpha: (a * 256.0) as u32, ..crate::gfx::O });
             }
             self.end_frame();
             t += self.dt;

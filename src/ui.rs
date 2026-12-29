@@ -65,7 +65,7 @@ impl Game {
         let s = if gfx::scale() != 2 { 24 } else { 32 };
         if let Some(i) = self.art("cursor_finger", s, s) {
             let tint = if parked { (0xff303030, 150) } else { (0, 0) };
-            self.hi.part(&i, 0, 0, s, s, x - s - 1, y + 8 - s / 2 - 1, Opt { tint, ..O });
+            self.hi.part(&i, (0, 0, s, s), x - s - 1, y + 8 - s / 2 - 1, Opt { tint, ..O });
         } else {
             self.hi.text(x - 14, y, ">", YELLOW);
         }
@@ -196,10 +196,6 @@ impl Game {
         self.bar(&v);
     }
 
-    /// The battle picture of a class; it is what the menus show.
-    pub fn class_sheet(&mut self, job: i32) -> Option<Rc<Sheet>> {
-        self.member_sheet(1, job)
-    }
     /// The battle picture of one member in one job (FFV dresses each hero
     /// differently for every job, so who it is matters too).
     pub fn member_sheet(&mut self, cid: i32, job: i32) -> Option<Rc<Sheet>> {
@@ -234,7 +230,7 @@ impl Game {
         // In menus one stands side-on: in FFVI's sheets that is a pose of its own.
         let pose = if pose == "Default_00" && s.rects.contains_key("Idle_00") { "Idle_00" } else { pose };
         if let Some(&(sx, sy, w, h)) = s.rects.get(pose).or_else(|| s.rects.get("Default_00")) {
-            self.hi.stretch(&s.img, sx, sy, w, h, x, y, w * 2, h * 2, O);
+            self.hi.stretch(&s.img, (sx, sy, w, h), (x, y, w * 2, h * 2), O);
         }
     }
     pub fn job_name(&self, job: i32) -> String {

@@ -82,7 +82,7 @@ fn draw(img: &mut Img, cards: &[Card], pos: f32) {
                 let s = size / LEVELS[level.unwrap_or(0)];
                 let (lw, lh) = ((l.w as f32 * s) as i32, (l.h as f32 * s) as i32);
                 let (lx, ly) = (cx as i32 - lw / 2, LINE_Y - (c.line * lh as f32) as i32);
-                img.stretch(l, 0, 0, l.w, l.h, lx, ly, lw, lh, O);
+                img.stretch(l, (0, 0, l.w, l.h), (lx, ly, lw, lh), O);
                 if fade > 0.0 {
                     img.fill(lx, ly, lw, lh, (((fade * 255.0) as u32) << 24) | (BACK & 0xffffff));
                 }

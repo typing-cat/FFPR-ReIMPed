@@ -49,14 +49,12 @@ fn q(s: &str) -> String {
     serde_json::Value::String(s.to_string()).to_string()
 }
 /// The start of a frame.
-#[allow(clippy::too_many_arguments)]
 pub fn frame(n: u64, t: f32, scene: &str, map: i32, script: &str, msg: &str, fade: (u32, f32), wash: (u32, f32)) {
     if on() {
         put(&format!("{{\"k\":\"f\",\"n\":{n},\"gt\":{t:.4},\"scene\":{},\"map\":{map},\"script\":{},\"msg\":{},\"fade\":[\"{:08x}\",{:.3}],\"wash\":[\"{:08x}\",{:.3}]}}", q(scene), q(script), q(msg), fade.0, fade.1, wash.0, wash.1), true);
     }
 }
 /// One figure (or one piece of one) drawn on the map.
-#[allow(clippy::too_many_arguments)]
 pub fn spr(id: i32, path: &str, sprite: &str, scr: (i32, i32, i32, i32), pos: (f32, f32), alpha: f32, layer: u8, flip: bool) {
     if !on() {
         return;
@@ -151,7 +149,7 @@ pub fn digest(frame: u64, px: &[u32], more: u64) {
     }
     sum = (sum ^ more).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29);
     SUM.set(Some(sum));
-    if frame % 60 == 0 {
+    if frame.is_multiple_of(60) {
         eprintln!("frame {frame} {sum:016x}");
     }
 }

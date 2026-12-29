@@ -4,7 +4,7 @@ use super::*;
 
 /// An effect whose numbers come before it is over: what it still has to do.
 pub(super) struct Going {
-    was: Vec<(usize, i32, i32, f32, (i32, i32))>,
+    was: Vec<Stood>,
     second: Option<i32>,
     arrives: f32,
     /// Whose picture it shows, and which pose that has now.
@@ -123,7 +123,7 @@ impl Battle {
                     *had = u.pose;
                     let pic = {
                         let mut m = Img::new(w, h);
-                        m.part(&s.img, x, y, w, h, 0, 0, O);
+                        m.part(&s.img, (x, y, w, h), 0, 0, O);
                         m
                     };
                     if let Some(show) = &mut self.show {

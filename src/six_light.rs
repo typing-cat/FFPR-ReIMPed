@@ -206,7 +206,7 @@ pub fn paint(dst: &mut Img, depth: &mut [f32], place: &Place, m: &Matter, col: [
             }
             let Some(d) = at(x, y).filter(|d| d.c >> 24 > 0) else { continue };
             if let Some(by) = plain {
-                let part = |s: u32, k: usize| (d.c >> s & 255) * by[k] >> 8;
+                let part = |s: u32, k: usize| ((d.c >> s & 255) * by[k]) >> 8;
                 let a = part(24, 3);
                 let o = &mut line[x as usize];
                 let mix = |s: u32, k: usize| ((part(s, k) * a + (*o >> s & 255) * (255 - a) + 127) / 255) << s;
