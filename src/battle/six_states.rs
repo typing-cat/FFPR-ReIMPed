@@ -66,6 +66,11 @@ fn in_list(d: &Data, list: &str, n: i32) -> bool {
 fn in_rows(d: &Data, list: &str, key: &str, n: i32) -> bool {
     d.misc[list].as_array().is_some_and(|l| l.iter().any(|v| v[key] == n))
 }
+/// Whether a confused monster takes its own side for the other. Those of
+/// condition type 630 don't (`BattleUnitData.IsDenialConfusionTarget`).
+pub(super) fn turns_on_its_own(d: &Data, u: &Unit) -> bool {
+    d.ways.battle == Rules::Six && u.hero.is_none() && has_any(d, u, &[CONFUSE_T]) && !has_any(d, u, &[630])
+}
 /// A confused monster, or one under Control, looks the other way, but for a few
 /// (`ConfusionMonsterProcessingProvider`).
 pub(super) fn looks_away(d: &Data, u: &Unit) -> bool {
@@ -157,6 +162,7 @@ impl Battle {
     /// What the figure's conditions mean for it, kept at hand.
     pub(super) fn six_refresh(&mut self, d: &Data, i: usize) {
         self.units[i].still = self.stands_still(d, i) || self.has_type(d, i, CONTROLLED_T);
+        self.units[i].muddled = turns_on_its_own(d, &self.units[i]);
         self.units[i].zombie = has_any(d, &self.units[i], &[ZOMBIE_T]);
         self.units[i].ghost = unseen(d, &self.units[i]);
         self.units[i].lost = banished(d, &self.units[i]);
@@ -296,6 +302,17 @@ impl Battle {
             let others = if mine { self.foes_open() } else { self.heroes_open() };
             (!others.is_empty()).then(|| others[g.rng.range(0, others.len() as i32 - 1) as usize])
         }).collect()
+    }
+    /// Whom a confused monster's move is for: the sides are changed over. One
+    /// standing monster of all, itself among them, where a hero would be; a hero
+    /// for what it would do for itself (`ActSelect.GetAttackTargetDecisionConfusion`).
+    pub(super) fn six_muddled(&self, g: &mut Game, ab: i32) -> usize {
+        let of = if matches!(g.d.i("ability", ab, "battle_renge_id"), 1 | 2 | 5) { self.heroes_open() } else { self.foes_open() };
+        if of.is_empty() { 0 } else { of[g.rng.range(0, of.len() as i32 - 1) as usize] }
+    }
+    /// Whether `six_will` decides for someone.
+    pub(super) fn willful(&self, d: &Data, i: usize) -> bool {
+        [ZOMBIE_T, CONFUSE_T, BERSERK_T].iter().any(|&t| self.has_type(d, i, t))
     }
     /// The turn of someone who isn't their own master: going berserk, a
     /// zombie, a confused hero. (Confused monsters have a line in their

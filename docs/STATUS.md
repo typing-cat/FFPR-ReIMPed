@@ -3,10 +3,10 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**Now: FFVI is finished (2026-12-28).** All twelve systems are closed; system 12 (speed) by the owner's decision,
-before it was measured on the handheld: if `--speed 6` on the H700 shows a place under 60 pictures a second, that place is reopened.
-The tidying of the code (`GUIDE.md`) was finished on 2026-12-26, updating the skill on 2026-12-28.
-**Next: FFV, system 1** (scene scripts).
+**FFVI is finished: all twelve systems are closed** (2026-12-29). The last, "System interactions", came from twelve bugs the owner found in
+the first hour of play, all where two systems meet; its checks are in `GUIDE.md`. v0.7.1 has everything found with them.
+The tidying of the code was finished on 2026-12-26, updating the skill on 2026-12-28.
+**Now: Android and the 2nd display, step 4** (the 2nd display on Linux and Windows first), by `ANDROID.md`. After it: FFV, system 1 (scene scripts).
 Since v0.7.0 the project is called FFPR-ReIMPed (before: ff1-reimpl), its program `ffpr-reimped`, its switches `FFPR_…`. There are two versions:
 the developer's with all six games, and the public one with FFVI alone (`--features public`).
 
@@ -27,7 +27,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 9 | The game's own | **closed 2026-12-27** | open | not begun | not begun | not begun | open |
 | 10 | Menus | **closed 2026-12-28** | open | open | open | open | open |
 | 11 | Sound | **closed 2026-12-28** | open | open | open | open | open |
-| 12 | Speed | **closed 2026-12-28** (H700 to be measured) | open | open | open | open | open |
+| 12 | System interactions | **closed 2026-12-29** | open | open | open | open | open |
 
 **FFVI plays from start to end (2026-12-26).** Three runs of the story robot began at the
 opening with nothing set (`FFPR_STORY=9000000`, `FFPR_SEED` 1 to 3). Two reached THE END and the title
@@ -413,7 +413,46 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   Their pages of files still ask in a small window.
 - II to V: Teleport and Exit do nothing from the Magic page (`magic_mp` doesn't know function 28); only read in the code.
 
-**12 Speed**
+**12 System interactions**
+
+**System 12 is closed for VI (2026-12-29).** The last full run: six self-tests; 200 of 206 cases (the others are known: `first-battle` of I to V,
+`shake`); `interact.py`: every battle word (859), what the armor, tools and commands do under random buttons, each scene someone leaves in, all 13 parts and
+the whole story three times to THE END. What the checks still name is explained: a pause in Sketch, the switch that lets nobody die,
+places outside the map that only the test goes to. The last shared change altered 10 of 972 pieces of all six games, each as meant (in FFII
+Gordon and Guy are now seen while they speak).
+- VI, 2026-12-28: each of the owner's twelve bugs is found by a check when put back (`GUIDE.md`, the table); the program from
+  before the fixes, with only the watcher added, was used for that. The slash's shape has a test of its own in `src/fx.rs`.
+- Found by it and fixed: Trance (Revert takes the command's place, act again at once, the green gauge); Tiger's white square and its sphere, which turns the fight
+  into its negative; the names of conditions over damage, which VI doesn't show (`trance-commands`, `trance-gauge`, `tiger`, `condition-words`).
+- And in all six games: a hero of the party was seen twice in and after scenes, once as the leader and once as the story's actor (Terra on Narshe's bridge, Edgar in
+  South Figaro's café). They are one figure now, by the original's own rule (`bridge-after`; `MECHANICS.md`).
+- Also in all six: who stands visible when one scene hands over to the next. Companions are gone once the next script starts (unless it asks to
+  keep them) and after a fight in a scene (a second Terra and Locke stood on foot by the armors in the ride from Figaro, `chocobo-escape`); whom a scene
+  hid stays hidden when his set is asked for again (a second Sabin in the Imperial camp, `camp-sabin`); the leader keeps a scene's last pose until he walks.
+- Found by the owner in Narshe, fixed: the command menu closed for every move of someone else (it stays open now, and takes orders meanwhile);
+  Bio Blast and the other moves for one side reached both sides of a pincer. A hero whose target had just fallen struck the next one backwards.
+  Moves also go on beneath an open list, as in the original.
+- Ymir's head went in and out too often (found by the owner): the scripts' clock runs at 0.75 of the gauges', and a monster's
+  move lasts 1.2 s at least. 24 of FFVI's 430 monster scripts use such timers, none in FFI to FFV. New check `timers` in `compare.py`.
+- What a scene seats on a machine or a chocobo looks the way the scene says (the armors chasing the heroes from Figaro ran left with their backs to
+  us, found by the owner; now `odd mount` finds it), and heroes a scene seats ride instead of gliding on foot.
+- A hero between two groups of foes turned to the one who had just fallen and struck the other way; he turns again when his target changes.
+- The story robot lost its way in Locke's part once Sabin's was played first; it follows his own flags there now.
+- Explained, not faults: the moogles of Narshe share one figure; formation 392 stands still because its talk waits for a button; Tonberries step forward by a move of their own; Chadarnook's two
+  bodies differ by a dot; the Cranes reach below the picture; the pose `SkillActivate_00` is on no sheet of VI's.
+- **Who leads after someone leaves** (all six games). Everyone else keeps their own figure, place and level, and companions begin
+  each scene at the leader's place, as in the original. Before, the Magitek Factory couldn't be left (the next leader stood on Celes's
+  floor), and FFII's opening left the party outside the throne room with a second Firion inside. New check `leaving`: all 88 such
+  scenes in II, IV, V and VI are right (I has none; III's are companions only).
+- The whole story from the opening to THE END with the watcher on, three runs. They found a second Locke and Setzer lying in Kefka's
+  Tower after the parties were switched (fixed, `tower-landing.txt`). The Phoenix Cave isn't in these runs; it has its own tour.
+- All 13 parts of FFVI's story play on from their own start (`parts`). FFVI autosaves after switching parties, as the original.
+- Recorded and the same as ours: Bio Blast in a pincer, right side first, the left one with "left" (`bio-pincer`).
+- Open: which of the chocobo's two nearly equal landing scenes Cancel starts (ours: `sc_e_CNlanding`; the original wouldn't leave the
+  stable in a test); whether a row changed during a move waits for its end (`estimated`).
+- Open for I to V: whether a condition's name stands over the one who gets it (ours shows it there).
+
+**Speed** (no system any more: the owner checks it on the H700)
 - VI, 2026-12-28, on the PC (`runall.py 6 maps|fights|effects|scripts --pace`): the slowest maps went from 20–28 ms a picture to
   about 2 (only loading takes longer), a quiet fight takes 0.15 ms. The heaviest effects still take 20 to 36 ms at full size (Flood, Quasar,
   Landslide). Where a machine is too slow for one, its large soft parts are painted at a half to a quarter of the size

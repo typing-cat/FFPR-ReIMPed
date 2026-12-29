@@ -80,6 +80,12 @@ impl Game {
             if !has {
                 self.f.fade_to = (0.0, 3.0);
             }
+            // Companions the scene before had placed are gone after the fight: the
+            // scenes that want them show or place them anew (seen in the data of
+            // FFIV to FFVI: Terra stood on foot beside her own chocobo).
+            for e in self.f.men.iter_mut().skip(1) {
+                (e.alpha, e.alpha_to) = (0.0, 0.0);
+            }
             return Some(End::Then(op.s[0].clone()));
         }
         None

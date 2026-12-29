@@ -1,0 +1,25 @@
+system = "battle layout"
+about = "Foes made of parts: which have a line in the list, and what is drawn over what (the Blades, Rahu and Ketu, the Missile Bay)"
+at = [21, 1]
+party = "1:20"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+log on
+foes 26 268 -30 -20 321 0 -20 320 0 55
+battle 26
+until command 40
+wait 0.5
+shot blades
+endbattle
+wait 4
+press action
+until free 20
+foes 27 269 0 5 323 -30 -26 322 0 2
+battle 27
+until command 40
+wait 0.5
+shot rahu
+log off
+"""

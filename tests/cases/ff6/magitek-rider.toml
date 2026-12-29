@@ -1,0 +1,22 @@
+system = "scene scripts"
+about = "Narshe's second ambush up to its fight: the party in Magitek armor turns to the right, rider and machine alike; hounds and guards come"
+at = [3, 1]
+party = "1:20"
+checks = []
+open = ["picture"]
+steps = """
+gotocell 3 38 28
+original: until free 20
+wait 1
+entities ev_e_0005
+nofight
+log on
+script sc_e_0005
+wait 1.5
+shot come
+wait 4.5
+shot said
+press action
+wait 2
+log off
+"""

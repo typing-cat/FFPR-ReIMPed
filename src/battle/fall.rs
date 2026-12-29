@@ -146,7 +146,7 @@ impl Battle {
         }
         self.units[i].fall.flash = true;
         self.se_at(g, g.d.i("battle_effect_asset", id, "se_asset_id"), i);
-        let show = fx::Show::new(e, (i, self.caster_spot(&g.d, i)), &[(i, self.spot(&g.d, i))], false, g.frame as u32 + 1);
+        let show = fx::Show::new(e, (i, self.spot(&g.d, i)), &[(i, self.spot(&g.d, i))], false, g.frame as u32 + 1);
         self.echoes.push(show);
         true
     }

@@ -79,6 +79,8 @@ pub struct Robot {
     stuck: u32,
     /// When it last asked for the next party: that takes a moment.
     swapped: u64,
+    /// How often someone had walked on before they were spoken to.
+    missed: HashMap<(i32, Aim), u32>,
     /// The doors it has seen on each map.
     doors: HashMap<i32, HashSet<(i32, i32)>>,
     first: bool,
@@ -102,7 +104,7 @@ impl Robot {
     pub fn new(frames: u64) -> Robot {
         let patience = std::env::var("FFPR_PATIENCE").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
         let seed = std::env::var("FFPR_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
-        Robot { left: frames, rng: crate::rng::Rng::new(seed * 2), flags: BTreeSet::new(), states: HashSet::new(), ever: HashMap::new(), lately: HashMap::new(), seen: HashMap::new(), taken: HashMap::new(), came: (-1, -1), queued: 0, from: -1, sides: HashMap::new(), goal: None, still: 0, at: (0, 0, 0), waiting: (0, String::new()), asked: HashMap::new(), reply: None, last: None, dull: 0, patience, map: -1, script: String::new(), acted: 0, turn: 0, via: None, stuck: 0, swapped: 0, doors: HashMap::new(), first: true, caught: true, rest: 0, stood: HashMap::new(), compass: None }
+        Robot { left: frames, rng: crate::rng::Rng::new(seed * 2), flags: BTreeSet::new(), states: HashSet::new(), ever: HashMap::new(), lately: HashMap::new(), seen: HashMap::new(), taken: HashMap::new(), came: (-1, -1), queued: 0, from: -1, sides: HashMap::new(), goal: None, still: 0, at: (0, 0, 0), waiting: (0, String::new()), asked: HashMap::new(), reply: None, last: None, dull: 0, patience, map: -1, script: String::new(), acted: 0, turn: 0, via: None, stuck: 0, swapped: 0, missed: HashMap::new(), doors: HashMap::new(), first: true, caught: true, rest: 0, stood: HashMap::new(), compass: None }
     }
     /// A floor that comes and goes (the Cave to the Sealed Gate): each time it
     /// has changed, on to the firm ground nearest the way out that can be
@@ -351,7 +353,9 @@ impl Robot {
         }
         let on = |n: i32| g.s.flag(1 + (n / 256) as u8, n % 256);
         // (a side story's flag far ahead of the rest isn't where the story is)
-        let top = (0..512).rev().find(|&n| on(n) && (n < 10 || (n - 10..n).filter(|&k| on(k)).count() >= 5)).unwrap_or(-1);
+        // (Locke's part of the three is played after the others' flags are set)
+        let row = if g.d.game == 6 && g.s.flag(1, 50) && !g.s.flag(1, 64) && g.s.party.iter().any(|c| c.cid == 2) && g.s.party.len() < 3 { 50..64 } else { 0..512 };
+        let top = row.clone().rev().find(|&n| on(n) && (n < 10 || row.start == 50 || (n - 10..n).filter(|&k| on(k)).count() >= 5)).unwrap_or(-1);
         match (c.far(top, map), c.far(top, g.s.at.map)) {
             (Some(a), Some(b)) => (b - a).clamp(-3, 3),
             (Some(_), None) => 1,
@@ -392,6 +396,11 @@ impl Robot {
         let home = (g.s.at.x, g.s.at.y, g.s.ride);
         for (_, aim, x, y) in to.into_iter().take(4) {
             *self.lately.entry((map, Aim::Fly(x, y))).or_insert(0) += 1;
+            // (not into the Phoenix Cave: the ending doesn't need it, and its puzzle
+            // for two parties is too much for this; tests/tours/ff6/phoenix-cave.txt)
+            if g.d.game == 6 && g.lands_on(x, y).is_some_and(|n| n.starts_with("sc_e_0792")) {
+                continue;
+            }
             if let Some(name) = g.lands_on(x, y) {
                 println!("[{}]     flies to {name} at {x},{y}", g.frame);
                 g.put_ship(x as f32, y as f32);
@@ -667,6 +676,21 @@ impl Robot {
                     } else if self.acted > 3 && self.still < 1200 && matches!(goal.aim, Aim::Act(n) if g.f.routes.iter().any(|r| r.0.stops().any(|s| s.0 == n)) && g.ahead().is_none_or(|i| tag(&g.f.ents[i]) != n)) {
                         self.acted = 4;
                     } else if self.acted > 3 {
+                        // Someone who walks about has gone on: after them, a few
+                        // times, without counting it as tried (Jidoor's Impresario).
+                        if let Aim::Act(n) = goal.aim {
+                            let key = (goal.map, goal.aim);
+                            let missed = self.missed.entry(key).or_insert(0);
+                            if *missed < 8 && g.ahead().is_none_or(|i| tag(&g.f.ents[i]) != n) {
+                                *missed += 1;
+                                if let Some(k) = self.lately.get_mut(&key) {
+                                    *k -= 1;
+                                }
+                                self.goal = None;
+                                return false;
+                            }
+                            *missed = 0;
+                        }
                         self.acted = 14;
                         Test::press(g, pad::OK);
                     }
@@ -730,7 +754,7 @@ impl Driver for Robot {
             }
         }
         // A picture of every STOP helps; the frames before it aren't needed.
-        g.blind = self.left > 2;
+        g.blind = self.left > 2 && !(crate::watch::on() && g.frame % 4 == 0);
         g.settings.encounters = Self::wants_gau(g) && g.screen == "walk" && g.on_veldt();
         // Dried meat, as if bought where it is sold (Mobliz).
         if Self::wants_gau(g) && g.s.flag(4, 141) && !g.s.items.iter().any(|i| i.0 == MEAT) {

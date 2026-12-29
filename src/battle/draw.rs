@@ -1,6 +1,13 @@
 //! What a fight looks like: figures, shadows, numbers, effects and windows.
 use super::*;
 
+/// `monster_flag_id` of what belongs to another foe.
+const PART: i32 = 3;
+/// Such a part stands 10 nearer than the others, who stand 0.05 nearer for
+/// every dot further down (anim log of the original: Ymir's shell at height
+/// -10 has depth -0.5, his head at -6 has -10.3): drawn over the rest of it.
+const PART_NEARER: i32 = 200;
+
 pub(super) struct Pop {
     /// The word for a blow that went wide.
     pub(super) miss: bool,
@@ -134,7 +141,7 @@ pub(super) fn small_if(small: bool, f: impl FnOnce()) {
     f();
     gfx::set_scale(2);
 }
-fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), (hp, mhp, c): (i32, i32, u32), full: f32) {
+fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), (hp, mhp, c): (i32, i32, u32), full: f32, trance: bool) {
     // FFVI (the original, Figaro's desert): name, HP / max, MP,
     // then the time gauge, silver while filling and gold when full.
     // Four figures (9999) move the slash and the HP left.
@@ -161,7 +168,8 @@ fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), (hp, mhp, c): (i32, i32
         g.hi.blit(&f, gx, gy);
     }
     let (fw, fh) = (gw - 8, gh - 8);
-    let pic = if full >= 1.0 { "ui_common_atbgauge03" } else { "ui_common_atbgauge02" };
+    // (green, what is left of a Trance: tests/cases/ff6/trance-gauge)
+    let pic = if trance { "ui_common_atbgauge04" } else if full >= 1.0 { "ui_common_atbgauge03" } else { "ui_common_atbgauge02" };
     if let Some(p) = g.art(pic, fw, fh) {
         let w = (fw as f32 * full.clamp(0.0, 1.0)).round() as i32;
         if w > 0 {
@@ -183,7 +191,7 @@ pub fn windows_only(g: &mut Game) {
         let yy = WIN_Y + 13 + k as i32 * 22;
         let (name, hp, mhp) = (g.s.party[k].name.clone(), g.s.party[k].hp, g.s.party[k].mhp);
         g.hi.text(PARTY_X + 14, yy, &name, WHITE);
-        atb_row(g, k, (PARTY_X, yy), (hp, mhp, WHITE), 0.0);
+        atb_row(g, k, (PARTY_X, yy), (hp, mhp, WHITE), 0.0, false);
     }
 }
 
@@ -196,12 +204,18 @@ struct Looks {
 }
 
 impl Battle {
+    /// A part of another foe (FFVI: Ymir's head, the Blades, Rahu and Ketu).
+    fn is_part(&self, d: &crate::data::Data, i: usize) -> bool {
+        let u = &self.units[i];
+        self.six_game && u.hero.is_none() && d.group("monster_flag_group", d.i("monster", u.monster, "monster_flag_group_id"), "monster_flag_id").contains(&PART)
+    }
     // ---- picture --------------------------------------------------------
     pub fn draw(&mut self, g: &mut Game) {
         if g.hit(pad::HALT) && !self.spoils && !g.hush {
             self.halt(g);
         }
         g.screen = self.screen;
+        self.lived += g.dt * self.speed;
         self.six_fill(g);
         g.probe.insert("foe_hp", self.foes().map(|i| self.units[i].hp.max(0)).sum());
         self.draw_backdrop(g);
@@ -225,7 +239,8 @@ impl Battle {
             }
         }
         let mut order: Vec<usize> = (0..self.units.len()).collect();
-        order.sort_by_key(|&i| (-self.show.as_ref().map_or(0, |s| s.deep(i)), self.units[i].y));
+        order.sort_by_key(|&i| (-self.show.as_ref().map_or(0, |s| s.deep(i)), self.units[i].y + if self.is_part(&g.d, i) { PART_NEARER } else { 0 }));
+        self.watch_parts(&g.d, &order);
         for i in order {
             self.draw_unit(g, i, rest[i], cheer);
         }
@@ -293,6 +308,7 @@ impl Battle {
             g.hi.text_c(W - 66, 22, &txt, WHITE);
         }
         self.panel(g);
+        self.watch(g);
         if self.story.shade.1 > 0.0 {
             g.hi.fade(0xff000000, self.story.shade.1);
         }
@@ -476,7 +492,7 @@ impl Battle {
             cheer.unwrap_or(u.pose)
         } else if u.pose != "Default_00" {
             u.pose
-        } else if u.has(STONE()) || u.has(SLEEP()) || u.has(PARALYSIS()) || u.has(POISON()) || u.hp * 4 <= u.mhp {
+        } else if u.has(STONE()) || u.has(SLEEP()) || u.has(PARALYSIS()) || u.has(POISON()) || g.d.near_death(u.hp, u.mhp) {
             "Dying_00"
         } else if u.defending {
             "Ready_00"
@@ -493,12 +509,12 @@ impl Battle {
         // machine's (anim logs of the original at Narshe: the rider's
         // picture is shifted a quarter down in its frame and cut off;
         // Idle_00 standing, its walking pictures while the machine
-        // walks; the machine WalkL_01 standing).
+        // walks; the machine WalkL_01 standing). Near death the rider sits
+        // bowed, knocked out they lie across it (tests/cases/ff6/armor-fallen).
         let walking = pose.starts_with("WalkL_");
         let pose = match &self.mech {
-            Some(_) if u.has(KO()) || u.hp == 0 => if s.rects.contains_key("RideL_01") { "RideL_01" } else { "Dying_00" },
             Some(_) if walking => pose,
-            Some(_) if s.rects.contains_key("Idle_00") && matches!(pose, "Default_00" | "Dying_00" | "Ready_00") => "Idle_00",
+            Some(_) if s.rects.contains_key("Idle_00") && matches!(pose, "Default_00" | "Ready_00") => "Idle_00",
             _ => pose,
         };
         (pose, walking)
@@ -508,6 +524,7 @@ impl Battle {
         let u = &self.units[i];
         let Some(s) = form(&self.forms, u).or(self.sheets.get(u.hero.unwrap()).and_then(|s| s.as_ref())) else { return };
         let (pose, walking) = self.hero_pose(g, u, s, rest, cheer);
+        self.watch_pose(i, pose, s.rects.contains_key(pose));
         let lo = &mut g.lo;
         if let Some(&(sx, sy, w, h)) = s.rects.get(pose).or_else(|| s.rects.get("Default_00")) {
             let x = u.x - w / 2 + u.shift as i32;
@@ -535,8 +552,9 @@ impl Battle {
                     }
                     crate::trace::body("armor", i, k, (x, u.y - mh, mw, mh), 1.0, false);
                 }
-                let rows = (h - 8).max(0);
-                let top = u.y - 24 - rows;
+                // (who lies is seen whole, 4 dots lower)
+                let (rows, up) = if pose == "Down_00" { (h, 20) } else { ((h - 8).max(0), 24) };
+                let top = u.y - up - rows;
                 match dye {
                     Some(d) => lo.part(&s.img.dyed(sx, sy, w, rows, &d), 0, 0, w, rows, x, top, o),
                     None => lo.part(&s.img, sx, sy, w, rows, x, top, o),
@@ -627,7 +645,9 @@ impl Battle {
     fn paint_layer(show: Option<&fx::Show>, scene: &mut fx::Scene, sheet: &mut Vec<u32>, layer: usize, lo: &mut Img) {
         let Some(s) = show.filter(|s| s.has(layer)) else { return };
         s.scene(layer, scene);
-        fx_paint::paint(scene, lo, (layer > 0).then_some(sheet));
+        // (4 and 5 are among the fighters, straight onto the picture: Tiger's
+        // sphere turns the fight itself into its negative, tests/cases/ff6/tiger)
+        fx_paint::paint(scene, lo, (1..=3).contains(&layer).then_some(sheet));
     }
     /// Moves the effects on and keeps the signs of lasting conditions in step
     /// with who has them.
@@ -653,11 +673,24 @@ impl Battle {
         // `undying`: the party's HP come back at once, to see a fight to its end.
         // (`undying 2`: the foes' as well, for what comes with time.)
         if let Some(n) = g.probe.get("undying").copied() {
-            for u in self.units.iter_mut().filter(|u| u.hero.is_some() || n == 2 && u.hp > 0) {
+            // (but one whom `cond` knocked out stays down)
+            let down = g.probe.get("down").copied().unwrap_or(0);
+            for (_, u) in self.units.iter_mut().enumerate().filter(|(i, u)| *i as i32 + 1 != down && (u.hero.is_some() || n == 2 && u.hp > 0)) {
                 u.fell |= u.has(KO());
                 u.cond.retain(|c| c.0 != KO() && c.0 != STONE());
                 u.hp = u.mhp;
                 u.lost = false;
+            }
+        }
+        // `cond WHO N`: a condition (its row) comes over someone.
+        if let Some(v) = g.probe.remove("do_cond") {
+            let (who, c) = (v as usize / 10_000, v % 10_000);
+            let of: Vec<usize> = if who < 10 { self.heroes().collect() } else { self.foes().collect() };
+            if let Some(&i) = of.get((who % 10).max(1) - 1) {
+                self.inflict(&g.d, i, c);
+                if c == KO() {
+                    g.probe.insert("down", i as i32 + 1);
+                }
             }
         }
         // `herohp N`: the party is down to N.
@@ -687,7 +720,7 @@ impl Battle {
                 _ => (foes[0], heroes),
             };
             let spots: Vec<(usize, fx::Spot)> = at.iter().map(|&i| (i, self.spot(&g.d, i))).collect();
-            self.show = g.effect(id).map(|e| fx::Show::new(e, (by, self.caster_spot(&g.d, by)), &spots, how == 2 || how == 4, 77));
+            self.show = g.effect(id).map(|e| fx::Show::new(e, (by, self.spot(&g.d, by)), &spots, how == 2 || how == 4, 77));
         }
         g.probe.insert("fx_on", self.show.is_some() as i32);
         if let Some(mut s) = self.show.take() {
@@ -731,7 +764,7 @@ impl Battle {
     /// Tells a playing effect where its figures stand by now.
     pub(super) fn show_stands(&self, g: &Game, s: &mut fx::Show) {
         let cid = self.units.get(s.from).and_then(|u| u.hero).map_or(0, |h| g.s.party[h].cid);
-        s.stand(cid, self.caster_spot(&g.d, s.from), s.targets.iter().map(|&t| self.spot(&g.d, t)).collect());
+        s.stand(cid, self.spot(&g.d, s.from), s.targets.iter().map(|&t| self.spot(&g.d, t)).collect());
     }
     pub(super) fn spot(&self, d: &Data, i: usize) -> fx::Spot {
         let u = &self.units[i];
@@ -741,24 +774,12 @@ impl Battle {
             let f = |k: &str| d.i("monster_asset", a, k) as f32;
             (face, mouth) = ([f("face_x_position") * u.way(), f("face_y_position")], [f("mouth_x_position") * u.way(), f("mouth_y_position")]);
         }
-        // In Magitek armor the figure stands where its rider sits, 24 above
-        // the machine's foot (the original's Slime at Ymir: its root, 6 up
-        // from the spot, is 30 above the target machine's foot).
-        let up = if u.hero.is_some() && self.mech.is_some() { RIDER_UP } else { 0.0 };
-        fx::Spot { x: u.x as f32 + u.shift - fx::MIDDLE.0, y: fx::MIDDLE.1 - u.y as f32 + up, w: u.w as f32, h: u.h as f32, face, mouth }
-    }
-    /// The spot an effect starts from when this one does it.  In Magitek
-    /// armor that is the machine's gun port, 14 dots above its foot: the
-    /// beams start there (anim logs of the original at Narshe:
-    /// EF_FF6_FireBeam_A00 at the machine's foot + (-11, +14)).  As a
-    /// target the machine is met at its foot (Ymir's Slime in the original:
-    /// its quad stands on the target machine's foot).
-    pub(super) fn caster_spot(&self, d: &Data, i: usize) -> fx::Spot {
-        let mut s = self.spot(d, i);
-        if self.units[i].hero.is_some() && self.mech.is_some() {
-            s.y += 14.0 - RIDER_UP;
-        }
-        s
+        // In Magitek armor the figure is its rider, 32 dots wide and 24 above
+        // the machine's foot, both when it acts and when it is met (the
+        // original's Fire Beam at Narshe: its root at the foot + (-16, +24),
+        // the beam itself 5 further right and 10 down; its Slime at Ymir).
+        let (up, w) = if u.hero.is_some() && self.mech.is_some() { (RIDER_UP, 32.0) } else { (0.0, u.w as f32) };
+        fx::Spot { x: u.x as f32 + u.shift - fx::MIDDLE.0, y: fx::MIDDLE.1 - u.y as f32 + up, w, h: u.h as f32, face, mouth }
     }
     /// Names and health along the bottom.
     fn panel(&mut self, g: &mut Game) {
@@ -782,21 +803,25 @@ impl Battle {
         const MARK: u32 = 0xff5070f0;
         let at: &[usize] = if aim || !self.offered.0.is_empty() { &self.aimed } else { &[] };
         // (by kind: the four Tentacles have a line each, tests/cases/ff6/open-pincer)
+        let whole = |m: i32| g.d.ways.one_foe.iter().find(|w| w.0.contains(&m));
+        let line = |m: i32| whole(m).map_or(m, |w| w.0[0]);
         let mut names: Vec<(i32, String, i32)> = Vec::new();
         for i in self.foes_up() {
-            match names.iter_mut().find(|n| n.0 == self.units[i].monster) {
+            let m = line(self.units[i].monster);
+            match names.iter_mut().find(|n| n.0 == m) {
                 Some(n) => n.2 += 1,
-                None => names.push((self.units[i].monster, self.units[i].name.clone(), 1)),
+                None => names.push((m, self.units[i].name.clone(), 1)),
             }
         }
+        self.watch_list(&g.d, &names);
         small_if(names.iter().any(|n| gfx::text_w(&n.1) > 120), || {
             for (k, (m, n, c)) in names.iter().take(4).enumerate() {
-                if at.iter().any(|&i| self.units[i].hero.is_none() && self.units[i].monster == *m) {
+                if at.iter().any(|&i| self.units[i].hero.is_none() && line(self.units[i].monster) == *m) {
                     g.hi.fill(foes_x + 8, row(k as i32) - 3, 146, 20, MARK);
                 }
                 let n = g.fit(n, 128);
                 g.hi.text(foes_x + 12, row(k as i32), &n, WHITE);
-                if *c > 1 {
+                if *c > 1 && whole(*m).is_none_or(|w| w.1) {
                     g.hi.text_r(foes_x + 152, row(k as i32), &c.to_string(), WHITE);
                 }
             }
@@ -810,8 +835,9 @@ impl Battle {
                 GREY
             } else if u.hp == 0 || u.has(STONE()) {
                 RED
-            } else if u.hp * 4 <= u.mhp {
-                YELLOW
+            } else if g.d.near_death(u.hp, u.mhp) {
+                // (FFVI's is red: tests/cases/ff6/armor-fallen)
+                if six { RED } else { YELLOW }
             } else {
                 WHITE
             };
@@ -820,7 +846,9 @@ impl Battle {
             }
             g.hi.text(party_x + 14, yy, &u.name, if self.active == Some(i) { YELLOW } else if u.hp == 0 && !six { RED } else { WHITE });
             if !self.atb.is_empty() {
-                atb_row(g, k, (party_x, yy), (u.hp, u.mhp, c), if six && u.hp == 0 { 0.0 } else { self.atb.get(i).copied().unwrap_or(0.0) });
+                let trance = six && u.has(TRANCE) && self.trance > 0.0 && u.hp > 0;
+                let full = if trance { self.trance / self.tranced.max(0.1) } else if six && u.hp == 0 { 0.0 } else { self.atb.get(i).copied().unwrap_or(0.0) };
+                atb_row(g, k, (party_x, yy), (u.hp, u.mhp, c), full, trance);
                 continue;
             }
             g.hi.text_r(PARTY_X + 176, yy, &u.hp.to_string(), c);

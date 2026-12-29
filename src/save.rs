@@ -40,7 +40,9 @@ pub fn write(dir: &Path, slot: usize, s: &State) -> bool {
     let Ok(t) = serde_json::to_vec(s) else { return false };
     let p = slot_path(dir, slot);
     let tmp = p.with_extension("tmp");
-    std::fs::write(&tmp, t).is_ok() && std::fs::rename(&tmp, &p).is_ok()
+    // On a phone it must have reached the storage before it replaces the old
+    // one: with the battery empty a moment later, both would be gone.
+    std::fs::write(&tmp, t).is_ok() && (!crate::platform::PHONE || std::fs::File::open(&tmp).and_then(|f| f.sync_all()).is_ok()) && std::fs::rename(&tmp, &p).is_ok()
 }
 
 impl Game {

@@ -573,7 +573,8 @@ def battle_checks(orig, ours):
         # its row, 14 dots below the gun port)
         p = beam_o["pos"]
         bo = (p[0] + 160, 116 - (p[1] - 500))
-        bu = tuple(beam_u["from"])
+        # (ours names the effect's root; its beam stands 5, 10 from there)
+        bu = (beam_u["from"][0] + 5, beam_u["from"][1] + 10)
         ofo = [bat(o) for o in beam_ost if "BattleEnemy" in o.get("path", "") and o.get("path", "").endswith("CharaObject/Mesh")]
         oarm = [(x + w / 2, y + h) for x, y, w, h in (bat(o) for o in beam_ost if o.get("path", "").endswith("MagicArmor"))]
         ufo = [tuple(o["scr"]) for o in beam_ust if o.get("side") == "foe"]
@@ -622,6 +623,25 @@ def left(path):
                 if who == m[2] or {"h": "heroes", "f": "foes"}[who[0]] == m[2]:
                     out.setdefault(f"{m[1]} {m[2]}", []).append((int(top) - int(hp), int(mtop) - int(mp), frozenset(filter(None, ids.split(",")))))
     return out
+
+
+def timers(orig, ours):
+    """How long the monsters' scripts wait from one timer coming true to the
+    next: the original's clock is logged by `gauges 1`, ours says it itself.
+    Only the first wait must match: later ones hang on who else had a turn."""
+    try:
+        with open(orig, encoding="utf-8") as f:
+            logged = re.findall(r"^\d+ ([\d.]+) gauges clock [\d.]+(!?)", f.read(), re.M)
+        with open(ours, encoding="utf-8") as f:
+            b = [float(t) for t in re.findall(r"^timer of \d+ at ([\d.]+)", f.read(), re.M)]
+    except OSError:
+        return []
+    a = [float(t) for (_, was), (t, now) in zip(logged, logged[1:]) if now and not was]
+    if len(a) < 2:
+        return []
+    x, y = ([round(q - p, 1) for p, q in zip(t, t[1:])] for t in (a, b))
+    ok = bool(y) and abs(x[0] - y[0]) <= 0.1 * x[0]
+    return [("timers", "PASS" if ok else "FAIL", f"seconds between the scripts' timers: original {x}, ours {y}")]
 
 
 def blows(orig, ours):

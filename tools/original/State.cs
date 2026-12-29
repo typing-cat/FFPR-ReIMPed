@@ -91,6 +91,7 @@ namespace AnimLogger
                 case "static": return Static(w.Length > 1 ? w[1] : "");
                 case "owned": return Everyone();
                 case "foehp": return FoeHp(num(1, 1));
+                case "gauges": Watching = num(1, 1) != 0; return Gauges();
                 case "endbattle": return EndBattle();
                 case "still": return Still(num(1, 1) != 0);
                 case "act": return ActNow(num(1, 1), w.Length > 2 ? w[2] : "h1", w.Length > 3 ? w[3] : "f1");
@@ -100,6 +101,11 @@ namespace AnimLogger
                 case "bird": return Bird(rest(1));
                 case "birdlog": return BirdLog(rest(1));
                 case "strong": return Strong();
+                // FFVI: Terra has learnt Trance (character 1, command 8; `Current.AddComamndTrance`)
+                case "trance":
+                    new OwnedCharacterClient().AddCommand(1, 8);
+                    foreach (var c in UserDataManager.Instance().OwnedCharacterList) if (c != null && c.Id == 1) c.MagicLearningValue = 200;
+                    return "trance";
                 case "wound": return Wound(num(1, 0), num(2, 1), num(3, 0), num(4, 0));
                 case "gil": return Gil(num(1, 0));
                 case "look": return Look(num(1, 50), num(2, 0));
@@ -327,6 +333,18 @@ namespace AnimLogger
                 if (at == Vector3.zero) at = who.transform.position;
             }
             return at;
+        }
+
+        // Scenes end where their fight would begin.
+        internal static bool NoFight;
+        internal static void EndBeforeFight()
+        {
+            if (!NoFight) return;
+            var m = Last.Interpreter.Integrator.Instance?.mainCore?.mnemonics;
+            if (m == null) return;
+            int exit = -1;
+            for (int k = 0; k < m.Length && exit < 0; k++) if (m[k]?.mnemonic == "Exit") exit = k;
+            for (int k = 0; k < m.Length && exit >= 0; k++) if (m[k]?.mnemonic is "Encount" or "EncountBoss") m[k] = m[exit];
         }
 
         // Puts another ride's name into the running scene, before it gets there,
@@ -655,6 +673,26 @@ namespace AnimLogger
             }
         }
 
+        // gauges [0/1]: every fifth of a second, how full each gauge is (heroes,
+        // then foes), the monster scripts' clock (! while it stands still) and
+        // which step of a move is being done.
+        internal static bool Watching;
+        internal static string Gauges()
+        {
+            var b = Last.Battle.BattlePlugManager.instance;
+            if (b == null || !b.isBattle) return "gauges none";
+            var said = new StringBuilder("gauges clock " + b.elapsedTime.ToString("0.00") + (b.elapsedTimeStop ? "!" : "") + " step " + b.BattleActExection?.nowState);
+            var atb = b.BattleProgress?.TryCast<Last.Battle.BattleProgressATB>();
+            if (atb == null) return said.ToString();
+            void Add(Last.Battle.BattleUnitData u)
+            {
+                if (u != null && atb.gaugeStatusDictionary.TryGetValue(u, out var v)) said.Append(" " + v.ToString("0.0"));
+            }
+            foreach (var u in b.GetPlayerUnits()) Add(u);
+            said.Append(" |");
+            foreach (var u in b.GetEnemyUnits()) Add(u);
+            return said.ToString();
+        }
         static string FoeHp(int n)
         {
             var b = Last.Battle.BattlePlugManager.instance;

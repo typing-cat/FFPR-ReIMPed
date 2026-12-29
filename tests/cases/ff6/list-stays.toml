@@ -1,0 +1,57 @@
+system = "battle order"
+about = "A list and the pointer stay open while a move given before is carried out: the move goes on, only time stands still"
+at = [3, 1]
+party = "1:20 31:20 32:20"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+original: wound 1 9999 258 53
+original: wound 31 9999 0 53
+original: wound 32 9999 0 53
+ours: armor 6
+battle 3035
+until command 40
+wait 0.6
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 0.3
+shot a
+press action
+wait 0.3
+shot l0
+wait 0.3
+shot l1
+wait 0.3
+shot l2
+wait 0.3
+shot l3
+wait 0.3
+shot l4
+wait 0.3
+shot l5
+wait 0.3
+shot l6
+wait 0.3
+shot l7
+press action
+wait 0.4
+shot p0
+wait 0.4
+shot p1
+wait 0.4
+shot p2
+wait 0.4
+shot p3
+wait 0.4
+shot p4
+wait 0.4
+shot p5
+wait 0.4
+shot p6
+wait 0.4
+shot p7
+"""

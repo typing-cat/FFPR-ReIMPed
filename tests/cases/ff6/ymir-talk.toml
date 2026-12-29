@@ -1,0 +1,20 @@
+system = "monster scripts"
+about = "The talk before Ymir: however long it lasts, no gauge fills and he stays out of his shell; the head is drawn over the shell"
+at = [323, 1]
+party = "1:20 31:20 32:20"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+original: wound 1 9999 258 53
+original: wound 31 9999 0 53
+original: wound 32 9999 0 53
+ours: armor 6
+log on
+battle 433
+wait 5
+shot start
+wait 15
+shot talk
+log off
+"""

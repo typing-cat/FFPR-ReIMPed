@@ -29,6 +29,9 @@ impl Game {
             if (-99..=-1).contains(&p.who) && self.f.ent(p.who).is_none() {
                 self.spawn_actor(p.who);
             }
+            // Whoever gets a part is there from its first line on, hidden
+            // before or not (`PuppetCore.Ready`, all six games).
+            appear(self, p.who);
         }
         let mut job = Job { code: run.code.clone(), pups, route: false };
         if i[0] != 0 {
@@ -59,7 +62,7 @@ impl Game {
     pub(super) fn hide_others(&mut self, op: &Op) {
         let to = if op.name == "HideMob" { 1.0 } else { 0.0 };
         let pace = 1.0 / op.r[0].max(0.001);
-        let named: Vec<i32> = op.i[..5].iter().map(|&n| if n == -1010 { LEADER } else { n }).collect();
+        let named: Vec<i32> = op.i[..5].iter().map(|&n| if n == -1010 { LEADER } else { self.f.actors.iter().find(|a| a.0 == n).map_or(n, |a| LEADER - a.1 as i32) }).collect();
         // (a scene's own actors have numbers below 0)
         let mob = self.f.ents.iter_mut().filter(|e| e.id < 0 || matches!(e.obj.kind(), 6 | 17));
         for e in mob.chain(&mut self.f.men).filter(|e| e.id == 0 || to == 0.0 || !named.contains(&e.id)) {

@@ -232,7 +232,7 @@ impl Battle {
     fn arc(&mut self, g: &mut Game, i: usize, b: &Blade) {
         if let Some(e) = g.effect(trail(b.row)) {
             let at = self.spot(&g.d, i);
-            self.echoes.push(fx::Show::new(e, (i, self.caster_spot(&g.d, i)), &[(i, at)], self.units[i].turn, g.frame as u32 + 1));
+            self.echoes.push(fx::Show::new(e, (i, self.spot(&g.d, i)), &[(i, at)], self.units[i].turn, g.frame as u32 + 1));
         }
     }
     /// A way of `HOP.0` dots there (or back) in `HOP_SECS`.

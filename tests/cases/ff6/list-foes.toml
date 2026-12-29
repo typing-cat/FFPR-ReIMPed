@@ -1,0 +1,51 @@
+system = "battle order"
+about = "A foe whose gauge filled before a list was opened: whether it acts while the list stays open (gauges logged)"
+at = [3, 1]
+party = "1:20 31:20 32:20"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+original: wound 1 9999 258 53
+original: wound 31 9999 0 53
+original: wound 32 9999 0 53
+ours: armor 6
+original: gauges 1
+battle 3035
+until command 40
+wait 1
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 2.5
+press action
+shot a
+wait 9
+shot b
+press cancel
+wait 0.5
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 1.5
+press action
+shot c
+wait 9
+shot d
+press cancel
+wait 0.5
+press action
+wait 0.5
+press action
+wait 0.5
+press action
+wait 0.8
+press action
+shot e
+wait 9
+shot f
+"""

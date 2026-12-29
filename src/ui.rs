@@ -29,12 +29,18 @@ pub enum Key {
 
 pub const BAR_Y: i32 = 440;
 /// Left edge and width of the right-hand part of the menu.
-pub const RX: i32 = 190;
-pub const RW: i32 = 442;
+pub const RX: i32 = 166;
+pub const RW: i32 = 466;
 /// The width of FFIV's face frames in the party panel.
 pub const FRAME_W: i32 = 82;
-/// Width of the left column.
-pub const LW: i32 = 178;
+/// FFVI's faces are 40 dots square: twice that keeps them even.
+pub const SIX_FACE: i32 = 80;
+/// Their frame in the menu.
+pub const SIX_FRAME_W: i32 = 96;
+/// Width of the left column: as narrow as its longest word allows.
+pub const LW: i32 = 154;
+/// Room for the experience still needed: six digits (FFV asks up to 386868).
+const NEXT_W: i32 = 62;
 
 impl Game {
     /// One of the interface pictures at a chosen size, kept once loaded.
@@ -381,7 +387,7 @@ impl Game {
 
     // ---- the left column of the menu ------------------------------------
     pub fn menu_words(&self) -> Vec<(String, bool)> {
-        let can_save = self.d.i("map", self.s.at.map, "save_availability") != 0 || self.d.is_world(self.s.at.map);
+        let can_save = self.may_save();
         let w = |n: i32| crate::data::strip(self.d.msg(&format!("MSG_SYSTEM_{n:03}")));
         if self.d.ways.screens == Screens::Two {
             // FFII's own list, with Key Terms after Formation (greyed while
@@ -462,27 +468,27 @@ impl Game {
             for (k, (dull, foes)) in [(3, [122, 123]), (1, [120, 121]), (7, [126, 127]), (5, [124, 125])].into_iter().enumerate() {
                 let lit = foes.iter().any(|m| self.s.kills.contains_key(m));
                 let n = dull + i32::from(lit);
-                self.put_art(&format!("ui_ff1_crystal{n:02}"), 49 + k as i32 * 28, 277, 12, 26);
+                self.put_art(&format!("ui_ff1_crystal{n:02}"), 8 + LW / 2 - 48 + k as i32 * 28, 277, 12, 26);
             }
         }
         let t = self.s.secs as i64;
         let (a, b) = (self.t(51), self.t(50));
         let y = if self.d.ways.screens == Screens::Six { 328 } else if four { 352 } else { 326 };
-        self.pair(20, y, 156, &a, &format!("{:02}:{:02}", t / 3600, t / 60 % 60));
-        self.hi.rule(16, y + 19, 164);
+        self.pair(20, y, LW - 22, &a, &format!("{:02}:{:02}", t / 3600, t / 60 % 60));
+        self.hi.rule(16, y + 19, LW - 14);
         let gil = self.s.gil;
         let y = if self.d.ways.screens == Screens::Six {
             // FFVI counts steps between the time and the money.
             let st = crate::data::strip(self.d.msg("MSG_SYSTEM_145"));
-            self.pair(20, y + 28, 156, &st, &self.s.steps.to_string());
-            self.hi.rule(16, y + 47, 164);
+            self.pair(20, y + 28, LW - 22, &st, &self.s.steps.to_string());
+            self.hi.rule(16, y + 47, LW - 14);
             y + 28
         } else {
             y
         };
-        self.pair(20, y + 28, 156, &b, &gil.to_string());
+        self.pair(20, y + 28, LW - 22, &b, &gil.to_string());
         if !four {
-            self.hi.rule(16, y + 47, 164);
+            self.hi.rule(16, y + 47, LW - 14);
         }
         self.shown.retain(|s| s.0 != "gil");
         self.shown.push(("gil".into(), gil));
@@ -574,7 +580,7 @@ impl Game {
             for (a, b, w, h) in [(0, 0, 70, 2), (0, 68, 70, 2), (0, 0, 2, 70), (68, 0, 2, 70)] {
                 self.hi.fill(RX + 14 + a, y + 13 + b, w, h, edge);
             }
-            self.member(&c, if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 17, y + 14);
+            self.member(&c, if c.hp == 0 { "Down_00" } else if self.d.near_death(c.hp, c.mhp) { "Dying_00" } else { "Default_00" }, RX + 17, y + 14);
             let job = self.job_name(c.job);
             if self.d.ways.screens == Screens::Three {
                 // FFIII writes the class small, and its job level at the right.
@@ -591,7 +597,7 @@ impl Game {
             self.hi.text(RX + 94, y + 34, &c.name, if hand.is_some_and(|h| h.0 == k) { YELLOW } else { WHITE });
             self.hi.text(RX + 94, y + 78, &words[2], CYAN);
             self.hi.text_r(RX + 170, y + 78, &c.lv.to_string(), WHITE);
-            let col = if c.hp == 0 { gfx::RED } else if c.hp * 4 <= c.mhp { YELLOW } else { WHITE };
+            let col = if c.hp == 0 { gfx::RED } else if self.d.near_death(c.hp, c.mhp) { YELLOW } else { WHITE };
             let x = RX + 218;
             self.hi.text(x, y + 12, &words[0], CYAN);
             self.hi.text_r(x + 100, y + 12, &c.hp.to_string(), col);
@@ -652,7 +658,7 @@ impl Game {
             // (its level stands right under the name)
             self.signs(&c, RX + 106 + gfx::text_w(&c.name), y + 19);
             let x = RX + 196;
-            let col = if c.hp == 0 { gfx::RED } else if c.hp * 4 <= c.mhp { YELLOW } else { WHITE };
+            let col = if c.hp == 0 { gfx::RED } else if self.d.near_death(c.hp, c.mhp) { YELLOW } else { WHITE };
             self.hi.text(x, y + 6, &words[0], CYAN);
             self.hi.text_r(x + 110, y + 6, &c.hp.to_string(), col);
             self.hi.text(x + 114, y + 6, "/", WHITE);
@@ -666,7 +672,7 @@ impl Game {
             // under the name and the experience still needed after it.
             self.hi.text(RX + 104, y + 50, &words[2], CYAN);
             self.hi.text_r(RX + 186, y + 50, &c.lv.to_string(), WHITE);
-            self.hi.text(RX + RW - 14 - 50 - gfx::text_w(&words[3]), y + 50, &words[3], CYAN);
+            self.hi.text(RX + RW - 14 - NEXT_W - gfx::text_w(&words[3]), y + 50, &words[3], CYAN);
             self.hi.text_r(RX + RW - 14, y + 50, &c.next_exp(&self.d).to_string(), WHITE);
         }
         if let Some((k, parked)) = hand {
@@ -686,17 +692,18 @@ impl Game {
             }
             let on = hand.is_some_and(|h| h.0 == k) || (hand.is_none() && k == 0 && k < self.s.party.len());
             let edge = if on { 0xfff0f4ff } else { 0xff4050c0 };
-            // FFVI: the back row's face stands further right.
-            let rx = RX + if self.d.ways.row_by_order && self.s.party.get(k).is_some_and(|c| c.back) { 12 } else { 0 };
-            for (a, b, w, h) in [(0, 0, 66, 2), (0, 78, 66, 2), (0, 0, 2, 80), (64, 0, 2, 80)] {
-                self.hi.fill(rx + 12 + a, y + 2 + b, w, h, edge);
+            // FFVI's frame is wider than the face (40 dots, drawn at twice
+            // that): the back row's stands at its right.
+            let six = self.d.ways.screens == Screens::Six;
+            let (fw, fh) = if six { (SIX_FRAME_W, SIX_FACE + 4) } else { (66, 80) };
+            for (a, b, w, h) in [(0, 0, fw, 2), (0, fh - 2, fw, 2), (0, 0, 2, fh), (fw - 2, 0, 2, fh)] {
+                self.hi.fill(RX + 12 + a, y + 2 + b, w, h, edge);
             }
             if self.d.ways.screens == Screens::Five {
                 // The class band runs across empty places too.
                 self.hi.fill(RX + 96, y + 3, RW - 104, 18, 0x50000020);
             }
             let Some(c) = self.s.party.get(k).cloned() else { continue };
-            let six = self.d.ways.screens == Screens::Six;
             // FFV: the member's battle figure in the frame, the class on a
             // darker band, level and "Next" (original, world map).
             let five = self.d.ways.screens == Screens::Five;
@@ -706,15 +713,16 @@ impl Game {
                 // FFVI's faces go by the member's look (the soldiers share
                 // one): bc_ff6_p019 has face fa_ff6_p019.
                 let a = self.look(&c);
-                a.strip_prefix("bc_ff6_p").and_then(|n| self.art(&format!("face/fa_ff6_p{n}_default_00"), 60, 60)).map(|i| (i, rx + 15, y + 12))
+                a.strip_prefix("bc_ff6_p").and_then(|n| self.art(&format!("face/fa_ff6_p{n}_default_00"), SIX_FACE, SIX_FACE)).map(|i| (i, RX + 14 + if c.back { SIX_FRAME_W - 4 - SIX_FACE } else { 0 }, y + 4))
             } else {
                 self.art(&format!("face/fa_ff2_p{:03}_default_00", c.cid), 56, 72).map(|i| (i, RX + 17, y + 6))
             };
             match pic {
                 Some((i, px, py)) => self.hi.blit(&i, px, py),
-                None if five => self.member(&c, if c.hp == 0 { "Down_00" } else if c.hp * 4 <= c.mhp { "Dying_00" } else { "Default_00" }, RX + 23, y + 18),
+                None if five => self.member(&c, if c.hp == 0 { "Down_00" } else if self.d.near_death(c.hp, c.mhp) { "Dying_00" } else { "Default_00" }, RX + 23, y + 18),
                 None => self.member(&c, "Default_00", RX + 13, y + 10),
             }
+            let tx = RX + if six { 18 + SIX_FRAME_W } else { 100 };
             let ny = if five {
                 let job = self.job_name(c.job);
                 self.hi.text_s(RX + 100, y + 6, &job, 0xffc8ccf0, 1);
@@ -722,17 +730,17 @@ impl Game {
             } else if six {
                 // FFVI writes the class small over the name.
                 let job = self.job_name(c.job);
-                self.hi.text_s(RX + 100, y + 6, &job, 0xffc8ccf0, 1);
+                self.hi.text_s(tx, y + 6, &job, 0xffc8ccf0, 1);
                 y + 22
             } else {
                 y + 10
             };
-            self.hi.text(RX + 100, ny, &c.name, if hand.is_some_and(|h| h.0 == k) { YELLOW } else { WHITE });
-            self.signs(&c, RX + 100, ny + 24);
-            let x = RX + 196;
+            self.hi.text(tx, ny, &c.name, if hand.is_some_and(|h| h.0 == k) { YELLOW } else { WHITE });
+            self.signs(&c, tx, ny + 24);
+            let x = RX + if six { 206 } else { 196 };
             // FFV's numbers start under the class band.
             let hy = if five { y + 26 } else { y + 10 };
-            let col = if six { crate::six_menu::hp_colour(&c) } else if c.hp == 0 { gfx::RED } else if c.hp * 4 <= c.mhp { YELLOW } else { WHITE };
+            let col = if six { crate::six_menu::hp_colour(&c) } else if c.hp == 0 { gfx::RED } else if self.d.near_death(c.hp, c.mhp) { YELLOW } else { WHITE };
             self.hi.text(x, hy, &words[0], CYAN);
             self.hi.text_r(x + 110, hy, &c.hp.to_string(), col);
             self.hi.text(x + 114, hy, "/", WHITE);
@@ -751,10 +759,12 @@ impl Game {
                 // Level, and the experience still needed at the right.
                 let next = if five { crate::data::strip(self.d.msg("MSG_SYSTEM_111")) } else { self.t(78) };
                 let lv = self.t(52);
-                self.hi.text(x, hy + 52, &lv, CYAN);
-                self.hi.text_r(x + 60, hy + 52, &c.lv.to_string(), WHITE);
-                self.hi.text(RX + RW - 14 - 50 - gfx::text_w(&next), hy + 52, &next, CYAN);
-                self.hi.text_r(RX + RW - 14, hy + 52, &c.next_exp(&self.d).to_string(), WHITE);
+                // (clear of the line below in FFV)
+                let ly = hy + if five { 48 } else { 52 };
+                self.hi.text(x, ly, &lv, CYAN);
+                self.hi.text_r(x + 60, ly, &c.lv.to_string(), WHITE);
+                self.hi.text(RX + RW - 14 - NEXT_W - gfx::text_w(&next), ly, &next, CYAN);
+                self.hi.text_r(RX + RW - 14, ly, &c.next_exp(&self.d).to_string(), WHITE);
             }
         }
         if let Some((k, parked)) = hand {

@@ -178,7 +178,7 @@ pub fn choose(p: &mut Platform, gamedata: &Path, last: Option<u8>) -> Option<u8>
             pos = sel as f32;
         }
         draw(&mut img, &cards, pos);
-        p.present(&img.px);
+        p.present(&img.px, None);
         if p.quit {
             return None;
         }

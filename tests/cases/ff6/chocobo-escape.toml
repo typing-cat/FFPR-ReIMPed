@@ -1,0 +1,43 @@
+system = "maps and movement"
+about = "(ours only: the driver can't bring the original past Kefka's line) The chocobo ride out of Figaro after its fight with the armors: do Terra and Locke stand about on foot besides?"
+at = [21, 1]
+party = "5:20 1:20 2:20"
+setup = "strong"
+checks = []
+open = ["picture"]
+steps = """
+gotocell 21 28 42
+until free 20
+wait 1
+script sc_e_0036_3
+wait 9
+press action
+wait 1.5
+press action
+wait 0.8
+shot r1
+wait 0.6
+shot r2
+wait 0.6
+shot r3
+until battle 30
+wait 4
+shot fight
+endbattle
+wait 1.2
+shot a
+wait 1.2
+shot b
+wait 1.2
+shot c
+wait 1.2
+shot d
+wait 1.2
+shot e
+wait 1.2
+shot f
+wait 1.2
+shot g
+wait 1.2
+shot h
+"""

@@ -184,7 +184,8 @@ impl Battle {
         let first = foes.first().copied().unwrap_or(0);
         let again = |target: usize| {
             let u = &self.units[target & !ALL];
-            if u.hero.is_none() && !u.up() { first | target & ALL } else { target }
+            // (all of one side: whichever of them stands, `one_side`)
+            if u.hero.is_none() && !u.up() && (target & ALL == 0 || !self.parted(false)) { first | target & ALL } else { target }
         };
         match self.last[k] {
             Act::Cast { ab: six_control::CONTROL, .. } if self.six_game && self.units.iter().any(|u| u.holds.is_some()) => Act::Attack(first),
@@ -234,6 +235,11 @@ impl Battle {
         // The hero steps forward to take orders and back once given them
         // (owner, 2026-12-23), at the pace of the step before a swing.
         let resumed = self.resume.take().filter(|r| r.0 == i);
+        // The command whose list was open.
+        let mut deep = resumed.map_or(0, |r| r.6);
+        if deep == 0 {
+            self.closed();
+        }
         // (FFVI's stands still: logs of tests/cases/ff6/open-side)
         if !self.six_game {
             self.slide_to(g, i, -10.0);
@@ -252,18 +258,42 @@ impl Battle {
         // down already (2: letting go does nothing).
         let mut turn = 2u8;
         if let Some(was) = resumed {
-            (sel, page, run_held) = (was.1, was.2, was.3);
-            slid = SLIDE_SECS;
+            (sel, page, run_held, slid, turn) = (was.1, was.2, was.3, was.4, was.5);
         }
         let r = loop {
+            // (Control may have ended, or an imp's spells gone, meanwhile)
+            if deep != 0 && self.six_game && !self.six_commands(g, k).iter().any(|c| c.0 == deep && c.2) {
+                deep = 0;
+                self.closed();
+            }
+            if deep != 0 {
+                if self.six_game {
+                    let names = self.six_commands(g, k).into_iter().map(|c| (c.1, c.2)).collect();
+                    self.offered = (names, sel);
+                }
+                let a = self.under(g, k, deep);
+                if self.paused {
+                    self.resume = Some((i, sel, page, run_held, slid, turn, deep));
+                    return None;
+                }
+                (deep, turn) = (0, 2);
+                self.closed();
+                if a.is_some() {
+                    break a;
+                }
+            }
             self.flowing = self.six_game && self.owed <= 0.0;
             self.owed = (self.owed - g.dt).max(0.0);
             if self.flowing {
                 self.listed += g.dt * six_time::gauge_pace(g);
             }
-            if self.flowing && self.six_breaks_in() || self.six_game && ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) {
+            let leaves = match self.until {
+                Some(t) => self.lived >= t,
+                None => self.flowing && self.six_breaks_in(&g.d),
+            };
+            if leaves || self.six_game && ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) {
                 (self.paused, self.flowing) = (true, false);
-                self.resume = Some((i, sel, page, run_held));
+                self.resume = Some((i, sel, page, run_held, slid, turn, 0));
                 return None;
             }
             self.draw(g);
@@ -271,6 +301,9 @@ impl Battle {
             let dx = -(SLIDE_DOTS * (1.0 - u * u * (3.0 - 2.0 * u))).round() as i32;
             slid += g.dt * self.speed / 1.5;
             let six = if atb && page == 0 { self.six_commands(g, k) } else { Vec::new() };
+            if !six.is_empty() && std::env::var_os("FFPR_TRACE").is_some() {
+                eprintln!("  offers {} {:?}", g.s.party[k].cid, six.iter().map(|c| c.0).collect::<Vec<_>>());
+            }
             let names: Vec<(String, bool)> = if page == 1 && atb {
                 // The original's second page holds Defend alone; running
                 // away is holding both shoulder buttons.
@@ -352,16 +385,7 @@ impl Battle {
                 }
                 Self::recall_at(g, k, COMMAND, sel);
                 if atb {
-                    self.flowing = self.six_game && g.settings.atb_active;
-                    self.asked = six[sel].0;
-                    self.offered = if self.six_game { (names.clone(), sel) } else { Default::default() };
-                    let a = self.six_order(g, k, six[sel].0);
-                    self.offered.0.clear();
-                    self.aimed.clear();
-                    turn = 2;
-                    if a.is_some() {
-                        break a;
-                    }
+                    deep = six[sel].0;
                     continue;
                 }
                 let a = match sel {
@@ -377,8 +401,26 @@ impl Battle {
             }
         };
         self.flowing = false;
-        self.slide_to(g, i, 0.0);
+        // (FFVI's never stepped forward, and may be in the middle of a blow)
+        if !self.six_game {
+            self.slide_to(g, i, 0.0);
+        }
         r
+    }
+    /// What a command asks besides: its lists and the pointer.
+    /// Nothing is left open over the commands.
+    fn closed(&mut self) {
+        self.trail.clear();
+        (self.reels, self.first_of_two) = (None, None);
+    }
+    fn under(&mut self, g: &mut Game, k: usize, command: i32) -> Option<Act> {
+        self.flowing = self.six_game && g.settings.atb_active;
+        self.asked = command;
+        let a = self.six_order(g, k, command);
+        self.aimed.clear();
+        self.offered.0.clear();
+        self.flowing &= !self.paused;
+        a
     }
     /// Pointing at whoever a spell or a move may reach (MECHANICS,
     /// "Aiming"): the pointer starts on the side its `system_id` names.
@@ -429,9 +471,22 @@ impl Battle {
         // The pointer starts on the first of them (cases first-battle of I and
         // V, open-* and do-steal of VI).
         let mut sel = [0, mine];
+        if let Some(w) = self.trail.pop() {
+            // (whoever was pointed at may have fallen since)
+            let s = w[0].min(1);
+            if some(s) {
+                (side, all) = (s, w[1] == 1 && may[s][1] || !may[s][0]);
+            }
+            sel = [foes.iter().position(|&f| f == w[2]).unwrap_or(0), heroes.iter().position(|&h| h == w[3]).unwrap_or(mine)];
+        }
         loop {
+            if self.steps_aside(g) {
+                let at = |l: &[usize], n: usize| l.get(n).copied().unwrap_or(usize::MAX);
+                self.trail.push([side, usize::from(all), at(&foes, sel[0]), at(&heroes, sel[1])]);
+                return None;
+            }
             let list = if side == 0 { &foes } else { &heroes };
-            let t: Vec<usize> = if all { list.clone() } else { vec![list[sel[side]]] };
+            let t: Vec<usize> = if all { self.one_side(range, list[sel[side]], list.clone()) } else { vec![list[sel[side]]] };
             self.aimed.clone_from(&t);
             self.draw(g);
             self.pointers(g, &t);
@@ -449,6 +504,14 @@ impl Battle {
             // Out: away from the other side.
             let out = if (side == 0) == foes_left { left } else { right };
             let across = (left || right) && !out;
+            // On both sides of the others: left and right go by where they stand.
+            if (left || right) && (self.parted(false) || self.parted(true)) {
+                (side, all, sel) = self.across_parted(range, [&foes, &heroes], may, (side, all, sel), right);
+                if was != (side, all, sel) {
+                    g.move_sound();
+                }
+                continue;
+            }
             let near = if all || nav & pad::DIRS == 0 {
                 None
             } else if self.six_game {
@@ -472,13 +535,55 @@ impl Battle {
             if g.hit(pad::OK) {
                 g.ok_sound();
                 let list = if side == 0 { &foes } else { &heroes };
-                return Some(if all { list[0] | ALL } else { list[sel[side]] });
+                return Some(if all { t[0] | ALL } else { list[sel[side]] });
             }
             if g.hit(pad::BACK) {
                 g.back_sound();
                 return None;
             }
         }
+    }
+    /// Left or right with someone on both sides of the others (a pincer, a side
+    /// attack): on to the next column of that side, from there to all of the
+    /// side; the other way to the ones in the middle, or past them to the
+    /// other side (`BattleTargetSelectController`'s SideAttack states; the
+    /// order of the steps is `estimated`).
+    #[allow(clippy::type_complexity)]
+    fn across_parted(&self, range: i32, lists: [&Vec<usize>; 2], may: [[bool; 2]; 2], at: (usize, bool, [usize; 2]), right: bool) -> (usize, bool, [usize; 2]) {
+        let (mut side, mut all, mut sel) = at;
+        let some = |s: usize| may[s][0] || may[s][1];
+        let list = lists[side];
+        let here = self.units[list[sel[side]]].x;
+        if self.parted(side == 1) {
+            let half = self.on_right(list[sel[side]]);
+            // The nearest further on, on this side of the middle.
+            let next = (0..list.len()).filter(|&k| self.on_right(list[k]) == half && if right { self.units[list[k]].x > here + 3 } else { self.units[list[k]].x < here - 3 });
+            let next = next.min_by_key(|&k| ((self.units[list[k]].x - here).abs(), (self.units[list[k]].y - self.units[list[sel[side]]].y).abs()));
+            let split = self.one_side(range, list[sel[side]], list.clone()).len() < list.len();
+            let other = (0..list.len()).find(|&k| self.on_right(list[k]) != half);
+            if right == half {
+                // Away from the middle.
+                match next.filter(|_| !all) {
+                    Some(k) => sel[side] = k,
+                    None => all |= may[side][1],
+                }
+            } else if let Some(k) = next.filter(|_| !all) {
+                sel[side] = k;
+            } else if some(1 - side) {
+                side = 1 - side;
+                all = !may[side][0];
+            } else if let Some(k) = other.filter(|_| !all || split) {
+                sel[side] = k;
+            } else if all && may[side][0] {
+                all = false;
+            }
+        } else if let Some(k) = (0..lists[1 - side].len()).find(|&k| self.on_right(lists[1 - side][k]) == right).filter(|_| some(1 - side)) {
+            // From the middle to those on that side.
+            side = 1 - side;
+            sel[side] = k;
+            all = !may[side][0];
+        }
+        (side, all, sel)
     }
     /// The nearest one of `list` in the pressed direction.  Heroes stand
     /// one below the other: only up and down step among them.
@@ -525,6 +630,9 @@ impl Battle {
     /// Pointing where there is nothing to choose: OK or back.
     fn point(&mut self, g: &mut Game, t: Vec<usize>) -> Option<()> {
         loop {
+            if self.steps_aside(g) {
+                return None;
+            }
             self.aimed.clone_from(&t);
             self.draw(g);
             self.pointers(g, &t);
@@ -542,8 +650,9 @@ impl Battle {
     /// Whom a move of this range reaches, when aimed at `target`.
     pub(super) fn reach(&self, rng: &mut crate::rng::Rng, i: usize, range: i32, target: usize) -> Vec<usize> {
         let (all, t) = (target & ALL != 0, target & !ALL);
-        // (a foe under Control aims as the party does)
-        let mine = self.units[i].hero.is_some() || self.is_held(i);
+        // (a foe under Control aims as the party does, and FFVI's confused)
+        let muddled = self.units[i].muddled;
+        let mine = self.units[i].hero.is_some() || self.is_held(i) || muddled;
         let heroes = || if mine { self.heroes().filter(|&k| !self.units[k].gone && !self.aloft(k)).collect() } else { self.heroes_open() };
         let foes = || if mine { self.foes_open() } else { self.foes_up() };
         let side = |h: bool| -> Vec<usize> { if h { heroes() } else { foes() } };
@@ -560,9 +669,11 @@ impl Battle {
             }
         };
         match range {
+            5 if muddled => vec![t],
             5 => vec![i],
             2 => side(mine),
-            4 | 16 => side(!mine),
+            4 => side(!mine),
+            16 => self.one_side(range, t, side(!mine)),
             8 => side(self.units[t].hero.is_some()),
             9 => {
                 let mut v = side(!mine);
@@ -573,7 +684,7 @@ impl Battle {
                 let v = side(!mine);
                 if v.is_empty() { v } else { vec![v[rng.range(0, v.len() as i32 - 1) as usize]] }
             }
-            _ if all => side(self.units[t].hero.is_some()),
+            _ if all => self.one_side(range, t, side(self.units[t].hero.is_some())),
             3 | 6 | 7 | 14 | 20 | 21 => one(t, rng),
             _ => vec![t],
         }
