@@ -394,20 +394,7 @@ impl Battle {
                 self.ready.clear();
                 self.rows_due.clear();
             }
-            // Beaten up in the air: down at once.
-            for i in (0..n).filter(|&i| self.aloft(i) && !self.units[i].up()).collect::<Vec<_>>() {
-                self.later.retain(|l| l.0 != i);
-                at.queue.retain(|q| q.0 != i);
-                self.six_drops(g, i);
-            }
-            for (i, a, due) in std::mem::take(&mut self.later) {
-                // (an order given before is lost)
-                at.queue.retain(|q| q.0 != i);
-                at.queue.push_back((i, a));
-                self.ready.retain(|&r| r != i);
-                self.cast_at.resize(n.max(self.cast_at.len()), 0.0);
-                self.cast_at[i] = due;
-            }
+            self.orders_due(g, n, &mut at);
             self.rows_step(g);
             // The first order given whose casting time is over is carried out.
             let due = at.queue.iter().position(|q| self.clock >= self.cast_at.get(q.0).copied().unwrap_or(0.0));
@@ -425,19 +412,8 @@ impl Battle {
                     _ => continue,
                 }
             }
-            // Running away: both shoulder buttons held for a second.
-            if !no_escape && g.held(pad::PGUP) && g.held(pad::PGDN) {
-                at.held += g.dt;
-                if at.held > 1.0 {
-                    at.held = 0.0;
-                    if let Some(&h) = self.heroes_up().first() {
-                        if let Some(o) = self.act(g, h, Act::Flee, no_escape) {
-                            return o;
-                        }
-                    }
-                }
-            } else {
-                at.held = 0.0;
+            if let Some(o) = self.runs_away(g, no_escape, &mut at) {
+                return o;
             }
             // A hero with a full gauge is asked what to do.
             self.ready.retain(|&i| self.units[i].can_act() && !at.queue.iter().any(|q| q.0 == i));
@@ -507,6 +483,40 @@ impl Battle {
                 }
             }
         }
+    }
+    /// Orders whose time has come go into the queue; who was beaten in the air drops theirs.
+    fn orders_due(&mut self, g: &mut Game, n: usize, at: &mut Gauges) {
+        // Beaten up in the air: down at once.
+        for i in (0..n).filter(|&i| self.aloft(i) && !self.units[i].up()).collect::<Vec<_>>() {
+            self.later.retain(|l| l.0 != i);
+            at.queue.retain(|q| q.0 != i);
+            self.six_drops(g, i);
+        }
+        for (i, a, due) in std::mem::take(&mut self.later) {
+            // (an order given before is lost)
+            at.queue.retain(|q| q.0 != i);
+            at.queue.push_back((i, a));
+            self.ready.retain(|&r| r != i);
+            self.cast_at.resize(n.max(self.cast_at.len()), 0.0);
+            self.cast_at[i] = due;
+        }
+    }
+    /// Running away: both shoulder buttons held for a second.
+    fn runs_away(&mut self, g: &mut Game, no_escape: bool, at: &mut Gauges) -> Option<Outcome> {
+        if !no_escape && g.held(pad::PGUP) && g.held(pad::PGDN) {
+            at.held += g.dt;
+            if at.held > 1.0 {
+                at.held = 0.0;
+                if let Some(&h) = self.heroes_up().first() {
+                    if let Some(o) = self.act(g, h, Act::Flee, no_escape) {
+                        return Some(o);
+                    }
+                }
+            }
+        } else {
+            at.held = 0.0;
+        }
+        None
     }
     /// One order carried out, with all that answers it.
     fn carry_out(&mut self, g: &mut Game, i: usize, act: Act, no_escape: bool) -> Next {

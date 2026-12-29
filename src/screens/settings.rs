@@ -49,6 +49,13 @@ enum Row {
     Quit,
 }
 
+fn row_height(r: Row) -> i32 {
+    if r == Row::Brightness {
+        36 + SAMPLE.1 + 8
+    } else {
+        36
+    }
+}
 impl Game {
     // ---- settings ---------------------------------------------------------
     /// The settings, in the original's order for FFVI (case `settings`);
@@ -290,71 +297,23 @@ impl Game {
         let (mut sel, mut top) = (0usize, 0usize);
         let y0 = if title.is_some() { 48 } else { 8 };
         let tall = 356 - y0;
-        let height = |r: Row| if r == Row::Brightness { 36 + SAMPLE.1 + 8 } else { 36 };
         let fits = |from: usize| {
             let mut left = tall - 24;
             rows[from..]
                 .iter()
                 .take_while(|&&r| {
-                    left -= height(r);
+                    left -= row_height(r);
                     left >= 0
                 })
                 .count()
         };
         loop {
-            self.backdrop();
             top = top.min(sel);
             while top + fits(top) <= sel {
                 top += 1;
             }
             let per = fits(top);
-            self.page_side();
-            if let Some(t) = title {
-                self.hi.window(RX, 8, RW, 36);
-                self.hi.text_c(RX + RW / 2, 19, t, WHITE);
-            }
-            self.hi.window(RX, y0, RW, tall);
-            let mut y = y0 + 16;
-            for (k, &row) in rows.iter().enumerate().skip(top).take(per) {
-                let (a, b, slide, about) = self.setting(row);
-                self.hi.text(RX + 44, y, &a, if k == sel { YELLOW } else { WHITE });
-                if let Some((v, most)) = slide {
-                    self.slider(RX + 262, y + 2, 120, v, most);
-                    self.hi.text_r(RX + RW - 20, y, &b, WHITE);
-                } else if !b.is_empty() {
-                    self.hi.text_c(RX + 339, y, &b, WHITE);
-                    self.hi.tri(RX + 262, y + 7, 7, 3, WHITE);
-                    self.hi.tri(RX + RW - 26, y + 7, 7, 1, WHITE);
-                }
-                if row == Row::Brightness {
-                    let sample = format!("ui_ff{}_config_brightnessimage01", self.d.game);
-                    let size = self.art_size(&sample);
-                    let half = SAMPLE.0 / 2;
-                    for (k, ground) in [0xff000000, WHITE].into_iter().enumerate() {
-                        let x = RX + 262 + k as i32 * half;
-                        self.hi.fill(x, y + 28, half, SAMPLE.1, ground);
-                        let (w, h) = (size.0 / 3, size.1 / 3);
-                        self.put_art(&sample, x + (half - w) / 2, y + 28 + (SAMPLE.1 - h) / 2, w, h);
-                    }
-                }
-                if k == sel {
-                    self.info_box(&about);
-                    self.hand(RX + 40, y, false);
-                }
-                y += height(row);
-            }
-            self.scroll_marks(RX, y0, RW, tall, top, per, n);
-            // (behind the first page OK does nothing: case `settings-pages`)
-            if title.is_some() {
-                let mut keys = vec![(Key::Back, self.t(2))];
-                if self.in_menu {
-                    keys.insert(0, (Key::Menu, self.t(105)));
-                }
-                self.bar(&keys);
-            } else {
-                let scroll = self.t(104);
-                self.bar_ok(if n > per { vec![(Key::Pages, scroll)] } else { vec![] }.as_slice());
-            }
+            self.draw_settings(rows, title, sel, (top, per), tall);
             self.end_frame();
             let nav = self.nav();
             let back = self.hit(pad::PGUP);
@@ -369,47 +328,8 @@ impl Game {
                 Row::Boost | Row::Gamepad | Row::Keyboard | Row::Bestiary | Row::SavesOut | Row::SavesIn | Row::Speed | Row::ToTitle | Row::Quit => {
                     if self.hit(pad::OK) {
                         self.ok_sound();
-                        match row {
-                            Row::Boost => {
-                                let (rows, t) = (self.boosts(), self.setting(row).0);
-                                self.settings_page(&rows, Some(&t));
-                                if self.shut_menu > 0 {
-                                    return false;
-                                }
-                            }
-                            Row::Gamepad | Row::Keyboard => {
-                                self.button_page(row == Row::Keyboard, false);
-                                if self.shut_menu > 0 {
-                                    return false;
-                                }
-                                self.screen = "config";
-                            }
-                            Row::Bestiary => {
-                                self.bestiary();
-                                if self.shut_menu > 0 {
-                                    return false;
-                                }
-                                self.screen = "config";
-                            }
-                            #[cfg(target_os = "android")]
-                            Row::SavesOut => crate::device::android::saves(&mut self.p, crate::device::android::SAVES_OUT),
-                            #[cfg(target_os = "android")]
-                            Row::SavesIn => {
-                                crate::screens::save::save_options(&self.dirs.saves, &self.settings);
-                                crate::device::android::saves(&mut self.p, crate::device::android::SAVES_IN);
-                                self.settings = crate::screens::save::load_options(&self.dirs.saves);
-                                self.volumes();
-                            }
-                            Row::Speed if self.ask_over("This takes a minute and a half. Back stops it. Start?", false) => {
-                                crate::screens::save::save_options(&self.dirs.saves, &self.settings);
-                                std::panic::resume_unwind(Box::new(crate::game::SpeedTest));
-                            }
-                            Row::ToTitle if self.ask_leave(106) => return true,
-                            Row::Quit if self.ask_leave(107) => {
-                                self.p.quit = true;
-                                return false;
-                            }
-                            _ => {}
+                        if let Some(done) = self.open_row(row) {
+                            return done;
                         }
                         // (what closed the page behind doesn't close this one)
                         continue;
@@ -436,6 +356,107 @@ impl Game {
                 return false;
             }
         }
+    }
+    fn draw_settings(&mut self, rows: &[Row], title: Option<&str>, sel: usize, (top, per): (usize, usize), tall: i32) {
+        let (n, y0) = (rows.len(), 356 - tall);
+        self.backdrop();
+        self.page_side();
+        if let Some(t) = title {
+            self.hi.window(RX, 8, RW, 36);
+            self.hi.text_c(RX + RW / 2, 19, t, WHITE);
+        }
+        self.hi.window(RX, y0, RW, tall);
+        let mut y = y0 + 16;
+        for (k, &row) in rows.iter().enumerate().skip(top).take(per) {
+            let (a, b, slide, about) = self.setting(row);
+            self.hi.text(RX + 44, y, &a, if k == sel { YELLOW } else { WHITE });
+            if let Some((v, most)) = slide {
+                self.slider(RX + 262, y + 2, 120, v, most);
+                self.hi.text_r(RX + RW - 20, y, &b, WHITE);
+            } else if !b.is_empty() {
+                self.hi.text_c(RX + 339, y, &b, WHITE);
+                self.hi.tri(RX + 262, y + 7, 7, 3, WHITE);
+                self.hi.tri(RX + RW - 26, y + 7, 7, 1, WHITE);
+            }
+            if row == Row::Brightness {
+                self.bright_sample(y + 28);
+            }
+            if k == sel {
+                self.info_box(&about);
+                self.hand(RX + 40, y, false);
+            }
+            y += row_height(row);
+        }
+        self.scroll_marks(RX, y0, RW, tall, top, per, n);
+        // (behind the first page OK does nothing: case `settings-pages`)
+        if title.is_some() {
+            let mut keys = vec![(Key::Back, self.t(2))];
+            if self.in_menu {
+                keys.insert(0, (Key::Menu, self.t(105)));
+            }
+            self.bar(&keys);
+        } else {
+            let scroll = self.t(104);
+            self.bar_ok(if n > per { vec![(Key::Pages, scroll)] } else { vec![] }.as_slice());
+        }
+    }
+    /// The picture that shows how bright it is, on black and on white.
+    fn bright_sample(&mut self, y: i32) {
+        let sample = format!("ui_ff{}_config_brightnessimage01", self.d.game);
+        let size = self.art_size(&sample);
+        let half = SAMPLE.0 / 2;
+        for (k, ground) in [0xff000000, WHITE].into_iter().enumerate() {
+            let x = RX + 262 + k as i32 * half;
+            self.hi.fill(x, y, half, SAMPLE.1, ground);
+            let (w, h) = (size.0 / 3, size.1 / 3);
+            self.put_art(&sample, x + (half - w) / 2, y + (SAMPLE.1 - h) / 2, w, h);
+        }
+    }
+    /// What lies behind a row; `Some` if this page is over too.
+    fn open_row(&mut self, row: Row) -> Option<bool> {
+        match row {
+            Row::Boost => {
+                let (rows, t) = (self.boosts(), self.setting(row).0);
+                self.settings_page(&rows, Some(&t));
+                if self.shut_menu > 0 {
+                    return Some(false);
+                }
+            }
+            Row::Gamepad | Row::Keyboard => {
+                self.button_page(row == Row::Keyboard, false);
+                if self.shut_menu > 0 {
+                    return Some(false);
+                }
+                self.screen = "config";
+            }
+            Row::Bestiary => {
+                self.bestiary();
+                if self.shut_menu > 0 {
+                    return Some(false);
+                }
+                self.screen = "config";
+            }
+            #[cfg(target_os = "android")]
+            Row::SavesOut => crate::device::android::saves(&mut self.p, crate::device::android::SAVES_OUT),
+            #[cfg(target_os = "android")]
+            Row::SavesIn => {
+                crate::screens::save::save_options(&self.dirs.saves, &self.settings);
+                crate::device::android::saves(&mut self.p, crate::device::android::SAVES_IN);
+                self.settings = crate::screens::save::load_options(&self.dirs.saves);
+                self.volumes();
+            }
+            Row::Speed if self.ask_over("This takes a minute and a half. Back stops it. Start?", false) => {
+                crate::screens::save::save_options(&self.dirs.saves, &self.settings);
+                std::panic::resume_unwind(Box::new(crate::game::SpeedTest));
+            }
+            Row::ToTitle if self.ask_leave(106) => return Some(true),
+            Row::Quit if self.ask_leave(107) => {
+                self.p.quit = true;
+                return Some(false);
+            }
+            _ => {}
+        }
+        None
     }
     /// Whether to go back to the title (106) or quit (107).
     pub fn ask_leave(&mut self, words: i32) -> bool {

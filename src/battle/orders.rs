@@ -40,6 +40,19 @@ pub(super) fn usable(d: &Data, item: i32) -> bool {
     is("battle_function_group_id") > 0 && !(d.ways.battle == Rules::Six && (is("throw_flag") == 1 || is("machine_flag") == 1))
 }
 
+/// The menu of orders, still sliding in by `dx`, with what tells of its other page.
+fn draw_orders(g: &mut Game, names: &[(String, bool)], sel: usize, page: usize, dx: i32) {
+    commands_window(g, names, sel, dx, false);
+    // FFVI names no pages, only "More Commands" by the arrows' key.
+    if g.d.ways.battle != Rules::Six {
+        g.hi.tri(12 + dx, WIN_Y - 14, 8, 3, WHITE);
+        small(|| _ = g.hi.text(20 + dx, WIN_Y - 21, &format!("{}/2", page + 1), WHITE));
+        g.hi.tri(64 + dx, WIN_Y - 14, 8, 1, WHITE);
+    }
+    let more = g.t(100);
+    small(|| _ = g.hi.text(100 + dx, WIN_Y - 21, &more, WHITE));
+    g.key_cap(Key::Sides, 76 + dx, WIN_Y - 25);
+}
 impl Battle {
     /// FFVI: what Shadow can throw (weapons and scrolls marked throwable).
     pub(super) fn throwables(&self, g: &Game) -> Vec<(i32, i32)> {
@@ -323,33 +336,10 @@ impl Battle {
             if !six.is_empty() && switches::get().trace {
                 eprintln!("  offers {} {:?}", g.s.party[k].cid, six.iter().map(|c| c.0).collect::<Vec<_>>());
             }
-            let names: Vec<(String, bool)> = if page == 1 && atb {
-                // The original's second page holds Defend alone; running
-                // away is holding both shoulder buttons.
-                vec![(g.t(30), true)]
-            } else if page == 1 {
-                vec![(g.t(30), true), (g.t(32), true)]
-            } else if atb {
-                six.iter().map(|c| (c.1.clone(), c.2)).collect()
-            } else if self.mech.is_some() {
-                // In the armour: Magitek and items only (the original's
-                // menu; Attack gives way while it is ridden).
-                vec![(g.d.msg("MSG_CMD_NAME_30").to_string(), true), (g.t(42), true)]
-            } else {
-                vec![(g.t(29), true), (g.t(43), can_cast), (g.t(42), true)]
-            };
+            let names = self.orders_page(g, page, &six, can_cast);
             // (a menu taken up again may have become a shorter one: Control)
             sel = sel.min(names.len().saturating_sub(1));
-            commands_window(g, &names, sel, dx, false);
-            // FFVI names no pages, only "More Commands" by the arrows' key.
-            if g.d.ways.battle != Rules::Six {
-                g.hi.tri(12 + dx, WIN_Y - 14, 8, 3, WHITE);
-                small(|| _ = g.hi.text(20 + dx, WIN_Y - 21, &format!("{}/2", page + 1), WHITE));
-                g.hi.tri(64 + dx, WIN_Y - 14, 8, 1, WHITE);
-            }
-            let more = g.t(100);
-            small(|| _ = g.hi.text(100 + dx, WIN_Y - 21, &more, WHITE));
-            g.key_cap(Key::Sides, 76 + dx, WIN_Y - 25);
+            draw_orders(g, &names, sel, page, dx);
             g.end_frame();
             let nav = g.nav();
             let n = names.len();
@@ -418,6 +408,24 @@ impl Battle {
             self.slide_to(g, i, 0.0);
         }
         r
+    }
+    /// The orders on one of the menu's two pages, and which can be given.
+    fn orders_page(&self, g: &Game, page: usize, six: &[(i32, String, bool)], can_cast: bool) -> Vec<(String, bool)> {
+        if page == 1 && g.d.ways.gauges {
+            // The original's second page holds Defend alone; running
+            // away is holding both shoulder buttons.
+            vec![(g.t(30), true)]
+        } else if page == 1 {
+            vec![(g.t(30), true), (g.t(32), true)]
+        } else if g.d.ways.gauges {
+            six.iter().map(|c| (c.1.clone(), c.2)).collect()
+        } else if self.mech.is_some() {
+            // In the armour: Magitek and items only (the original's
+            // menu; Attack gives way while it is ridden).
+            vec![(g.d.msg("MSG_CMD_NAME_30").to_string(), true), (g.t(42), true)]
+        } else {
+            vec![(g.t(29), true), (g.t(43), can_cast), (g.t(42), true)]
+        }
     }
     /// What a command asks besides: its lists and the pointer.
     /// Nothing is left open over the commands.

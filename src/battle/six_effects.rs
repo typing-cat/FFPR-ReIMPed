@@ -83,35 +83,7 @@ impl Battle {
             // (2), no more than the target has and the drainer lacks; from
             // the undead it goes the other way.  13 is the drainer's part.
             69 | 77 => {
-                if !there {
-                    return Some(true);
-                }
-                if !hits(&g.d, &mut g.rng, &self.units[t], ab) {
-                    self.six_miss(g, t);
-                    return Some(true);
-                }
-                let n = if f[0] == 69 {
-                    magic(&g.d, &mut g.rng, &self.units[i], &self.units[t], ab, power)
-                } else {
-                    let mut by = self.units[i].clone();
-                    own_power(&g.d, &mut by, ab, power);
-                    physical(&g.d, &mut g.rng, &by, &self.units[t]).dmg
-                };
-                let undead = self.units[t].undead();
-                let (from, to) = if undead { (i, t) } else { (t, i) };
-                if f[1] == 2 {
-                    let room = self.units[to].hero.map_or(i32::MAX, |p| g.s.party[p].mmp - g.s.party[p].mp);
-                    let n = n.min(self.mp_of(g, from)).min(room).max(0);
-                    let (a, b) = (self.mp_of(g, from), self.mp_of(g, to));
-                    self.set_mp(g, from, a - n);
-                    self.set_mp(g, to, b + n);
-                    self.pop(from, format!("{n} MP"), WHITE);
-                    self.pop(to, format!("{n} MP"), GREEN);
-                } else {
-                    let n = n.min(self.units[from].hp).min(self.units[to].mhp - self.units[to].hp).max(0);
-                    self.six_harm(g, from, n);
-                    self.six_heal(to, n);
-                }
+                self.six_drains(g, i, t, ab, f, power);
                 true
             }
             13 => true,
@@ -208,6 +180,38 @@ impl Battle {
             }
             _ => return None,
         })
+    }
+    /// Harm that comes back to who did it (see 69 and 77 above).
+    fn six_drains(&mut self, g: &mut Game, i: usize, t: usize, ab: i32, f: [i32; 4], power: i32) {
+        if !self.units[t].up() {
+            return;
+        }
+        if !hits(&g.d, &mut g.rng, &self.units[t], ab) {
+            self.six_miss(g, t);
+            return;
+        }
+        let n = if f[0] == 69 {
+            magic(&g.d, &mut g.rng, &self.units[i], &self.units[t], ab, power)
+        } else {
+            let mut by = self.units[i].clone();
+            own_power(&g.d, &mut by, ab, power);
+            physical(&g.d, &mut g.rng, &by, &self.units[t]).dmg
+        };
+        let undead = self.units[t].undead();
+        let (from, to) = if undead { (i, t) } else { (t, i) };
+        if f[1] == 2 {
+            let room = self.units[to].hero.map_or(i32::MAX, |p| g.s.party[p].mmp - g.s.party[p].mp);
+            let n = n.min(self.mp_of(g, from)).min(room).max(0);
+            let (a, b) = (self.mp_of(g, from), self.mp_of(g, to));
+            self.set_mp(g, from, a - n);
+            self.set_mp(g, to, b + n);
+            self.pop(from, format!("{n} MP"), WHITE);
+            self.pop(to, format!("{n} MP"), GREEN);
+        } else {
+            let n = n.min(self.units[from].hp).min(self.units[to].mhp - self.units[to].hp).max(0);
+            self.six_harm(g, from, n);
+            self.six_heal(to, n);
+        }
     }
     /// A thing whose function (46) draws the move it does: the Chainsaw's
     /// blow, or one time in four the mask that fells at once.

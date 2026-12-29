@@ -1,5 +1,8 @@
 //! Window, pad and speaker through the system's own SDL2, loaded while running so
 //! the same program works on desktops and on handheld firmwares without extras.
+mod events;
+mod glass;
+
 pub use super::display::*;
 use crate::base::switches;
 use crate::device::audio::Mixer;
@@ -642,27 +645,7 @@ impl Platform {
     pub fn present(&mut self, px: &[u32], under: Option<(&[u32], bool)>) {
         (self.hit, self.tapped, self.tap) = (0, false, None);
         self.stale |= under.is_none_or(|u| u.1);
-        if let Some((f, n)) = &mut self.wav {
-            use std::io::{Seek, SeekFrom, Write};
-            let mut buf = [0i16; 735 * 2];
-            self.mixer.lock().unwrap().mix(&mut buf);
-            *n += buf.len() as u32 * 2;
-            let mut head = Vec::with_capacity(44);
-            for (tag, v) in [(b"RIFF", 36 + *n), (b"WAVE", 0)] {
-                head.extend_from_slice(tag);
-                if tag == b"RIFF" {
-                    head.extend_from_slice(&v.to_le_bytes());
-                }
-            }
-            head.extend_from_slice(b"fmt ");
-            for v in [16u32, 0x0002_0001, 44100, 44100 * 4, 0x0010_0004] {
-                head.extend_from_slice(&v.to_le_bytes());
-            }
-            head.extend_from_slice(b"data");
-            head.extend_from_slice(&n.to_le_bytes());
-            let body: Vec<u8> = buf.iter().flat_map(|v| v.to_le_bytes()).collect();
-            let _ = f.seek(SeekFrom::Start(0)).and_then(|_| f.write_all(&head)).and_then(|_| f.seek(SeekFrom::End(0))).and_then(|_| f.write_all(&body));
-        }
+        self.write_wav();
         self.shown += 1;
         let Some(api) = self.api.take() else {
             // Tests: FFPR_TURN=97 turns the phone every 97 pictures.
@@ -674,87 +657,46 @@ impl Platform {
         };
         // Fast test runs only show every 30th picture, so the screen's refresh does not slow them.
         let show = !self.away && (!self.unthrottled || self.shown.is_multiple_of(30));
-        if let (Some(s), true) = (&mut self.scr, show) {
-            let w = (px.len() / 480) as i32;
-            if w != s.tex_w {
-                Self::resize(&api, s, w);
-            }
-            // SAFETY: the texture is as wide as px, 480 rows of 32-bit pixels
-            unsafe {
-                debug_assert_eq!(px.len(), (s.tex_w * 480) as usize);
-                (api.UpdateTexture)(s.tex, std::ptr::null_mut(), px.as_ptr().cast(), s.tex_w * 4);
-                let mut screen = (0, 0);
-                (api.GetRendererOutputSize)(s.ren, &mut screen.0, &mut screen.1);
-                let upright = phone() && screen.1 > screen.0;
-                if upright != self.upright {
-                    // Turned: the settings for this direction.
-                    std::mem::swap(&mut self.display, &mut self.other);
-                    self.upright = upright;
-                }
-                let second = self.display.second();
-                // (whoever plays with a pad or keys needs no buttons on the glass)
-                let touch = phone() && self.touched;
-                let free = layout::clear_of(covered(), upright);
-                let at = layout::places(&layout::Ask { screen, free, main_w: w, second, upright, touch });
-                (self.places, self.glass_size) = (at, screen);
-                #[cfg(target_os = "android")]
-                if let (Some((px, _)), layout::Second::Apart) = (under, second) {
-                    crate::device::android::show_below(px, std::mem::take(&mut self.stale));
-                    self.tap = crate::device::android::tapped();
-                    self.lit = true;
-                } else if std::mem::take(&mut self.lit) {
-                    crate::device::android::show_below(&[0; 640 * 480], true);
-                    self.stale = true;
-                }
-                (api.RenderClear)(s.ren);
-                Self::show(&api, s, 0, s.tex, w, &at.main);
-                if let (Some((px, _)), Some(to)) = (under.filter(|u| u.0.len() == 640 * 480), at.second) {
-                    if s.under.is_null() {
-                        s.under = (api.CreateTexture)(s.ren, 0x16362004, 1, 640, 480);
-                        self.stale = true;
-                    }
-                    if !s.under.is_null() {
-                        if std::mem::take(&mut self.stale) {
-                            (api.UpdateTexture)(s.under, std::ptr::null_mut(), px.as_ptr().cast(), 640 * 4);
-                        }
-                        Self::show(&api, s, 1, s.under, 640, &to);
-                    }
-                }
-                let moved = self.touch.place(at.touch, upright, self.display.touch, self.display.xbox);
-                if moved {
-                    // (or a finger would press what has come under it)
-                    self.touch.let_go();
-                    self.held &= !std::mem::take(&mut self.fingers);
-                }
-                if moved || s.keys.len() != self.touch.buttons.len() {
-                    Self::draw_keys(&api, s, &self.touch.buttons);
-                }
-                let (dirs, down) = self.touch.held();
-                for (b, &t) in self.touch.buttons.iter().zip(&s.keys) {
-                    let on = down.contains(&b.key) || b.key == touch::CROSS && dirs != 0;
-                    // (across they lie over the picture: see-through; estimated)
-                    (api.SetTextureAlphaMod)(
-                        t,
-                        if on {
-                            255
-                        } else if upright {
-                            235
-                        } else {
-                            140
-                        },
-                    );
-                    (api.SetTextureColorMod)(t, 255, 255, if on { 110 } else { 255 });
-                    (api.RenderCopy)(s.ren, t, std::ptr::null(), &b.at);
-                }
-                if let Some((_, file)) = self.glass.as_ref().filter(|_| self.shown.is_multiple_of(60)) {
-                    let mut px = vec![0u32; (screen.0 * screen.1) as usize];
-                    (api.RenderReadPixels)(s.ren, std::ptr::null(), 0x16362004, px.as_mut_ptr().cast(), screen.0 * 4);
-                    let px = px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, 255]).collect();
-                    let _ = crate::import::write_png(file, &crate::import::unity::Image { w: screen.0 as usize, h: screen.1 as usize, px });
-                }
-                (api.RenderPresent)(s.ren);
+        if let Some(mut s) = if show { self.scr.take() } else { None } {
+            self.show_glass(&api, &mut s, px, under);
+            self.scr = Some(s);
+        }
+        self.wait_turn();
+        if self.arrow > 0 {
+            self.arrow -= 1;
+            if self.arrow == 0 {
+                // SAFETY: only hides the arrow
+                unsafe { (api.ShowCursor)(0) };
             }
         }
+        self.read_events(&api);
+        self.api = Some(api);
+    }
+    /// Tests: everything heard also goes into a file (`FFPR_WAV`).
+    fn write_wav(&mut self) {
+        let Some((f, n)) = &mut self.wav else { return };
+        use std::io::{Seek, SeekFrom, Write};
+        let mut buf = [0i16; 735 * 2];
+        self.mixer.lock().unwrap().mix(&mut buf);
+        *n += buf.len() as u32 * 2;
+        let mut head = Vec::with_capacity(44);
+        for (tag, v) in [(b"RIFF", 36 + *n), (b"WAVE", 0)] {
+            head.extend_from_slice(tag);
+            if tag == b"RIFF" {
+                head.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        head.extend_from_slice(b"fmt ");
+        for v in [16u32, 0x0002_0001, 44100, 44100 * 4, 0x0010_0004] {
+            head.extend_from_slice(&v.to_le_bytes());
+        }
+        head.extend_from_slice(b"data");
+        head.extend_from_slice(&n.to_le_bytes());
+        let body: Vec<u8> = buf.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let _ = f.seek(SeekFrom::Start(0)).and_then(|_| f.write_all(&head)).and_then(|_| f.seek(SeekFrom::End(0))).and_then(|_| f.write_all(&body));
+    }
+    /// Waits for the next 60th of a second.
+    fn wait_turn(&mut self) {
         if !self.unthrottled {
             let step = Duration::from_nanos(16_666_667);
             self.next += step;
@@ -765,158 +707,6 @@ impl Platform {
                 self.next = now;
             }
         }
-        if self.arrow > 0 {
-            self.arrow -= 1;
-            if self.arrow == 0 {
-                // SAFETY: only hides the arrow
-                unsafe { (api.ShowCursor)(0) };
-            }
-        }
-        let mut e = [0u64; 16];
-        // SAFETY: the event buffer is larger than SDL_Event (56 bytes)
-        while unsafe { (api.PollEvent)(e.as_mut_ptr().cast()) } != 0 {
-            let b = unsafe { std::slice::from_raw_parts(e.as_ptr() as *const u8, 128) };
-            let u = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
-            match u(0) {
-                0x100 => self.quit = true,
-                0x104 => {
-                    (self.away, self.leaving) = (true, true);
-                    (self.held, self.stick, self.fingers) = (0, 0, 0);
-                    self.touch.let_go();
-                    break;
-                }
-                0x106 => self.away = false,
-                // Android took the pictures away: they are made anew.
-                0x2001 => {
-                    if let Some(s) = &mut self.scr {
-                        (s.tex_w, s.under) = (0, std::ptr::null_mut());
-                        s.large = [(std::ptr::null_mut(), 0, 0); 2];
-                        s.keys.clear();
-                    }
-                }
-                t @ (0x300 | 0x301) => {
-                    let (sc, md) = (u(16), b[24] as u32 | (b[25] as u32) << 8);
-                    let on = t == 0x300;
-                    if on && b[13] == 0 && (sc == 68 || sc == 40 && md & 0x300 != 0) {
-                        if let Some(s) = &mut self.scr {
-                            s.full = !s.full;
-                            // SAFETY: window is alive
-                            unsafe { (api.SetWindowFullscreen)(s.win, if s.full { 0x1001 } else { 0 }) };
-                        }
-                        continue;
-                    }
-                    if on && b[13] == 0 && self.listens {
-                        self.heard.get_or_insert((true, sc));
-                        continue;
-                    }
-                    // (a key held down says so again and again)
-                    if on && b[13] != 0 {
-                        continue;
-                    }
-                    if let Some(k) = self.binds.key(sc) {
-                        // (Android's Back is no keyboard)
-                        if sc != 270 {
-                            (self.pad_used, self.touched) = (false, false);
-                        }
-                        self.set(k, on);
-                    }
-                }
-                // A double click on a borderless window fills the screen, and
-                // another gives the window back.
-                0x400 if !phone() && self.display.second() != layout::Second::Off => {
-                    if self.arrow == 0 {
-                        // SAFETY: only shows the arrow
-                        unsafe { (api.ShowCursor)(1) };
-                    }
-                    self.arrow = 180;
-                }
-                // On a phone fingers press the buttons; elsewhere, for tests, the mouse.
-                t @ (0x700..=0x702) if PHONE => {
-                    let f = |o: usize| f32::from_le_bytes(b[o..o + 4].try_into().unwrap());
-                    let id = i64::from_le_bytes(b[16..24].try_into().unwrap());
-                    let at = ((f(24) * self.glass_size.0 as f32) as i32, (f(28) * self.glass_size.1 as f32) as i32);
-                    self.finger(t - 0x700, id, at);
-                }
-                t @ (0x401 | 0x402) if phone() && b[16] == 1 => self.finger(t - 0x401, 0, (u(20) as i32, u(24) as i32)),
-                0x400 if phone() => self.finger(2, 0, (u(20) as i32, u(24) as i32)),
-                // (SDL makes a finger the mouse too)
-                0x401 if b[16] == 1 && self.places.second.is_some_and(|r| r.has(u(20) as i32, u(24) as i32)) => {
-                    let r = self.places.second.unwrap();
-                    self.tap = Some(((u(20) as i32 - r.x) * 640 / r.w, (u(24) as i32 - r.y) * 480 / r.h));
-                }
-                0x401 if b[16] == 1 && b[18] == 2 && self.display.window == BORDERLESS => {
-                    if let Some(s) = &mut self.scr {
-                        s.full = !s.full;
-                        // SAFETY: window is alive
-                        unsafe { (api.SetWindowFullscreen)(s.win, if s.full { 0x1001 } else { 0 }) };
-                    }
-                }
-                t @ (0x651 | 0x652) => {
-                    if t == 0x651 && self.listens {
-                        self.heard.get_or_insert((false, b[12] as u32));
-                        continue;
-                    }
-                    let k = self.pad_button(b[12]);
-                    (self.pad_used, self.touched) = (true, false);
-                    self.set(k, t == 0x651);
-                }
-                t @ (0x603 | 0x604) if self.raw.contains(&(u(8) as i32)) => {
-                    if t == 0x603 && self.listens {
-                        self.heard.get_or_insert((false, b[12] as u32));
-                        continue;
-                    }
-                    let n = b[12] as u32;
-                    let k = if n < 4 { self.binds.letter(n) } else { [PGUP, PGDN, MINI | HALT, MENU | HALT].get(n as usize - 4).copied().unwrap_or(0) };
-                    (self.pad_used, self.touched) = (true, false);
-                    self.set(k, t == 0x603);
-                }
-                0x602 if self.raw.contains(&(u(8) as i32)) => {
-                    if phone() && b[13] != 0 {
-                        (self.pad_used, self.touched) = (true, false);
-                    }
-                    for d in [UP, RIGHT, DOWN, LEFT] {
-                        self.set(d, b[13] as u32 & d != 0);
-                    }
-                }
-                t @ (0x650 | 0x600) if t == 0x650 || self.raw.contains(&(u(8) as i32)) => {
-                    let (ax, v) = (b[12], i16::from_le_bytes([b[16], b[17]]));
-                    // (a worn stick's small drift doesn't count)
-                    if phone() && (v > 14000 || ax < 2 && v < -14000) {
-                        (self.pad_used, self.touched) = (true, false);
-                    }
-                    if t == 0x650 && ax >= 4 {
-                        // The triggers: left turns pages, right pauses.
-                        self.set(if ax == 4 { PGUP } else { PAUSE | PGDN }, v > 14000);
-                    }
-                    if ax < 2 {
-                        let (n, p) = if ax == 0 { (LEFT, RIGHT) } else { (UP, DOWN) };
-                        for (d, on) in [(n, v < -14000), (p, v > 14000)] {
-                            if on || self.stick & d != 0 {
-                                self.set(d, on);
-                                self.stick = if on { self.stick | d } else { self.stick & !d };
-                            }
-                        }
-                    }
-                }
-                t @ (0x653 | 0x605) => {
-                    let i = u(8) as c_int;
-                    // SAFETY: index from SDL's own event
-                    if unsafe { (api.IsGameController)(i) } != 0 || t == 0x605 {
-                        unsafe { self.open_pad(&api, i) };
-                    }
-                }
-                // (without touch buttons a tap only answers messages)
-                0x700 => self.tapped = true,
-                // A pad is gone: nobody lets go of what it held.
-                0x654 | 0x606 => {
-                    (self.held, self.stick, self.touched) = (self.fingers, 0, phone());
-                    self.pad_used |= phone();
-                    self.raw.retain(|&i| i != u(8) as i32);
-                }
-                _ => {}
-            }
-        }
-        self.api = Some(api);
     }
 
     /// Says on the screen what went wrong, and waits until a button is

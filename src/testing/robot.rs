@@ -28,6 +28,10 @@ pub(super) enum Aim {
 pub(super) const MEAT: i32 = 24;
 /// The airship's deck and rooms.
 const ABOARD: std::ops::RangeInclusive<i32> = 119..=124;
+/// By script: moves the story on, leads away, forms the party. By map: how much nearer.
+type Promises = (HashMap<Aim, (bool, bool, bool)>, HashMap<i32, i32>);
+/// What it could go for: how far, the steps there, and which way to look then.
+pub(super) type Way = (Aim, i32, VecDeque<usize>, Option<usize>);
 pub(super) struct Goal {
     map: i32,
     aim: Aim,
@@ -273,6 +277,28 @@ impl Robot {
         }
         (story, away, forms)
     }
+    /// What each script promises, and how much nearer each door leads.
+    fn promises(&mut self, g: &Game, aims: &[Way]) -> Promises {
+        let leads: HashMap<Aim, (bool, bool, bool)> = aims
+            .iter()
+            .filter_map(|(aim, ..)| {
+                let script = match *aim {
+                    Aim::Event(s) => s,
+                    Aim::Act(n) => g.f.ents.iter().find(|e| tag(e) == n)?.obj.i("script_id"),
+                    _ => return None,
+                };
+                Some((*aim, self.promise(g, script)))
+            })
+            .collect();
+        let ways: HashMap<i32, i32> = aims
+            .iter()
+            .filter_map(|a| if let Aim::Exit(m, _) = a.0 { Some(m) } else { None })
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .map(|m| (m, self.closer(g, m)))
+            .collect();
+        (leads, ways)
+    }
     fn choose(&mut self, g: &mut Game) -> bool {
         if self.swapped > 0 && g.frame < self.swapped + 40 {
             return true;
@@ -292,24 +318,7 @@ impl Robot {
         let asks = |n: i32| g.d.game == 6 && g.d.s("script", n, "script_name") == "sc_e_0831";
         aims.retain(|a| !matches!(a.0, Aim::Act(n) if out(n)) && !matches!(a.0, Aim::Event(n) if asks(n)));
         self.doors.entry(map).or_default().extend(aims.iter().filter_map(|a| if let Aim::Exit(m, p) = a.0 { Some((m, p)) } else { None }));
-        let leads: HashMap<Aim, (bool, bool, bool)> = aims
-            .iter()
-            .filter_map(|(aim, ..)| {
-                let script = match *aim {
-                    Aim::Event(s) => s,
-                    Aim::Act(n) => g.f.ents.iter().find(|e| tag(e) == n)?.obj.i("script_id"),
-                    _ => return None,
-                };
-                Some((*aim, self.promise(g, script)))
-            })
-            .collect();
-        let ways: HashMap<i32, i32> = aims
-            .iter()
-            .filter_map(|a| if let Aim::Exit(m, _) = a.0 { Some(m) } else { None })
-            .collect::<HashSet<_>>()
-            .into_iter()
-            .map(|m| (m, self.closer(g, m)))
-            .collect();
+        let (leads, ways) = self.promises(g, &aims);
         let count = aims.len();
         let here: Vec<i32> = g.f.ents.iter().filter(|e| e.obj.kind() == 2 && e.covers(g.s.at.x, g.s.at.y)).map(|e| e.obj.i("script_id")).collect();
         // (now and then it gives a switch up, should the way on need all)
@@ -407,22 +416,7 @@ impl Robot {
             if g.s.timer.as_ref().is_some_and(|t| !t.1.is_empty()) {
                 return true;
             }
-            let near: Vec<String> =
-                g.f.ents
-                    .iter()
-                    .filter(|e| e.id > -1000 && e.alpha_to > 0.0 && (e.x - g.s.at.x as f32).abs() + (e.y - g.s.at.y as f32).abs() <= 1.5)
-                    .map(|e| format!("{} kind {} layer {} solid {}", e.id, e.obj.kind(), e.layer, e.solid))
-                    .collect();
-            println!(
-                "[{}] nowhere to go on map {map} from {},{} layer {} ride {}; near: {near:?}; ways {:?}; {} things",
-                g.frame,
-                g.s.at.x,
-                g.s.at.y,
-                g.f.men[0].layer,
-                g.s.ride,
-                (0..4).map(|d| (matches!(g.can_step(d), crate::field::Step::Go), g.up_stairs(d))).collect::<Vec<_>>(),
-                g.f.ents.iter().filter(|e| e.id > -1000).count()
-            );
+            tell_stuck(g);
             return false;
         };
         if aim == Aim::Swap {
@@ -587,7 +581,7 @@ impl Robot {
         false
     }
     /// The next of the goals it was given (`via`).
-    fn next_of_list(&mut self, g: &mut Game, aims: Vec<(Aim, i32, VecDeque<usize>, Option<usize>)>) -> bool {
+    fn next_of_list(&mut self, g: &mut Game, aims: Vec<Way>) -> bool {
         let map = g.s.at.map;
         let Some(list) = &mut self.via else { return false };
         let Some(want) = list.pop_front() else {
@@ -764,4 +758,24 @@ impl Driver for Robot {
         }
         true
     }
+}
+/// Nowhere to go: what is around.
+fn tell_stuck(g: &Game) {
+    let map = g.s.at.map;
+    let near: Vec<String> =
+        g.f.ents
+            .iter()
+            .filter(|e| e.id > -1000 && e.alpha_to > 0.0 && (e.x - g.s.at.x as f32).abs() + (e.y - g.s.at.y as f32).abs() <= 1.5)
+            .map(|e| format!("{} kind {} layer {} solid {}", e.id, e.obj.kind(), e.layer, e.solid))
+            .collect();
+    println!(
+        "[{}] nowhere to go on map {map} from {},{} layer {} ride {}; near: {near:?}; ways {:?}; {} things",
+        g.frame,
+        g.s.at.x,
+        g.s.at.y,
+        g.f.men[0].layer,
+        g.s.ride,
+        (0..4).map(|d| (matches!(g.can_step(d), crate::field::Step::Go), g.up_stairs(d))).collect::<Vec<_>>(),
+        g.f.ents.iter().filter(|e| e.id > -1000).count()
+    );
 }

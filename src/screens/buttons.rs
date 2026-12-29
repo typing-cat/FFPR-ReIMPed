@@ -30,6 +30,15 @@ enum Line {
     Controls,
 }
 
+/// Where the list stands.
+const Y0: i32 = 48;
+const TALL: i32 = 384;
+fn line_height(l: &Line) -> i32 {
+    match l {
+        Line::Deed(w, ..) => 16 + 18 * w.len() as i32,
+        _ => 34,
+    }
+}
 impl Game {
     fn deed_words(&self, deed: usize) -> Vec<String> {
         let cf = |n: i32| self.d.msg(&format!("MSG_CFG_INF_{n}")).to_string();
@@ -74,13 +83,7 @@ impl Game {
     /// Gamepad Settings or Keyboard Settings; `all`: the list behind it.
     pub fn button_page(&mut self, keyboard: bool, all: bool) {
         self.screen = "buttons";
-        const Y0: i32 = 48;
-        const TALL: i32 = 384;
         let title = self.d.msg(if keyboard { "MSG_CFG_INF_28" } else { "MSG_CFG_INF_18" }).to_string();
-        let height = |l: &Line| match l {
-            Line::Deed(w, ..) => 16 + 18 * w.len() as i32,
-            _ => 34,
-        };
         let can = |l: &Line| !matches!(l, Line::Head(_));
         let (mut sel, mut top) = (0usize, 0usize);
         // The deed that waits for its new button.
@@ -93,7 +96,7 @@ impl Game {
                 lines[from..]
                     .iter()
                     .take_while(|&l| {
-                        left -= height(l);
+                        left -= line_height(l);
                         left >= 0
                     })
                     .count()
@@ -116,37 +119,8 @@ impl Game {
             self.hi.window(RX, Y0, RW, TALL);
             let mut y = Y0 + 14;
             for (k, l) in lines.iter().enumerate().skip(top).take(per) {
-                let ink = if k == sel && !all { YELLOW } else { WHITE };
-                match l {
-                    Line::Head(t) => {
-                        self.hi.text(RX + 14, y, t, CYAN);
-                    }
-                    Line::Deed(words, sign, _) => {
-                        let x = if all { RX + 110 } else { RX + 44 };
-                        for (i, t) in words.iter().enumerate() {
-                            self.hi.text(x, y + 18 * i as i32, t, ink);
-                        }
-                        let mid = if all { RX + 62 } else { RX + 372 };
-                        let w = self.sign(sign, 0, -100);
-                        self.sign(sign, mid - w / 2, y - 3);
-                        self.hi.fill(RX + 30, y + height(l) - 9, RW - 60, 1, 0xff8890c0);
-                    }
-                    Line::Restore => {
-                        let t = self.t(131);
-                        self.hi.text(RX + 44, y, &t, ink);
-                    }
-                    Line::Controls => {
-                        let t = self.d.msg(if keyboard { "MSG_CFG_INF_34" } else { "MSG_CFG_INF_33" }).to_string();
-                        self.hi.text(RX + 44, y, &t, ink);
-                    }
-                }
-                if k == sel && !all {
-                    self.hand(RX + 40, y, waits);
-                    if waits {
-                        self.hand(RX + 338, y, false);
-                    }
-                }
-                y += height(l);
+                self.button_line(l, y, (k == sel && !all, waits), keyboard, all);
+                y += line_height(l);
             }
             self.scroll_marks(RX, Y0, RW, TALL, top, per, n);
             let mut keys = vec![];
@@ -181,13 +155,7 @@ impl Game {
                 if is_key && name(code).is_none() || !is_key && code > 3 {
                     continue;
                 }
-                let b = &mut self.p.binds;
-                Binds::give(if is_key { &mut b.keys[..] } else { &mut b.pad[..] }, deed, code);
-                self.settings.binds = b.clone();
-                crate::screens::save::save_options(&self.dirs.saves, &self.settings);
-                // (what is still held has another task now)
-                self.p.let_go();
-                self.ok_sound();
+                self.give_button(is_key, deed, code);
                 waits = false;
                 self.p.listens = false;
                 continue;
@@ -222,16 +190,7 @@ impl Game {
                     Line::Restore => {
                         let q = self.d.msg(if keyboard { "MSG_CFG_INF_109" } else { "MSG_CFG_INF_108" }).to_string();
                         if self.ask_over(&q, true) {
-                            let usual = Binds::default();
-                            let b = &mut self.p.binds;
-                            if keyboard {
-                                b.keys = usual.keys
-                            } else {
-                                b.pad = usual.pad
-                            }
-                            self.settings.binds = b.clone();
-                            crate::screens::save::save_options(&self.dirs.saves, &self.settings);
-                            self.p.let_go();
+                            self.usual_buttons(keyboard);
                         }
                     }
                     Line::Controls => {
@@ -244,6 +203,60 @@ impl Game {
                 }
             }
         }
+    }
+    /// One line of the page; `on`: the hand is there, and whether it waits for a button.
+    fn button_line(&mut self, l: &Line, y: i32, (on, waits): (bool, bool), keyboard: bool, all: bool) {
+        let ink = if on { YELLOW } else { WHITE };
+        match l {
+            Line::Head(t) => {
+                self.hi.text(RX + 14, y, t, CYAN);
+            }
+            Line::Deed(words, sign, _) => {
+                let x = if all { RX + 110 } else { RX + 44 };
+                for (i, t) in words.iter().enumerate() {
+                    self.hi.text(x, y + 18 * i as i32, t, ink);
+                }
+                let mid = if all { RX + 62 } else { RX + 372 };
+                let w = self.sign(sign, 0, -100);
+                self.sign(sign, mid - w / 2, y - 3);
+                self.hi.fill(RX + 30, y + line_height(l) - 9, RW - 60, 1, 0xff8890c0);
+            }
+            Line::Restore => {
+                let t = self.t(131);
+                self.hi.text(RX + 44, y, &t, ink);
+            }
+            Line::Controls => {
+                let t = self.d.msg(if keyboard { "MSG_CFG_INF_34" } else { "MSG_CFG_INF_33" }).to_string();
+                self.hi.text(RX + 44, y, &t, ink);
+            }
+        }
+        if on {
+            self.hand(RX + 40, y, waits);
+            if waits {
+                self.hand(RX + 338, y, false);
+            }
+        }
+    }
+    fn give_button(&mut self, is_key: bool, deed: usize, code: u32) {
+        let b = &mut self.p.binds;
+        Binds::give(if is_key { &mut b.keys[..] } else { &mut b.pad[..] }, deed, code);
+        self.settings.binds = b.clone();
+        crate::screens::save::save_options(&self.dirs.saves, &self.settings);
+        // (what is still held has another task now)
+        self.p.let_go();
+        self.ok_sound();
+    }
+    fn usual_buttons(&mut self, keyboard: bool) {
+        let usual = Binds::default();
+        let b = &mut self.p.binds;
+        if keyboard {
+            b.keys = usual.keys
+        } else {
+            b.pad = usual.pad
+        }
+        self.settings.binds = b.clone();
+        crate::screens::save::save_options(&self.dirs.saves, &self.settings);
+        self.p.let_go();
     }
     fn sign(&mut self, s: &Sign, x: i32, y: i32) -> i32 {
         match s {

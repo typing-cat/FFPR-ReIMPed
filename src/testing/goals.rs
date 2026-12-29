@@ -1,5 +1,5 @@
 //! Where the story robot could go next: doors, people, chests, and the way there by air.
-use super::robot::{tag, Aim, Robot, Spot, MEAT};
+use super::robot::{tag, Aim, Robot, Spot, Way, MEAT};
 use crate::device::platform as pad;
 use crate::game::Game;
 use crate::testing::selftest::Test;
@@ -20,7 +20,7 @@ impl Robot {
     /// Everywhere the party can walk from here without setting anything off,
     /// and what it could try from there: steps to it, which way to look.
     /// It walks over what it has set off since the story moved on (`known`).
-    pub(super) fn look_round(g: &mut Game, known: &HashMap<(i32, Aim), i32>) -> Vec<(Aim, i32, VecDeque<usize>, Option<usize>)> {
+    pub(super) fn look_round(g: &mut Game, known: &HashMap<(i32, Aim), i32>) -> Vec<Way> {
         let home = (g.s.at.x, g.s.at.y, g.f.men[0].layer);
         let m = g.map();
         let mut aims = Vec::new();

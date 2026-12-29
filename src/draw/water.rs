@@ -206,22 +206,11 @@ impl Sea {
         }
         Round { sea: self, m, pattern, net, gx, gy, side, slow: drift(time, 1.0 / 20.0, 1024.0) }
     }
-    fn paint(&self, dst: &mut Img, camx: i32, camy: i32, time: f32, rough: bool, land: &(dyn Fn(i32, i32) -> bool + Sync), even: bool) {
-        let m = &self.moods[usize::from(rough)];
-        let gain = &self.gain[usize::from(rough)];
-        let (w, h) = (dst.w, dst.h);
-        // The picture's top row in the sea's own upward count, which starts
-        // six dots away from the land's.
-        let top = 6 - camy - 1;
-        // ---- light, on a coarse net that lies on the guide's dots
-        let gx = (camx - 12).div_euclid(STEP);
-        let gy = (top - h - 12).div_euclid(STEP);
-        let (gw, gh) = ((w / STEP + 3) as usize, (h / STEP + 4) as usize);
-        let turn = std::f64::consts::TAU;
-        let phase = drift(time, m.pace / m.wave, turn);
+    /// Swell with shallows, and rivers, on a net of every eighth dot; and
+    /// whether there is any river.
+    fn light_net(&self, m: &Mood, (gx, gy): (i32, i32), (gw, gh): (usize, usize), time: f32, even: bool) -> (Vec<(f32, f32)>, bool) {
+        let phase = drift(time, m.pace / m.wave, std::f64::consts::TAU);
         let (c, s) = (m.dir.cos(), m.dir.sin());
-        let base = m.base.map(|v| (v * 255.0 * 256.0) as i32);
-        let slow = drift(time, 1.0 / 20.0, 1024.0);
         let mut net = vec![(0.0f32, 0.0f32); gw * gh];
         let mut any = false;
         for j in 0..gh {
@@ -235,8 +224,24 @@ impl Sea {
                 net[j * gw + i] = if even { (0.5, 0.0) } else { (wave * (1.0 - (ch(k, 3) - 0.2) * 1.25), river) };
             }
         }
+        (net, any)
+    }
+    fn paint(&self, dst: &mut Img, camx: i32, camy: i32, time: f32, rough: bool, land: &(dyn Fn(i32, i32) -> bool + Sync), even: bool) {
+        let m = &self.moods[usize::from(rough)];
+        let gain = &self.gain[usize::from(rough)];
+        let (w, h) = (dst.w, dst.h);
+        // The picture's top row in the sea's own upward count, which starts
+        // six dots away from the land's.
+        let top = 6 - camy - 1;
+        // ---- light, on a coarse net that lies on the guide's dots
+        let gx = (camx - 12).div_euclid(STEP);
+        let gy = (top - h - 12).div_euclid(STEP);
+        let (gw, gh) = ((w / STEP + 3) as usize, (h / STEP + 4) as usize);
+        let base = m.base.map(|v| (v * 255.0 * 256.0) as i32);
+        let slow = drift(time, 1.0 / 20.0, 1024.0);
+        let (net, any) = self.light_net(m, (gx, gy), (gw, gh), time, even);
         // ---- the pattern, in strips so that every core can help
-        let sway = 16.0 * drift(time, m.sway, turn).sin();
+        let sway = 16.0 * drift(time, m.sway, std::f64::consts::TAU).sin();
         let shift = drift(time, m.glitter * 128.0, 128.0);
         let row = |y: i32, row: &mut [u32], line: &mut [i32]| {
             let up = (top - y) as f32 + 0.5;
@@ -464,32 +469,7 @@ impl Pool {
         time: f32,
     ) {
         let (w, h) = (dst.w, dst.h);
-        // What the water's tiles say about every dot: whether there is water
-        // (alpha), how open to the sky it is (blue), where it falls (green)
-        // and where there is none after all (red).
-        let mut mask = vec![0u32; (w * h) as usize];
-        let mut dry = false;
-        let span = |at: i32, max: i32| (at.max(0)..(at + 16).min(max)).map(move |v| (v, v - at));
-        // The water's tiles stand on their ground's, unless told apart.
-        let own: Vec<(i32, i32, (i32, i32))>;
-        let masks = match apart {
-            Some(m) => m,
-            None => {
-                own = wet.iter().map(|t| (t.x, t.y, t.mask)).collect();
-                &own
-            }
-        };
-        for &(tx, ty, at) in masks {
-            for (y, sy) in span(ty, h) {
-                for (x, sx) in span(tx, w) {
-                    let p = now(sheet.px[((at.1 + sy) * sheet.w + at.0 + sx) as usize]);
-                    if p >> 24 > 0 {
-                        mask[(y * w + x) as usize] = p;
-                        dry |= p >> 16 & 255 > 0;
-                    }
-                }
-            }
-        }
+        let (mask, dry) = wet_mask((w, h), sheet, now, wet, apart);
         let sky = |x: f32, y: f32| {
             let (x, y) = ((low(x) - 65536).clamp(0, w - 1), (low(y) - 65536).clamp(0, h - 1));
             ch(mask[(y * w + x) as usize], 2)
@@ -608,4 +588,37 @@ impl Pool {
             strips(&mut dst.px, w as usize, job);
         }
     }
+}
+
+/// The dots a tile at this place covers: on the screen, and in the tile.
+fn span(at: i32, max: i32) -> impl Iterator<Item = (i32, i32)> {
+    (at.max(0)..(at + 16).min(max)).map(move |v| (v, v - at))
+}
+/// What the water's tiles say about every dot: whether there is water
+/// (alpha), how open to the sky it is (blue), where it falls (green)
+/// and where there is none after all (red); and whether that is anywhere.
+fn wet_mask((w, h): (i32, i32), sheet: &Img, now: &(dyn Fn(u32) -> u32 + Sync), wet: &[Wet], apart: Option<&[Apart]>) -> (Vec<u32>, bool) {
+    let mut mask = vec![0u32; (w * h) as usize];
+    let mut dry = false;
+    // The water's tiles stand on their ground's, unless told apart.
+    let own: Vec<(i32, i32, (i32, i32))>;
+    let masks = match apart {
+        Some(m) => m,
+        None => {
+            own = wet.iter().map(|t| (t.x, t.y, t.mask)).collect();
+            &own
+        }
+    };
+    for &(tx, ty, at) in masks {
+        for (y, sy) in span(ty, h) {
+            for (x, sx) in span(tx, w) {
+                let p = now(sheet.px[((at.1 + sy) * sheet.w + at.0 + sx) as usize]);
+                if p >> 24 > 0 {
+                    mask[(y * w + x) as usize] = p;
+                    dry |= p >> 16 & 255 > 0;
+                }
+            }
+        }
+    }
+    (mask, dry)
 }

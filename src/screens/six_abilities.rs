@@ -20,6 +20,30 @@ pub(super) struct Kinds {
     pub(super) list: Vec<i32>,
 }
 
+/// Where the hand is on the page.
+struct Abilities {
+    w: usize,
+    kind: usize,
+    sel: usize,
+    inside: bool,
+    /// What a magicite teaches is shown.
+    taught: bool,
+    /// Putting the spells in order by hand, and the one picked up (case `spells-sort`).
+    by_hand: bool,
+    held: Option<usize>,
+}
+/// What there is to see: the member, the kinds, the list of the chosen one,
+/// and what the hand is on.
+struct View {
+    c: Char,
+    kinds: Vec<Kinds>,
+    group: i32,
+    list: Vec<i32>,
+    cols: usize,
+    per: usize,
+    at: i32,
+    stone: bool,
+}
 impl Game {
     pub(super) fn kinds(&self, w: usize) -> Vec<Kinds> {
         let c = &self.s.party[w];
@@ -87,226 +111,256 @@ impl Game {
         }
         Flow::Go
     }
-    pub(super) fn six_ability_page(&mut self, mut w: usize) -> Result<usize, Flow> {
-        let (mut kind, mut sel, mut inside, mut taught) = (0usize, 0usize, false, false);
-        // Putting the spells in order by hand, and the one picked up (case
-        // `spells-sort`).
-        let (mut by_hand, mut held) = (false, None);
+    fn six_ability_page(&mut self, w: usize) -> Result<usize, Flow> {
+        let mut p = Abilities { w, kind: 0, sel: 0, inside: false, taught: false, by_hand: false, held: None };
         loop {
-            self.screen = if taught { "magicite" } else { "magic" };
-            let c = self.s.party[w].clone();
-            let kinds = self.kinds(w);
-            kind = kind.min(kinds.len().saturating_sub(1));
-            let (group, list) = kinds.get(kind).map_or((-1, Vec::new()), |k| (k.group, k.list.clone()));
-            let n = list.len();
-            let (cols, per) = if group == BLITZ { (1, 6) } else { (3, 9) };
-            let row = 252 / per as i32;
-            sel = sel.min(n.saturating_sub(1));
-            let at = list.get(sel).copied().filter(|_| inside).unwrap_or(0);
-            let stone = group == 0 && self.s.espers.contains(&at);
-            self.backdrop();
-            self.left_column(1, true);
-            self.hi.window(RX, 8, 150, 80);
-            for (k, x) in kinds.iter().enumerate() {
-                let hand = by_hand && k == kind;
-                let (y, t) = (18 + k as i32 * 21, self.own(if hand { 230 } else { x.word }));
-                let col = if x.list.is_empty() {
-                    GREY
-                } else if k == kind && !hand {
-                    YELLOW
-                } else {
-                    WHITE
-                };
-                self.hi.text(RX + 40, y, &t, col);
-                if k == kind {
-                    self.hand(RX + 36, y, inside);
-                }
-            }
-            self.six_head(w, !(inside && group > 1) && !taught);
-            self.hi.window(RX, 92, RW, 264);
-            if n == 0 {
-                let t = self.own(178);
-                self.hi.text_c(RX + RW / 2, 210, &t, WHITE);
-            }
-            let cost = |g: &Game, a: i32| c.mp_cost(&g.d, g.d.i("ability", a, "use_value"));
-            if taught {
-                self.six_teaches(w, at);
-            } else {
-                let top = (sel / cols).saturating_sub(per - 1);
-                for (k, &a) in list.iter().enumerate().skip(top * cols).take(per * cols) {
-                    let (x, y) = (RX + 36 + (k % cols) as i32 * 136, 104 + (k / cols - top) as i32 * row);
-                    let on = inside && k == sel;
-                    if group == 0 {
-                        // Each magicite has its own place; the mark tells
-                        // whether this member holds it, or another.
-                        if self.s.espers.contains(&a) {
-                            if let Some(o) = self.s.party.iter().chain(&self.s.reserve).find(|o| o.esper == a).map(|o| o.cid) {
-                                self.hi.tick(x - 2, y + 2, if o == c.cid { 0xff30a050 } else { 0xff3080d0 });
-                            }
-                            let t = self.d.plain_name(esper_content(&self.d, a));
-                            self.hi.text(x + 14, y, &t, if on { YELLOW } else { WHITE });
-                        }
-                    } else {
-                        let ok = !inside || self.six_usable(&c, a);
-                        let col = if (on && held.is_none() || held == Some(k)) && ok {
-                            YELLOW
-                        } else if ok {
-                            WHITE
-                        } else {
-                            GREY
-                        };
-                        if group == RAGE {
-                            let m = self.d.i("ability", a, "data_a");
-                            let t = crate::data::strip(self.d.msg(self.d.s("monster", m, "mes_id_name")));
-                            let t = self.fit(&t, 124);
-                            self.hi.text(x, y, &t, col);
-                        } else {
-                            let content = self.d.content_of_ability(a);
-                            self.row_name(x, y, content, col);
-                        }
-                        if group == BLITZ {
-                            self.six_blitz_keys(a, x + 150, y - 6);
-                        }
-                    }
-                    if held == Some(k) {
-                        self.hand(x + 4, y, true);
-                    }
-                    if on {
-                        self.hand(x - 4, y, false);
-                    }
-                }
-                self.scroll_marks(RX, 92, RW, 264, top, per, n.div_ceil(cols));
-            }
-            let spell = if group == 0 && stone {
-                esper_summon(&self.d, at)
-            } else if group > 0 {
-                at
-            } else {
-                0
-            };
-            let price = (spell > 0 && [0, 1, 5].contains(&group)).then(|| cost(self, spell));
-            let t = if spell > 0 { self.d.info(self.d.content_of_ability(spell)).to_string() } else { String::new() };
-            self.six_about(&t, price);
-            let mut bar = Vec::new();
-            if inside && group == 0 {
-                bar.push((Key::X, crate::data::strip(self.d.msg(if taught { "MSG_SYSTEM_CS_6_004" } else { "MSG_SYSTEM_CS_6_003" }))));
-            } else if inside && group == 1 && !by_hand {
-                bar.push((Key::X, self.own(150)));
-            }
-            if inside && group == 0 && !taught {
-                // (cases `magicite`, `results-magic`)
-                let held = stone && c.esper == at;
-                bar.insert(0, (Key::Pages, self.own(223)));
-                bar.extend([(Key::Ok, self.own(if held { 185 } else { 135 })), (Key::Back, self.t(2))]);
-                self.bar(&bar);
-            } else {
-                self.bar_ok(&bar);
-            }
+            self.screen = if p.taught { "magicite" } else { "magic" };
+            let v = self.ability_view(&mut p);
+            self.draw_abilities(&p, &v);
             self.end_frame();
-            if !taught && !by_hand && !(inside && group > 1) {
-                if let Some(m) = self.turn_member(w) {
-                    (w, kind, sel, inside) = (m, 0, 0, false);
-                    continue;
-                }
+            if let Some(done) = self.ability_keys(&mut p, &v) {
+                return done;
             }
-            let nav = self.nav();
-            if !inside {
-                if kinds.len() > 1 && nav & (pad::UP | pad::DOWN) != 0 {
-                    let m = kinds.len();
-                    kind = if nav & pad::UP != 0 { (kind + m - 1) % m } else { (kind + 1) % m };
-                    sel = 0;
-                    self.move_sound();
-                }
-                if self.hit(pad::BACK) {
-                    self.back_sound();
-                    return Ok(w);
-                }
-                if self.hit(pad::OK) {
-                    if n > 0 {
-                        (inside, sel) = (true, 0);
-                        self.ok_sound();
-                    } else {
-                        self.no_sound();
-                    }
-                }
-                continue;
+        }
+    }
+    fn ability_view(&self, p: &mut Abilities) -> View {
+        let c = self.s.party[p.w].clone();
+        let kinds = self.kinds(p.w);
+        p.kind = p.kind.min(kinds.len().saturating_sub(1));
+        let (group, list) = kinds.get(p.kind).map_or((-1, Vec::new()), |k| (k.group, k.list.clone()));
+        let (cols, per) = if group == BLITZ { (1, 6) } else { (3, 9) };
+        p.sel = p.sel.min(list.len().saturating_sub(1));
+        let at = list.get(p.sel).copied().filter(|_| p.inside).unwrap_or(0);
+        let stone = group == 0 && self.s.espers.contains(&at);
+        View { c, kinds, group, list, cols, per, at, stone }
+    }
+    fn draw_abilities(&mut self, p: &Abilities, v: &View) {
+        let &Abilities { w, kind, inside, taught, by_hand, .. } = p;
+        let &View { group, at, stone, .. } = v;
+        let (c, kinds, list) = (&v.c, &v.kinds, &v.list);
+        let n = list.len();
+        self.backdrop();
+        self.left_column(1, true);
+        self.hi.window(RX, 8, 150, 80);
+        for (k, x) in kinds.iter().enumerate() {
+            let hand = by_hand && k == kind;
+            let (y, t) = (18 + k as i32 * 21, self.own(if hand { 230 } else { x.word }));
+            let col = if x.list.is_empty() {
+                GREY
+            } else if k == kind && !hand {
+                YELLOW
+            } else {
+                WHITE
+            };
+            self.hi.text(RX + 40, y, &t, col);
+            if k == kind {
+                self.hand(RX + 36, y, inside);
             }
-            if !taught && nav & pad::DIRS != 0 {
+        }
+        self.six_head(w, !(inside && group > 1) && !taught);
+        self.hi.window(RX, 92, RW, 264);
+        if n == 0 {
+            let t = self.own(178);
+            self.hi.text_c(RX + RW / 2, 210, &t, WHITE);
+        }
+        let cost = |g: &Game, a: i32| c.mp_cost(&g.d, g.d.i("ability", a, "use_value"));
+        if taught {
+            self.six_teaches(w, at);
+        } else {
+            self.ability_rows(p, v);
+        }
+        let spell = if group == 0 && stone {
+            esper_summon(&self.d, at)
+        } else if group > 0 {
+            at
+        } else {
+            0
+        };
+        let price = (spell > 0 && [0, 1, 5].contains(&group)).then(|| cost(self, spell));
+        let t = if spell > 0 { self.d.info(self.d.content_of_ability(spell)).to_string() } else { String::new() };
+        self.six_about(&t, price);
+        let mut bar = Vec::new();
+        if inside && group == 0 {
+            bar.push((Key::X, crate::data::strip(self.d.msg(if taught { "MSG_SYSTEM_CS_6_004" } else { "MSG_SYSTEM_CS_6_003" }))));
+        } else if inside && group == 1 && !by_hand {
+            bar.push((Key::X, self.own(150)));
+        }
+        if inside && group == 0 && !taught {
+            // (cases `magicite`, `results-magic`)
+            let held = stone && c.esper == at;
+            bar.insert(0, (Key::Pages, self.own(223)));
+            bar.extend([(Key::Ok, self.own(if held { 185 } else { 135 })), (Key::Back, self.t(2))]);
+            self.bar(&bar);
+        } else {
+            self.bar_ok(&bar);
+        }
+    }
+    fn ability_rows(&mut self, p: &Abilities, v: &View) {
+        let &Abilities { sel, inside, held, .. } = p;
+        let &View { cols, per, .. } = v;
+        let list = &v.list;
+        let n = list.len();
+        let row = 252 / per as i32;
+        let top = (sel / cols).saturating_sub(per - 1);
+        for (k, &a) in list.iter().enumerate().skip(top * cols).take(per * cols) {
+            let (x, y) = (RX + 36 + (k % cols) as i32 * 136, 104 + (k / cols - top) as i32 * row);
+            let on = inside && k == sel;
+            self.ability_row(p, v, (k, a), (x, y));
+            if held == Some(k) {
+                self.hand(x + 4, y, true);
+            }
+            if on {
+                self.hand(x - 4, y, false);
+            }
+        }
+        self.scroll_marks(RX, 92, RW, 264, top, per, n.div_ceil(cols));
+    }
+    /// One of them: an esper with the mark of who holds it, or a spell or art.
+    fn ability_row(&mut self, p: &Abilities, v: &View, (k, a): (usize, i32), (x, y): (i32, i32)) {
+        let &Abilities { sel, inside, held, .. } = p;
+        let (group, c) = (v.group, &v.c);
+        let on = inside && k == sel;
+        if group == 0 {
+            // Each magicite has its own place; the mark tells
+            // whether this member holds it, or another.
+            if self.s.espers.contains(&a) {
+                if let Some(o) = self.s.party.iter().chain(&self.s.reserve).find(|o| o.esper == a).map(|o| o.cid) {
+                    self.hi.tick(x - 2, y + 2, if o == c.cid { 0xff30a050 } else { 0xff3080d0 });
+                }
+                let t = self.d.plain_name(esper_content(&self.d, a));
+                self.hi.text(x + 14, y, &t, if on { YELLOW } else { WHITE });
+            }
+        } else {
+            let ok = !inside || self.six_usable(c, a);
+            let col = if (on && held.is_none() || held == Some(k)) && ok {
+                YELLOW
+            } else if ok {
+                WHITE
+            } else {
+                GREY
+            };
+            if group == RAGE {
+                let m = self.d.i("ability", a, "data_a");
+                let t = crate::data::strip(self.d.msg(self.d.s("monster", m, "mes_id_name")));
+                let t = self.fit(&t, 124);
+                self.hi.text(x, y, &t, col);
+            } else {
+                let content = self.d.content_of_ability(a);
+                self.row_name(x, y, content, col);
+            }
+            if group == BLITZ {
+                self.six_blitz_keys(a, x + 150, y - 6);
+            }
+        }
+    }
+    /// The buttons; `Some` when the page is left.
+    fn ability_keys(&mut self, p: &mut Abilities, v: &View) -> Option<Result<usize, Flow>> {
+        let &View { group, cols, per, at, stone, .. } = v;
+        let (c, kinds, n) = (&v.c, &v.kinds, v.list.len());
+        if !p.taught && !p.by_hand && !(p.inside && group > 1) {
+            if let Some(m) = self.turn_member(p.w) {
+                (p.w, p.kind, p.sel, p.inside) = (m, 0, 0, false);
+                return None;
+            }
+        }
+        let nav = self.nav();
+        if !p.inside {
+            if kinds.len() > 1 && nav & (pad::UP | pad::DOWN) != 0 {
+                let m = kinds.len();
+                p.kind = if nav & pad::UP != 0 { (p.kind + m - 1) % m } else { (p.kind + 1) % m };
+                p.sel = 0;
                 self.move_sound();
-                sel = step(sel, n, cols, nav);
-            }
-            // (as the page keys do in a fight's lists: `long-lists`)
-            if !taught && n > 0 {
-                let to = if self.hit(pad::PGDN) {
-                    (sel + per * cols).min(n - 1)
-                } else if self.hit(pad::PGUP) {
-                    sel.saturating_sub(per * cols)
-                } else {
-                    sel
-                };
-                if to != sel {
-                    self.move_sound();
-                    sel = to;
-                }
-            }
-            if self.hit(pad::BACK) && by_hand {
-                self.back_sound();
-                if held.take().is_none() {
-                    (by_hand, sel) = (false, 0);
-                }
-                continue;
-            }
-            if by_hand {
-                if self.hit(pad::OK) {
-                    self.ok_sound();
-                    match held.take() {
-                        None => held = Some(sel),
-                        Some(from) => self.s.party[w].spells_by_hand.swap(from, sel),
-                    }
-                }
-                continue;
             }
             if self.hit(pad::BACK) {
                 self.back_sound();
-                // (from what a stone teaches, too, straight out of the list)
-                (inside, taught) = (false, false);
-                continue;
-            }
-            if self.hit(pad::AUTO) {
-                match group {
-                    0 if stone => {
-                        taught = !taught;
-                        self.ok_sound();
-                    }
-                    1 if !by_hand => {
-                        self.ok_sound();
-                        by_hand = self.six_sort(w);
-                        if by_hand {
-                            sel = 0;
-                        }
-                    }
-                    _ => self.no_sound(),
-                }
-                continue;
+                return Some(Ok(p.w));
             }
             if self.hit(pad::OK) {
-                if group == 0 {
-                    if stone {
-                        self.ok_sound();
-                        self.six_take_stone(w, at);
-                    } else {
-                        self.no_sound();
-                    }
-                } else if !self.six_usable(&c, at) {
-                    self.no_sound();
-                } else {
+                if n > 0 {
+                    (p.inside, p.sel) = (true, 0);
                     self.ok_sound();
-                    if let Some(f) = self.six_cast(w, at) {
-                        return Err(f);
+                } else {
+                    self.no_sound();
+                }
+            }
+            return None;
+        }
+        if !p.taught && nav & pad::DIRS != 0 {
+            self.move_sound();
+            p.sel = step(p.sel, n, cols, nav);
+        }
+        // (as the page keys do in a fight's lists: `long-lists`)
+        if !p.taught && n > 0 {
+            let to = if self.hit(pad::PGDN) {
+                (p.sel + per * cols).min(n - 1)
+            } else if self.hit(pad::PGUP) {
+                p.sel.saturating_sub(per * cols)
+            } else {
+                p.sel
+            };
+            if to != p.sel {
+                self.move_sound();
+                p.sel = to;
+            }
+        }
+        if self.hit(pad::BACK) && p.by_hand {
+            self.back_sound();
+            if p.held.take().is_none() {
+                (p.by_hand, p.sel) = (false, 0);
+            }
+            return None;
+        }
+        if p.by_hand {
+            if self.hit(pad::OK) {
+                self.ok_sound();
+                match p.held.take() {
+                    None => p.held = Some(p.sel),
+                    Some(from) => self.s.party[p.w].spells_by_hand.swap(from, p.sel),
+                }
+            }
+            return None;
+        }
+        if self.hit(pad::BACK) {
+            self.back_sound();
+            // (from what a stone teaches, too, straight out of the list)
+            (p.inside, p.taught) = (false, false);
+            return None;
+        }
+        if self.hit(pad::AUTO) {
+            match group {
+                0 if stone => {
+                    p.taught = !p.taught;
+                    self.ok_sound();
+                }
+                1 if !p.by_hand => {
+                    self.ok_sound();
+                    p.by_hand = self.six_sort(p.w);
+                    if p.by_hand {
+                        p.sel = 0;
                     }
+                }
+                _ => self.no_sound(),
+            }
+            return None;
+        }
+        if self.hit(pad::OK) {
+            if group == 0 {
+                if stone {
+                    self.ok_sound();
+                    self.six_take_stone(p.w, at);
+                } else {
+                    self.no_sound();
+                }
+            } else if !self.six_usable(c, at) {
+                self.no_sound();
+            } else {
+                self.ok_sound();
+                if let Some(f) = self.six_cast(p.w, at) {
+                    return Some(Err(f));
                 }
             }
         }
+        None
     }
     /// The buttons a Blitz asks for in a fight.
     pub(super) fn six_blitz_keys(&mut self, a: i32, x: i32, y: i32) {

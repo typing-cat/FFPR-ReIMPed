@@ -75,6 +75,26 @@ impl Test {
         g.p.hit |= b;
         g.p.held |= b;
     }
+    /// Fights on, and sees whether the foes lose HP.
+    fn watch_fight(&mut self, g: &mut Game) {
+        // For looking at a fight frame by frame: FFPR_SHOTS=<folder>.
+        if let Some(dir) = &switches::get().shots {
+            self.shots += 1;
+            if self.shots.is_multiple_of(4) && self.shots < 2400 {
+                let f = Path::new(&dir).join(format!("b{:04}.png", self.shots));
+                let _ = save_png(&f, g.picture(), g.hi.w as u32, g.hi.h as u32);
+            }
+        }
+        if let Some(hp) = g.probe.get("foe_hp").copied() {
+            let first = *self.foe_hp.get_or_insert(hp);
+            if hp < first && !self.act.passed {
+                self.act = Step { passed: true, detail: format!("attacked in battle {}: the enemies' total HP went from {first} to {hp}", self.battles + 1) };
+            }
+        }
+        if self.n.is_multiple_of(10) {
+            Self::press(g, pad::OK);
+        }
+    }
     /// Through the naming screens: a suggested name for everyone, then
     /// "Done". True while on one of them.
     pub fn naming(g: &mut Game, n: u64) -> bool {
@@ -151,26 +171,7 @@ impl Driver for Test {
         }
         match screen {
             "title" if self.n.is_multiple_of(30) => Self::press(g, pad::OK),
-            "battle" => {
-                // For looking at a fight frame by frame: FFPR_SHOTS=<folder>.
-                if let Some(dir) = &switches::get().shots {
-                    self.shots += 1;
-                    if self.shots.is_multiple_of(4) && self.shots < 2400 {
-                        let f = Path::new(&dir).join(format!("b{:04}.png", self.shots));
-                        let _ = save_png(&f, g.picture(), g.hi.w as u32, g.hi.h as u32);
-                    }
-                }
-                if let Some(hp) = g.probe.get("foe_hp").copied() {
-                    let first = *self.foe_hp.get_or_insert(hp);
-                    if hp < first && !self.act.passed {
-                        self.act =
-                            Step { passed: true, detail: format!("attacked in battle {}: the enemies' total HP went from {first} to {hp}", self.battles + 1) };
-                    }
-                }
-                if self.n.is_multiple_of(10) {
-                    Self::press(g, pad::OK);
-                }
-            }
+            "battle" => self.watch_fight(g),
             "walk" => {
                 if self.foe_hp.is_some() {
                     self.foe_hp = None;
@@ -354,8 +355,6 @@ impl Driver for Tour {
             self.robot = Some(crate::testing::robot::Robot::new(o.get(1).and_then(|v| v.parse().ok()).unwrap_or(1_000_000)));
             return true;
         }
-        let a = |k: usize| o.get(k).map_or("", |s| s.as_str());
-        let n = |k: usize| a(k).parse::<i32>().unwrap_or(0);
         // (`act` starts once nobody moves any more; what comes next waits for it)
         if g.probe.contains_key("do_act") {
             self.orders.push_front(o);
@@ -364,6 +363,16 @@ impl Driver for Tour {
         if Self::party_order(g, &o) || Self::fight_order(g, &o) || Self::place_order(g, &o) {
             return true;
         }
+        self.own_order(g, o);
+        true
+    }
+}
+
+impl Tour {
+    /// Orders for the tour itself: waiting, buttons, pictures, records.
+    fn own_order(&mut self, g: &mut Game, o: Vec<String>) {
+        let a = |k: usize| o.get(k).map_or("", |s| s.as_str());
+        let n = |k: usize| a(k).parse::<i32>().unwrap_or(0);
         match a(0) {
             "wait" => self.wait = n(1) as u64,
             // A frame-by-frame record of what is drawn, laid out like the
@@ -469,11 +478,7 @@ impl Driver for Tour {
                 self.wait = 8;
             }
         }
-        true
     }
-}
-
-impl Tour {
     /// Orders about the party and what it has.
     fn party_order(g: &mut Game, o: &[String]) -> bool {
         let a = |k: usize| o.get(k).map_or("", |s| s.as_str());

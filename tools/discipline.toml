@@ -3,105 +3,33 @@
 
 [[allow]]
 rule = "function"
-place = "battle/orders.rs ask_orders"
-most = 173
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "battle/six_effects.rs six_effect"
-most = 161
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
 place = "battle/six_sums.rs six_physical"
 most = 153
-why = "from before the audit (docs/AUDIT.md)"
+why = "one formula, step by step in the order of the original; each step reads the ones before"
 
 [[allow]]
 rule = "function"
 place = "battle/story_calls.rs side_call"
 most = 175
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "battle/turns.rs run_atb"
-most = 153
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "device/platform.rs present"
-most = 279
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "draw/water.rs draw"
-most = 155
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "lib.rs run_with"
-most = 217
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "opera/mod.rs opera"
-most = 153
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "screens/buttons.rs button_page"
-most = 173
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "screens/settings.rs settings_page"
-most = 153
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "screens/six_abilities.rs six_ability_page"
-most = 221
-why = "from before the audit (docs/AUDIT.md)"
+why = "a list: one line for each name the battle scripts call"
 
 [[allow]]
 rule = "function"
 place = "script/calls.rs sys_call"
 most = 215
-why = "from before the audit (docs/AUDIT.md)"
+why = "a list: one line for each request the scenes make"
 
 [[allow]]
 rule = "function"
 place = "script/mod.rs run_code"
 most = 189
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "testing/robot.rs choose"
-most = 174
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "function"
-place = "testing/selftest.rs frame"
-most = 161
-why = "from before the audit (docs/AUDIT.md)"
+why = "a list: one line for each command of the scenes"
 
 [[allow]]
 rule = "function"
 place = "testing/selftest.rs party_order"
 most = 167
-why = "from before the audit (docs/AUDIT.md)"
+why = "a list: one entry for each order of a tour"
 
 [[allow]]
 rule = "game"

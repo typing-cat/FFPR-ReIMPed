@@ -656,6 +656,8 @@ fn lines(page: &str) -> Vec<String> {
     page.trim_start_matches('\n').split('\n').map(|l| l.to_string()).collect()
 }
 
+/// For each line: which answer was chosen, and whether it was asked yet.
+type Asked<'a> = (&'a mut [Option<usize>; 3], &'a mut [Option<()>; 3]);
 impl Game {
     fn opera_picture(&mut self, shot: &Img, black: f32) {
         // As wide as the screen, in the middle of its height.
@@ -794,31 +796,7 @@ impl Game {
                 let below = self.opera_words(&song, since);
                 // The line to choose; the time runs on.
                 let mut stops = false;
-                for (k, l) in LINES.iter().enumerate().filter(|(_, l)| l.part == id) {
-                    if chosen[k].is_some() || t < l.from {
-                        continue;
-                    }
-                    if answered[k].is_none() {
-                        answered[k] = Some(());
-                        cursor = if sure { l.right } else { 0 };
-                    }
-                    let y = below.max((self.hi.h - self.hi.w * 9 / 16) / 2 + 74) + 14;
-                    for (j, key) in l.lines.iter().enumerate() {
-                        let words = self.d.msg(key).split('<').next().unwrap_or("").to_string();
-                        self.hi.text_m(56 - self.hi.ox, y + 24 * j as i32, &words, if j == cursor { gfx::YELLOW } else { gfx::WHITE });
-                    }
-                    self.finger(50 - self.hi.ox, y - 3 + 24 * cursor as i32);
-                    if self.nav() & (pad::UP | pad::DOWN) != 0 {
-                        cursor = 1 - cursor;
-                        self.move_sound();
-                    }
-                    if self.hit(pad::OK) || t >= l.until {
-                        if self.hit(pad::OK) {
-                            self.ok_sound();
-                        }
-                        chosen[k] = Some(cursor);
-                    }
-                }
+                self.opera_asks((id, t), sure, below, (&mut chosen, &mut answered), &mut cursor);
                 for (k, p) in PROMPTS.iter().enumerate().filter(|(_, p)| p.0 == id) {
                     let done = answered[k];
                     if t < p.1 || done.is_some() {
@@ -865,6 +843,34 @@ impl Game {
         self.f.fade_to = (1.0, 1.0);
         self.screen = screen;
         fails.is_some()
+    }
+    /// The lines to choose from, and the choice.
+    fn opera_asks(&mut self, (id, t): (i32, f32), sure: bool, below: i32, (chosen, answered): Asked, cursor: &mut usize) {
+        for (k, l) in LINES.iter().enumerate().filter(|(_, l)| l.part == id) {
+            if chosen[k].is_some() || t < l.from {
+                continue;
+            }
+            if answered[k].is_none() {
+                answered[k] = Some(());
+                *cursor = if sure { l.right } else { 0 };
+            }
+            let y = below.max((self.hi.h - self.hi.w * 9 / 16) / 2 + 74) + 14;
+            for (j, key) in l.lines.iter().enumerate() {
+                let words = self.d.msg(key).split('<').next().unwrap_or("").to_string();
+                self.hi.text_m(56 - self.hi.ox, y + 24 * j as i32, &words, if j == *cursor { gfx::YELLOW } else { gfx::WHITE });
+            }
+            self.finger(50 - self.hi.ox, y - 3 + 24 * *cursor as i32);
+            if self.nav() & (pad::UP | pad::DOWN) != 0 {
+                *cursor = 1 - *cursor;
+                self.move_sound();
+            }
+            if self.hit(pad::OK) || t >= l.until {
+                if self.hit(pad::OK) {
+                    self.ok_sound();
+                }
+                chosen[k] = Some(*cursor);
+            }
+        }
     }
     /// The picture stands, the music stops, the wrong line, an apology, boos.
     fn opera_fails(&mut self, shot: &Img, wrong: &str) {

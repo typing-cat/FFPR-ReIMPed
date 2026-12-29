@@ -195,17 +195,7 @@ fn run_with(raw: Vec<String>) {
     let base = home();
     tidy_old_layout(&base);
     let gamedata = base.join("gamedata");
-    // Which installs to read: the one named, or every one found.
-    let mut found = games::installed();
-    if let Some(g) = &a.game {
-        match games::which(g) {
-            Some(n) => {
-                found.retain(|f| f.0 != n);
-                found.push((n, g.clone()));
-            }
-            None => eprintln!("{} doesn't look like an {}", g.display(), games::WANTED),
-        }
-    }
+    let found = installs(&a);
     if a.extract_only {
         copy_only(&a, &found, &gamedata);
         return;
@@ -228,42 +218,7 @@ fn run_with(raw: Vec<String>) {
         speed::begin(base.join(format!("speed-ff{n}.txt")), n);
         (a.play, a.at, tour) = (Some(n), Some(at), Some(places));
     }
-    // The self-test plays without a window, so it never gets in the player's way.
-    // The screen settings are shared by every game; test runs use the plain
-    // 640x480 unless FFPR_SIZE (0-2) asks for a wider one.
-    let display_file = base.join("saves/display.json");
-    let (mut display, upright) = platform::Display::load(if quiet { Path::new("") } else { &display_file });
-    if let Some(k) = switches::get().size {
-        display.size = k.min(2) as u8;
-    }
-    if let Some(k) = switches::get().second {
-        display.second = k;
-    }
-    if switches::get().apart {
-        platform::OTHER_SCREEN.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-    let opened = if alone { Err("self-test".to_string()) } else { platform::Platform::open(a.full, quiet, display) };
-    let mut p = match opened {
-        Ok(mut p) => {
-            p.other = upright;
-            p
-        }
-        Err(_) if alone => platform::Platform::headless(),
-        Err(e) if quiet => {
-            eprintln!("{e}; drawing off-screen");
-            platform::Platform::headless()
-        }
-        Err(e) => {
-            eprintln!("{e}");
-            std::process::exit(1);
-        }
-    };
-    p.display = display;
-    if !quiet {
-        crate::fx::lean::free();
-        let _ = std::fs::create_dir_all(base.join("saves"));
-        p.display_file = Some(display_file);
-    }
+    let mut p = open_platform(&a, &base, alone, quiet);
     // Tests play the first game unless told otherwise, and copy only that one.
     let pick = a.play.or(quiet.then_some(games::FIRST));
     copy_missing(&found, pick, &gamedata, &mut p);
@@ -309,11 +264,7 @@ fn run_with(raw: Vec<String>) {
             Ok(d) => d,
             Err(e) => p.give_up(&e),
         };
-        let mut dirs = Dirs { data: own, saves: base.join("saves").join(format!("ff{n}")), music: base.join("music").join(format!("ff{n}")) };
-        if n == 1 && !dirs.music.exists() {
-            // The single-game version kept the player's own music straight in music/.
-            dirs.music = base.join("music");
-        }
+        let mut dirs = dirs_of(&base, own, n);
         let places = std::mem::take(&mut measure).then(|| speed::places(n)).flatten();
         let loud = save::load_options(&dirs.saves);
         if quiet || a.at.is_some() || places.is_some() {
@@ -335,24 +286,7 @@ fn run_with(raw: Vec<String>) {
         } else if let Some((driver, dice)) = kept.take() {
             (g.driver, g.rng) = (driver, dice);
         } else {
-            g.begin = a.at;
-            if let Some(s) = &a.shot {
-                g.driver = Some(Box::new(selftest::Shot { path: s.clone(), frames: 0 }));
-            }
-            if let Some(t) = &tour {
-                // The same tour plays the same way every time (`FFPR_SEED`: another).
-                let dice = switches::get().seed.map_or(0, |v| v << 32);
-                g.rng = rng::Rng::new(20_261_225 ^ dice);
-                g.driver = Some(Box::new(selftest::Tour::new(t)));
-            }
-            if let Some(n) = story {
-                g.rng = rng::Rng::new(20_261_225);
-                g.driver = Some(Box::new(robot::Robot::new(n)));
-            }
-            if let Some(t) = &a.test {
-                g.rng = rng::Rng::new(20_261_220);
-                g.driver = Some(Box::new(selftest::Test::new(t.clone())));
-            }
+            set_driver(&mut g, &a, tour.as_deref());
         }
         g.can_measure = speed::places(n).is_some();
         g.other_games = pick.is_none() && ready.len() > 1;
@@ -365,8 +299,7 @@ fn run_with(raw: Vec<String>) {
         }
         match r {
             Err(e) if places.is_some() && (e.is::<Stop>() || e.is::<ToTitle>()) => {
-                g.mixer().lock().unwrap().leave(0.3);
-                p = g.into_platform();
+                p = put_away(g);
                 if !p.quit {
                     speed::show(&mut p, &measured);
                 }
@@ -377,20 +310,17 @@ fn run_with(raw: Vec<String>) {
             }
             Err(e) if e.is::<SpeedTest>() => {
                 (again, measure) = (Some(n), true);
-                g.mixer().lock().unwrap().leave(0.3);
-                p = g.into_platform();
+                p = put_away(g);
             }
             // Back to the choosing screen.
             Ok(()) => {
-                g.mixer().lock().unwrap().leave(0.3);
-                p = g.into_platform();
+                p = put_away(g);
             }
             Err(e) if e.is::<ToTitle>() => {
                 again = Some(n);
                 save::save_options(&g.dirs.saves, &g.settings);
                 kept = Some((g.driver.take(), std::mem::replace(&mut g.rng, rng::Rng::new(1))));
-                g.mixer().lock().unwrap().leave(0.3);
-                p = g.into_platform();
+                p = put_away(g);
             }
             Err(e) => {
                 if e.downcast_ref::<Stop>().is_none() {
@@ -401,6 +331,96 @@ fn run_with(raw: Vec<String>) {
             }
         }
     }
+}
+
+/// The installs to read: the one named, or every one found.
+fn installs(a: &Args) -> Vec<(u8, PathBuf)> {
+    let mut found = games::installed();
+    if let Some(g) = &a.game {
+        match games::which(g) {
+            Some(n) => {
+                found.retain(|f| f.0 != n);
+                found.push((n, g.clone()));
+            }
+            None => eprintln!("{} doesn't look like an {}", g.display(), games::WANTED),
+        }
+    }
+    found
+}
+/// The window and speaker, with the screen settings; tests go without.
+fn open_platform(a: &Args, base: &Path, alone: bool, quiet: bool) -> platform::Platform {
+    // The self-test plays without a window, so it never gets in the player's way.
+    // The screen settings are shared by every game; test runs use the plain
+    // 640x480 unless FFPR_SIZE (0-2) asks for a wider one.
+    let display_file = base.join("saves/display.json");
+    let (mut display, upright) = platform::Display::load(if quiet { Path::new("") } else { &display_file });
+    if let Some(k) = switches::get().size {
+        display.size = k.min(2) as u8;
+    }
+    if let Some(k) = switches::get().second {
+        display.second = k;
+    }
+    if switches::get().apart {
+        platform::OTHER_SCREEN.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    let opened = if alone { Err("self-test".to_string()) } else { platform::Platform::open(a.full, quiet, display) };
+    let mut p = match opened {
+        Ok(mut p) => {
+            p.other = upright;
+            p
+        }
+        Err(_) if alone => platform::Platform::headless(),
+        Err(e) if quiet => {
+            eprintln!("{e}; drawing off-screen");
+            platform::Platform::headless()
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+    };
+    p.display = display;
+    if !quiet {
+        crate::fx::lean::free();
+        let _ = std::fs::create_dir_all(base.join("saves"));
+        p.display_file = Some(display_file);
+    }
+    p
+}
+/// Where a game's files, saves and own music are.
+fn dirs_of(base: &Path, own: PathBuf, n: u8) -> Dirs {
+    let mut dirs = Dirs { data: own, saves: base.join("saves").join(format!("ff{n}")), music: base.join("music").join(format!("ff{n}")) };
+    if n == 1 && !dirs.music.exists() {
+        // The single-game version kept the player's own music straight in music/.
+        dirs.music = base.join("music");
+    }
+    dirs
+}
+/// Who plays, if the program was asked to play by itself.
+fn set_driver(g: &mut Game, a: &Args, tour: Option<&str>) {
+    g.begin = a.at;
+    if let Some(s) = &a.shot {
+        g.driver = Some(Box::new(selftest::Shot { path: s.clone(), frames: 0 }));
+    }
+    if let Some(t) = tour {
+        // The same tour plays the same way every time (`FFPR_SEED`: another).
+        let dice = switches::get().seed.map_or(0, |v| v << 32);
+        g.rng = rng::Rng::new(20_261_225 ^ dice);
+        g.driver = Some(Box::new(selftest::Tour::new(t)));
+    }
+    if let Some(n) = switches::get().story {
+        g.rng = rng::Rng::new(20_261_225);
+        g.driver = Some(Box::new(robot::Robot::new(n)));
+    }
+    if let Some(t) = &a.test {
+        g.rng = rng::Rng::new(20_261_220);
+        g.driver = Some(Box::new(selftest::Test::new(t.clone())));
+    }
+}
+/// The game ends, its sounds fade; the window goes on.
+fn put_away(g: Game) -> platform::Platform {
+    g.mixer().lock().unwrap().leave(0.3);
+    g.into_platform()
 }
 
 /// `--list <bundle>`: what is inside one bundle file.
