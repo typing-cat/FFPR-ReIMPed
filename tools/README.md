@@ -1,6 +1,6 @@
 # Tools
 
-What to use them for, and in which order, is in `../docs/GUIDE.md`.
+When to use them is in `../docs/GUIDE.md`, and for changes to code in `../CODEREFERENCE.md`.
 Run the Python ones with `python3 -I`. They need nothing beyond Python 3.14,
 ImageMagick (`magick`) and `ilspycmd` for reading the original's class names.
 

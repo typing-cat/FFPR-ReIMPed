@@ -1,5 +1,5 @@
 //! Looks at every picture for things that are never right, whatever is being
-//! played (docs/GUIDE.md, "System interactions"). Only with FFPR_WATCH set;
+//! played (docs/INTERACTIONS.md). Only with FFPR_WATCH set;
 //! each finding is printed once: `odd KIND: WHAT`. `tools/interact.py` plays
 //! the combinations and gathers them. The fights' part is in
 //! `battle/watching.rs`, the maps' in `field/watching.rs`.

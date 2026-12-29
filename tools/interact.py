@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""System 12 of docs/GUIDE.md: plays what lies where two systems meet, and
+"""System 12 (docs/INTERACTIONS.md): plays what lies where two systems meet, and
 lists what is never right (`src/watch.rs` looks at every picture).
 
   python3 -I tools/interact.py GAME CHECK [ITEM ...]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shows that tidying the code changed nothing (docs/GUIDE.md, Tidying the code).
+"""Shows that tidying the code changed nothing (CODEREFERENCE.md, Changing code).
 
   python3 -I tools/baseline.py record           play everything with the program as it is and keep what it did
   python3 -I tools/baseline.py check [--quick]  play it again and compare; exit code 1 when anything differs

@@ -3,12 +3,11 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**FFVI is finished: all twelve systems are closed** (2026-12-29). The last, "System interactions", came from twelve bugs the owner found in
-the first hour of play, all where two systems meet; its checks are in `GUIDE.md`. v0.7.1 has everything found with them.
-The tidying of the code was finished on 2026-12-26, updating the skill on 2026-12-28.
-**Now: Android and the 2nd display, step 8** (release), by `ANDROID.md`: all is ready but what only the owner can do (listed there at step 8); what the owner found in test7 on the phone is fixed and goes into test8. Steps 4 (the 2nd display on Linux and Windows), 5 (vertical, horizontal, touch), 6 (gamepads) and 7 (dual-screen handhelds, untested on a real one) are done and not yet released. After it: FFV, system 1 (scene scripts).
-Since v0.7.0 the project is called FFPR-ReIMPed (before: ff1-reimpl), its program `ffpr-reimped`, its switches `FFPR_…`. There are two versions:
-the developer's with all six games, and the public one with FFVI alone (`--features public`).
+**FFVI is finished: all twelve systems are closed** (2026-12-29); v0.7.1 is out, in two versions: the developer's with
+all six games, and the public one with FFVI alone (`--features public`).
+
+**Now: the code audit** (ordered 2026-12-29), on branch `code-audit`: `AUDIT.md` has its goals, findings and steps.
+**Waiting for the owner:** the release v0.9.0 (Android, the 2nd display; `ANDROID.md`). **Next:** FFV, system 1.
 
 ## Systems
 
@@ -36,15 +35,7 @@ Phoenix Cave, which nobody needs for the ending, and can't solve its two-party
 puzzle; the solution kept in `tests/tours/ff6/phoenix-cave.txt` still goes through. What the runs
 don't show: in them nobody falls and every blow fells, so how hard the fights are is system 8's.
 
-**Tidying the code** (`GUIDE.md`): finished 2026-12-26. At the end all 990 pieces of the baseline
-(`tools/baseline.py`) were identical in all six games, and the quick check after each step;
-a reviewer compared the old and new code of steps 2 to 4, and the speed is the same (robot I, V, VI, self-test VI, fights V and VI).
-1. `script.rs`, `battle.rs` and `field.rs` are folders, split by subject.
-2. Over 150 lines are only three lists with one line per command: `run_code`, `sys_call`, the self-test's `party_order`.
-3. What one game alone does is in its own files (`six*.rs`, `five.rs`, `one.rs` …).
-4. Shared code asks `src/ways.rs` how the games differ, never which game it is. (The test tools still ask.)
-
-Found on the way and fixed on their own:
+**Found while tidying the code (2026-12-26)**, fixed on their own:
 - All games: a figure without the animation asked for showed a random one, another on each start. Now
   always the same (which one the original takes is not known: `estimated`).
 - V: map 492 crashed the game when entered: its water names tiles its sheet doesn't have. They show nothing now.
@@ -420,7 +411,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 the whole story three times to THE END. What the checks still name is explained: a pause in Sketch, the switch that lets nobody die,
 places outside the map that only the test goes to. The last shared change altered 10 of 972 pieces of all six games, each as meant (in FFII
 Gordon and Guy are now seen while they speak).
-- VI, 2026-12-28: each of the owner's twelve bugs is found by a check when put back (`GUIDE.md`, the table); the program from
+- VI, 2026-12-28: each of the owner's twelve bugs is found by a check when put back (`INTERACTIONS.md`, the table); the program from
   before the fixes, with only the watcher added, was used for that. The slash's shape has a test of its own in `src/fx.rs`.
 - Found by it and fixed: Trance (Revert takes the command's place, act again at once, the green gauge); Tiger's white square and its sphere, which turns the fight
   into its negative; the names of conditions over damage, which VI doesn't show (`trance-commands`, `trance-gauge`, `tiger`, `condition-words`).
