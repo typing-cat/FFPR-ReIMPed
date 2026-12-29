@@ -123,11 +123,15 @@ impl Battle {
                 continue;
             }
             self.units[i].fall.t = Some(0.0);
-            self.fall_sound(g, i, match kind {
-                2 | 5 => g.d.constant("SOUND_WHEN_DISAPPEAR_2", 16),
-                4 => 17,
-                _ => g.d.constant("SOUND_WHEN_DISAPPEAR_1", 15),
-            });
+            self.fall_sound(
+                g,
+                i,
+                match kind {
+                    2 | 5 => g.d.constant("SOUND_WHEN_DISAPPEAR_2", 16),
+                    4 => 17,
+                    _ => g.d.constant("SOUND_WHEN_DISAPPEAR_1", 15),
+                },
+            );
         }
     }
     /// Foes falling together sound once.
@@ -139,7 +143,11 @@ impl Battle {
     }
     /// The flashes before a boss goes: begun once, and whether they still last.
     fn ground_flashes(&mut self, g: &mut Game, i: usize) -> bool {
-        let Some(id) = g.d.t("battle_effect_asset").ids.iter().copied().find(|&k| g.d.s("battle_effect_asset", k, "asset_name").eq_ignore_ascii_case("ef_ff0_bossend")) else { return false };
+        let Some(id) =
+            g.d.t("battle_effect_asset").ids.iter().copied().find(|&k| g.d.s("battle_effect_asset", k, "asset_name").eq_ignore_ascii_case("ef_ff0_bossend"))
+        else {
+            return false;
+        };
         let Some(e) = g.effect(id) else { return false };
         if self.units[i].fall.flash {
             return self.echoes.iter().any(|s| s.plays(&e));

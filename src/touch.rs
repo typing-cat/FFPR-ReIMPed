@@ -223,7 +223,9 @@ pub fn picture(b: &Button) -> Vec<u32> {
         // (what of it is drawn, exactly in the middle)
         let lit = |i: &usize| t.px[*i] & 0xff > 40;
         let on: Vec<(i32, i32)> = (0..t.px.len()).filter(lit).map(|i| (i as i32 % t.w, i as i32 / t.w)).collect();
-        if let (Some(x0), Some(x1), Some(y0), Some(y1)) = (on.iter().map(|p| p.0).min(), on.iter().map(|p| p.0).max(), on.iter().map(|p| p.1).min(), on.iter().map(|p| p.1).max()) {
+        if let (Some(x0), Some(x1), Some(y0), Some(y1)) =
+            (on.iter().map(|p| p.0).min(), on.iter().map(|p| p.0).max(), on.iter().map(|p| p.1).min(), on.iter().map(|p| p.1).max())
+        {
             let (cw, ch) = (x1 - x0 + 1, y1 - y0 + 1);
             let k = (h * if b.round() { 45 } else { 55 } / 100 / ch).min(w * 80 / 100 / cw).max(1);
             let (left, top) = ((w - cw * k) / 2, (h - ch * k) / 2);
@@ -260,7 +262,10 @@ mod tests {
                 let v = buttons(room, upright, size, size == 0);
                 assert_eq!(v.len(), 9);
                 for (i, a) in v.iter().enumerate() {
-                    assert!(a.at.x >= room.x && a.at.y >= room.y && a.at.right() <= room.right() && a.at.bottom() <= room.bottom(), "{a:?} leaves {room:?}, size {size}");
+                    assert!(
+                        a.at.x >= room.x && a.at.y >= room.y && a.at.right() <= room.right() && a.at.bottom() <= room.bottom(),
+                        "{a:?} leaves {room:?}, size {size}"
+                    );
                     let mut t = Touch::default();
                     t.place(Some(room), upright, size, size == 0);
                     assert_eq!(t.button(middle(a)).unwrap().key, a.key);

@@ -81,13 +81,27 @@ pub fn spr(id: i32, path: &str, sprite: &str, scr: (i32, i32, i32, i32), pos: (f
 /// A fighter's place in battle (its picture's rectangle on screen).
 pub fn body(side: &str, slot: usize, name: &str, scr: (i32, i32, i32, i32), alpha: f32, flying: bool) {
     if on() {
-        put(&format!("{{\"k\":\"body\",\"side\":{},\"slot\":{slot},\"name\":{},\"scr\":[{},{},{},{}],\"alpha\":{alpha:.2},\"flying\":{flying}}}", q(side), q(name), scr.0, scr.1, scr.2, scr.3), false);
+        put(
+            &format!(
+                "{{\"k\":\"body\",\"side\":{},\"slot\":{slot},\"name\":{},\"scr\":[{},{},{},{}],\"alpha\":{alpha:.2},\"flying\":{flying}}}",
+                q(side),
+                q(name),
+                scr.0,
+                scr.1,
+                scr.2,
+                scr.3
+            ),
+            false,
+        );
     }
 }
 /// An effect played in battle: where it starts and where it is aimed.
 pub fn fx(name: &str, from: (f32, f32), to: (f32, f32), layer: usize) {
     if on() {
-        put(&format!("{{\"k\":\"fx\",\"name\":{},\"from\":[{:.1},{:.1}],\"to\":[{:.1},{:.1}],\"layer\":{}}}", q(name), from.0, from.1, to.0, to.1, layer), false);
+        put(
+            &format!("{{\"k\":\"fx\",\"name\":{},\"from\":[{:.1},{:.1}],\"to\":[{:.1},{:.1}],\"layer\":{}}}", q(name), from.0, from.1, to.0, to.1, layer),
+            false,
+        );
     }
 }
 /// One part of an effect that is on the picture: its name, its place from the

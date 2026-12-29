@@ -169,7 +169,13 @@ impl Game {
             let x = 8 + k as i32 * w;
             self.hi.window(x, BAR_Y, w, 32);
             let can = (k as u8 == FIGHT) == (page == FIGHT);
-            let ink = if k as u8 == page { YELLOW } else if can { WHITE } else { GREY };
+            let ink = if k as u8 == page {
+                YELLOW
+            } else if can {
+                WHITE
+            } else {
+                GREY
+            };
             self.hi.text_c(x + w / 2, BAR_Y + 8, t, ink);
         }
     }
@@ -255,7 +261,13 @@ impl Game {
         for (k, c) in self.s.party.clone().iter().enumerate() {
             let y = 80 + k as i32 * 50;
             self.hi.text(SIDE + 14, y, &c.name, WHITE);
-            let ink = if c.hp == 0 { gfx::RED } else if self.d.near_death(c.hp, c.mhp) { YELLOW } else { WHITE };
+            let ink = if c.hp == 0 {
+                gfx::RED
+            } else if self.d.near_death(c.hp, c.mhp) {
+                YELLOW
+            } else {
+                WHITE
+            };
             let hp = self.t(53);
             self.hi.text(SIDE + 24, y + 20, &hp, CYAN);
             self.hi.text_r(W - 78, y + 20, &c.hp.to_string(), ink);

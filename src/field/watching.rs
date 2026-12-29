@@ -56,7 +56,18 @@ impl Game {
             n.len()
         });
         let person = s.anims.contains_key("WalkD") || s.anims.contains_key("WalkL");
-        let fig = Fig { id: e.id, sheet: s as *const Sheet as usize, kind: e.obj.kind(), at: (at.0 as i32, at.1 as i32), ride: if e.id < -1000 { self.s.armor } else { e.ride }, person, pictures, held: e.cue.is_some() || e.forced && e.repeat >= 0, frame: f as *const Frame as usize, alpha: (alpha as f32 * f.alpha) as u32 };
+        let fig = Fig {
+            id: e.id,
+            sheet: s as *const Sheet as usize,
+            kind: e.obj.kind(),
+            at: (at.0 as i32, at.1 as i32),
+            ride: if e.id < -1000 { self.s.armor } else { e.ride },
+            person,
+            pictures,
+            held: e.cue.is_some() || e.forced && e.repeat >= 0,
+            frame: f as *const Frame as usize,
+            alpha: (alpha as f32 * f.alpha) as u32,
+        };
         SEEN.with(|s| {
             let mut s = s.borrow_mut();
             if s.frame != self.frame {
@@ -78,7 +89,17 @@ impl Game {
         let told = ["WalkB", "WalkR", "Default", "WalkL"].into_iter().find(|w| e.forced && e.anim == *w);
         let to = if let Some(w) = told {
             w
-        } else if m.dx.abs() > m.dy.abs() { if m.dx > 0.0 { "WalkR" } else { "WalkL" } } else if m.dy > 0.0 { "Default" } else { "WalkB" };
+        } else if m.dx.abs() > m.dy.abs() {
+            if m.dx > 0.0 {
+                "WalkR"
+            } else {
+                "WalkL"
+            }
+        } else if m.dy > 0.0 {
+            "Default"
+        } else {
+            "WalkB"
+        };
         if key != to {
             odd("mount", format!("under {} it faces {key} instead of {to} (map {}, {})", e.id, self.s.at.map, self.trace_script));
         }
@@ -163,7 +184,11 @@ impl Game {
         }
         if free && clear {
             let mut over = None;
-            for d in s.drawn.iter().filter(|d| d.id < 0 && d.id > -1000 && d.alpha > 128 && here.is_some_and(|h| (h.at.0 - d.at.0).abs() < 4 && (h.at.1 - d.at.1).abs() < 4)) {
+            for d in s
+                .drawn
+                .iter()
+                .filter(|d| d.id < 0 && d.id > -1000 && d.alpha > 128 && here.is_some_and(|h| (h.at.0 - d.at.0).abs() < 4 && (h.at.1 - d.at.1).abs() < 4))
+            {
                 over = Some((d.sheet, d.id));
             }
             s.over = if over.is_some() { s.over + dt } else { 0.0 };
@@ -203,6 +228,7 @@ impl Game {
     }
     /// A sheet that is one of the playable characters'.
     fn is_hero(&self, name: &str) -> bool {
-        self.d.game != 6 && self.f.men.iter().filter_map(|m| m.sheet.as_ref()).any(|r| self.sheet_name(std::rc::Rc::as_ptr(r) as usize) == name) || self.d.game == 6 && (1..=14).any(|k| name.ends_with(&format!("_p{k:03}")))
+        self.d.game != 6 && self.f.men.iter().filter_map(|m| m.sheet.as_ref()).any(|r| self.sheet_name(std::rc::Rc::as_ptr(r) as usize) == name)
+            || self.d.game == 6 && (1..=14).any(|k| name.ends_with(&format!("_p{k:03}")))
     }
 }

@@ -145,7 +145,11 @@ impl Battle {
         } else {
             self.hurt(t, dmg);
             self.units[t].blink = 0.35;
-            if dmg < 0 { self.pop(t, (-dmg).to_string(), GREEN) } else { self.pop(t, dmg.to_string(), WHITE) }
+            if dmg < 0 {
+                self.pop(t, (-dmg).to_string(), GREEN)
+            } else {
+                self.pop(t, dmg.to_string(), WHITE)
+            }
             if !self.units[t].up() && self.units[t].hero.is_none() {
                 self.own_death(g, t);
             }
@@ -172,7 +176,8 @@ impl Battle {
         }
         self.banner = g.d.plain_name(content);
         self.units[i].pose = if tool { "Default_00" } else { "Win_00" };
-        let (mut fx, mut fg, mut v) = (g.d.i("item", it, "battle_effect_asset_id"), g.d.i("item", it, "battle_function_group_id"), g.d.i("item", it, "standard_value"));
+        let (mut fx, mut fg, mut v) =
+            (g.d.i("item", it, "battle_effect_asset_id"), g.d.i("item", it, "battle_function_group_id"), g.d.i("item", it, "standard_value"));
         let mut own = if g.d.ways.battle == Rules::Six { -it } else { 0 };
         if let Some(ab) = self.six_drawn(g, fg) {
             let a = |col| g.d.i("ability", ab, col);
@@ -395,7 +400,17 @@ impl Battle {
     pub(super) fn critical(&mut self, g: &mut Game, fx_id: i32, i: usize) {
         self.flash = 0.8;
         let own = g.d.i("battle_effect_asset", fx_id, "critical_se_asset_id");
-        self.se_at(g, if own > 0 { own } else if self.units[i].hero.is_some() { 31 } else { 32 }, i);
+        self.se_at(
+            g,
+            if own > 0 {
+                own
+            } else if self.units[i].hero.is_some() {
+                31
+            } else {
+                32
+            },
+            i,
+        );
     }
     /// Starts a hit spark on `t` without waiting for it, so the sparks of
     /// several swings overlap as in the original.
@@ -494,7 +509,8 @@ impl Battle {
         (self.aims, self.hurled) = (targets.len().max(1) as i32, None);
         let vis = self.six_shown(g, i, &targets, ab, fg, power);
         // A foe's spell on heroes: they stand hurt until the numbers show.
-        let reel: Vec<usize> = if self.six_game && !mine { targets.iter().copied().filter(|&t| self.units[t].hero.is_some() && self.units[t].up()).collect() } else { vec![] };
+        let reel: Vec<usize> =
+            if self.six_game && !mine { targets.iter().copied().filter(|&t| self.units[t].hero.is_some() && self.units[t].up()).collect() } else { vec![] };
         for &t in &reel {
             self.units[t].pose = "Damage_00";
         }
@@ -549,7 +565,11 @@ impl Battle {
     /// FFVI's code, `CalcExecuteFF6.MagicExecution` (tools don't share);
     /// estimated for FFII to FFV.
     fn share(&self, n: i32) -> i32 {
-        if self.shared { (n / 2).max(1) } else { n }
+        if self.shared {
+            (n / 2).max(1)
+        } else {
+            n
+        }
     }
     /// Libra (`ScanBattleFunction`): one line after another in the banner.
     /// `sure` works on those that resist too; `what` 1 tells the HP alone
@@ -589,7 +609,12 @@ impl Battle {
                 if hidden {
                     say.push(word("BATTLE_UNKNOWN_WEAK_POINT"));
                 } else {
-                    say.extend(weak.iter().filter_map(|&w| a.ids.iter().find(|&&i| a.i(i, "attribute_id") == w && a.s(i, "mes_id_name").starts_with("MSG")).map(|&i| d.msg(a.s(i, "mes_id_name")).to_string())));
+                    say.extend(weak.iter().filter_map(|&w| {
+                        a.ids
+                            .iter()
+                            .find(|&&i| a.i(i, "attribute_id") == w && a.s(i, "mes_id_name").starts_with("MSG"))
+                            .map(|&i| d.msg(a.s(i, "mes_id_name")).to_string())
+                    }));
                 }
                 if say.len() == before {
                     say.push(word("BATTLE_NO_WEAK_POINT"));
@@ -638,8 +663,22 @@ impl Battle {
                 6 => self.effect_slow_down(t),
                 9 if g.d.ways.battle == Rules::Six && f[1] == UNSEEN => self.effect_hide(t),
                 11 if g.d.ways.battle == Rules::Six && f[1] == UNSEEN => self.effect_show(t),
-                9 if g.d.ways.battle == Rules::Six && f[1] == KO() && self.units[t].up() && self.units[t].undead() && !g.d.s("ability", ab, "process_prog").starts_with("LEVEL") => self.effect_life_to_undead(t),
-                11 | 12 if g.d.ways.battle == Rules::Six && self.units[t].up() && self.units[t].undead() && (f[1] == KO() || f[0] == 12 && g.d.cond_group(f[1]).contains(&KO())) => self.effect_wake_undead(g, t),
+                9 if g.d.ways.battle == Rules::Six
+                    && f[1] == KO()
+                    && self.units[t].up()
+                    && self.units[t].undead()
+                    && !g.d.s("ability", ab, "process_prog").starts_with("LEVEL") =>
+                {
+                    self.effect_life_to_undead(t)
+                }
+                11 | 12
+                    if g.d.ways.battle == Rules::Six
+                        && self.units[t].up()
+                        && self.units[t].undead()
+                        && (f[1] == KO() || f[0] == 12 && g.d.cond_group(f[1]).contains(&KO())) =>
+                {
+                    self.effect_wake_undead(g, t)
+                }
                 9 => {
                     // FFVI: a move that harmed has hit; its condition isn't rolled again,
                     // and who is safe from that one, or fell, isn't "missed".
@@ -893,7 +932,11 @@ impl Battle {
             let n = (h.dmg * pct / 100).clamp(if g.d.ways.battle == Rules::Six { -9999 } else { 1 }, 9999);
             self.hurt(t, n);
             self.units[t].blink = 0.35;
-            if n < 0 { self.pop(t, (-n).to_string(), GREEN) } else { self.pop(t, n.to_string(), WHITE) }
+            if n < 0 {
+                self.pop(t, (-n).to_string(), GREEN)
+            } else {
+                self.pop(t, n.to_string(), WHITE)
+            }
             if !self.units[t].up() && self.units[t].hero.is_none() {
                 self.own_death(g, t);
             }

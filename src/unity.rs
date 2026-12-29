@@ -431,7 +431,11 @@ impl Blocks {
             };
             out.extend(d);
         }
-        if out.len() == size { Ok(out) } else { Err("short file".into()) }
+        if out.len() == size {
+            Ok(out)
+        } else {
+            Err("short file".into())
+        }
     }
 }
 
@@ -837,4 +841,3 @@ fn decode_tex(fmt: u32, w: usize, h: usize, d: &[u8]) -> R<Vec<u8>> {
     }
     Ok(o)
 }
-

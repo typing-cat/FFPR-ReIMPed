@@ -107,7 +107,11 @@ pub(super) fn ground_shadow(p: &Img) -> (Img, i32) {
 fn hop(t: f32) -> f32 {
     let arc = |c: f32, w: f32, h: f32| {
         let u = (t - c) / w;
-        if u.abs() < 1.0 { h * (1.0 - u * u) } else { 0.0 }
+        if u.abs() < 1.0 {
+            h * (1.0 - u * u)
+        } else {
+            0.0
+        }
     };
     arc(0.075, 0.09, 13.3).max(arc(0.213, 0.06, 3.2))
 }
@@ -195,7 +199,13 @@ pub(super) fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), hp: (i32, i3
     }
     let (fw, fh) = (gw - 8, gh - 8);
     // (green, what is left of a Trance: tests/cases/ff6/trance-gauge)
-    let pic = if trance { "ui_common_atbgauge04" } else if full >= 1.0 { "ui_common_atbgauge03" } else { "ui_common_atbgauge02" };
+    let pic = if trance {
+        "ui_common_atbgauge04"
+    } else if full >= 1.0 {
+        "ui_common_atbgauge03"
+    } else {
+        "ui_common_atbgauge02"
+    };
     if let Some(p) = g.art(pic, fw, fh) {
         let w = (fw as f32 * full.clamp(0.0, 1.0)).round() as i32;
         if w > 0 {
@@ -235,7 +245,9 @@ impl Battle {
     /// A part of another foe (FFVI: Ymir's head, the Blades, Rahu and Ketu).
     fn is_part(&self, d: &crate::data::Data, i: usize) -> bool {
         let u = &self.units[i];
-        self.six_game && u.hero.is_none() && d.group("monster_flag_group", d.i("monster", u.monster, "monster_flag_group_id"), "monster_flag_id").contains(&PART)
+        self.six_game
+            && u.hero.is_none()
+            && d.group("monster_flag_group", d.i("monster", u.monster, "monster_flag_group_id"), "monster_flag_id").contains(&PART)
     }
     // ---- picture --------------------------------------------------------
     pub fn draw(&mut self, g: &mut Game) {
@@ -351,7 +363,9 @@ impl Battle {
     /// fight opens.
     fn draw_backdrop(&mut self, g: &mut Game) {
         // (Chadarnook's field has two more pictures, put up by its effects)
-        if let Some(n) = self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).find_map(|s| s.ground()).filter(|n| *n != self.painted.1) {
+        if let Some(n) =
+            self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).find_map(|s| s.ground()).filter(|n| *n != self.painted.1)
+        {
             let more = if n > 0 { format!("_{}", n + 1) } else { String::new() };
             if let Some(b) = Img::load(&g.d.root.join("monster").join(format!("{}{more}.png", self.painted.0))) {
                 self.backdrop = Some(b);
@@ -401,7 +415,13 @@ impl Battle {
     }
     /// One fighter, as the effects playing colour, move and dissolve them.
     fn draw_unit(&mut self, g: &mut Game, i: usize, rest: &'static str, cheer: Option<&'static str>) {
-        let dye = self.show.as_ref().map(|s| s.dye(i)).into_iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()).map(|s| s.dye(i))).chain(self.marks.iter().filter(|m| m.0 == i).map(|m| m.2.dye(i)))
+        let dye = self
+            .show
+            .as_ref()
+            .map(|s| s.dye(i))
+            .into_iter()
+            .chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()).map(|s| s.dye(i)))
+            .chain(self.marks.iter().filter(|m| m.0 == i).map(|m| m.2.dye(i)))
             // What a scene's effect left on them.
             .chain(self.story.worn.iter().filter(|w| w.0 == i).map(|w| fx::Dye { mul: w.1, ..fx::PLAIN }))
             .find(|d| *d != fx::PLAIN);
@@ -479,7 +499,16 @@ impl Battle {
                 }
                 _ => None,
             };
-            lo.part(thin.as_ref().unwrap_or(sh), 0, 0, sh.w, sh.h, x + SHADOW_SHIFT, u.y - p.h + foot - u.coming.map_or(0, |(way, t)| way.away(t).1 as i32), Opt { flip: turned, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O });
+            lo.part(
+                thin.as_ref().unwrap_or(sh),
+                0,
+                0,
+                sh.w,
+                sh.h,
+                x + SHADOW_SHIFT,
+                u.y - p.h + foot - u.coming.map_or(0, |(way, t)| way.away(t).1 as i32),
+                Opt { flip: turned, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O },
+            );
         }
         if u.glow > 0.0 {
             u.glow -= g.dt * self.speed / 1.5;
@@ -513,7 +542,14 @@ impl Battle {
             let (im, px, py) = bend.of(im, false);
             lo.part(&im, 0, 0, im.w, im.h, at.0 - px, at.1 - py, Opt { flip: turned, ..O });
         }
-        crate::trace::body("foe", i, if u.guises.is_empty() { &u.name } else { u.pose }, (x, u.y - p.h + down, p.w, p.h), going.map_or(u.fade, |k| k.left), false);
+        crate::trace::body(
+            "foe",
+            i,
+            if u.guises.is_empty() { &u.name } else { u.pose },
+            (x, u.y - p.h + down, p.w, p.h),
+            going.map_or(u.fade, |k| k.left),
+            false,
+        );
     }
     /// The picture that shows how a hero is, and whether it is a walk.
     fn hero_pose(&self, g: &Game, u: &Unit, s: &Sheet, rest: &'static str, cheer: Option<&'static str>) -> (&'static str, bool) {
@@ -571,12 +607,25 @@ impl Battle {
                 crate::trace::body("hero", i, pose, (x, y - h, w, h), 1.0, false);
                 return;
             }
-            let o = Opt { flip: self.story.turned && matches!(pose, "Default_00" | "Idle_00") || u.flip != u.turn, alpha: (clear * if u.ghost { 90.0 } else { 256.0 }) as u32, ..O };
+            let o = Opt {
+                flip: self.story.turned && matches!(pose, "Default_00" | "Idle_00") || u.flip != u.turn,
+                alpha: (clear * if u.ghost { 90.0 } else { 256.0 }) as u32,
+                ..O
+            };
             // (behind the one who paints it)
             if let Some((by, left, clear)) = self.show.as_ref().and_then(|s| s.paints()).filter(|_| self.drawn.0 == Some(i)) {
                 let mut im = self.pics[self.drawn.1].clone();
                 fx_paint::melt(&mut im, &by, left);
-                lo.part(&im, 0, 0, im.w, im.h, u.x + u.shift as i32 + six_moves::PAINTED.0 - im.w / 2, u.y + six_moves::PAINTED.1 - im.h, Opt { flip: true, alpha: (clear.clamp(0.0, 1.0) * 256.0) as u32, ..O });
+                lo.part(
+                    &im,
+                    0,
+                    0,
+                    im.w,
+                    im.h,
+                    u.x + u.shift as i32 + six_moves::PAINTED.0 - im.w / 2,
+                    u.y + six_moves::PAINTED.1 - im.h,
+                    Opt { flip: true, alpha: (clear.clamp(0.0, 1.0) * 256.0) as u32, ..O },
+                );
             }
             if let Some(m) = self.mech.as_ref().filter(|_| self.clad(i)) {
                 let k = if walking && m.rects.contains_key(pose) { pose } else { "WalkL_01" };
@@ -876,17 +925,38 @@ impl Battle {
                 RED
             } else if g.d.near_death(u.hp, u.mhp) {
                 // (FFVI's is red: tests/cases/ff6/armor-fallen)
-                if six { RED } else { YELLOW }
+                if six {
+                    RED
+                } else {
+                    YELLOW
+                }
             } else {
                 WHITE
             };
             if at.contains(&i) {
                 g.hi.fill(party_x + 8, yy - if many > 4 { 1 } else { 3 }, 330, if many > 4 { 17 } else { 20 }, MARK);
             }
-            g.hi.text(party_x + 14, yy, &u.name, if self.active == Some(i) { YELLOW } else if u.hp == 0 && !six { RED } else { WHITE });
+            g.hi.text(
+                party_x + 14,
+                yy,
+                &u.name,
+                if self.active == Some(i) {
+                    YELLOW
+                } else if u.hp == 0 && !six {
+                    RED
+                } else {
+                    WHITE
+                },
+            );
             if !self.atb.is_empty() {
                 let trance = six && u.has(TRANCE) && self.trance > 0.0 && u.hp > 0;
-                let full = if trance { self.trance / self.tranced.max(0.1) } else if six && u.hp == 0 { 0.0 } else { self.atb.get(i).copied().unwrap_or(0.0) };
+                let full = if trance {
+                    self.trance / self.tranced.max(0.1)
+                } else if six && u.hp == 0 {
+                    0.0
+                } else {
+                    self.atb.get(i).copied().unwrap_or(0.0)
+                };
                 atb_row(g, k, (party_x, yy), (u.hp, u.mhp, c), full, trance);
                 continue;
             }

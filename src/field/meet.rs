@@ -21,7 +21,11 @@ impl Game {
             let cell = m.idx(self.s.at.x, self.s.at.y).and_then(|i| m.encounter_cells.get(i)).copied().unwrap_or(0);
             let row = self.d.t("encount_area").find("encount_area_grid_number", cell).unwrap_or(0);
             let f = self.d.t("foot_information").find("type_id", t).unwrap_or(0);
-            (self.d.i("encount_area", row, &format!("foot{t:02}_monster_set")), self.d.i("foot_information", f, "subtract_steps"), self.d.i("foot_information", f, "battle_background_asset_id"))
+            (
+                self.d.i("encount_area", row, &format!("foot{t:02}_monster_set")),
+                self.d.i("foot_information", f, "subtract_steps"),
+                self.d.i("foot_information", f, "battle_background_asset_id"),
+            )
         } else {
             (self.d.i("map", map, "monster_set_id"), self.d.i("map", map, "subtract_steps"), 0)
         };
@@ -41,7 +45,8 @@ impl Game {
         }
         self.roll_steps();
         let t = self.d.t("monster_set");
-        let cols: Vec<(i32, i32)> = (1..=20).map(|n| (t.i(set, &format!("monster_set{n}")), t.i(set, &format!("monster_set{n}_rate")))).filter(|p| p.0 > 0).collect();
+        let cols: Vec<(i32, i32)> =
+            (1..=20).map(|n| (t.i(set, &format!("monster_set{n}")), t.i(set, &format!("monster_set{n}_rate")))).filter(|p| p.0 > 0).collect();
         if cols.is_empty() {
             return Flow::Go;
         }

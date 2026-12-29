@@ -108,7 +108,13 @@ impl Game {
                     let t = self.t(91);
                     self.hi.text(x + 120, y + 56, &t, GREY);
                 }
-                let c = if k == sel { YELLOW } else if files[k].is_some() || !loading { WHITE } else { GREY };
+                let c = if k == sel {
+                    YELLOW
+                } else if files[k].is_some() || !loading {
+                    WHITE
+                } else {
+                    GREY
+                };
                 self.hi.text(x + 14, y + 6, &name, c);
                 if k > top {
                     self.hi.rule(x + 8, y, w - 24);

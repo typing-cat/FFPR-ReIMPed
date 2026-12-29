@@ -98,7 +98,13 @@ impl Game {
     fn edge_shut(&self, from: (i32, i32), to: (i32, i32), dir: usize) -> bool {
         let layer = self.man().layer;
         let many = self.map().walls.iter().filter(|w| !w.is_empty()).count() > 1;
-        let ride = if self.s.armor > 0 { self.s.armor } else if self.s.ride == 5 && self.s.mount > 0 { self.s.mount } else { 1 };
+        let ride = if self.s.armor > 0 {
+            self.s.armor
+        } else if self.s.ride == 5 && self.s.mount > 0 {
+            self.s.mount
+        } else {
+            1
+        };
         // A whole closed tile only keeps people out; one standing on it
         // (put there by a scene) can still leave.
         let shut = |x: i32, y: i32, side: usize, whole: bool| {
@@ -181,7 +187,11 @@ impl Game {
                 let sprint = self.s.party.iter().any(|c| c.wears(&self.d, crate::rules::relic::SPRINT_SHOES) > 0)
                     || self.s.party.first().is_some_and(|c| c.has_support(&self.d, crate::jobs::sup::SPRINT));
                 let hurry = !self.d.is_world(self.s.at.map) && self.held(pad::BACK) != self.settings.run || sprint;
-                if hurry { usual / 2.0 } else { usual }
+                if hurry {
+                    usual / 2.0
+                } else {
+                    usual
+                }
             }
         }
     }

@@ -6,7 +6,9 @@
 mod android;
 mod audio;
 mod battle;
+mod bestiary;
 mod bird;
+mod buttons;
 mod coliseum;
 mod collection;
 mod compass;
@@ -21,8 +23,8 @@ mod flight;
 mod flight_paths;
 mod fx;
 mod fx_bend;
-mod fx_paint;
 mod fx_lean;
+mod fx_paint;
 mod fx_quick;
 mod game;
 mod games;
@@ -31,51 +33,49 @@ mod glow;
 mod hca;
 mod install;
 mod jobs;
-mod map;
 mod last_look;
 mod layout;
+mod map;
 mod map_page;
-mod bestiary;
-mod buttons;
-mod pace;
-mod settings;
 mod menu;
 mod minimap;
-mod worldmap;
+mod pace;
 mod platform;
 mod rng;
 mod robot;
-mod sead;
 mod rules;
 mod save;
 mod script;
+mod sead;
 mod second;
-mod speed;
 mod selftest;
-mod title;
-mod trace;
+mod settings;
 mod shop;
+mod six_films;
 mod six_items;
 mod six_light;
 mod six_menu;
-mod six_films;
 mod six_opera;
 mod six_pages;
 mod six_party;
 mod six_sky;
-mod ui;
+mod speed;
+mod title;
 mod touch;
+mod trace;
+mod ui;
 mod unity;
 mod watch;
 mod water;
 mod ways;
 mod words;
+mod worldmap;
 
 use game::{Dirs, Game, SpeedTest, Stop, ToTitle};
-use title::Start;
 use rules::State;
 use script::Flow;
 use std::path::{Path, PathBuf};
+use title::Start;
 
 struct Args {
     extract_only: bool,
@@ -112,7 +112,8 @@ ffpr-reimped --speed 6   (visits the heaviest places by itself and writes speed-
 ";
 
 fn args(given: &[String]) -> Args {
-    let mut a = Args { extract_only: false, effects: false, game: None, shot: None, test: None, full: false, lang: "en".into(), play: None, at: None, speed: false };
+    let mut a =
+        Args { extract_only: false, effects: false, game: None, shot: None, test: None, full: false, lang: "en".into(), play: None, at: None, speed: false };
     let mut it = given.iter().skip(1).cloned();
     while let Some(s) = it.next() {
         match s.as_str() {
@@ -614,7 +615,9 @@ impl Game {
         if who.is_empty() {
             who = (1..=4).collect();
         }
-        let name = |c: i32| Some(rules::Char::default_name(&self.d, c)).filter(|n| !n.is_empty() && n != "None" && !n.starts_with("MSG_")).unwrap_or_else(|| format!("Hero{c}"));
+        let name = |c: i32| {
+            Some(rules::Char::default_name(&self.d, c)).filter(|n| !n.is_empty() && n != "None" && !n.starts_with("MSG_")).unwrap_or_else(|| format!("Hero{c}"))
+        };
         let party = who.into_iter().map(|c| rules::Char::from_status(&self.d, c, &name(c))).collect();
         self.s = State::new(&self.d, party);
         self.s.gil = self.d.init("INIT_GIL").0;

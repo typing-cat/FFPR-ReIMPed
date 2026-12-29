@@ -114,7 +114,12 @@ pub fn read_roll(dir: &std::path::Path, parts: usize) -> Vec<Vec<(String, u32)>>
     let Ok(names) = std::fs::read_to_string(dir.join("stuff_ja.txt")) else { return vec![] };
     let names: std::collections::HashMap<&str, &str> = names.lines().filter_map(|l| l.split_once('\t')).collect();
     let mut pages: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
-        .map(|r| r.flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.as_bytes().first().is_some_and(u8::is_ascii_digit))).collect())
+        .map(|r| {
+            r.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.as_bytes().first().is_some_and(u8::is_ascii_digit)))
+                .collect()
+        })
         .unwrap_or_default();
     pages.sort();
     let mut out = vec![vec![]; parts.max(1)];

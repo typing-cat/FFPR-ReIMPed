@@ -66,7 +66,20 @@ pub struct Test {
 }
 impl Test {
     pub fn new(path: PathBuf) -> Test {
-        Test { path, n: 0, start: None, walk_frames: 0, moved: Step::default(), act: Step::default(), hud: Step::default(), foe_hp: None, battles: 0, menu_open: 0, ok_presses: 0, shots: 0 }
+        Test {
+            path,
+            n: 0,
+            start: None,
+            walk_frames: 0,
+            moved: Step::default(),
+            act: Step::default(),
+            hud: Step::default(),
+            foe_hp: None,
+            battles: 0,
+            menu_open: 0,
+            ok_presses: 0,
+            shots: 0,
+        }
     }
     fn write(&self) {
         let step = |n: &str, s: &Step| serde_json::json!({"step": n, "passed": s.passed, "detail": s.detail});
@@ -169,7 +182,8 @@ impl Driver for Test {
                 if let Some(hp) = g.probe.get("foe_hp").copied() {
                     let first = *self.foe_hp.get_or_insert(hp);
                     if hp < first && !self.act.passed {
-                        self.act = Step { passed: true, detail: format!("attacked in battle {}: the enemies' total HP went from {first} to {hp}", self.battles + 1) };
+                        self.act =
+                            Step { passed: true, detail: format!("attacked in battle {}: the enemies' total HP went from {first} to {hp}", self.battles + 1) };
                     }
                 }
                 if self.n % 10 == 0 {
@@ -185,7 +199,10 @@ impl Driver for Test {
                 let start = *self.start.get_or_insert(at);
                 self.walk_frames += 1;
                 if !self.moved.passed && at != start && self.walk_frames > 2 {
-                    self.moved = Step { passed: true, detail: format!("holding a direction moved the party from {},{} to {},{} on map {}", start.1, start.2, at.1, at.2, at.0) };
+                    self.moved = Step {
+                        passed: true,
+                        detail: format!("holding a direction moved the party from {},{} to {},{} on map {}", start.1, start.2, at.1, at.2, at.0),
+                    };
                 }
                 // A scene's own battle (FFII's Black Knights) may come before
                 // any walking: walk until the party has moved all the same.
@@ -235,7 +252,15 @@ impl Driver for Test {
                     bad.push(format!("gil shown {:?} but is {}", gil, g.s.gil));
                 }
                 self.hud = if bad.is_empty() {
-                    Step { passed: true, detail: format!("menu shows {} party members with HP {} and {} gil, matching the game state", g.s.party.len(), g.s.party.iter().map(|c| format!("{}/{}", c.hp, c.mhp)).collect::<Vec<_>>().join(", "), g.s.gil) }
+                    Step {
+                        passed: true,
+                        detail: format!(
+                            "menu shows {} party members with HP {} and {} gil, matching the game state",
+                            g.s.party.len(),
+                            g.s.party.iter().map(|c| format!("{}/{}", c.hp, c.mhp)).collect::<Vec<_>>().join(", "),
+                            g.s.gil
+                        ),
+                    }
                 } else {
                     Step { passed: false, detail: bad.join("; ") }
                 };
@@ -273,7 +298,8 @@ pub struct Tour {
 }
 impl Tour {
     pub fn new(text: &str) -> Tour {
-        let orders: std::collections::VecDeque<Vec<String>> = text.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|v| !v.is_empty()).collect();
+        let orders: std::collections::VecDeque<Vec<String>> =
+            text.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|v| !v.is_empty()).collect();
         // (counting many of a kind takes longer than a tour may)
         let told = orders.iter().filter(|o| o[0] == "act").count() as u64;
         Tour { robot: None, orders, wait: 0, hold: (0, 0), trace: false, left: 30_000 + told * 300, paced: None, stoppable: false }
@@ -602,7 +628,10 @@ impl Tour {
             // Who is in the party, and at which level: `party 2:7 1:5`
             // (character_status ids), as the original's driver does it.
             "party" => {
-                let want: Vec<(i32, i32)> = o[1..].iter().map(|w| w.split_once(':').map_or((w.parse().unwrap_or(0), 0), |(c, l)| (c.parse().unwrap_or(0), l.parse().unwrap_or(0)))).collect();
+                let want: Vec<(i32, i32)> = o[1..]
+                    .iter()
+                    .map(|w| w.split_once(':').map_or((w.parse().unwrap_or(0), 0), |(c, l)| (c.parse().unwrap_or(0), l.parse().unwrap_or(0))))
+                    .collect();
                 let cids: Vec<i32> = want.iter().map(|w| w.0).collect();
                 g.s.take_party(&g.d, &cids);
                 for (c, w) in g.s.party.iter_mut().zip(&want) {
@@ -775,16 +804,51 @@ impl Tour {
             "reach" => println!("reach{}", crate::robot::Robot::reach(g)),
             "where" => {
                 let wears = g.leader_wears();
-                println!("at {},{} facing {} on map {}, ride {}, armor {}, layer {}, step {}, ship {:?} kind {} on {} hidden {}, wears {}", g.s.at.x, g.s.at.y, g.s.at.dir, g.s.at.map, g.s.ride, g.s.armor, g.s.at.layer, g.s.steps, g.s.airship, g.s.airship_kind, g.s.airship_map, g.s.airship_hidden, wears);
+                println!(
+                    "at {},{} facing {} on map {}, ride {}, armor {}, layer {}, step {}, ship {:?} kind {} on {} hidden {}, wears {}",
+                    g.s.at.x,
+                    g.s.at.y,
+                    g.s.at.dir,
+                    g.s.at.map,
+                    g.s.ride,
+                    g.s.armor,
+                    g.s.at.layer,
+                    g.s.steps,
+                    g.s.airship,
+                    g.s.airship_kind,
+                    g.s.airship_map,
+                    g.s.airship_hidden,
+                    wears
+                );
             }
             // What stands on the map: number, picture, cell, layer, clearness.
             "ents" => {
                 println!("camera {:?}", g.f.cam);
                 if let Some(e) = g.ahead().map(|i| &g.f.ents[i]) {
-                    println!("ahead {} kind {} sign {} {} {} map {}", e.id, e.obj.kind(), e.obj.i("interactive_icon_type"), e.obj.i("interactive_icon_h_offset"), e.obj.i("interactive_icon_v_offset"), g.s.at.map);
+                    println!(
+                        "ahead {} kind {} sign {} {} {} map {}",
+                        e.id,
+                        e.obj.kind(),
+                        e.obj.i("interactive_icon_type"),
+                        e.obj.i("interactive_icon_h_offset"),
+                        e.obj.i("interactive_icon_v_offset"),
+                        g.s.at.map
+                    );
                 }
                 for e in g.f.ents.iter().chain(&g.f.men) {
-                    println!("ent {} asset {} kind {} at {},{} layer {} alpha {} over {} sheet {} anim {:?}", e.id, e.obj.i("asset_id"), e.obj.kind(), e.x, e.y, e.layer, e.alpha, e.over, e.sheet.is_some(), e.anim);
+                    println!(
+                        "ent {} asset {} kind {} at {},{} layer {} alpha {} over {} sheet {} anim {:?}",
+                        e.id,
+                        e.obj.i("asset_id"),
+                        e.obj.kind(),
+                        e.x,
+                        e.y,
+                        e.layer,
+                        e.alpha,
+                        e.over,
+                        e.sheet.is_some(),
+                        e.anim
+                    );
                 }
             }
             // The people of a scene's own list take their places.
@@ -811,7 +875,18 @@ impl Tour {
                 g.s.flags.insert((1, n(1)));
             }
             "flag" => {
-                g.probe.insert(if a(1) == "shop" { "go_shop" } else if a(1) == "fight" { "go_fight" } else if a(1) == "boss" { "go_boss" } else { "go_map" }, n(2) * 1000 + n(3));
+                g.probe.insert(
+                    if a(1) == "shop" {
+                        "go_shop"
+                    } else if a(1) == "fight" {
+                        "go_fight"
+                    } else if a(1) == "boss" {
+                        "go_boss"
+                    } else {
+                        "go_map"
+                    },
+                    n(2) * 1000 + n(3),
+                );
             }
             // Plays a scene: `scene MAP ENTRANCE AIR SCRIPT` (AIR 1: seen from the air).
             "scene" => g.jump = Some((n(1), n(2), n(3) == 1, a(4).to_string())),

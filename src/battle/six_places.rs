@@ -15,7 +15,11 @@ const ROW: i32 = 11;
 impl Battle {
     /// The kind of opening whose places are in use (FFV keeps the usual ones).
     fn six_kind(&self) -> u8 {
-        if self.six_game { self.opening } else { 1 }
+        if self.six_game {
+            self.opening
+        } else {
+            1
+        }
     }
     /// Draws how the fight opens and puts everyone in place, before anyone is seen.
     pub(super) fn six_line_up(&mut self, g: &mut Game, scripted: bool) {
@@ -157,7 +161,11 @@ impl Battle {
         }
         let t = if t < self.units.len() && self.units[t].hero.is_some() == heroes { t } else { first };
         let (same, other): (Vec<usize>, Vec<usize>) = of.into_iter().partition(|&k| self.on_right(k) == self.on_right(t));
-        if same.is_empty() { other } else { same }
+        if same.is_empty() {
+            other
+        } else {
+            same
+        }
     }
     pub(super) fn six_turn_to(&mut self, i: usize, act: Act) {
         let middle = match self.opening {
@@ -182,6 +190,10 @@ impl Unit {
     /// Which way the unit steps back from its foes: 1 to the right for a hero
     /// as usual, -1 for one who is turned.
     pub(super) fn way(&self) -> f32 {
-        if self.turn { -1.0 } else { 1.0 }
+        if self.turn {
+            -1.0
+        } else {
+            1.0
+        }
     }
 }

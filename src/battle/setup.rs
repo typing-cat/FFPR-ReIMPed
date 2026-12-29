@@ -32,8 +32,24 @@ pub(super) fn monster_unit(d: &Data, id: i32) -> Unit {
         mhp: g("hp"),
         mp: g("mp"),
         lv: g("lv"),
-        st: Stats { atk: g("attack"), acc: g("accuracy_rate"), hits: g("attack_count").max(1), def: g("defense"), eva: g("evasion_rate"), meva: g("magic_evasion_rate"), crit: g("critical_rate") },
-        six: Six { vig: 0, bp: g("attack"), mag: g("ability_attack"), mdef: g("ability_defense"), eva: g("evasion_rate"), hit: g("accuracy_rate"), ..Six::default() },
+        st: Stats {
+            atk: g("attack"),
+            acc: g("accuracy_rate"),
+            hits: g("attack_count").max(1),
+            def: g("defense"),
+            eva: g("evasion_rate"),
+            meva: g("magic_evasion_rate"),
+            crit: g("critical_rate"),
+        },
+        six: Six {
+            vig: 0,
+            bp: g("attack"),
+            mag: g("ability_attack"),
+            mdef: g("ability_defense"),
+            eva: g("evasion_rate"),
+            hit: g("accuracy_rate"),
+            ..Six::default()
+        },
         int: g("intelligence"),
         luck: g("luck"),
         agi: g("agility"),
@@ -108,7 +124,12 @@ pub(super) fn hero_unit(d: &Data, c: &Char, i: usize) -> Unit {
             }
         }
         // (Doom from a ring comes once.)
-        u.worn = u.cond.iter().map(|k| k.0).filter(|&k| k != DOOM[usize::from(d.ways.battle == Rules::Five)] && (k == TRANCE_LASTING || !c.cond.contains(&k))).collect();
+        u.worn = u
+            .cond
+            .iter()
+            .map(|k| k.0)
+            .filter(|&k| k != DOOM[usize::from(d.ways.battle == Rules::Five)] && (k == TRANCE_LASTING || !c.cond.contains(&k)))
+            .collect();
     }
     u
 }
@@ -229,7 +250,13 @@ impl Battle {
                 c.hp = u.hp.clamp(0, c.mhp);
                 // What a scene laid on them stays until a scene lifts it.
                 let told: Vec<i32> = c.cond.iter().copied().filter(|&k| SCENE_GIVEN.contains(&g.d.i("condition", k, "condition_type"))).collect();
-                c.cond = u.cond.iter().map(|k| k.0).filter(|k| [KO(), SILENCE(), DARK(), POISON(), STONE()].contains(k)).filter(|&k| k != SILENCE() && k != DARK()).collect();
+                c.cond = u
+                    .cond
+                    .iter()
+                    .map(|k| k.0)
+                    .filter(|k| [KO(), SILENCE(), DARK(), POISON(), STONE()].contains(k))
+                    .filter(|&k| k != SILENCE() && k != DARK())
+                    .collect();
                 if g.d.ways.battle == Rules::Six {
                     // (`condition.until_type` 3 of the common ones)
                     c.cond.extend(u.cond.iter().map(|k| k.0).filter(|&k| matches!(k, 9 | IMP | 15 | 17) && !u.worn.contains(&k)));
@@ -287,14 +314,26 @@ impl Battle {
             sheets,
             // The machine's battle picture: the original names none in its
             // tables (bc_ff6_p022 is the only armour among the battle sheets).
-            mech: if g.d.ways.battle == Rules::Six && (g.s.armor > 0 || g.s.party.iter().any(|c| g.d.cond_of_type(super::IN_ARMOR).is_some_and(|k| c.cond.contains(&k)))) { g.sheets.get("bc_ff6_p022") } else { None },
+            mech: if g.d.ways.battle == Rules::Six
+                && (g.s.armor > 0 || g.s.party.iter().any(|c| g.d.cond_of_type(super::IN_ARMOR).is_some_and(|k| c.cond.contains(&k))))
+            {
+                g.sheets.get("bc_ff6_p022")
+            } else {
+                None
+            },
             aim: None,
             walked: Vec::new(),
             pops: vec![],
             digits: Digits::load(&g.d.root),
             show: None,
             echoes: vec![],
-            marks: vec![], trails: vec![], room: Default::default(), later: vec![], began: 0.0, leaps: None, falls_with: None,
+            marks: vec![],
+            trails: vec![],
+            room: Default::default(),
+            later: vec![],
+            began: 0.0,
+            leaps: None,
+            falls_with: None,
             sketches: false,
             coming: vec![],
             come: false,
@@ -325,7 +364,11 @@ impl Battle {
             trance: 0.0,
             tranced: 0.0,
             rings: Vec::new(),
-            forms: if g.d.ways.battle == Rules::Six { [g.sheets.get("bc_ff6_p001_tr"), g.d.ways.forms.first().and_then(|f| g.sheets.get(f.1))] } else { [None, None] },
+            forms: if g.d.ways.battle == Rules::Six {
+                [g.sheets.get("bc_ff6_p001_tr"), g.d.ways.forms.first().and_then(|f| g.sheets.get(f.1))]
+            } else {
+                [None, None]
+            },
             dog: None,
             opening: 1,
             side: Vec::new(),
@@ -379,19 +422,27 @@ impl Battle {
             let mut u = monster_unit(d, id);
             let staged = d.ways.battle == Rules::Six && u.has(ON_STAGE);
             // Some foes are people: their picture is a character's.
-            let man = d.misc_rows("animation_enemy_params").find(|r| r["monster_id"].as_i64() == Some(id as i64)).map(|r| (r["character_status_id"].as_i64().unwrap_or(0) as i32, r["character_status_job_id"].as_i64().unwrap_or(0) as i32));
-            if let Some(im) = man.filter(|_| !seen.contains_key(&id)).and_then(|(c, job)| d.char_asset(c, job)).and_then(|a| g.sheets.get(d.s("character_asset", a, "asset_name"))).and_then(|s| {
-                if !staged {
-                    return facing_foe(&s);
-                }
-                for (name, &(x, y, w, h)) in &s.rects {
-                    u.guises.push((name.clone(), pics.len()));
-                    pics.push(s.img.dyed(x, y, w, h, &fx::PLAIN));
-                }
-                u.pose = "Idle_00";
-                let &(x, y, w, h) = s.rects.get(u.pose)?;
-                Some(s.img.dyed(x, y, w, h, &fx::PLAIN))
-            }) {
+            let man = d
+                .misc_rows("animation_enemy_params")
+                .find(|r| r["monster_id"].as_i64() == Some(id as i64))
+                .map(|r| (r["character_status_id"].as_i64().unwrap_or(0) as i32, r["character_status_job_id"].as_i64().unwrap_or(0) as i32));
+            if let Some(im) = man
+                .filter(|_| !seen.contains_key(&id))
+                .and_then(|(c, job)| d.char_asset(c, job))
+                .and_then(|a| g.sheets.get(d.s("character_asset", a, "asset_name")))
+                .and_then(|s| {
+                    if !staged {
+                        return facing_foe(&s);
+                    }
+                    for (name, &(x, y, w, h)) in &s.rects {
+                        u.guises.push((name.clone(), pics.len()));
+                        pics.push(s.img.dyed(x, y, w, h, &fx::PLAIN));
+                    }
+                    u.pose = "Idle_00";
+                    let &(x, y, w, h) = s.rects.get(u.pose)?;
+                    Some(s.img.dyed(x, y, w, h, &fx::PLAIN))
+                })
+            {
                 pics.push(im);
                 seen.insert(id, pics.len() - 1);
             }
@@ -412,7 +463,13 @@ impl Battle {
         let filled = columns.iter().filter(|c| !c.is_empty()).count();
         for c in columns.iter().rev().filter(|c| !c.is_empty()) {
             let wide = c.iter().map(|&i| units[i].w).max().unwrap_or(32);
-            let mid = if left > 0 { left + wide / 2 } else if filled == 1 { 73.max(wide / 2 + 24) } else { 56.max(wide / 2 + 22) };
+            let mid = if left > 0 {
+                left + wide / 2
+            } else if filled == 1 {
+                73.max(wide / 2 + 24)
+            } else {
+                56.max(wide / 2 + 22)
+            };
             let tall = c.iter().map(|&i| units[i].h).max().unwrap_or(32);
             for (k, &i) in c.iter().enumerate() {
                 let row = if c.len() == 1 { 1 } else { units[i].place % 3 };
@@ -514,7 +571,13 @@ impl Battle {
         let ways: Vec<Option<come::Way>> = self.units.iter().map(|u| u.hero.is_none().then(|| come::Way::of(&g.d, u.monster, u.place))).collect();
         let world = g.d.is_world(g.s.at.map);
         // When the music starts and when a boss begins to show.
-        let (name, starts, shows) = if boss { ("encount_bossec", 1.1333, 1.5667) } else if world { ("encount_screenscale", 0.8167, 9.0) } else { ("encount_dungeon", 0.7333, 9.0) };
+        let (name, starts, shows) = if boss {
+            ("encount_bossec", 1.1333, 1.5667)
+        } else if world {
+            ("encount_screenscale", 0.8167, 9.0)
+        } else {
+            ("encount_dungeon", 0.7333, 9.0)
+        };
         // (a script may ask for another: MECHANICS.md, "How a fight begins")
         let asked = g.d.s("encount_effect", opens, "asset_name").to_string();
         let film = match asked.as_str() {
@@ -544,7 +607,8 @@ impl Battle {
                     played = true;
                 }
                 let covered = s.cover() >= 1.0;
-                self.back = (s.told("back.size").unwrap_or(1.0).max(1.0), s.told("back.cover").unwrap_or(if covered { 0.0 } else { 1.0 }).clamp(0.0, 1.0), behind);
+                self.back =
+                    (s.told("back.size").unwrap_or(1.0).max(1.0), s.told("back.cover").unwrap_or(if covered { 0.0 } else { 1.0 }).clamp(0.0, 1.0), behind);
                 // (some are seen as soon as the ground is)
                 for (u, _) in self.units.iter_mut().zip(&ways).filter(|(_, w)| **w == Some(come::Way::There)) {
                     u.away = self.back.1 <= 0.0;
@@ -572,7 +636,8 @@ impl Battle {
         }
         let mut t = 0.0;
         // Foes that an effect of their own brings.
-        let brought: Vec<(usize, i32)> = ways.iter().enumerate().filter_map(|(i, w)| if let Some(come::Way::Effect(e)) = w { Some((i, *e)) } else { None }).collect();
+        let brought: Vec<(usize, i32)> =
+            ways.iter().enumerate().filter_map(|(i, w)| if let Some(come::Way::Effect(e)) = w { Some((i, *e)) } else { None }).collect();
         for &(i, e) in &brought {
             self.play(g, i, e, None);
         }

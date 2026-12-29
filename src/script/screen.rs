@@ -111,7 +111,13 @@ impl Game {
             // The wave starts at its strongest and dies away.
             *l = (1.0, 0.0, 1.0);
         }
-        l.2 = if r[0] > 0.0 { 1.0 / r[0] } else if i[0] == 2 { 1.0 } else { f32::INFINITY };
+        l.2 = if r[0] > 0.0 {
+            1.0 / r[0]
+        } else if i[0] == 2 {
+            1.0
+        } else {
+            f32::INFINITY
+        };
         if r[0] <= 0.0 && i[0] != 2 {
             l.0 = l.1;
         }
@@ -132,7 +138,10 @@ impl Game {
     pub(super) fn backdrop_color(&mut self, op: &Op) {
         let i = &op.i;
         if let Some(m) = &self.f.map {
-            m.backdrop.store(0xff000000 | (i[0].clamp(0, 255) as u32) << 16 | (i[1].clamp(0, 255) as u32) << 8 | i[2].clamp(0, 255) as u32, std::sync::atomic::Ordering::Relaxed);
+            m.backdrop.store(
+                0xff000000 | (i[0].clamp(0, 255) as u32) << 16 | (i[1].clamp(0, 255) as u32) << 8 | i[2].clamp(0, 255) as u32,
+                std::sync::atomic::Ordering::Relaxed,
+            );
         }
     }
     /// The sky of the view from the air: storm clouds, or the usual.

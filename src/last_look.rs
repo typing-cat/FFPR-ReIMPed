@@ -15,13 +15,21 @@ const DARK_LINE: f32 = 0.85;
 /// `SetBrightness`: 50 leaves everything as it is.
 fn factor(level: i32) -> f32 {
     let k = level.clamp(0, 100) as f32 / 50.0;
-    if k > 1.0 { 1.0 + (k - 1.0) * 1.5 } else { 0.25 + k * 0.75 }
+    if k > 1.0 {
+        1.0 + (k - 1.0) * 1.5
+    } else {
+        0.25 + k * 0.75
+    }
 }
 
 impl Game {
     /// The picture the player sees.
     pub fn picture(&self) -> &[u32] {
-        if self.out.is_empty() { &self.hi.px } else { &self.out }
+        if self.out.is_empty() {
+            &self.hi.px
+        } else {
+            &self.out
+        }
     }
     pub fn last_look(&mut self) {
         let mut out = std::mem::take(&mut self.out);
@@ -54,7 +62,11 @@ impl Game {
     }
     /// The field or a fight at twice its size.
     pub fn enlarge(&mut self) {
-        if self.settings.classic { soft(&self.lo, &mut self.hi) } else { self.lo.double_to(&mut self.hi) }
+        if self.settings.classic {
+            soft(&self.lo, &mut self.hi)
+        } else {
+            self.lo.double_to(&mut self.hi)
+        }
     }
 }
 

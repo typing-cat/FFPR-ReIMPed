@@ -14,7 +14,17 @@ impl Game {
                 return e;
             }
         }
-        if self.revive_call(name) || self.name_call(name) || self.join_call(name) || self.shop_call(name) || self.form_call(name) || self.switch_call(name) || self.ride_call(name) || self.one_call(name) || self.five_shop_call(name) || self.six_call(name) {
+        if self.revive_call(name)
+            || self.name_call(name)
+            || self.join_call(name)
+            || self.shop_call(name)
+            || self.form_call(name)
+            || self.switch_call(name)
+            || self.ride_call(name)
+            || self.one_call(name)
+            || self.five_shop_call(name)
+            || self.six_call(name)
+        {
             return None;
         }
         match name {
@@ -138,9 +148,28 @@ impl Game {
             // Nothing to show or keep in ours: the bestiary counts what is
             // fought, a lost defence plays its own scene, and the rest is
             // housekeeping of the original's engine.
-            n if ["図鑑登録：", "ゲームオーバー設定：", "Entity更新状態：", "宝箱リセット：", "甲板で常時爆発：", "バトルデータ復元："].iter().any(|p| n.starts_with(p)) => {}
-            "図鑑登録" | "ゲームオーバー設定" | "アドバタイズデモフラグを設定" | "Entity更新状態" | "宝箱リセット" | "GPSの対象をプレイヤーに" | "GPSの対象をブラックジャック号に" | "甲板で常時爆発" | "飛空艇着陸時演出開始" | "ダリルの墓" | "夢のダンジョン" | "幻獣界フィルターをかける" | "ラストバトルの崖カラー変更" | "芝居のセリフ練習メッセージ表示" | "バトルデータ復元" | "コマンド追加" | "アビリティ習得" => {}
-            n if n.starts_with("煙エフェクト追従") || n.starts_with("非同期マップマネージャー") || n.starts_with("エンディング用") => {}
+            n if ["図鑑登録：", "ゲームオーバー設定：", "Entity更新状態：", "宝箱リセット：", "甲板で常時爆発：", "バトルデータ復元："]
+                .iter()
+                .any(|p| n.starts_with(p)) => {}
+            "図鑑登録"
+            | "ゲームオーバー設定"
+            | "アドバタイズデモフラグを設定"
+            | "Entity更新状態"
+            | "宝箱リセット"
+            | "GPSの対象をプレイヤーに"
+            | "GPSの対象をブラックジャック号に"
+            | "甲板で常時爆発"
+            | "飛空艇着陸時演出開始"
+            | "ダリルの墓"
+            | "夢のダンジョン"
+            | "幻獣界フィルターをかける"
+            | "ラストバトルの崖カラー変更"
+            | "芝居のセリフ練習メッセージ表示"
+            | "バトルデータ復元"
+            | "コマンド追加"
+            | "アビリティ習得" => {}
+            n if n.starts_with("煙エフェクト追従") || n.starts_with("非同期マップマネージャー") || n.starts_with("エンディング用") =>
+                {}
             // FFV's Guardian Tree: its crown with a hole round the party takes
             // the place of the whole one; its shadow goes.
             "長老の木近景：マスクあり" => {
@@ -171,7 +200,18 @@ impl Game {
             "クラスチェンジ" => self.class_change(),
             "キー入力待ち" => self.wait_for_key(),
             "展望台を覗く" => self.look_out(),
-            "エンディングメッセージ" => self.story_page(&["MSG_EPL_01", "MSG_EPL_02", "MSG_EPL_03", "MSG_EPL_04", "MSG_EPL_05", "MSG_EPL_06", "MSG_EPL_07", "MSG_EPL_08", "MSG_EPL_09", "MSG_EPL_10"]),
+            "エンディングメッセージ" => self.story_page(&[
+                "MSG_EPL_01",
+                "MSG_EPL_02",
+                "MSG_EPL_03",
+                "MSG_EPL_04",
+                "MSG_EPL_05",
+                "MSG_EPL_06",
+                "MSG_EPL_07",
+                "MSG_EPL_08",
+                "MSG_EPL_09",
+                "MSG_EPL_10",
+            ]),
             "エンディング：謝辞" | "スタッフロールメッセージ" => {}
             "プロローグメッセージ" => self.prologue(),
             n if self.d.ways.screens == Screens::Three && (n.starts_with("PRL：") || n.starts_with("OP：")) => self.prologue_line(n),

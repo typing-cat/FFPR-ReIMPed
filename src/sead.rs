@@ -50,10 +50,7 @@ pub fn materials(d: &[u8]) -> Result<Vec<Material>, String> {
     let sections = u8_(8)? as usize;
     let desc = u8_(9)? as usize;
     let header = 16 + desc + (16 - desc % 16);
-    let mtrl = (0..sections)
-        .map(|i| header + i * 16)
-        .find(|&p| d.get(p..p + 4) == Some(b"mtrl"))
-        .ok_or("sound bank has no material list")?;
+    let mtrl = (0..sections).map(|i| header + i * 16).find(|&p| d.get(p..p + 4) == Some(b"mtrl")).ok_or("sound bank has no material list")?;
     let sec = u32_(mtrl + 8)? as usize;
 
     let mut out = vec![];
@@ -85,12 +82,12 @@ pub fn materials(d: &[u8]) -> Result<Vec<Material>, String> {
 /// same file in all six games), by the number a sound's entry names.
 fn level(bus: u8) -> f32 {
     match bus {
-        1 | 2 => 1.0,            // the tunes of FFI and FFII
-        3..=6 => 0.7079,         // the tunes of FFIII to FFVI
-        0x0d => 0.3981,          // menus
-        0x10..=0x16 => 0.5309,   // fights
-        0x17..=0x1d => 0.5012,   // the field's, and each game's own
-        _ => 1.0,                // (0x1f "Indoor": rain and train)
+        1 | 2 => 1.0,          // the tunes of FFI and FFII
+        3..=6 => 0.7079,       // the tunes of FFIII to FFVI
+        0x0d => 0.3981,        // menus
+        0x10..=0x16 => 0.5309, // fights
+        0x17..=0x1d => 0.5012, // the field's, and each game's own
+        _ => 1.0,              // (0x1f "Indoor": rain and train)
     }
 }
 /// How loud a tune plays: the float at 0x28 of the `musc` entry, times its

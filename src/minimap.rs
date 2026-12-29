@@ -49,7 +49,8 @@ pub struct Chart {
 
 /// The marks all games share: their number on a map (`minimap_icon_type`)
 /// and their picture. From 6 on a number is a shop's.
-const SIGNS: [(i32, &str); 4] = [(3, "ui_common_minimapicon02"), (2, "ui_common_minimapicon03"), (4, "ui_common_minimapicon01"), (PARTY, "ui_common_worldmapicon01")];
+const SIGNS: [(i32, &str); 4] =
+    [(3, "ui_common_minimapicon02"), (2, "ui_common_minimapicon03"), (4, "ui_common_minimapicon01"), (PARTY, "ui_common_worldmapicon01")];
 const PARTY: i32 = 0;
 /// The shops' numbers on a map, and their kinds (`shop_sign.csv`,
 /// `sign_type`): 1 weapons, 2 armour, 3 things, 4 and 5 magic, 6 an inn,
@@ -165,7 +166,11 @@ impl Chart {
         let at = ((look.1 - (m.range.1 * 16) as f32) * self.scale) as i32;
         let far = |top: i32| {
             let d = (top + STRIP / 2 - at).abs();
-            if self.wrap { d.min(self.img.h - d) } else { d }
+            if self.wrap {
+                d.min(self.img.h - d)
+            } else {
+                d
+            }
         };
         let Some(k) = (0..self.todo.len()).min_by_key(|&k| far(self.todo[k])) else { return false };
         let seen = far(self.todo[k]) <= p.h / 2 + STRIP || self.img.h <= p.h;
@@ -294,7 +299,11 @@ impl Chart {
         let place = |wx: f32, wy: f32| {
             let f = |w: f32, c: i32, len: i32, view: i32| {
                 let k = (w * self.scale * self.zoom as f32).round() as i32 - c;
-                if self.wrap { (k + (len - view) / 2).rem_euclid(len) - (len - view) / 2 } else { k }
+                if self.wrap {
+                    (k + (len - view) / 2).rem_euclid(len) - (len - view) / 2
+                } else {
+                    k
+                }
             };
             (f(wx, cx, cw, p.w), f(wy, cy, ch, p.h))
         };

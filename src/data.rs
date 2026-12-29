@@ -111,10 +111,13 @@ impl Data {
         for lang in ["en", lang] {
             let mut files: Vec<String> = ["system", "story_mes", "etc_text"].iter().map(|s| s.to_string()).collect();
             if let Ok(rd) = std::fs::read_dir(root.join("message")) {
-                let mut more: Vec<String> = rd.flatten().filter_map(|e| {
-                    let n = e.file_name().to_string_lossy().into_owned();
-                    n.strip_suffix(&format!("_{lang}.txt")).filter(|s| s.starts_with("common_")).map(str::to_string)
-                }).collect();
+                let mut more: Vec<String> = rd
+                    .flatten()
+                    .filter_map(|e| {
+                        let n = e.file_name().to_string_lossy().into_owned();
+                        n.strip_suffix(&format!("_{lang}.txt")).filter(|s| s.starts_with("common_")).map(str::to_string)
+                    })
+                    .collect();
                 more.sort();
                 files.extend(more);
             }
@@ -130,7 +133,8 @@ impl Data {
             }
         }
         // Who is speaking, shown above the message.
-        for l in std::fs::read_to_string(root.join("message").join(format!("story_cha_{lang}.txt"))).unwrap_or_default().trim_start_matches('\u{feff}').lines() {
+        for l in std::fs::read_to_string(root.join("message").join(format!("story_cha_{lang}.txt"))).unwrap_or_default().trim_start_matches('\u{feff}').lines()
+        {
             if let Some((k, v)) = l.split_once('\t') {
                 if !v.trim().is_empty() {
                     msg.insert(format!("who:{k}"), v.to_string());
@@ -143,7 +147,13 @@ impl Data {
         if !crate::ways::of(game).ff1_words {
             let mut by_text: HashMap<String, String> = HashMap::new();
             let en = std::fs::read_to_string(root.join("message").join("system_en.txt")).unwrap_or_default();
-            let mut keys: Vec<(String, String)> = en.trim_start_matches('\u{feff}').lines().filter_map(|l| l.split_once('\t')).map(|(k, v)| (k.to_string(), v.trim_end().to_string())).filter(|(k, _)| k.starts_with("MSG_SYSTEM_")).collect();
+            let mut keys: Vec<(String, String)> = en
+                .trim_start_matches('\u{feff}')
+                .lines()
+                .filter_map(|l| l.split_once('\t'))
+                .map(|(k, v)| (k.to_string(), v.trim_end().to_string()))
+                .filter(|(k, _)| k.starts_with("MSG_SYSTEM_"))
+                .collect();
             keys.sort();
             for (k, v) in keys {
                 by_text.entry(v.to_lowercase()).or_insert(k);
@@ -155,7 +165,21 @@ impl Data {
                 };
             }
         }
-        let mut d = Data { root: root.to_path_buf(), game, ways: crate::ways::of(game), near_death: 4, tables, msg, words, ja_names: vec![], ja_jobs: vec![], name_tags: HashMap::new(), misc: std::fs::read(root.join("misc.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(), extra: std::fs::read(root.join("battle/battle_extra_data.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(), empty: Table::default() };
+        let mut d = Data {
+            root: root.to_path_buf(),
+            game,
+            ways: crate::ways::of(game),
+            near_death: 4,
+            tables,
+            msg,
+            words,
+            ja_names: vec![],
+            ja_jobs: vec![],
+            name_tags: HashMap::new(),
+            misc: std::fs::read(root.join("misc.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(),
+            extra: std::fs::read(root.join("battle/battle_extra_data.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(),
+            empty: Table::default(),
+        };
         let mut ja = HashMap::new();
         for f in ["system", "story_cha", "story_mes"] {
             for l in std::fs::read_to_string(root.join("message").join(format!("{f}_ja.txt"))).unwrap_or_default().lines() {
@@ -341,7 +365,14 @@ impl Data {
     pub fn functions(&self, group: i32) -> Vec<[i32; 4]> {
         let t = self.t("function_group");
         (1..=3)
-            .map(|n| [t.i(group, &format!("function{n}_id")), t.i(group, &format!("function{n}_value1")), t.i(group, &format!("function{n}_value2")), t.i(group, &format!("function{n}_value3"))])
+            .map(|n| {
+                [
+                    t.i(group, &format!("function{n}_id")),
+                    t.i(group, &format!("function{n}_value1")),
+                    t.i(group, &format!("function{n}_value2")),
+                    t.i(group, &format!("function{n}_value3")),
+                ]
+            })
             .filter(|f| f[0] != 0)
             .collect()
     }
@@ -385,10 +416,14 @@ impl Data {
     /// Every start-up value whose key begins with `prefix`, in key order.
     pub fn init_list(&self, prefix: &str) -> Vec<i32> {
         let t = self.t("initialize_data");
-        let mut v: Vec<(i32, i32)> = t.ids.iter().filter_map(|&i| {
-            let k = t.s(i, "key_name");
-            k.strip_prefix(prefix).and_then(|n| n.parse().ok()).map(|n| (n, t.i(i, "value1")))
-        }).collect();
+        let mut v: Vec<(i32, i32)> = t
+            .ids
+            .iter()
+            .filter_map(|&i| {
+                let k = t.s(i, "key_name");
+                k.strip_prefix(prefix).and_then(|n| n.parse().ok()).map(|n| (n, t.i(i, "value1")))
+            })
+            .collect();
         v.sort();
         v.into_iter().map(|p| p.1).filter(|&x| x > 0).collect()
     }

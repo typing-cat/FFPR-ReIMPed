@@ -12,9 +12,9 @@ mod ride;
 pub mod shake;
 mod six;
 mod six_bird;
-pub mod wash;
 mod touch;
 mod walk;
+pub mod wash;
 mod watching;
 mod way;
 
@@ -26,14 +26,14 @@ use crate::gfx::{self, Opt, O};
 use crate::map::{draw_frame, draw_frame_in_trees, read_objs, Map, Obj, Sheet};
 use crate::platform as pad;
 use crate::rules::{Place, POISON, STONE};
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
-use std::sync::Arc;
 pub use cast::*;
 pub use ending::*;
 pub use people::*;
 use ride::*;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use std::sync::Arc;
 pub use walk::*;
 
 /// Kinds of world-map ground that count as forest (MECHANICS.md, "Movement").
@@ -254,7 +254,15 @@ impl Ent {
     }
     /// One step of a way.
     fn step_to(&mut self, dx: i32, dy: i32) {
-        self.dir = if dx > 0 { 1 } else if dx < 0 { 3 } else if dy > 0 { 2 } else { 0 };
+        self.dir = if dx > 0 {
+            1
+        } else if dx < 0 {
+            3
+        } else if dy > 0 {
+            2
+        } else {
+            0
+        };
         self.forced = false;
         self.mv = Some(Mv { dx: dx as f32, dy: dy as f32, left: 1.0, secs: self.way_secs, keyed: false });
     }
@@ -573,7 +581,6 @@ impl Leg {
     }
 }
 
-
 pub fn gw() -> i32 {
     crate::game::W
 }
@@ -733,7 +740,16 @@ impl Game {
         // Effects in rooms one can't see into stay below the roof.
         let below = self.f.men.first().is_some_and(|m| m.layer == 0);
         let hidden = |e: &Ent| e.layer == 0 && self.f.roof >= 1.0 && (self.d.ways.roofs || !below);
-        let v: Vec<(&Ent, bool)> = self.f.ents.iter().map(|e| (e, false)).chain(self.f.men.iter().rev().map(|e| (e, true))).filter(|(e, _)| e.alpha > 0.0 && !e.on_screen() && if e.over && !(e.film.is_some() && hidden(e)) { layer == 9 } else { e.layer == layer && layer != 9 }).collect();
+        let v: Vec<(&Ent, bool)> = self
+            .f
+            .ents
+            .iter()
+            .map(|e| (e, false))
+            .chain(self.f.men.iter().rev().map(|e| (e, true)))
+            .filter(|(e, _)| {
+                e.alpha > 0.0 && !e.on_screen() && if e.over && !(e.film.is_some() && hidden(e)) { layer == 9 } else { e.layer == layer && layer != 9 }
+            })
+            .collect();
         // On the same row, later pieces of one figure go below earlier ones
         // (FFV's wind drake: head over body over shadow).
         // Pieces of one figure (effects sharing a picture, side by side)
@@ -745,7 +761,11 @@ impl Game {
                 return e.y;
             }
             let id = e.obj.i("asset_id");
-            v.iter().filter(|(o, m)| !m && piece(o) && o.obj.i("asset_id") == id && (o.x - e.x).abs() < 1.0 && (o.y - e.y).abs() <= 2.0).map(|(o, _)| o.y).fold(e.y, f32::min) - 0.5
+            v.iter()
+                .filter(|(o, m)| !m && piece(o) && o.obj.i("asset_id") == id && (o.x - e.x).abs() < 1.0 && (o.y - e.y).abs() <= 2.0)
+                .map(|(o, _)| o.y)
+                .fold(e.y, f32::min)
+                - 0.5
         };
         let mut v: Vec<(usize, f32, (&Ent, bool))> = v.iter().enumerate().map(|(i, &(e, m))| (i, row(e, m), (e, m))).collect();
         v.sort_by(|(i, ya, a), (j, yb, b)| ya.total_cmp(yb).then(a.1.cmp(&b.1)).then(if a.1 { i.cmp(j) } else { j.cmp(i) }));
@@ -971,7 +991,9 @@ impl Game {
     }
     pub fn field_music(&self) -> i32 {
         match self.s.ride {
-            r @ 3..=5 if self.d.is_world(self.s.at.map) && self.d.i("transportation", self.transport(r), "bgm_id") > 0 => self.d.i("transportation", self.transport(r), "bgm_id"),
+            r @ 3..=5 if self.d.is_world(self.s.at.map) && self.d.i("transportation", self.transport(r), "bgm_id") > 0 => {
+                self.d.i("transportation", self.transport(r), "bgm_id")
+            }
             _ => self.d.i("map", self.s.at.map, "bgm_id"),
         }
     }

@@ -57,10 +57,34 @@ struct Mood {
     /// The bright spot on the screen: where (sideways, upwards) and how wide.
     sun: (f32, f32, f32),
 }
-const CALM: Mood =
-    Mood { base: [0.0314, 0.0510, 0.3490], add: [0.3255, 0.3255, 1.0], shine: 0.74, foam: 0.72, sway: 0.08, glitter: 0.025, push: (4.0, 4.0), dir: 4.0, wave: 0.016, pace: 0.005, river: 1.0, sun: (0.994, 0.672, 1.86) };
-const WILD: Mood =
-    Mood { base: [0.0431, 0.0510, 0.1333], add: [0.0, 0.0, 1.0], shine: 0.1, foam: 0.6, sway: 0.04, glitter: 0.1, push: (2.0, 6.0), dir: 5.57, wave: 0.05, pace: 0.005, river: 0.0, sun: (0.994, 0.672, 1.86) };
+const CALM: Mood = Mood {
+    base: [0.0314, 0.0510, 0.3490],
+    add: [0.3255, 0.3255, 1.0],
+    shine: 0.74,
+    foam: 0.72,
+    sway: 0.08,
+    glitter: 0.025,
+    push: (4.0, 4.0),
+    dir: 4.0,
+    wave: 0.016,
+    pace: 0.005,
+    river: 1.0,
+    sun: (0.994, 0.672, 1.86),
+};
+const WILD: Mood = Mood {
+    base: [0.0431, 0.0510, 0.1333],
+    add: [0.0, 0.0, 1.0],
+    shine: 0.1,
+    foam: 0.6,
+    sway: 0.04,
+    glitter: 0.1,
+    push: (2.0, 6.0),
+    dir: 5.57,
+    wave: 0.05,
+    pace: 0.005,
+    river: 0.0,
+    sun: (0.994, 0.672, 1.86),
+};
 
 /// The sun's share on the even sea: what it is in the middle of the screen.
 const EVEN_SUN: f32 = 0.85;
@@ -85,7 +109,9 @@ impl Sea {
     pub fn load(far: &Path, guide: &str, props: &Value) -> Option<Sea> {
         let own = |k: &str| props.as_array().into_iter().flatten().find(|q| q["name"] == k).map(|q| &q["value"]);
         let num = |k: &str, or: f32| own(k).and_then(|v| v.as_f64()).map_or(or, |v| v as f32);
-        let colour = |k: &str, or: [f32; 3]| own(k).and_then(|v| u32::from_str_radix(v.as_str()?.trim_start_matches('#'), 16).ok()).map_or(or, |c| [ch(c, 0), ch(c, 1), ch(c, 2)]);
+        let colour = |k: &str, or: [f32; 3]| {
+            own(k).and_then(|v| u32::from_str_radix(v.as_str()?.trim_start_matches('#'), 16).ok()).map_or(or, |c| [ch(c, 0), ch(c, 1), ch(c, 2)])
+        };
         let moods = [CALM, WILD].map(|m| Mood {
             base: colour("ocean_surface_base_color", m.base),
             add: colour("ocean_surface_add_color", m.add),
@@ -155,7 +181,9 @@ impl Sea {
         // The swell runs slanting; its sine is put together from one across
         // and one upwards.
         let phase = drift(time, m.pace / m.wave, turn);
-        let run = |from: i32, off: i32, k: f32, more: f32| -> Vec<(f32, f32)> { (0..side as i32).map(|i| (((from + i) * STEP + off) as f32 / 4096.0 * k / m.wave + more).sin_cos()).collect() };
+        let run = |from: i32, off: i32, k: f32, more: f32| -> Vec<(f32, f32)> {
+            (0..side as i32).map(|i| (((from + i) * STEP + off) as f32 / 4096.0 * k / m.wave + more).sin_cos()).collect()
+        };
         let (across, upwards) = (run(gx, 4, m.dir.cos(), phase), run(gy, 20, m.dir.sin(), 0.0));
         let mut net = Vec::with_capacity(side * side);
         for (j, u) in upwards.iter().enumerate() {
@@ -424,7 +452,17 @@ impl Pool {
     /// Draws the water of one layer.  `wet` lists its tiles in view, `now` gives
     /// a dot of the sheet its colour of the moment (glow.rs).
     #[allow(clippy::too_many_arguments)]
-    pub fn draw(&self, dst: &mut Img, sheet: &Img, now: &(dyn Fn(u32) -> u32 + Sync), l: &Look, wet: &[Wet], apart: Option<&[(i32, i32, (i32, i32))]>, cam: (i32, i32), time: f32) {
+    pub fn draw(
+        &self,
+        dst: &mut Img,
+        sheet: &Img,
+        now: &(dyn Fn(u32) -> u32 + Sync),
+        l: &Look,
+        wet: &[Wet],
+        apart: Option<&[(i32, i32, (i32, i32))]>,
+        cam: (i32, i32),
+        time: f32,
+    ) {
         let (w, h) = (dst.w, dst.h);
         // What the water's tiles say about every dot: whether there is water
         // (alpha), how open to the sky it is (blue), where it falls (green)
@@ -496,7 +534,12 @@ impl Pool {
                     let (ix, iy) = ((gx + 0.5) as i32, (gy + 0.5) as i32);
                     let (fx, fy) = (gx - ix as f32 + 0.5, gy - iy as f32 + 0.5);
                     let g = |a: i32, b: i32| sheet.px[((t.ground.1 + 15 - b.clamp(0, 15)) * sheet.w + t.ground.0 + a.clamp(0, 15)) as usize];
-                    let four = [(g(ix - 1, iy - 1), (1.0 - fx) * (1.0 - fy)), (g(ix, iy - 1), fx * (1.0 - fy)), (g(ix - 1, iy), (1.0 - fx) * fy), (g(ix, iy), fx * fy)];
+                    let four = [
+                        (g(ix - 1, iy - 1), (1.0 - fx) * (1.0 - fy)),
+                        (g(ix, iy - 1), fx * (1.0 - fy)),
+                        (g(ix - 1, iy), (1.0 - fx) * fy),
+                        (g(ix, iy), fx * fy),
+                    ];
                     let mut c = [0.0f32; 3];
                     for (p, k) in four {
                         for (i, c) in c.iter_mut().enumerate() {
@@ -542,7 +585,11 @@ impl Pool {
                         for i in 0..3 {
                             let bed = ch(bed, i);
                             let base = bed + (tone[i] - bed) * k;
-                            let v = if l.own.is_some() { base + (f * l.pat_colour[i] * k * 8.0 + n - 0.6).max(0.0) } else { base + (tone[i] - base) * 0.2 + f * 2.0 };
+                            let v = if l.own.is_some() {
+                                base + (f * l.pat_colour[i] * k * 8.0 + n - 0.6).max(0.0)
+                            } else {
+                                base + (tone[i] - base) * 0.2 + f * 2.0
+                            };
                             o[i] += (v - o[i]) * green;
                         }
                     }

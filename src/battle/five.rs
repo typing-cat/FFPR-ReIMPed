@@ -36,7 +36,12 @@ impl Battle {
         let d = &g.d;
         let lv = d.i("command", cmd, "command_lv");
         let groups = crate::jobs::command_groups(d, cmd);
-        let mut v: Vec<i32> = g.s.party[k].known.iter().copied().filter(|&a| groups.contains(&d.i("ability", a, "ability_group_id")) && (lv == 0 || d.i("ability", a, "ability_lv") <= lv)).collect();
+        let mut v: Vec<i32> = g.s.party[k]
+            .known
+            .iter()
+            .copied()
+            .filter(|&a| groups.contains(&d.i("ability", a, "ability_group_id")) && (lv == 0 || d.i("ability", a, "ability_lv") <= lv))
+            .collect();
         v.sort_by_key(|&a| (d.i("ability", a, "ability_lv"), d.i("ability", a, "sort_id")));
         v.dedup();
         v
@@ -105,7 +110,8 @@ impl Battle {
         }
         let wide_hit = g.d.i("ability", ab, "battle_renge_id");
         let reached: Vec<usize> = if matches!(wide_hit, 4 | 6 | 8) { self.heroes().collect() } else { vec![target] };
-        let learner = reached.into_iter().find(|&k| self.units[k].up() && self.units[k].hero.is_some_and(|h| g.s.party[h].has_support(&g.d, crate::jobs::sup::LEARN)));
+        let learner =
+            reached.into_iter().find(|&k| self.units[k].up() && self.units[k].hero.is_some_and(|h| g.s.party[h].has_support(&g.d, crate::jobs::sup::LEARN)));
         if learner.is_some() {
             g.s.learn_magic(ab);
             let name = g.d.plain_name(g.d.content_of_ability(ab));
@@ -137,7 +143,8 @@ impl Battle {
         let m = std::mem::take(&mut g.s.caught);
         let grp = g.d.i("monster", m, "release_ability_random_group_id");
         let t = g.d.t("ability_random_group");
-        let rows: Vec<(i32, i32)> = t.ids.iter().copied().filter(|&r| t.i(r, "group_id") == grp).map(|r| (t.i(r, "ability_id"), t.i(r, "invocation_rate").max(1))).collect();
+        let rows: Vec<(i32, i32)> =
+            t.ids.iter().copied().filter(|&r| t.i(r, "group_id") == grp).map(|r| (t.i(r, "ability_id"), t.i(r, "invocation_rate").max(1))).collect();
         self.banner = crate::data::strip(g.d.msg(g.d.s("monster", m, "mes_id_name")));
         self.pause(g, 0.6);
         self.banner.clear();

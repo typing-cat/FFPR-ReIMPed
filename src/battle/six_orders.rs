@@ -106,7 +106,8 @@ pub(crate) fn button(g: &mut Game, b: u32, x: i32, y: i32, c: u32) {
     let tip = (x + 11 + dx * 8, y + 11 + dy * 8);
     for t in 0..7 {
         // The two barbs run back from the tip, 45 degrees to either side.
-        let barbs = if dx != 0 && dy != 0 { [(-dx * t, 0), (0, -dy * t)] } else { [(-dx * t + dy * t, -dy * t + dx * t), (-dx * t - dy * t, -dy * t - dx * t)] };
+        let barbs =
+            if dx != 0 && dy != 0 { [(-dx * t, 0), (0, -dy * t)] } else { [(-dx * t + dy * t, -dy * t + dx * t), (-dx * t - dy * t, -dy * t - dx * t)] };
         for (p, q) in barbs {
             g.hi.fill(tip.0 + p, tip.1 + q, 3, 3, c);
         }
@@ -283,10 +284,12 @@ impl Battle {
         }
         match act {
             // A dance that has ended is begun again (estimated).
-            Act::Cast { ab, level: CMD_CAST, .. } if ab == STUMBLE || g.d.i("ability", ab, "type_id") == g.d.i("ability", STEP, "type_id") => match self.danced.iter().find(|d| d.0 == me).map(|d| d.1) {
-                Some(grp) => self.dance(g, me, FIRST_DANCE + grp - 1),
-                None => Act::Attack(self.foes_up().first().copied().unwrap_or(0)),
-            },
+            Act::Cast { ab, level: CMD_CAST, .. } if ab == STUMBLE || g.d.i("ability", ab, "type_id") == g.d.i("ability", STEP, "type_id") => {
+                match self.danced.iter().find(|d| d.0 == me).map(|d| d.1) {
+                    Some(grp) => self.dance(g, me, FIRST_DANCE + grp - 1),
+                    None => Act::Attack(self.foes_up().first().copied().unwrap_or(0)),
+                }
+            }
             Act::Cast { ab: BLITZ_FAILED, level: CMD_CAST, .. } => Act::Attack(self.foes_up().first().copied().unwrap_or(0)),
             Act::Cast { ab, level: CMD_CAST, .. } if ab == BAHAMUT || g.d.i("ability", ab, "type_id") == SLOT_WIN => {
                 let w: Vec<i32> = DRAWN.iter().map(|d| d.1).collect();
@@ -462,7 +465,11 @@ impl Battle {
         let c = &g.s.party[k];
         let fits = |a: i32| {
             let costs = magic || g.d.i("command", cmd, "consume_type") == 1;
-            group > 0 && g.d.i("ability", a, "ability_group_id") == group && !NEVER.contains(&a) && (!magic || matches!(g.d.i("ability", a, "type_id"), 1 | 2)) && (!costs || c.mp >= c.mp_cost(&g.d, g.d.i("ability", a, "use_value")))
+            group > 0
+                && g.d.i("ability", a, "ability_group_id") == group
+                && !NEVER.contains(&a)
+                && (!magic || matches!(g.d.i("ability", a, "type_id"), 1 | 2))
+                && (!costs || c.mp >= c.mp_cost(&g.d, g.d.i("ability", a, "use_value")))
         };
         let known: Vec<i32> = c.known.iter().copied().filter(|&a| fits(a)).collect();
         let cast = |s: &Battle, g: &Game, ab: i32, level: i32| match s.at_whom(g, me, ab) {
@@ -482,7 +489,8 @@ impl Battle {
                 }
             }
             23 => {
-                let list: Vec<i32> = g.s.party[k].known.iter().filter(|&&a| g.d.i("ability", a, "type_id") == 625).map(|&a| g.d.i("ability", a, "data_a")).collect();
+                let list: Vec<i32> =
+                    g.s.party[k].known.iter().filter(|&&a| g.d.i("ability", a, "type_id") == 625).map(|&a| g.d.i("ability", a, "data_a")).collect();
                 if list.is_empty() {
                     return Act::Attack(foe);
                 }

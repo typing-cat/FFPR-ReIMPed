@@ -119,7 +119,13 @@ impl Battle {
         }
         for (n, e) in p.list.iter().enumerate().skip(top * p.cols).take(ROWS * p.cols) {
             let (x, y) = place(n);
-            let c = if n == sel { YELLOW } else if !e.ok && !p.above_bag { GREY } else { WHITE };
+            let c = if n == sel {
+                YELLOW
+            } else if !e.ok && !p.above_bag {
+                GREY
+            } else {
+                WHITE
+            };
             let right = x + wide - 34;
             let room = match e.side {
                 Side::Nothing => wide - 30,
@@ -251,7 +257,10 @@ impl Battle {
             let c = &g.s.party[k];
             let cost = if costs { c.mp_cost(&g.d, g.d.i("ability", a, "use_value")) } else { 0 };
             let content = g.d.content_of_ability(a);
-            let ok = c.mp >= cost && g.d.i("ability", a, "battle_function_group_id") > 0 && !(costs && b.units[me].has(SILENCE())) && (!magic || a == 75 || !b.units[me].has(IMP));
+            let ok = c.mp >= cost
+                && g.d.i("ability", a, "battle_function_group_id") > 0
+                && !(costs && b.units[me].has(SILENCE()))
+                && (!magic || a == 75 || !b.units[me].has(IMP));
             Entry { name: g.d.name(content).to_string(), side: if costs { Side::Cost(cost) } else { Side::Nothing }, ok, about: g.d.info(content).to_string() }
         };
         let kind = ORDER - self.asked;
@@ -298,7 +307,17 @@ impl Battle {
                             return Some(self.at_whom(g, me, ab));
                         }
                     } else if let Some(t) = self.aim(g, |b, g| b.pick_ability(g, ab, me)) {
-                        return Some(Act::Cast { ab, target: t, level: if tek { TEK_CAST } else if costs { MP_CAST } else { CMD_CAST } });
+                        return Some(Act::Cast {
+                            ab,
+                            target: t,
+                            level: if tek {
+                                TEK_CAST
+                            } else if costs {
+                                MP_CAST
+                            } else {
+                                CMD_CAST
+                            },
+                        });
                     }
                     if self.paused {
                         self.trail.push(place(ab));
@@ -481,7 +500,11 @@ impl Battle {
         loop {
             let list = self.in_hands(g, k, |_| true);
             let heads = [g.own(189), g.own(190)];
-            let left = if then.is_some() { Left::With(hand) } else { self.six_page(g, &Page { list: &list, cols: 2, above: false, below: false, heads: &heads, key: Some(ITEMS), above_bag: false }, &mut hand) };
+            let left = if then.is_some() {
+                Left::With(hand)
+            } else {
+                self.six_page(g, &Page { list: &list, cols: 2, above: false, below: false, heads: &heads, key: Some(ITEMS), above_bag: false }, &mut hand)
+            };
             match left {
                 Left::Aside => {
                     self.trail.push([hand, 0, 0, 0]);
@@ -493,7 +516,18 @@ impl Battle {
                     let mut bag: Vec<(i32, i32)> = g.s.items.iter().copied().filter(|&(x, _)| fits(&g.d, slot, x) && c.can_equip(&g.d, x)).collect();
                     bag.sort_by_key(|b| gear_order(&g.d, b.0));
                     bag.insert(0, (0, 0));
-                    let list: Vec<Entry> = bag.iter().map(|&(c, n)| if c == 0 { Entry { name: g.own(185), side: Side::Nothing, ok: true, about: String::new() } } else { Self::thing(g, c, n) }).collect();
+                    let list: Vec<Entry> = bag
+                        .iter()
+                        .map(
+                            |&(c, n)| {
+                                if c == 0 {
+                                    Entry { name: g.own(185), side: Side::Nothing, ok: true, about: String::new() }
+                                } else {
+                                    Self::thing(g, c, n)
+                                }
+                            },
+                        )
+                        .collect();
                     let mut sel = then.take().map_or(usize::from(bag.len() > 1), |s| found(&bag, s).0);
                     match self.six_page(g, &Page { list: &list, cols: 2, above: false, below: false, heads: &[], key: None, above_bag: false }, &mut sel) {
                         Left::Aside => {

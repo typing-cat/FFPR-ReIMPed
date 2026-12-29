@@ -265,7 +265,17 @@ fn start_move(g: &mut Game, who: i32, dx: f32, dy: f32, secs: f32, anim: &str, t
         // A pose that has played out (FFV's king nodding) gives way to
         // walking the way he goes; only looping ones carry on.
         e.forced = false;
-        e.dir = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy > 0.0 { 2 } else { 0 };
+        e.dir = if dx.abs() > dy.abs() {
+            if dx > 0.0 {
+                1
+            } else {
+                3
+            }
+        } else if dy > 0.0 {
+            2
+        } else {
+            0
+        };
     } else if e.arrives {
         // (the pose of the walk before goes on with this one)
         e.repeat = -1;
@@ -382,7 +392,11 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code, route: bool) {
                 // The level to end on: a route's own, a scene's counted from 1.
                 let end = u8::try_from(if route { i[2] } else { i[2] - 1 }).ok().filter(|&l| l < 3);
                 let way = g.find_way(who, from, (i[0], i[1], end));
-                if way.is_empty() { g.find_way(who, from, (i[0], i[1], None)) } else { way }
+                if way.is_empty() {
+                    g.find_way(who, from, (i[0], i[1], None))
+                } else {
+                    way
+                }
             });
             if way.is_empty() && who != 0 && std::env::var_os("FFPR_TRACE").is_some() && g.f.ent(who).is_some_and(|e| (e.tx(), e.ty()) != (i[0], i[1])) {
                 let from = pos_of(g, who);
@@ -395,7 +409,13 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code, route: bool) {
                 let (x, y) = pos_of(g, who);
                 let (dx, dy) = (i[0] as f32 - x, i[1] as f32 - y);
                 let (across, along) = (dx.abs() > 0.01, dy.abs() > 0.01);
-                let first = if across && (!along || dy > 0.0 && dx > 0.0) { (dx, 0.0) } else if along { (0.0, dy) } else { (dx, 0.0) };
+                let first = if across && (!along || dy > 0.0 && dx > 0.0) {
+                    (dx, 0.0)
+                } else if along {
+                    (0.0, dy)
+                } else {
+                    (dx, 0.0)
+                };
                 p.moving = start_move(g, who, first.0, first.1, speed(i[3]), "", true);
                 if across && along {
                     p.pc -= 1;
@@ -435,7 +455,17 @@ fn puppet_op(g: &mut Game, p: &mut Pup, op: &Op, code: &Code, route: bool) {
             let o = pos_of(g, if i[0] == 0 { LEADER } else { i[0] });
             let (dx, dy) = (o.0 - x, o.1 - y);
             if let Some(e) = g.f.ent(who) {
-                e.dir = if dx.abs() > dy.abs() { if dx > 0.0 { 1 } else { 3 } } else if dy < 0.0 { 0 } else { 2 };
+                e.dir = if dx.abs() > dy.abs() {
+                    if dx > 0.0 {
+                        1
+                    } else {
+                        3
+                    }
+                } else if dy < 0.0 {
+                    0
+                } else {
+                    2
+                };
                 e.forced = false;
             }
         }

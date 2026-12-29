@@ -74,7 +74,11 @@ pub struct Places {
 /// side both ends keep the same, so the picture stays in the middle.
 pub fn clear_of(covered: (i32, i32, i32, i32), upright: bool) -> (i32, i32, i32, i32) {
     let (l, t, r, b) = covered;
-    if upright { covered } else { (l.max(r), t.max(b), l.max(r), t.max(b)) }
+    if upright {
+        covered
+    } else {
+        (l.max(r), t.max(b), l.max(r), t.max(b))
+    }
 }
 
 /// A 2nd display narrower than this part of the screen can't be read (`estimated`).
@@ -143,7 +147,9 @@ mod tests {
     }
     #[test]
     fn nothing_overlaps_or_leaves_the_room() {
-        for screen in [(640, 480), (854, 960), (1280, 480), (1280, 720), (1080, 1920), (1920, 1080), (1080, 2400), (2400, 1080), (1240, 1080), (1600, 2560), (720, 720)] {
+        for screen in
+            [(640, 480), (854, 960), (1280, 480), (1280, 720), (1080, 1920), (1920, 1080), (1080, 2400), (2400, 1080), (1240, 1080), (1600, 2560), (720, 720)]
+        {
             for free in [(0, 0, 0, 0), (0, 110, 0, 40), (110, 0, 0, 40), (0, 110, 0, 700)] {
                 for main_w in crate::platform::WIDTHS {
                     for second in [Second::Off, Second::Below, Second::Right] {

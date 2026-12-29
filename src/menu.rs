@@ -1,5 +1,4 @@
 //! The main menu and everything opened from it, the pause menu and the map view.
-use crate::ways::Screens;
 use crate::data::Kind;
 use crate::game::{Game, W};
 use crate::gfx::{self, CYAN, GREEN, GREY, RED, WHITE, YELLOW};
@@ -7,6 +6,7 @@ use crate::platform as pad;
 use crate::rules::*;
 use crate::script::Flow;
 use crate::ui::{Key, RW, RX};
+use crate::ways::Screens;
 
 /// Where each command stands in the left column.
 const ITEMS: usize = 0;
@@ -16,7 +16,6 @@ const STATUS: usize = 3;
 pub const ORDER: usize = 4;
 /// The words for the five places gear goes, in the game's own numbers.
 const SLOT_WORDS: [i32; 6] = [71, 72, 74, 73, 75, 75];
-
 
 impl Game {
     // ---- main menu --------------------------------------------------------
@@ -219,7 +218,13 @@ impl Game {
                         self.ok_sound();
                         // Everyone keeps their place from now on.
                         for (k, &pl) in places.iter().enumerate() {
-                            let to = if pl == p { sel } else if pl == sel { p } else { pl };
+                            let to = if pl == p {
+                                sel
+                            } else if pl == sel {
+                                p
+                            } else {
+                                pl
+                            };
                             self.s.party[k].slot = Some(to as u8);
                         }
                         // The one standing highest leads on the map.
@@ -349,7 +354,18 @@ impl Game {
             }
             self.hi.window(RX + RW - 96, 8, 96, 36);
             let t = self.own(words[2]);
-            self.hi.text_c(RX + RW - 48, 19, &t, if *tab == 2 { YELLOW } else if n == 0 { GREY } else { WHITE });
+            self.hi.text_c(
+                RX + RW - 48,
+                19,
+                &t,
+                if *tab == 2 {
+                    YELLOW
+                } else if n == 0 {
+                    GREY
+                } else {
+                    WHITE
+                },
+            );
             let hx = if *tab == 2 { RX + RW - 78 } else { RX + 66 + *tab as i32 * 160 };
             self.hand(hx, 19, inside);
             self.hi.window(RX, 48, RW, 308);
@@ -361,7 +377,13 @@ impl Game {
             for (k, &(c, m)) in items.iter().enumerate().skip(top * 2).take(PER * 2) {
                 let (x, y) = (RX + 40 + (k % 2) as i32 * 200, 62 + (k / 2 - top) as i32 * 24);
                 let usable = matches!(self.d.kind(c), Kind::Item(v) if self.d.i("item", v, "menu_function_group_id") > 0);
-                let col = if inside && k == *sel { YELLOW } else if usable { WHITE } else { GREY };
+                let col = if inside && k == *sel {
+                    YELLOW
+                } else if usable {
+                    WHITE
+                } else {
+                    GREY
+                };
                 self.row_name(x, y, c, col);
                 if !key {
                     self.hi.text(x + 150, y, ":", col);
@@ -598,7 +620,18 @@ impl Game {
                         } else {
                             let ok = self.d.i("ability", s, "menu_function_group_id") > 0 && c.charges[l] > 0;
                             let content = self.d.content_of_ability(s);
-                            self.row_name(x, yy, content, if on { YELLOW } else if ok { WHITE } else { GREY });
+                            self.row_name(
+                                x,
+                                yy,
+                                content,
+                                if on {
+                                    YELLOW
+                                } else if ok {
+                                    WHITE
+                                } else {
+                                    GREY
+                                },
+                            );
                         }
                         if on {
                             self.hand(x - 4, yy, false);
@@ -700,7 +733,13 @@ impl Game {
         } else {
             self.hi.text_c(RX + RW / 2, y, &format!("{name}  {job}"), WHITE);
         }
-        let (l, r) = if self.p.on_glass() { ("L".into(), "R".into()) } else if self.p.pad_used { ("LB".into(), "RB".into()) } else { (self.p.binds.key_of(8), self.p.binds.key_of(9)) };
+        let (l, r) = if self.p.on_glass() {
+            ("L".into(), "R".into())
+        } else if self.p.pad_used {
+            ("LB".into(), "RB".into())
+        } else {
+            (self.p.binds.key_of(8), self.p.binds.key_of(9))
+        };
         self.hi.tri(RX + 22, y + 7, 6, 3, WHITE);
         self.hi.text(RX + 34, y, &l, CYAN);
         self.hi.text_r(RX + RW - 34, y, &r, CYAN);
@@ -725,7 +764,8 @@ impl Game {
     fn stat_box(&mut self, now: &Stats, new: Option<&Stats>) {
         self.hi.window(RX, 268, RW, 88);
         let n = new.unwrap_or(now);
-        let v = [(84, now.atk, n.atk, ""), (85, percent(now.acc), percent(n.acc), " %"), (86, now.def, n.def, ""), (87, percent(now.eva), percent(n.eva), " %")];
+        let v =
+            [(84, now.atk, n.atk, ""), (85, percent(now.acc), percent(n.acc), " %"), (86, now.def, n.def, ""), (87, percent(now.eva), percent(n.eva), " %")];
         self.hi.fill(RX + RW / 2, 280, 1, 64, 0xffd8dcf0);
         for (k, (t, a, b, unit)) in v.into_iter().enumerate() {
             let (x, y) = (RX + 16 + (k as i32 / 2) * (RW / 2), 284 + (k as i32 % 2) * 32);
@@ -736,7 +776,13 @@ impl Game {
                 continue;
             }
             self.hi.text_r(x + 132, y, &a.to_string(), WHITE);
-            let c = if b > a { GREEN } else if b < a { RED } else { WHITE };
+            let c = if b > a {
+                GREEN
+            } else if b < a {
+                RED
+            } else {
+                WHITE
+            };
             if b != a {
                 self.hi.slant(x + 136, y - 1, b > a, c);
             }
@@ -881,7 +927,11 @@ impl Game {
     }
     /// The word for an empty place (FFVI: "Empty" for a hand).
     fn nothing_in(&self, slot: usize) -> String {
-        if self.d.ways.screens == Screens::Six && slot < 2 { self.own(187) } else { self.t(70) }
+        if self.d.ways.screens == Screens::Six && slot < 2 {
+            self.own(187)
+        } else {
+            self.t(70)
+        }
     }
     fn gear_name(&mut self, x: i32, y: i32, slot: usize, content: i32, c: u32) {
         if content == 0 {
@@ -1116,7 +1166,14 @@ impl Game {
     fn stat_box4(&mut self, now: &Stats4, new: Option<&Stats4>) {
         self.hi.window(RX, 266, RW, 92);
         let n = new.unwrap_or(now);
-        let v = [(180, now.atk, n.atk, ""), (182, now.def, n.def, ""), (184, now.mdef, n.mdef, ""), (181, now.acc, n.acc, " %"), (183, now.eva, n.eva, " %"), (185, now.meva, n.meva, " %")];
+        let v = [
+            (180, now.atk, n.atk, ""),
+            (182, now.def, n.def, ""),
+            (184, now.mdef, n.mdef, ""),
+            (181, now.acc, n.acc, " %"),
+            (183, now.eva, n.eva, " %"),
+            (185, now.meva, n.meva, " %"),
+        ];
         self.hi.fill(RX + RW / 2, 278, 1, 68, 0xffd8dcf0);
         for (k, (t, a, b, unit)) in v.into_iter().enumerate() {
             let (x, y) = (RX + 16 + (k as i32 / 3) * (RW / 2), 276 + (k as i32 % 3) * 26);
@@ -1128,7 +1185,13 @@ impl Game {
             }
             self.hi.text(x, y, &t, CYAN);
             self.hi.text_r(x + 132, y, &a.to_string(), WHITE);
-            let c = if b > a { GREEN } else if b < a { RED } else { WHITE };
+            let c = if b > a {
+                GREEN
+            } else if b < a {
+                RED
+            } else {
+                WHITE
+            };
             if b != a {
                 self.hi.slant(x + 136, y - 1, b > a, c);
             }
@@ -1234,7 +1297,8 @@ impl Game {
             let c = self.s.party[w].clone();
             // FFV: the spells the member's job and set abilities let them
             // cast (White Magic Lv. 2 shows white spells to level 2 …).
-            let spells: Vec<i32> = if self.d.ways.jobs { c.known.iter().copied().filter(|&a| crate::jobs::can_cast(&self.d, &c, a)).collect() } else { c.known.clone() };
+            let spells: Vec<i32> =
+                if self.d.ways.jobs { c.known.iter().copied().filter(|&a| crate::jobs::can_cast(&self.d, &c, a)).collect() } else { c.known.clone() };
             let n = spells.len();
             sel = sel.min(n.saturating_sub(1));
             let row = sel / COLS;
@@ -1279,7 +1343,13 @@ impl Game {
                 let (x, y) = (RX + 36 + (k % COLS) as i32 * 210, 98 + (k / COLS - top) as i32 * 28);
                 let cost = c.mp_cost(&self.d, self.d.i("ability", a, "use_value"));
                 let ok = self.d.i("ability", a, "menu_function_group_id") > 0 && c.mp >= cost;
-                let col = if k == sel { YELLOW } else if ok { WHITE } else { GREY };
+                let col = if k == sel {
+                    YELLOW
+                } else if ok {
+                    WHITE
+                } else {
+                    GREY
+                };
                 let content = self.d.content_of_ability(a);
                 self.row_name(x, y, content, col);
                 self.hi.text_r(x + 186, y, &cost.to_string(), col);
@@ -1427,7 +1497,10 @@ impl Game {
     /// Whether the party stands on a save point, which opens the menu's Save
     /// (`SavePointEventEntity`, `FieldMapProvisionInformation.IsSavePoint`).
     pub fn on_save_point(&self) -> bool {
-        self.f.ents.iter().any(|e| e.obj.kind() == 9 && e.alpha_to > 0.0 && e.layer == self.f.men.first().map_or(e.layer, |m| m.layer) && e.covers(self.s.at.x, self.s.at.y))
+        self.f
+            .ents
+            .iter()
+            .any(|e| e.obj.kind() == 9 && e.alpha_to > 0.0 && e.layer == self.f.men.first().map_or(e.layer, |m| m.layer) && e.covers(self.s.at.x, self.s.at.y))
     }
     /// Whether the party may save, and pitch a tent, where it stands.
     pub fn may_save(&self) -> bool {

@@ -42,7 +42,10 @@ impl Second<'_> {
     /// Its place at a row's dot, read so far away from it (a coarse square's corner).
     #[inline(always)]
     fn place(&self, n: i32, away: (f32, f32)) -> (i32, i32) {
-        (self.at.0.wrapping_add(self.step.0.wrapping_mul(n)).wrapping_add((away.0 * self.by[0]) as i32), self.at.1.wrapping_add(self.step.1.wrapping_mul(n)).wrapping_add((away.1 * self.by[1]) as i32))
+        (
+            self.at.0.wrapping_add(self.step.0.wrapping_mul(n)).wrapping_add((away.0 * self.by[0]) as i32),
+            self.at.1.wrapping_add(self.step.1.wrapping_mul(n)).wrapping_add((away.1 * self.by[1]) as i32),
+        )
     }
 }
 /// What the cover does before a dot is laid down.
@@ -294,7 +297,11 @@ impl Quick<'_> {
                     (r, g, b) = (clear(r, 256, a), clear(g, 256, a), clear(b, 256, a));
                 }
             } else {
-                (r, g, b) = if x.own && !x.held { (clear(r, k[0], whole), clear(g, k[1], whole), clear(b, k[2], whole)) } else { (one(r, k[0]), one(g, k[1]), one(b, k[2])) };
+                (r, g, b) = if x.own && !x.held {
+                    (clear(r, k[0], whole), clear(g, k[1], whole), clear(b, k[2], whole))
+                } else {
+                    (one(r, k[0]), one(g, k[1]), one(b, k[2]))
+                };
             }
             if x.held && x.steps.is_none() && x.alpha_steps.is_none() {
                 (r, g, b) = (clear(r, 256, a), clear(g, 256, a), clear(b, 256, a));
@@ -326,7 +333,11 @@ pub fn cover(a: u32, was: u32) -> u32 {
 }
 #[inline(always)]
 fn read(p: &crate::fx_paint::Picture, smooth: bool, u: i32, v: i32) -> u32 {
-    if smooth { p.between(u, v) } else { p.dot(u >> 16, v >> 16) }
+    if smooth {
+        p.between(u, v)
+    } else {
+        p.dot(u >> 16, v >> 16)
+    }
 }
 #[inline(always)]
 fn one(v: u32, k: u32) -> u32 {

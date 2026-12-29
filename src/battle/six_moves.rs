@@ -34,7 +34,8 @@ pub(super) fn own_power(d: &Data, by: &mut Unit, ab: i32, power: i32) {
     if power == 0 {
         return;
     }
-    six.front = six.arm > 0 && d.i("weapon", six.arm, "back_flag") == 1 || machine || move_i(d, ab, "type_id") == 602 || matches!(ab, 124 | 127 | 130 | 1383..=1388);
+    six.front =
+        six.arm > 0 && d.i("weapon", six.arm, "back_flag") == 1 || machine || move_i(d, ab, "type_id") == 602 || matches!(ab, 124 | 127 | 130 | 1383..=1388);
     if six.arm == 0 {
         // (bare hands have odds of 3)
         (six.bp, six.own) = (power, 0);
@@ -140,7 +141,8 @@ impl Battle {
             if std::env::var_os("FFPR_TRACE").is_some() {
                 eprintln!("  weapon {w} brings {ab}");
             }
-            let (fx, fg, power) = (g.d.i("ability", ab, "battle_effect_asset_id"), g.d.i("ability", ab, "battle_function_group_id"), g.d.i("ability", ab, "standard_value"));
+            let (fx, fg, power) =
+                (g.d.i("ability", ab, "battle_effect_asset_id"), g.d.i("ability", ab, "battle_function_group_id"), g.d.i("ability", ab, "standard_value"));
             self.effect(g, fx, i, &[at]);
             self.wait(g, DAMAGE_DELAY);
             self.apply(g, i, at, ab, fg, power);
@@ -206,7 +208,13 @@ impl Battle {
     /// to them (0.3 s, 16 high), they fly straight to the foe (0.4 s), the
     /// harm shows, he hops home, they come back in a bow 32 high, awake.
     pub(super) fn six_throw(&mut self, g: &mut Game, i: usize, t: usize, fg: i32, power: i32) {
-        let t = if self.units[t].up() && !self.units[t].hidden { t } else if let Some(&k) = self.foes_open().first() { k } else { return };
+        let t = if self.units[t].up() && !self.units[t].hidden {
+            t
+        } else if let Some(&k) = self.foes_open().first() {
+            k
+        } else {
+            return;
+        };
         let up: Vec<usize> = self.heroes_open().into_iter().filter(|&k| !self.units[k].away && !self.units[k].hidden).collect();
         let k = if up.is_empty() { i } else { up[g.rng.range(0, up.len() as i32 - 1) as usize] };
         let at = |b: &Battle, k: usize| (b.units[k].x as f32 + b.units[k].shift, b.units[k].y as f32);
@@ -348,7 +356,11 @@ impl Battle {
             let per = g.d.extra_rows("monster_exchange_weight").find(|w| w["weight_id"] == r["weight_id"])?["weight"].as_f64()?;
             let things: Vec<i32> = r["exchange_content_ids"].as_array()?.iter().filter_map(|v| v.as_i64()).map(|v| v as i32).collect();
             let k = if item { g.rng.range(0, 1) * 2 } else { g.rng.range(0, 3) };
-            if (g.rng.range(0, 9999) as f64) < per * 100.0 { things.get(k as usize).copied() } else { None }
+            if (g.rng.range(0, 9999) as f64) < per * 100.0 {
+                things.get(k as usize).copied()
+            } else {
+                None
+            }
         });
         match won {
             Some(thing) if self.units[t].up() && self.units[t].hero.is_none() => {
@@ -517,7 +529,9 @@ impl Battle {
                     self.six_miss(g, t);
                     return Some(true);
                 }
-                let n = if f[0] == 69 { magic(&g.d, &mut g.rng, &self.units[i], &self.units[t], ab, power) } else {
+                let n = if f[0] == 69 {
+                    magic(&g.d, &mut g.rng, &self.units[i], &self.units[t], ab, power)
+                } else {
                     let mut by = self.units[i].clone();
                     own_power(&g.d, &mut by, ab, power);
                     physical(&g.d, &mut g.rng, &by, &self.units[t]).dmg
@@ -642,12 +656,15 @@ impl Battle {
         }
         let grp = g.d.functions(fg).iter().find(|f| f[0] == 46)?[1];
         let t = g.d.t("ability_random_group");
-        let of: Vec<(i32, i32)> = t.ids.iter().copied().filter(|&r| t.i(r, "group_id") == grp).map(|r| (t.i(r, "ability_id"), t.i(r, "invocation_rate"))).collect();
+        let of: Vec<(i32, i32)> =
+            t.ids.iter().copied().filter(|&r| t.i(r, "group_id") == grp).map(|r| (t.i(r, "ability_id"), t.i(r, "invocation_rate"))).collect();
         let mut roll = g.rng.range(0, of.iter().map(|o| o.1).sum::<i32>() - 1);
-        of.into_iter().find(|o| {
-            roll -= o.1;
-            roll < 0
-        }).map(|o| o.0)
+        of.into_iter()
+            .find(|o| {
+                roll -= o.1;
+                roll < 0
+            })
+            .map(|o| o.0)
     }
     fn six_leave(&mut self, t: usize) {
         self.units[t].gone = true;
@@ -733,7 +750,11 @@ impl Battle {
             // The targets are gone at a stroke, seen or not.
             "SM_ERASER" => {
                 // Meant for a whole side, it finds those out of sight too.
-                let all: Vec<usize> = if targets.len() > 1 || matches!(g.d.i("ability", ab, "battle_renge_id"), 2 | 12) { self.foes().filter(|&k| self.units[k].hero.is_some() == self.units[i].hero.is_some()).collect() } else { targets.to_vec() };
+                let all: Vec<usize> = if targets.len() > 1 || matches!(g.d.i("ability", ab, "battle_renge_id"), 2 | 12) {
+                    self.foes().filter(|&k| self.units[k].hero.is_some() == self.units[i].hero.is_some()).collect()
+                } else {
+                    targets.to_vec()
+                };
                 for t in all {
                     self.units[t].hidden = false;
                     self.units[t].hp = 0;
@@ -952,10 +973,23 @@ impl Battle {
         const RESTED: f32 = 25.6;
         const BARS: [i32; 8] = [34, 604, 13, 14, 33, 12, 630, 501];
         match (act, self.units[i].hero) {
-            (Act::Attack(t), Some(h)) if g.d.ways.battle == Rules::Six && self.units[i].rested >= RESTED && self.mech.is_none() && self.units[i].hp * 8 <= self.units[i].mhp && self.units[t].hero.is_none() && !six_states::has_any(&g.d, &self.units[i], &BARS) && g.rng.range(0, 15) == 0 => {
+            (Act::Attack(t), Some(h))
+                if g.d.ways.battle == Rules::Six
+                    && self.units[i].rested >= RESTED
+                    && self.mech.is_none()
+                    && self.units[i].hp * 8 <= self.units[i].mhp
+                    && self.units[t].hero.is_none()
+                    && !six_states::has_any(&g.d, &self.units[i], &BARS)
+                    && g.rng.range(0, 15) == 0 =>
+            {
                 let grp = g.d.i("character_status", g.s.party[h].cid, "ability_random_group_id");
                 let t2 = g.d.t("ability_random_group");
-                match t2.ids.iter().map(|&r| t2.i(r, "ability_id")).find(|&a| t2.ids.iter().any(|&r| t2.i(r, "group_id") == grp && t2.i(r, "ability_id") == a) && (228..=239).contains(&a)) {
+                match t2
+                    .ids
+                    .iter()
+                    .map(|&r| t2.i(r, "ability_id"))
+                    .find(|&a| t2.ids.iter().any(|&r| t2.i(r, "group_id") == grp && t2.i(r, "ability_id") == a) && (228..=239).contains(&a))
+                {
                     Some(ab) => {
                         self.units[i].rested = 0.0;
                         Act::Cast { ab, target: t, level: -1 }
@@ -1031,5 +1065,9 @@ impl Battle {
 }
 /// Seconds of Trance for a point: half, and one after flag 1:41.
 fn trance_rate(g: &Game) -> f32 {
-    if g.s.flag(1, 41) { 1.0 } else { 0.5 }
+    if g.s.flag(1, 41) {
+        1.0
+    } else {
+        0.5
+    }
 }

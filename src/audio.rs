@@ -57,7 +57,10 @@ fn extras(dir: &Path) -> &'static HashMap<String, Extra> {
             .into_iter()
             .filter_map(|r| {
                 let n = |k: &str| r.get(k).and_then(|v| v.parse::<f64>().ok());
-                Some((r.get("sound")?.clone(), (n("loop_start")? as usize, n("loop_end")? as usize, n("loudness").unwrap_or(0.5) as f32, n("echo") == Some(1.0))))
+                Some((
+                    r.get("sound")?.clone(),
+                    (n("loop_start")? as usize, n("loop_end")? as usize, n("loudness").unwrap_or(0.5) as f32, n("echo") == Some(1.0)),
+                ))
             })
             .collect();
         Box::leak(Box::new(m))
@@ -311,7 +314,17 @@ pub struct Mixer {
 
 impl Mixer {
     pub fn new(rate: u32) -> Mixer {
-        Mixer { rate, voices: vec![], tunes: [None, None], going: vec![], told: [Slide::at(1.0); 2], vol_bgm: 0.5, vol_se: 0.5, echoes: false, echo: Echo::new(rate) }
+        Mixer {
+            rate,
+            voices: vec![],
+            tunes: [None, None],
+            going: vec![],
+            told: [Slide::at(1.0); 2],
+            vol_bgm: 0.5,
+            vol_se: 0.5,
+            echoes: false,
+            echo: Echo::new(rate),
+        }
     }
 
     // ---- sounds
@@ -331,7 +344,18 @@ impl Mixer {
         let g = clip.vol * std::f32::consts::SQRT_2 * if clip.ch == 1 { ONE_EAR } else { 1.0 };
         let looped = looped || clip.lp.is_some();
         let fade = Fade::begin(fade, self.rate);
-        self.voices.push(Voice { pos: ((seek * clip.rate as f32) as u64) << 16, clip, step, looped, tag, id, fade, ears: (g * turn.cos(), g * turn.sin()), pitch: Slide::at(1.0), done: false });
+        self.voices.push(Voice {
+            pos: ((seek * clip.rate as f32) as u64) << 16,
+            clip,
+            step,
+            looped,
+            tag,
+            id,
+            fade,
+            ears: (g * turn.cos(), g * turn.sin()),
+            pitch: Slide::at(1.0),
+            done: false,
+        });
     }
     pub fn stop_se(&mut self, tag: i32, secs: f32) {
         let r = self.rate;
@@ -393,7 +417,8 @@ impl Mixer {
         if seek > 0.0 {
             src.seek(seek);
         }
-        self.tunes[ch] = Some(Track { src, id, own, fade: Fade::begin(fade, r), pitch: Slide::at(1.0), acc: 0.0, last: (0.0, 0.0), played: (seek * r as f32) as u64, done });
+        self.tunes[ch] =
+            Some(Track { src, id, own, fade: Fade::begin(fade, r), pitch: Slide::at(1.0), acc: 0.0, last: (0.0, 0.0), played: (seek * r as f32) as u64, done });
     }
     pub fn stop_tune(&mut self, ch: usize, secs: f32) {
         let r = self.rate;
@@ -651,7 +676,22 @@ pub fn game_track(data: &Path, track: &str, rate: u32, looped: bool) -> Option<(
     let end = (dec.frames as u64 * 1024).saturating_sub(dec.pad as u64);
     let (lp, end) = if looped && le > ls && delay + le <= end { (delay + ls, delay + le) } else { (delay, end) };
     let step = dec.rate as f64 / rate as f64;
-    Some((Box::new(HcaMusic { d, dec, buf: vec![0.0; 1024 * ch], old: vec![0.0; 1024 * ch], have: usize::MAX, pos: delay as f64, start: delay, lp, end, step, looped }), own))
+    Some((
+        Box::new(HcaMusic {
+            d,
+            dec,
+            buf: vec![0.0; 1024 * ch],
+            old: vec![0.0; 1024 * ch],
+            have: usize::MAX,
+            pos: delay as f64,
+            start: delay,
+            lp,
+            end,
+            step,
+            looped,
+        }),
+        own,
+    ))
 }
 /// How loud a tune plays whose bank says nothing (the player's own files,
 /// the tunes written for this project): as the games' usual ones (estimated).

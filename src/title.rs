@@ -117,7 +117,8 @@ impl Game {
                     (_, 1) if !self.d.ways.new_party => {
                         // The later games start with their own heroes, named as the game
                         // names them; FFIII's four have no names, so the player gives them.
-                        let ideas: Vec<String> = (1..=60).map(|n| self.d.msg(&format!("MSG_NAME_LIST_{n:02}")).to_string()).filter(|s| !s.starts_with("MSG_")).collect();
+                        let ideas: Vec<String> =
+                            (1..=60).map(|n| self.d.msg(&format!("MSG_NAME_LIST_{n:02}")).to_string()).filter(|s| !s.starts_with("MSG_")).collect();
                         let mut party = vec![];
                         let mut back = false;
                         // FFII and FFIII name their four heroes on one screen, as FFI
@@ -341,10 +342,22 @@ impl Game {
             let nav = self.nav();
             let was = sel;
             if nav & pad::UP != 0 {
-                sel = if sel == n { n.saturating_sub(1) } else if sel < 2 { n } else { sel - 2 };
+                sel = if sel == n {
+                    n.saturating_sub(1)
+                } else if sel < 2 {
+                    n
+                } else {
+                    sel - 2
+                };
             }
             if nav & pad::DOWN != 0 {
-                sel = if sel == n { 0 } else if sel + 2 < n { sel + 2 } else { n };
+                sel = if sel == n {
+                    0
+                } else if sel + 2 < n {
+                    sel + 2
+                } else {
+                    n
+                };
             }
             if nav & (pad::LEFT | pad::RIGHT) != 0 && sel < n {
                 sel = (sel ^ 1).min(n - 1);
@@ -523,7 +536,13 @@ impl Game {
                 cy = if nav & pad::UP != 0 { (cy + rows - 1) % rows } else { (cy + 1) % rows };
                 // Between the letters and the three words below, keep roughly the same place.
                 if cy == rows - 1 {
-                    cx = if cx < 6 { 0 } else if cx < 9 { 1 } else { 2 };
+                    cx = if cx < 6 {
+                        0
+                    } else if cx < 9 {
+                        1
+                    } else {
+                        2
+                    };
                 } else if from == rows - 1 {
                     cx = [0, 7, 10][cx.min(2)];
                 }

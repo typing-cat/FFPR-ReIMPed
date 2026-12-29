@@ -28,7 +28,16 @@ impl Game {
             }
             put(row, 0);
             let t = secs % 0.2667;
-            put(lit, own(if t < 0.0833 { 176 } else if t < 0.1667 { 88 } else { 0 }));
+            put(
+                lit,
+                own(if t < 0.0833 {
+                    176
+                } else if t < 0.1667 {
+                    88
+                } else {
+                    0
+                }),
+            );
         }
     }
     /// FFVI: the clothes Locke took in South Figaro, a merchant's or a
@@ -47,7 +56,11 @@ impl Game {
         let (dx, dy) = (DX[man.dir as usize] as f32, DY[man.dir as usize] as f32);
         self.f.ents.iter().find(|e| e.id == 16).is_some_and(|e| {
             let (ax, ay) = (e.x - man.x - dx, e.y - man.y - dy);
-            if dx == 0.0 { ay == 0.0 && ax.abs() <= 0.5 } else { ax == 0.0 && ay.abs() <= 0.5 }
+            if dx == 0.0 {
+                ay == 0.0 && ax.abs() <= 0.5
+            } else {
+                ax == 0.0 && ay.abs() <= 0.5
+            }
         })
     }
     /// FFVI: on foot on the Veldt (footings 31 and 32).
@@ -183,7 +196,13 @@ impl Game {
         let up = self.f.fly.up;
         let man = self.f.men.first().map_or((0.0, 0.0), |e| (e.x, e.y));
         let ahead = self.f.fly.ahead();
-        let out = if self.f.cam.is_some() { 0.0 } else if self.saddled() { crate::flight::BIRD_BEHIND } else { crate::flight::BEHIND * up };
+        let out = if self.f.cam.is_some() {
+            0.0
+        } else if self.saddled() {
+            crate::flight::BIRD_BEHIND
+        } else {
+            crate::flight::BEHIND * up
+        };
         let north = crate::flight::AFOOT * (1.0 - up);
         let at = self.f.cam.unwrap_or(man);
         let mut at = (at.0 * 16.0 + 8.0 + ahead.0 * out, at.1 * 16.0 + 8.0 + ahead.1 * out - north);
@@ -273,9 +292,31 @@ impl Game {
                     shadow(&mut lo, &lens, &s.img, sh, (dx, dy));
                 }
                 let Some((sx, sy, _)) = lens.project(dx, dy, self.f.fly.hangs().max(12.0), lo.w) else { continue };
-                lo.stretch(&s.img, rx, ry, rw, rh, (sx - fw as f32 / 2.0).round() as i32, (sy - fh as f32 / 2.0).round() as i32, fw, fh, Opt { flip: f.flip, ..o });
+                lo.stretch(
+                    &s.img,
+                    rx,
+                    ry,
+                    rw,
+                    rh,
+                    (sx - fw as f32 / 2.0).round() as i32,
+                    (sy - fh as f32 / 2.0).round() as i32,
+                    fw,
+                    fh,
+                    Opt { flip: f.flip, ..o },
+                );
             } else {
-                lo.stretch(&s.img, rx, ry, rw, rh, (sx - fw as f32 / 2.0 + f.ox * k).round() as i32, (sy - fh as f32 - f.oy * k).round() as i32, fw, fh, Opt { flip: f.flip, alpha: (o.alpha as f32 * f.alpha) as u32, ..o });
+                lo.stretch(
+                    &s.img,
+                    rx,
+                    ry,
+                    rw,
+                    rh,
+                    (sx - fw as f32 / 2.0 + f.ox * k).round() as i32,
+                    (sy - fh as f32 - f.oy * k).round() as i32,
+                    fw,
+                    fh,
+                    Opt { flip: f.flip, alpha: (o.alpha as f32 * f.alpha) as u32, ..o },
+                );
             }
         }
         if aboard {
@@ -330,10 +371,25 @@ impl Game {
             _ => "Default",
         };
         let n = (self.time * 10.0) as i32 & 1;
-        let Some(&(rx, ry, rw, rh)) = s.rects.get(&format!("{key}_{n:02}")).or_else(|| s.rects.get(&format!("Default_{n:02}"))).or_else(|| s.rects.get("Default_00")) else { return };
+        let Some(&(rx, ry, rw, rh)) =
+            s.rects.get(&format!("{key}_{n:02}")).or_else(|| s.rects.get(&format!("Default_{n:02}"))).or_else(|| s.rects.get("Default_00"))
+        else {
+            return;
+        };
         let Some((sx, sy, k)) = lens.project(dx, dy, fly.hangs(), lo.w) else { return };
         let (w, h) = ((rw as f32 * k).round() as i32, (rh as f32 * k).round() as i32);
-        lo.stretch(&s.img, rx, ry, rw, rh, (sx - w as f32 / 2.0).round() as i32, (sy - h as f32 / 2.0).round() as i32, w, h, Opt { flip: fly.bank < 0.0 && side, ..O });
+        lo.stretch(
+            &s.img,
+            rx,
+            ry,
+            rw,
+            rh,
+            (sx - w as f32 / 2.0).round() as i32,
+            (sy - h as f32 / 2.0).round() as i32,
+            w,
+            h,
+            Opt { flip: fly.bank < 0.0 && side, ..O },
+        );
     }
     /// Split into two or three parties (ScenarioFlag3 45).
     pub(super) fn many_parties(&self) -> bool {

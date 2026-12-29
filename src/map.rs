@@ -1,7 +1,7 @@
 //! Maps (tiles, walls, terrain, things placed on them) and sprite sheets.
 use crate::data::Data;
-use crate::glow::Glow;
 use crate::gfx::{Img, Opt, O};
+use crate::glow::Glow;
 use crate::water::{Look, Pool, Sea, Wet};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -92,7 +92,14 @@ impl Sheet {
             .filter_map(|f| {
                 let name = f["sprite_name"].as_str()?;
                 let rect = *self.rects.get(name)?;
-                Some(Frame { rect, ox: js(f, "offsetx"), oy: js(f, "offsety"), flip: f["flip"].as_bool().unwrap_or(false) != mirrored, alpha: f["alpha"].as_f64().unwrap_or(1.0) as f32, name: name.to_string() })
+                Some(Frame {
+                    rect,
+                    ox: js(f, "offsetx"),
+                    oy: js(f, "offsety"),
+                    flip: f["flip"].as_bool().unwrap_or(false) != mirrored,
+                    alpha: f["alpha"].as_f64().unwrap_or(1.0) as f32,
+                    name: name.to_string(),
+                })
             })
             .collect();
         if frames.is_empty() {
@@ -100,7 +107,12 @@ impl Sheet {
         }
         Some((
             a["name"].as_str()?.trim().to_string(),
-            Anim { frames, cycle: js(a, "play_speed").max(0.01), mode: a["play_mode"].as_i64().unwrap_or(0) as i32, next: a["next_anim_name"].as_str().unwrap_or("").to_string() },
+            Anim {
+                frames,
+                cycle: js(a, "play_speed").max(0.01),
+                mode: a["play_mode"].as_i64().unwrap_or(0) as i32,
+                next: a["next_anim_name"].as_str().unwrap_or("").to_string(),
+            },
         ))
     }
 }
@@ -324,7 +336,8 @@ impl Pane {
         let file = |p: &str| p.rsplit('/').next().unwrap_or("").to_lowercase();
         let first = word("textures").split(',').next().unwrap_or("");
         let film = if num("screen_effect") > 0.0 { num("asset_id") as i32 } else { 0 };
-        let img = if film > 0 { Img::new(512, 512) } else { Img::load(&dir.join(file(if first.is_empty() { l["image"].as_str().unwrap_or("") } else { first })))? };
+        let img =
+            if film > 0 { Img::new(512, 512) } else { Img::load(&dir.join(file(if first.is_empty() { l["image"].as_str().unwrap_or("") } else { first })))? };
         let mask = Some(word("mask_asset")).filter(|m| !m.is_empty()).and_then(|m| Img::load(&dir.join(format!("{}.png", m.to_lowercase()))));
         let when = |k: &str, on: &str| if num(on) > 0.0 { num(k) } else { 0.0 };
         let n = |k: &str| num(k) as i32;
@@ -447,7 +460,12 @@ pub fn read_objs(p: &Path) -> Vec<Obj> {
             b.w = (f("width") / 16.0).round() as i32;
             b.h = (f("height") / 16.0).round() as i32;
             b.ring = o["polyline"].is_null() && !o["polygon"].is_null();
-            b.path = o[if b.ring { "polygon" } else { "polyline" }].as_array().into_iter().flatten().map(|p| (((f("x") + js(p, "x")) / 16.0).floor() as i32, ((f("y") + js(p, "y")) / 16.0).floor() as i32)).collect();
+            b.path = o[if b.ring { "polygon" } else { "polyline" }]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|p| (((f("x") + js(p, "x")) / 16.0).floor() as i32, ((f("y") + js(p, "y")) / 16.0).floor() as i32))
+                .collect();
             for q in o["properties"].as_array().into_iter().flatten() {
                 let k = q["name"].as_str().unwrap_or("").to_string();
                 match &q["value"] {
@@ -557,7 +575,12 @@ impl Map {
             });
         }
         for x in ts["tiles"].as_array().into_iter().flatten() {
-            let frames: Vec<(u16, u32)> = x["animation"].as_array().into_iter().flatten().map(|a| (a["tileid"].as_i64().unwrap_or(0) as u16, a["duration"].as_i64().unwrap_or(1) as u32)).collect();
+            let frames: Vec<(u16, u32)> = x["animation"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|a| (a["tileid"].as_i64().unwrap_or(0) as u16, a["duration"].as_i64().unwrap_or(1) as u32))
+                .collect();
             if frames.len() > 1 {
                 let total = frames.iter().map(|f| f.1).sum();
                 m.anims.insert(x["id"].as_i64().unwrap_or(0) as u16, TileAnim { frames, total });
@@ -592,12 +615,18 @@ impl Map {
             }
             walls(&c, &mut m);
         }
-        let bytes = |f: &str| -> Vec<Vec<u16>> { read(&dir.join(f)).map_or(Vec::new(), |v| v["layers"].as_array().into_iter().flatten().map(data16).collect()) };
+        let bytes =
+            |f: &str| -> Vec<Vec<u16>> { read(&dir.join(f)).map_or(Vec::new(), |v| v["layers"].as_array().into_iter().flatten().map(data16).collect()) };
         m.terrain = bytes("attribute.json").into_iter().next().unwrap_or_default().into_iter().map(|v| v as u8).collect();
         m.damage = bytes("damage.json").into_iter().next().unwrap_or_default().into_iter().map(|v| v as u8).collect();
         m.blocked_for = bytes("transportation.json").into_iter().map(|l| l.into_iter().map(|v| v as u8).collect()).collect();
         if let Some(v) = read(&dir.join("encount_grid.json")) {
-            m.encounter_cells = v["cells"].as_array().into_iter().flatten().map(|c| c.as_str().and_then(|s| s.parse().ok()).or(c.as_i64().map(|i| i as i32)).unwrap_or(0)).collect();
+            m.encounter_cells = v["cells"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|c| c.as_str().and_then(|s| s.parse().ok()).or(c.as_i64().map(|i| i as i32)).unwrap_or(0))
+                .collect();
         }
         m.objs = read_objs(&dir.join("entity_default.json"));
         if let Some(o) = m.objs.iter().find(|o| o.kind() == 27 && o.w > 0 && o.h > 0) {
@@ -715,7 +744,9 @@ impl Map {
                 continue;
             }
             let (x, y) = ((i as i32) % self.w, (i as i32) / self.w);
-            let near = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)].iter().find_map(|(dx, dy)| self.idx(x + dx, y + dy).filter(|&j| hid[j]).map(|j| self.passage[j]));
+            let near = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)]
+                .iter()
+                .find_map(|(dx, dy)| self.idx(x + dx, y + dy).filter(|&j| hid[j]).map(|j| self.passage[j]));
             self.passage[i] = near.unwrap_or(0);
         }
     }
@@ -815,7 +846,9 @@ impl Map {
             let covered = |x: i32, y: i32| {
                 let Some(i) = self.idx(x, y) else { return false };
                 // Changing tiles may leave gaps later, so they don't count.
-                self.layers[..2].iter().any(|l| l[i].checked_sub(1).is_some_and(|t| self.cover.get(t as usize) == Some(&Cover::Solid) && !self.anims.contains_key(&t)))
+                self.layers[..2]
+                    .iter()
+                    .any(|l| l[i].checked_sub(1).is_some_and(|t| self.cover.get(t as usize) == Some(&Cover::Solid) && !self.anims.contains_key(&t)))
             };
             sea.draw(dst, camx, camy, time, rough, &covered);
         }
@@ -829,7 +862,12 @@ impl Map {
         let (x0, y0) = if p.film > 0 { (x0.max(0.0), y0.max(0.0)) } else { (x0, y0) };
         let hang = |k: i32, view: i32, size: i32| k as f32 / 2.0 * (view - size) as f32;
         let own = |follow: f32, at: f32| if follow == 0.0 { at } else { follow * at };
-        let ox = p.follow.0 * x0 - own(p.follow.0, p.at.0) - if p.follow.0 == 0.0 { hang(p.pivot % 3, 320, p.size.0) } else { 0.0 } - sx - time * p.speed.0 - shift.0;
+        let ox = p.follow.0 * x0
+            - own(p.follow.0, p.at.0)
+            - if p.follow.0 == 0.0 { hang(p.pivot % 3, 320, p.size.0) } else { 0.0 }
+            - sx
+            - time * p.speed.0
+            - shift.0;
         let oy = p.follow.1 * y0 - p.at.1 - if p.follow.1 == 0.0 { hang(p.pivot / 3, 180, p.size.1) } else { 0.0 } - sy + time * p.speed.1 - shift.1;
         let (ox, mut oy) = (ox.floor() as i32, oy.floor() as i32);
         let near = self.near.iter().any(|n| std::ptr::eq(n, p));
@@ -899,7 +937,11 @@ impl Map {
                     0xff000000 | f(16) | f(8) | f(0)
                 } else {
                     a = a * k / 255;
-                    if a == 255 { c } else { crate::gfx::mix(*d, c, a + (a >> 7)) | 0xff000000 }
+                    if a == 255 {
+                        c
+                    } else {
+                        crate::gfx::mix(*d, c, a + (a >> 7)) | 0xff000000
+                    }
                 };
             }
         }

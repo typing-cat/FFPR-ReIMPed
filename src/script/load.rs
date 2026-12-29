@@ -54,7 +54,11 @@ impl Code {
                 op
             })
             .collect();
-        Some(Code { ops, anims: v["Animations"].as_array().cloned().unwrap_or_default(), keeps: v["SystemFlag"]["KeepPlayerPuppet"].as_f64().is_some_and(|k| k != 0.0) })
+        Some(Code {
+            ops,
+            anims: v["Animations"].as_array().cloned().unwrap_or_default(),
+            keeps: v["SystemFlag"]["KeepPlayerPuppet"].as_f64().is_some_and(|k| k != 0.0),
+        })
     }
 }
 
@@ -74,10 +78,14 @@ impl Game {
                 "Jump" => pc = op.i[0] as usize,
                 "Exit" => break,
                 "Branch" if op.s[1] == "＝" => {
-                    let v = if op.s[0] == "ScriptLocalVariable" { 0 } else { {
-                        let (list, n) = flag_key(&op.s[0], op.i[0]);
-                        i32::from(self.s.flag(list, n))
-                    } };
+                    let v = if op.s[0] == "ScriptLocalVariable" {
+                        0
+                    } else {
+                        {
+                            let (list, n) = flag_key(&op.s[0], op.i[0]);
+                            i32::from(self.s.flag(list, n))
+                        }
+                    };
                     if v == op.i[1] {
                         pc = op.i[2] as usize;
                     }

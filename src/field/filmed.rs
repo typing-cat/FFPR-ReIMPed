@@ -26,7 +26,14 @@ impl Filmed {
     fn begin(fx: Arc<Effect>, seed: u32) -> Filmed {
         let here = fx::Spot::default();
         let reach = if fx.reach > 0.0 { fx.reach } else { FX_REACH };
-        Filmed { show: Show::new(fx.clone(), (0, here), &[(0, here)], false, seed), fx, reach: reach.ceil() as i32, sheet: gfx::Img::new(0, 0), from: (0, 0), rows: vec![] }
+        Filmed {
+            show: Show::new(fx.clone(), (0, here), &[(0, here)], false, seed),
+            fx,
+            reach: reach.ceil() as i32,
+            sheet: gfx::Img::new(0, 0),
+            from: (0, 0),
+            rows: vec![],
+        }
     }
     /// Films what `part` (left, top, right, bottom, from the middle) needs.
     fn film(&mut self, dt: f32, part: [i32; 4]) {
@@ -103,7 +110,11 @@ impl Game {
             let r = all[k].reach;
             // (a tilted world shows its places elsewhere: all of the film)
             let near = |v: i32, size: i32| v > -3 * r && v < size + 3 * r;
-            let p = if round.is_some() && near(x, w) && near(y, h) { [-r, -r, r, r] } else { [(-x - 2).max(-r), (-y - 2).max(-r), (w - x + 2).min(r), (h - y + 2).min(r)] };
+            let p = if round.is_some() && near(x, w) && near(y, h) {
+                [-r, -r, r, r]
+            } else {
+                [(-x - 2).max(-r), (-y - 2).max(-r), (w - x + 2).min(r), (h - y + 2).min(r)]
+            };
             if p[0] >= p[2] || p[1] >= p[3] {
                 continue;
             }

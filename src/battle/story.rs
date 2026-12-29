@@ -8,29 +8,141 @@ use crate::fx::Deed;
 /// A script with any other (a boss's own checks) is left alone as a whole:
 /// half a script could keep a fight from ever ending.
 const CALLS: &[&str] = &[
-    "HideBattleUI", "ShowBattleUI", "PauseEscapeManipulate", "ResumeEscapeManipulate", "StopAutoBattle", "RemoveAllAct", "ティナ回想セットアップ", "ティナ回想終了", "sc_b_0036のバトル起動",
-    "ティナが魔法を使用したか", "イベントチェック：0036", "状態異常解除：イベントバトル", "ATBゲージ取得(sc_b_0036)", "ATBゲージ設定(sc_b_0036)", "イベントバトル後見た目を状態異常に", "バルガスチェック",
-    "参戦待ち表示", "バトルイベント向き変更：右", "バトルイベント向き変更：左", "バトルイベント向き変更：左(0460)", "バルガスで離脱", "オルトロス潜る", "ロックの変装チェック", "ATBリセット(ディッグアーマー)",
-    "ケフカファイナルアタックチェック", "エフェクト再生：順番に", "プレイヤーの状況で戦闘終了", "アビリティテキスト表示：0555", "ケフカ歩く", "ケフカ正面向く", "バトル背景変更：0555", "バトル背景元に戻す",
-    "LB:バトル移行準備", "LB:画面揺れ再生", "LB:画面揺れ停止", "LB:プレイヤー消去", "LB:プレイヤー表示", "LB:2戦目BGMリクエスト", "LB:3戦目BGMリクエスト", "LB:BGM変更",
-    "LB:背景スクロールラウンド2", "LB:背景スクロールラウンド3", "LB:背景スクロールラウンド4", "LB:敵パーティラウンド2", "LB:敵パーティラウンド3", "LB:敵パーティラウンド4", "LB:ケフカ降臨",
-    "ガウバトルモード設定", "とびこむで離脱", "敵パーティをガウに", "ガウ登場アニメ", "バトル加入：ガウ", "ガウ初回予約", "メンバー加入：ガウ", "血塗られた盾", "シャドウ離脱抽選", "バトルでシャドウ離脱",
-    "ゴエティア敵チェック", "プリン敵チェック", "チェイサー消滅チェック", "オピニンクス時間計測開始", "オピニンクス敵チェック",
-    "オルトロスバトル終了時処理", "オルトロス移動チェック", "オルトロス移動アクションOut", "オルトロス移動アクションIn", "オルトロス移動後処理",
-    "イフリート・シヴァ移動チェック", "イフリート・シヴァ出現アクション", "No128戦復活可能チェック", "インフェルノ敵チェック", "エアフォース生存チェック", "ヒドゥン敵チェック", "夢の三兄弟バトル",
-    "プレゼンター死亡チェック", "プレゼンター頭非表示チェック", "プレゼンター頭表示チェック", "ResetATBGaugeAllEnemy", "チャダルヌーク切り替え処理", "魔神のカウンター処理", "ネラパ死の宣告",
-    "デスゲイズHP設定", "デスゲイズHP保存", "狂信者の塔状態異常付与", "とりつくで離脱", "しょくしゅバトル", "フンババブレスで離脱", "ソウルセイバーチェック", "敵バトル行動：ヒューリー",
-    "キングベヒーモス乱入", "魔列車逃走アニメーション開始",
-    "ケフカ笑う_0460", "ケフカ指振り_0460", "ケフカ指振り終了_0460", "ケフカ驚く_0460", "ケフカ指振りのみ",
-    "WaitBattleEndEnemyDisappear", "CheckTimerIsUsing", "FinishBattleByTimeOut", "魔石化イベント用、ケフカの座標設定",
+    "HideBattleUI",
+    "ShowBattleUI",
+    "PauseEscapeManipulate",
+    "ResumeEscapeManipulate",
+    "StopAutoBattle",
+    "RemoveAllAct",
+    "ティナ回想セットアップ",
+    "ティナ回想終了",
+    "sc_b_0036のバトル起動",
+    "ティナが魔法を使用したか",
+    "イベントチェック：0036",
+    "状態異常解除：イベントバトル",
+    "ATBゲージ取得(sc_b_0036)",
+    "ATBゲージ設定(sc_b_0036)",
+    "イベントバトル後見た目を状態異常に",
+    "バルガスチェック",
+    "参戦待ち表示",
+    "バトルイベント向き変更：右",
+    "バトルイベント向き変更：左",
+    "バトルイベント向き変更：左(0460)",
+    "バルガスで離脱",
+    "オルトロス潜る",
+    "ロックの変装チェック",
+    "ATBリセット(ディッグアーマー)",
+    "ケフカファイナルアタックチェック",
+    "エフェクト再生：順番に",
+    "プレイヤーの状況で戦闘終了",
+    "アビリティテキスト表示：0555",
+    "ケフカ歩く",
+    "ケフカ正面向く",
+    "バトル背景変更：0555",
+    "バトル背景元に戻す",
+    "LB:バトル移行準備",
+    "LB:画面揺れ再生",
+    "LB:画面揺れ停止",
+    "LB:プレイヤー消去",
+    "LB:プレイヤー表示",
+    "LB:2戦目BGMリクエスト",
+    "LB:3戦目BGMリクエスト",
+    "LB:BGM変更",
+    "LB:背景スクロールラウンド2",
+    "LB:背景スクロールラウンド3",
+    "LB:背景スクロールラウンド4",
+    "LB:敵パーティラウンド2",
+    "LB:敵パーティラウンド3",
+    "LB:敵パーティラウンド4",
+    "LB:ケフカ降臨",
+    "ガウバトルモード設定",
+    "とびこむで離脱",
+    "敵パーティをガウに",
+    "ガウ登場アニメ",
+    "バトル加入：ガウ",
+    "ガウ初回予約",
+    "メンバー加入：ガウ",
+    "血塗られた盾",
+    "シャドウ離脱抽選",
+    "バトルでシャドウ離脱",
+    "ゴエティア敵チェック",
+    "プリン敵チェック",
+    "チェイサー消滅チェック",
+    "オピニンクス時間計測開始",
+    "オピニンクス敵チェック",
+    "オルトロスバトル終了時処理",
+    "オルトロス移動チェック",
+    "オルトロス移動アクションOut",
+    "オルトロス移動アクションIn",
+    "オルトロス移動後処理",
+    "イフリート・シヴァ移動チェック",
+    "イフリート・シヴァ出現アクション",
+    "No128戦復活可能チェック",
+    "インフェルノ敵チェック",
+    "エアフォース生存チェック",
+    "ヒドゥン敵チェック",
+    "夢の三兄弟バトル",
+    "プレゼンター死亡チェック",
+    "プレゼンター頭非表示チェック",
+    "プレゼンター頭表示チェック",
+    "ResetATBGaugeAllEnemy",
+    "チャダルヌーク切り替え処理",
+    "魔神のカウンター処理",
+    "ネラパ死の宣告",
+    "デスゲイズHP設定",
+    "デスゲイズHP保存",
+    "狂信者の塔状態異常付与",
+    "とりつくで離脱",
+    "しょくしゅバトル",
+    "フンババブレスで離脱",
+    "ソウルセイバーチェック",
+    "敵バトル行動：ヒューリー",
+    "キングベヒーモス乱入",
+    "魔列車逃走アニメーション開始",
+    "ケフカ笑う_0460",
+    "ケフカ指振り_0460",
+    "ケフカ指振り終了_0460",
+    "ケフカ驚く_0460",
+    "ケフカ指振りのみ",
+    "WaitBattleEndEnemyDisappear",
+    "CheckTimerIsUsing",
+    "FinishBattleByTimeOut",
+    "魔石化イベント用、ケフカの座標設定",
 ];
 const QUIET: &[&str] = &[
-    "プレイヤーサイドZ値変更", "プレイヤーサイドZ値戻す", "プレイヤーZ値変更：0036", "プレイヤーZ値変更：0055", "プレイヤーZ値変更：0065ティナ", "プレイヤーZ値変更：0065", "プレイヤーZ値変更：0555", "ケフカZ値変更：0555",
-    "プレイヤー重なり順変更：0547_リルム", "プレイヤー重なり順変更：0547", "空のテキストウィンドウ表示", "ティナダウン0036", "ティナ起き上がる0036", "マッシュIdle00", "図鑑登録：バルガス", "図鑑登録：オルトロス(幻獣の洞窟)",
-    "バトルデータ保存：sc_b_0055", "ロック変装", "商人・兵士回復", "シャドウ追いかける", "ティナトランス解除", "ティナトランス再開", "タイマー一時停止", "全滅でタイマー停止",
-    "LB:バトル行動データ保存", "LB:バトル行動データ保存解除", "LB:バトル行動データ復元", "LB:死の宣告解除", "LB:プレイヤーパーティ変更",
+    "プレイヤーサイドZ値変更",
+    "プレイヤーサイドZ値戻す",
+    "プレイヤーZ値変更：0036",
+    "プレイヤーZ値変更：0055",
+    "プレイヤーZ値変更：0065ティナ",
+    "プレイヤーZ値変更：0065",
+    "プレイヤーZ値変更：0555",
+    "ケフカZ値変更：0555",
+    "プレイヤー重なり順変更：0547_リルム",
+    "プレイヤー重なり順変更：0547",
+    "空のテキストウィンドウ表示",
+    "ティナダウン0036",
+    "ティナ起き上がる0036",
+    "マッシュIdle00",
+    "図鑑登録：バルガス",
+    "図鑑登録：オルトロス(幻獣の洞窟)",
+    "バトルデータ保存：sc_b_0055",
+    "ロック変装",
+    "商人・兵士回復",
+    "シャドウ追いかける",
+    "ティナトランス解除",
+    "ティナトランス再開",
+    "タイマー一時停止",
+    "全滅でタイマー停止",
+    "LB:バトル行動データ保存",
+    "LB:バトル行動データ保存解除",
+    "LB:バトル行動データ復元",
+    "LB:死の宣告解除",
+    "LB:プレイヤーパーティ変更",
     // Empty in the original as well.
-    "トンベリ移動初期処理", "トンベリ移動チェック", "インフェルノ敵初期処理",
+    "トンベリ移動初期処理",
+    "トンベリ移動チェック",
+    "インフェルノ敵初期処理",
     // Places are kept by the foes themselves here.
     "ソウルセイバー座標保存",
 ];
@@ -41,10 +153,55 @@ const GUESTS: &[(&str, i32)] = &[("マッシュ", 6), ("ティナ", 1), ("リル
 const KEFKA_STEP: f32 = 0.15;
 /// The pictures of `MotionType`, in its order.
 const MOTIONS: &[&str] = &[
-    "Default_00", "Default_01", "Damage_00", "Down_00", "Dying_00", "LeftAttack_01", "LeftAttack_00", "Ready_00", "RightAttack_01", "RightAttack_00", "SkillReady_01", "SkillReady_00", "Win_00",
-    "SkillActivate_00", "Spin_00", "Spin_01", "fingerUp", "FingerUp_00", "FingerUp_01", "HandsUp_00", "HandsUpB_00", "Laugh_00", "Laugh_01", "Surprise_00", "WalkB_00", "WalkL_00", "WalkL_01",
-    "WalkL_02", "Idle_00", "Default_02", "DamageR_00", "DyingR_00", "LeftAttackR_00", "ReadyR_00", "WinR_00", "WalkB_01", "WalkB_02", "WalkR_00", "WalkR_01", "WalkR_02", "IdleR_00", "CloseEyes_00",
-    "CloseEyesL_00", "CloseEyesR_00", "Fall_00", "LookLeft_00", "Wink_00", "LookDownB_00", "FallR_00",
+    "Default_00",
+    "Default_01",
+    "Damage_00",
+    "Down_00",
+    "Dying_00",
+    "LeftAttack_01",
+    "LeftAttack_00",
+    "Ready_00",
+    "RightAttack_01",
+    "RightAttack_00",
+    "SkillReady_01",
+    "SkillReady_00",
+    "Win_00",
+    "SkillActivate_00",
+    "Spin_00",
+    "Spin_01",
+    "fingerUp",
+    "FingerUp_00",
+    "FingerUp_01",
+    "HandsUp_00",
+    "HandsUpB_00",
+    "Laugh_00",
+    "Laugh_01",
+    "Surprise_00",
+    "WalkB_00",
+    "WalkL_00",
+    "WalkL_01",
+    "WalkL_02",
+    "Idle_00",
+    "Default_02",
+    "DamageR_00",
+    "DyingR_00",
+    "LeftAttackR_00",
+    "ReadyR_00",
+    "WinR_00",
+    "WalkB_01",
+    "WalkB_02",
+    "WalkR_00",
+    "WalkR_01",
+    "WalkR_02",
+    "IdleR_00",
+    "CloseEyes_00",
+    "CloseEyesL_00",
+    "CloseEyesR_00",
+    "Fall_00",
+    "LookLeft_00",
+    "Wink_00",
+    "LookDownB_00",
+    "FallR_00",
     // (not in the original's list)
     "SurpriseR_00",
 ];
@@ -189,7 +346,12 @@ fn round(name: &str) -> usize {
 
 /// The lines of a battle script, or none when it holds a call not run here.
 pub fn load(g: &Game, name: &str) -> Vec<Line> {
-    let Some(v) = std::fs::read(crate::games::resolve(&g.d.root.join("ai").join(format!("{name}.json")))).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()) else { return Vec::new() };
+    let Some(v) = std::fs::read(crate::games::resolve(&g.d.root.join("ai").join(format!("{name}.json"))))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+    else {
+        return Vec::new();
+    };
     let nums = |o: &serde_json::Value, k: &str| -> Vec<f64> { o[k].as_array().into_iter().flatten().map(|x| x.as_f64().unwrap_or(0.0)).collect() };
     let mut out = Vec::new();
     for m in v["Mnemonics"].as_array().into_iter().flatten() {
@@ -327,7 +489,17 @@ impl Battle {
         }
         for (who, deeds) in parts.into_iter().filter(|p| !p.1.is_empty()) {
             let n = deeds.len();
-            self.story.plays.push(Play { who, show: None, t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target: at.first().copied(), act: true, way: self.units[who].way() });
+            self.story.plays.push(Play {
+                who,
+                show: None,
+                t: 0.0,
+                deeds,
+                began: vec![None; n],
+                done: vec![false; n],
+                target: at.first().copied(),
+                act: true,
+                way: self.units[who].way(),
+            });
         }
     }
     /// A pose or a little act of `BattleAnimatorBase`'s, by its number.  The
@@ -505,7 +677,17 @@ impl Battle {
             let walk = [25, 26, 27, 26, 25].into_iter().enumerate().map(|(n, m)| Deed::pose(n as f32 * STEP, m));
             let deeds: Vec<Deed> = std::iter::once(Deed::arrive(RIDE_IN, [90.0, -140.0])).chain(walk).chain([Deed::pose(RIDE_IN, 0)]).collect();
             let n = deeds.len();
-            self.story.plays.push(Play { who: last, show: None, t: 0.0, deeds, began: vec![None; n], done: vec![false; n], target: None, act: false, way: 1.0 });
+            self.story.plays.push(Play {
+                who: last,
+                show: None,
+                t: 0.0,
+                deeds,
+                began: vec![None; n],
+                done: vec![false; n],
+                target: None,
+                act: false,
+                way: 1.0,
+            });
         }
         self.story.home.push((self.units[last].x, self.units[last].y));
         let n = g.d.char_asset(c.cid, c.job).map_or(String::new(), |i| g.d.s("character_asset", i, "asset_name").to_string());
@@ -567,11 +749,22 @@ impl Battle {
         self.keep(g);
         let order: Vec<usize> = (0..g.s.party.len()).collect();
         let stand: Vec<usize> = order.iter().copied().filter(|&p| self.heroes().any(|i| self.units[i].hero == Some(p) && self.units[i].up())).collect();
-        let old: Vec<(i32, Unit, f32)> = stand.iter().filter_map(|&p| self.heroes().find(|&i| self.units[i].hero == Some(p)).map(|i| (g.s.party[p].cid, self.units[i].clone(), self.atb.get(i).copied().unwrap_or(0.0)))).collect();
+        let old: Vec<(i32, Unit, f32)> = stand
+            .iter()
+            .filter_map(|&p| {
+                self.heroes()
+                    .find(|&i| self.units[i].hero == Some(p))
+                    .map(|i| (g.s.party[p].cid, self.units[i].clone(), self.atb.get(i).copied().unwrap_or(0.0)))
+            })
+            .collect();
         let mut party = Vec::new();
         let mut fell = Vec::new();
         for (p, c) in std::mem::take(&mut g.s.party).into_iter().enumerate() {
-            if stand.contains(&p) { party.push(c) } else { fell.push(c) }
+            if stand.contains(&p) {
+                party.push(c)
+            } else {
+                fell.push(c)
+            }
         }
         while party.len() < 4 {
             let Some(k) = g.s.reserve.iter().position(|c| c.hp > 0 && !g.s.away.contains(&c.cid) && c.cid <= 14) else { break };
@@ -1079,7 +1272,15 @@ impl Battle {
                     self.units[k].hidden = true;
                 }
             }
-            "ロックの変装チェック" => self.side_vars[2] = if g.s.flag(1, 52) { 1 } else if g.s.flag(1, 53) { 2 } else { 0 },
+            "ロックの変装チェック" => {
+                self.side_vars[2] = if g.s.flag(1, 52) {
+                    1
+                } else if g.s.flag(1, 53) {
+                    2
+                } else {
+                    0
+                }
+            }
             "ケフカファイナルアタックチェック" => self.side_vars[1] = self.foes_up().is_empty() as i32,
             "プレイヤーの状況で戦闘終了" => {
                 if self.heroes_up().is_empty() {
@@ -1102,7 +1303,10 @@ impl Battle {
             "ケフカ正面向く" => self.kefka_acts(kefka, vec![(0.0, "Default_01")]),
             "ケフカ笑う_0460" => {
                 // Two pictures, 0.15 s each, eight times over; the script waits.
-                self.kefka_acts(first, (0..16).map(|k| (k as f32 * KEFKA_STEP, if k % 2 == 0 { "Laugh_00" } else { "Laugh_01" })).chain([(2.4, "WalkL_01")]).collect());
+                self.kefka_acts(
+                    first,
+                    (0..16).map(|k| (k as f32 * KEFKA_STEP, if k % 2 == 0 { "Laugh_00" } else { "Laugh_01" })).chain([(2.4, "WalkL_01")]).collect(),
+                );
                 self.rest(g, 2.4);
             }
             "ケフカ指振り_0460" => {
@@ -1412,7 +1616,8 @@ impl Battle {
             self.units[a].ai_vars[7] = 0;
             self.units[h].cond.retain(|c| c.0 != GRIPPED);
         }
-        let free: Vec<usize> = self.foes_up().into_iter().filter(|&a| arms.contains(&self.units[a].monster) && !self.story.held_by.iter().any(|b| b.0 == a)).collect();
+        let free: Vec<usize> =
+            self.foes_up().into_iter().filter(|&a| arms.contains(&self.units[a].monster) && !self.story.held_by.iter().any(|b| b.0 == a)).collect();
         let slow: Vec<usize> = self.heroes_up().into_iter().filter(|&h| self.units[h].has(SLOWED) && !self.units[h].has(GRIPPED)).collect();
         if let (false, Some(&h)) = (free.is_empty(), slow.first()) {
             let a = free[g.rng.range(0, free.len() as i32 - 1) as usize];

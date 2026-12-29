@@ -77,7 +77,8 @@ fn innate(job: i32) -> &'static [i32] {
 /// The ABP totals of a job's levels, lowest first.
 pub fn job_steps(d: &Data, job: i32) -> Vec<i32> {
     let t = d.t("exp_table");
-    let mut v: Vec<(i32, i32)> = t.ids.iter().filter(|&&i| t.i(i, "type_id") == 101 && t.i(i, "group_id") == job).map(|&i| (t.i(i, "lv"), t.i(i, "total_exp"))).collect();
+    let mut v: Vec<(i32, i32)> =
+        t.ids.iter().filter(|&&i| t.i(i, "type_id") == 101 && t.i(i, "group_id") == job).map(|&i| (t.i(i, "lv"), t.i(i, "total_exp"))).collect();
     v.sort();
     v.into_iter().map(|x| x.1).collect()
 }
@@ -136,7 +137,12 @@ impl Char {
         let gained = self.job_gained(d, job);
         let t = d.t("learning");
         let mut new = Vec::new();
-        let mut rows: Vec<(i32, i32)> = t.ids.iter().filter(|&&i| t.i(i, "type_id") == 5 && t.i(i, "job_id") == job && t.i(i, "value1") <= gained).map(|&i| (t.i(i, "value1"), t.i(i, "content_id"))).collect();
+        let mut rows: Vec<(i32, i32)> = t
+            .ids
+            .iter()
+            .filter(|&&i| t.i(i, "type_id") == 5 && t.i(i, "job_id") == job && t.i(i, "value1") <= gained)
+            .map(|&i| (t.i(i, "value1"), t.i(i, "content_id")))
+            .collect();
         rows.sort();
         for (_, c) in rows {
             if !self.learned.contains(&c) {
@@ -149,10 +155,14 @@ impl Char {
     /// The support abilities in effect: those set in free places and the
     /// job's own.
     pub fn supports(&self, d: &Data) -> Vec<i32> {
-        let mut v: Vec<i32> = self.set.iter().filter_map(|&c| match d.kind(c) {
-            Kind::Ability(a) => Some(a),
-            _ => None,
-        }).collect();
+        let mut v: Vec<i32> = self
+            .set
+            .iter()
+            .filter_map(|&c| match d.kind(c) {
+                Kind::Ability(a) => Some(a),
+                _ => None,
+            })
+            .collect();
         v.extend_from_slice(innate(self.job));
         // The Freelancer and the Mime have the innate abilities of every
         // job the member has mastered (SNES rule, estimated).
@@ -289,7 +299,10 @@ pub fn command_groups(d: &Data, cmd: i32) -> Vec<i32> {
 pub fn can_cast(d: &Data, c: &Char, ability: i32) -> bool {
     let ag = d.i("ability", ability, "ability_group_id");
     let lv = d.i("ability", ability, "ability_lv");
-    ag > 0 && c.five_commands(d).into_iter().any(|cmd| command_groups(d, cmd).contains(&ag) && (d.i("command", cmd, "command_lv") == 0 || lv <= d.i("command", cmd, "command_lv")))
+    ag > 0
+        && c.five_commands(d)
+            .into_iter()
+            .any(|cmd| command_groups(d, cmd).contains(&ag) && (d.i("command", cmd, "command_lv") == 0 || lv <= d.i("command", cmd, "command_lv")))
 }
 
 impl Game {
@@ -356,7 +369,13 @@ impl Game {
                 let col = if k == sel { YELLOW } else { WHITE };
                 self.hi.text(x, y, &self.job_name(j), col);
                 // The Freelancer has no job levels.
-                let lv = if job_steps(&self.d, j).is_empty() { String::new() } else if c.job_master(&self.d, j) { "★".to_string() } else { format!("{}", c.job_gained(&self.d, j) + 1) };
+                let lv = if job_steps(&self.d, j).is_empty() {
+                    String::new()
+                } else if c.job_master(&self.d, j) {
+                    "★".to_string()
+                } else {
+                    format!("{}", c.job_gained(&self.d, j) + 1)
+                };
                 self.hi.text_r(x + 150, y, &lv, if j == c.job { YELLOW } else { GREY });
             }
             let (fx, fy) = (44 + (sel % 3) as i32 * 196, 96 + (sel / 3) as i32 * 40);
@@ -446,9 +465,19 @@ impl Game {
                     crate::data::strip(self.d.msg(self.d.s("command", p, "mes_id_name")))
                 } else {
                     let s = set.next().copied().unwrap_or(0);
-                    if s == 0 { "—".to_string() } else { crate::data::strip(self.d.name(s)) }
+                    if s == 0 {
+                        "—".to_string()
+                    } else {
+                        crate::data::strip(self.d.name(s))
+                    }
                 };
-                let col = if p != 0 { GREY } else if free.get(sel) == Some(&k) { YELLOW } else { WHITE };
+                let col = if p != 0 {
+                    GREY
+                } else if free.get(sel) == Some(&k) {
+                    YELLOW
+                } else {
+                    WHITE
+                };
                 self.hi.text(48, y, &name, col);
             }
             self.finger(44, 96 + free[sel] as i32 * 40);

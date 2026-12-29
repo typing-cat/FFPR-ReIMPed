@@ -74,14 +74,23 @@ struct Line {
     wrong: &'static str,
 }
 const LINES: [Line; 3] = [
-    Line { part: 201, from: 0.0, until: 3.0, asks: "E0318_00_118_a_02", lines: ["E0318_00_118_c_01", "E0318_00_118_c_02"], right: 0, wrong: "E0318_03_118_a_02" },
+    Line {
+        part: 201,
+        from: 0.0,
+        until: 3.0,
+        asks: "E0318_00_118_a_02",
+        lines: ["E0318_00_118_c_01", "E0318_00_118_c_02"],
+        right: 0,
+        wrong: "E0318_03_118_a_02",
+    },
     Line { part: 201, from: 30.0, until: 34.0, asks: "", lines: ["E0318_01_118_c_01", "E0318_01_118_c_02"], right: 1, wrong: "E0318_01_118_a_02" },
     Line { part: 202, from: 23.0, until: 26.0, asks: "", lines: ["E0318_02_118_c_01", "E0318_02_118_c_02"], right: 0, wrong: "E0318_02_118_a_02" },
 ];
 /// When a chosen line is sung: part and second.
 const SUNG: [(i32, f32); 3] = [(201, 6.0), (202, 0.0), (202, 26.3)];
 /// The prompts: part, from, until, the seconds it blinks slowly, its picture.
-const PROMPTS: [(i32, f32, f32, f32, &str); 3] = [(205, 7.6, 12.0, 2.4, "icon_dance"), (205, 18.9333, 25.0, 4.0667, "flowers"), (206, 1.0, 5.78, 2.78, "icon_throw_bouquet")];
+const PROMPTS: [(i32, f32, f32, f32, &str); 3] =
+    [(205, 7.6, 12.0, 2.4, "icon_dance"), (205, 18.9333, 25.0, 4.0667, "flowers"), (206, 1.0, 5.78, 2.78, "icon_throw_bouquet")];
 /// From the start of part 205 until a missed prompt ends it all.
 const TOO_LATE: f32 = 39.4;
 
@@ -273,7 +282,11 @@ fn between(s: &Img, at: (f32, f32)) -> u32 {
         c[1] += (p >> 8 & 255) * k;
         c[2] += (p & 255) * k;
     }
-    if a < 128 { 0 } else { (a / 256) << 24 | (c[0] / a) << 16 | (c[1] / a) << 8 | c[2] / a }
+    if a < 128 {
+        0
+    } else {
+        (a / 256) << 24 | (c[0] / a) << 16 | (c[1] / a) << 8 | c[2] / a
+    }
 }
 fn resized(s: &Img, w: i32, h: i32, flip: [bool; 2]) -> Img {
     if w > s.w && h > s.h {
@@ -295,7 +308,10 @@ fn resized(s: &Img, w: i32, h: i32, flip: [bool; 2]) -> Img {
             .map(|i| {
                 let i = if turn { m - 1 - i } else { i };
                 let (a, b) = (i as f32 * k, (i + 1) as f32 * k);
-                (a.floor() as i32..(b.ceil() as i32).min(n)).map(|j| (j as usize, (b.min(j as f32 + 1.0) - a.max(j as f32)) / k)).filter(|s| s.1 > 1e-4).collect()
+                (a.floor() as i32..(b.ceil() as i32).min(n))
+                    .map(|j| (j as usize, (b.min(j as f32 + 1.0) - a.max(j as f32)) / k))
+                    .filter(|s| s.1 > 1e-4)
+                    .collect()
             })
             .collect()
     };
@@ -322,7 +338,11 @@ fn resized(s: &Img, w: i32, h: i32, flip: [bool; 2]) -> Img {
                 let m = &mid[j * w as usize + x];
                 (0..4).for_each(|i| q[i] += m[i] * k);
             }
-            o.px[y * w as usize + x] = if q[0] < 0.5 { 0 } else { (q[0] + 0.5) as u32 * 0x100_0000 | (q[1] / q[0] + 0.5) as u32 * 0x1_0000 | (q[2] / q[0] + 0.5) as u32 * 0x100 | (q[3] / q[0] + 0.5) as u32 };
+            o.px[y * w as usize + x] = if q[0] < 0.5 {
+                0
+            } else {
+                (q[0] + 0.5) as u32 * 0x100_0000 | (q[1] / q[0] + 0.5) as u32 * 0x1_0000 | (q[2] / q[0] + 0.5) as u32 * 0x100 | (q[3] / q[0] + 0.5) as u32
+            };
         }
     }
     o
@@ -369,7 +389,9 @@ impl Stage {
             return p.clone();
         }
         let r = &self.rows[name];
-        let p = Img::load(&self.dir.join(format!("{name}.png"))).filter(|_| r.is_array()).map(|img| Rc::new(Pic { img, full: arr(r), dots: f(&r[2]), pivot: [f(&r[3]), f(&r[4])], cut: [f(&r[5]), f(&r[6])] }));
+        let p = Img::load(&self.dir.join(format!("{name}.png")))
+            .filter(|_| r.is_array())
+            .map(|img| Rc::new(Pic { img, full: arr(r), dots: f(&r[2]), pivot: [f(&r[3]), f(&r[4])], cut: [f(&r[5]), f(&r[6])] }));
         self.pics.insert(name.to_string(), p.clone());
         p
     }
@@ -410,7 +432,11 @@ impl Stage {
             .collect();
         let hung: Vec<usize> = list.iter().filter_map(|&k| nodes[k].film).collect();
         if !self.early && !hung.is_empty() {
-            part.films.play(t, &hung, |k| Pose { on: if nodes[k].up.is_some_and(|u| on[u]) { nodes[k].on } else { on[k] }, place: (nodes[k].pos, nodes[k].rot, nodes[k].scale), glow: nodes[k].glow });
+            part.films.play(t, &hung, |k| Pose {
+                on: if nodes[k].up.is_some_and(|u| on[u]) { nodes[k].on } else { on[k] },
+                place: (nodes[k].pos, nodes[k].rot, nodes[k].scale),
+                glow: nodes[k].glow,
+            });
         }
         // First what stands (up to queue 2500), nearest first within its
         // layer, then what is laid over it, farthest first.
@@ -462,7 +488,11 @@ impl Stage {
             // How near it is over the screen: a slope across and one down.
             let (du, dv) = (near[1] - near[0], near[2] - near[0]);
             let (gx, gy) = ((du * vy - dv * uy) / det, (dv * ux - du * vx) / det);
-            let shade = |u: f32, v: f32| relief.map_or(PLAIN_RELIEF, |r| r.px[((v * r.h as f32) as usize).min(r.h as usize - 1) * r.w as usize + ((u * r.w as f32) as usize).min(r.w as usize - 1)]);
+            let shade = |u: f32, v: f32| {
+                relief.map_or(PLAIN_RELIEF, |r| {
+                    r.px[((v * r.h as f32) as usize).min(r.h as usize - 1) * r.w as usize + ((u * r.w as f32) as usize).min(r.w as usize - 1)]
+                })
+            };
             if uy.abs() < 0.6 && vx.abs() < 0.6 {
                 let (w, h) = (ux.abs().round() as i32, vy.abs().round() as i32);
                 if w < 1 || h < 1 || w > 4096 || h > 4096 {
@@ -538,20 +568,18 @@ impl Stage {
     }
     fn cut(&mut self, name: &str, p: &Pic, w: i32, h: i32, turned: [bool; 2], rim: bool) -> (Rc<Img>, Option<Rc<Img>>) {
         let now = self.drawn;
-        let had = self.cuts
-            .entry((name.to_string(), w, h, turned))
-            .or_insert_with(|| {
-                if !rim {
-                    return (Rc::new(resized(&p.img, w, h, turned)), None, now, 0);
-                }
-                let (mut own, mut marks) = (Img::new(p.img.w, p.img.h), Img::new(p.img.w, p.img.h));
-                for (k, &c) in p.img.px.iter().enumerate() {
-                    let mark = light::marked(c);
-                    own.px[k] = if mark { 0x8000_0000 } else { c };
-                    marks.px[k] = if mark { 0x80ff_ffff } else { c & 0xff00_0000 };
-                }
-                (Rc::new(resized(&own, w, h, turned)), Some(Rc::new(resized(&marks, w, h, turned))), now, 0)
-            });
+        let had = self.cuts.entry((name.to_string(), w, h, turned)).or_insert_with(|| {
+            if !rim {
+                return (Rc::new(resized(&p.img, w, h, turned)), None, now, 0);
+            }
+            let (mut own, mut marks) = (Img::new(p.img.w, p.img.h), Img::new(p.img.w, p.img.h));
+            for (k, &c) in p.img.px.iter().enumerate() {
+                let mark = light::marked(c);
+                own.px[k] = if mark { 0x8000_0000 } else { c };
+                marks.px[k] = if mark { 0x80ff_ffff } else { c & 0xff00_0000 };
+            }
+            (Rc::new(resized(&own, w, h, turned)), Some(Rc::new(resized(&marks, w, h, turned))), now, 0)
+        });
         (had.2, had.3) = (now, had.3 + 1);
         (had.0.clone(), had.1.clone())
     }

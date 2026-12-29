@@ -198,7 +198,13 @@ impl Game {
             let on = p.inside && k == p.sel || p.held == Some(k);
             // (gear is white, since it opens its pages: case `menus`)
             let usable = !p.keys && (!matches!(self.d.kind(c), Kind::Item(_)) || self.six_item_works(c));
-            let col = if on && !p.keys { YELLOW } else if usable { WHITE } else { GREY };
+            let col = if on && !p.keys {
+                YELLOW
+            } else if usable {
+                WHITE
+            } else {
+                GREY
+            };
             self.row_name(x, y, c, col);
             self.hi.text(x + 150, y, ":", col);
             self.hi.text_r(x + 172, y, &many.to_string(), col);
@@ -349,7 +355,13 @@ impl Game {
             let t = self.own(197 + k);
             self.hi.text(x, y, &t, CYAN);
             let v = adds.iter().find(|a| a.0 == 197 + k).map_or(0, |a| a.1);
-            let c = if v > 0 { GREEN } else if v < 0 { RED } else { WHITE };
+            let c = if v > 0 {
+                GREEN
+            } else if v < 0 {
+                RED
+            } else {
+                WHITE
+            };
             self.hi.text_r(x + w, y, &v.abs().to_string(), c);
             if v != 0 {
                 self.hi.text_r(x + w - 28, y, if v > 0 { "+" } else { "-" }, c);
@@ -357,14 +369,16 @@ impl Game {
         }
         self.hi.fill(RX + 14, 216, 292, 1, 0xffd8dcf0);
         let ok = self.own(163);
-        for (k, (word, can)) in [(161, is_bushido_blade(content)), (162, is_runic_blade(content)), (159, weapon && both_hands(content))].into_iter().enumerate() {
+        for (k, (word, can)) in [(161, is_bushido_blade(content)), (162, is_runic_blade(content)), (159, weapon && both_hands(content))].into_iter().enumerate()
+        {
             let (y, t) = (230 + k as i32 * 26, self.own(word));
             self.hi.text(RX + 14, y, &t, CYAN);
             self.hi.text(RX + 126, y, &ok, if can { WHITE } else { GREY });
         }
         // What it teaches its wearer, and how fast.
         let lt = self.d.t("learning");
-        let taught: Vec<(i32, i32)> = lt.ids.iter().filter(|&&r| lt.i(r, "type_id") == 4 && lt.i(r, "value1") == content).map(|&r| (lt.i(r, "content_id"), lt.i(r, "value2"))).collect();
+        let taught: Vec<(i32, i32)> =
+            lt.ids.iter().filter(|&&r| lt.i(r, "type_id") == 4 && lt.i(r, "value1") == content).map(|&r| (lt.i(r, "content_id"), lt.i(r, "value2"))).collect();
         for (k, (spell, rate)) in taught.into_iter().enumerate() {
             let (y, t) = (230 + k as i32 * 26, crate::data::strip(self.d.name(spell)));
             self.hi.text(RX + 168, y, &t, CYAN);
@@ -395,7 +409,12 @@ impl Game {
     }
     /// Everyone who has joined so far and can wear it, here or not.
     fn six_gear_wearers(&mut self, content: i32) {
-        let all: Vec<_> = HEROES.iter().filter_map(|&h| self.s.party.iter().chain(&self.s.reserve).find(|c| c.cid == h)).filter(|c| c.can_equip(&self.d, content)).cloned().collect();
+        let all: Vec<_> = HEROES
+            .iter()
+            .filter_map(|&h| self.s.party.iter().chain(&self.s.reserve).find(|c| c.cid == h))
+            .filter(|c| c.can_equip(&self.d, content))
+            .cloned()
+            .collect();
         if all.is_empty() {
             let t = self.own(158);
             self.hi.text_c(RX + RW / 2, 204, &t, WHITE);

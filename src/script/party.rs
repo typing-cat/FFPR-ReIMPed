@@ -6,7 +6,12 @@ impl Game {
     /// Lets the player name a hero (FFVI's name entry in the story).
     pub(super) fn rename(&mut self, cid: i32) {
         let t = self.d.t("character_default_name");
-        let def = t.ids.iter().find(|&&i| t.i(i, "character_id") == cid).map(|&i| crate::data::strip(self.d.msg(t.s(i, "mes_id_name")))).unwrap_or_else(|| self.s.name_of(&self.d, cid));
+        let def = t
+            .ids
+            .iter()
+            .find(|&&i| t.i(i, "character_id") == cid)
+            .map(|&i| crate::data::strip(self.d.msg(t.s(i, "mes_id_name"))))
+            .unwrap_or_else(|| self.s.name_of(&self.d, cid));
         let ideas: Vec<String> = (1..=60).map(|n| self.d.msg(&format!("MSG_NAME_LIST_{n:02}")).to_string()).filter(|s| !s.starts_with("MSG_")).collect();
         let screen = self.screen;
         // Back keeps the name offered: a name must be given.
@@ -210,7 +215,13 @@ impl Game {
     pub(super) fn form_call(&mut self, name: &str) -> bool {
         // "Form a party" (FFVI), one, two or three.
         if name.starts_with("パーティ編成") && self.d.ways.parties {
-            let n = if name.contains('３') { 3 } else if name.contains('２') { 2 } else { 1 };
+            let n = if name.contains('３') {
+                3
+            } else if name.contains('２') {
+                2
+            } else {
+                1
+            };
             let kind = if name.contains("ラストバトル") { Forming::LastBattle } else { Forming::Parties(n) };
             // (`OrganizeEnterOperaParty`: Celes and Locke go in any case)
             self.form(kind, if name.contains("オペラ") { &[7, 2] } else { &[] });

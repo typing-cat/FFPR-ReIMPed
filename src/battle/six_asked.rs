@@ -108,7 +108,8 @@ impl Battle {
             // fights alone with its moves (`rage_ability_random_group_id`)
             // to the end of the fight.
             23 => {
-                let list: Vec<i32> = g.s.party[k].known.iter().filter(|&&a| g.d.i("ability", a, "type_id") == 625).map(|&a| g.d.i("ability", a, "data_a")).collect();
+                let list: Vec<i32> =
+                    g.s.party[k].known.iter().filter(|&&a| g.d.i("ability", a, "type_id") == 625).map(|&a| g.d.i("ability", a, "data_a")).collect();
                 let names: Vec<String> = list.iter().map(|&m| crate::data::strip(g.d.msg(g.d.s("monster", m, "mes_id_name")))).collect();
                 let pick = self.six_pick_name(g, k, &list, &names)?;
                 Some(self.rage(g, me, list[pick]))

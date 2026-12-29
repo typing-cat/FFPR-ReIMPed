@@ -167,7 +167,10 @@ impl Game {
         let settings = crate::save::load_options(&dirs.saves);
         let wide = p.width();
         let shared = dirs.data.with_file_name("shared").join("effect");
-        let signs = ["talk", "get_on", "get_off", "exclamation_mark", "get_on_02", "exclamation_mark_off"].iter().map(|n| Img::load(&shared.join(format!("icon_{n}.png")))).collect();
+        let signs = ["talk", "get_on", "get_off", "exclamation_mark", "get_on_02", "exclamation_mark_off"]
+            .iter()
+            .map(|n| Img::load(&shared.join(format!("icon_{n}.png"))))
+            .collect();
         let mut g = Game {
             d,
             p,
@@ -204,7 +207,9 @@ impl Game {
             screen: "start",
             in_menu: false,
             shut_menu: 0,
-            paper: None, world: None, second: Default::default(),
+            paper: None,
+            world: None,
+            second: Default::default(),
             signs,
             shown: Vec::new(),
             probe: Default::default(),
@@ -419,7 +424,9 @@ impl Game {
         let name = self.d.track_name(bgm);
         let rate = m.lock().unwrap().rate;
         let own = |t: String| audio::game_track(&self.dirs.data, &t, rate, looped);
-        let src = audio::own_file(&self.dirs.music, track).and_then(|p| audio::open_file(&p, rate, looped)).map(|s| (s, audio::FULL))
+        let src = audio::own_file(&self.dirs.music, track)
+            .and_then(|p| audio::open_file(&p, rate, looped))
+            .map(|s| (s, audio::FULL))
             // (some tunes are there only as arranged for the Pixel Remaster)
             .or_else(|| if self.settings.first_tunes { own(format!("{name}_original")) } else { None })
             .or_else(|| own(name.clone()))
@@ -433,7 +440,10 @@ impl Game {
     pub fn other_tunes(&mut self) {
         for ch in [PLACE, OTHER] {
             let m = self.mixer();
-            let (tune, held) = { let m = m.lock().unwrap(); (m.tune(ch), m.tune_held(ch)) };
+            let (tune, held) = {
+                let m = m.lock().unwrap();
+                (m.tune(ch), m.tune_held(ch))
+            };
             if tune != 0 {
                 self.end_tune(ch, 0.0);
                 self.music_at(ch, tune, 0.0, 0.0);
@@ -548,8 +558,7 @@ impl Game {
         while let Some(a) = t.find('<') {
             let Some(b) = t[a..].find('>') else { break };
             let tag = &t[a + 1..a + b];
-            let drop = tag.starts_with('C') && tag[1..].chars().all(|c| c.is_ascii_digit()) && tag.len() > 1
-                || tag.starts_with("WAIT") || tag == "AUTO_P";
+            let drop = tag.starts_with('C') && tag[1..].chars().all(|c| c.is_ascii_digit()) && tag.len() > 1 || tag.starts_with("WAIT") || tag == "AUTO_P";
             if drop {
                 t.replace_range(a..a + b + 1, "");
             } else if tag == "CT" {
@@ -819,7 +828,13 @@ impl Game {
         let words = if list { words.to_vec() } else { vec![self.d.sys(3).to_string(), self.d.sys(4).to_string()] };
         let n = words.len() as i32;
         let (w, h, top, pitch) = if list { (MSG_W, 26 + 28 * n, 21, 28.4) } else { (170, 24 + 27 * n, 17, 27.0) };
-        let y = if list { H - 26 - h } else if self.msg_at == 0 { MSG_Y + MSG_H + 2 } else { self.msg_y() - 2 - h };
+        let y = if list {
+            H - 26 - h
+        } else if self.msg_at == 0 {
+            MSG_Y + MSG_H + 2
+        } else {
+            self.msg_y() - 2 - h
+        };
         let x = MSG_X + MSG_W - w;
         let line = |i: usize| y + top + (i as f32 * pitch).round() as i32;
         let mut sel = start.min(words.len() - 1);

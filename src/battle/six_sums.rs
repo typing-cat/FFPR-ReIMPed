@@ -127,7 +127,15 @@ pub(super) fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Un
         if deep {
             out.mp += cost;
         }
-        let odds = if hero { if arm.max(a.six.odds_of) > 0 { d.i("weapon", arm.max(a.six.odds_of), "critical_rate") } else { 3 } } else { d.i("monster", a.monster, "critical_rate") };
+        let odds = if hero {
+            if arm.max(a.six.odds_of) > 0 {
+                d.i("weapon", arm.max(a.six.odds_of), "critical_rate")
+            } else {
+                3
+            }
+        } else {
+            d.i("monster", a.monster, "critical_rate")
+        };
         if deep || a.six.hard || !a.six.four && rng.range(0, 99) < odds {
             dmg *= 2;
             out.crit = true;
@@ -219,7 +227,15 @@ pub(crate) const IMP_ARMOR: [i32; 3] = [16, 46, 71];
 pub(super) fn gear(d: &Data, c: &Char, u: &mut Unit) {
     let [vig, agi, _, mag] = c.six_worn(d);
     u.agi = agi;
-    let mut six = Six { vig, mag, eva: c.eva, own: d.i("character_status", c.cid, "attack"), hit: 100, mdef: d.i("character_status", c.cid, "ability_defense"), ..Six::default() };
+    let mut six = Six {
+        vig,
+        mag,
+        eva: c.eva,
+        own: d.i("character_status", c.cid, "attack"),
+        hit: 100,
+        mdef: d.i("character_status", c.cid, "ability_defense"),
+        ..Six::default()
+    };
     let mut def = d.i("character_status", c.cid, "defense");
     six.imp_def = def;
     let mut meva = d.i("character_status", c.cid, "magic_evasion_rate") + c.six_ward(d);

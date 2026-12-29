@@ -1,9 +1,9 @@
 //! Pieces shared by the menus: the hand, the button bar, sliders, party pictures.
-use crate::ways::Screens;
 use crate::game::{Game, H, W};
 use crate::gfx::{self, Img, Opt, CYAN, GREY, O, WHITE, YELLOW};
 use crate::map::Sheet;
 use crate::platform as pad;
+use crate::ways::Screens;
 use std::rc::Rc;
 
 /// Buttons as the bar at the bottom names them.
@@ -79,19 +79,45 @@ impl Game {
         if self.p.pad_used {
             match k {
                 Key::Pages | Key::Members => {
-                    for (n, t) in (if self.p.on_glass() { ["L", "R"] } else if k == Key::Pages { ["LT", "RT"] } else { ["LB", "RB"] }).iter().enumerate() {
+                    for (n, t) in (if self.p.on_glass() {
+                        ["L", "R"]
+                    } else if k == Key::Pages {
+                        ["LT", "RT"]
+                    } else {
+                        ["LB", "RB"]
+                    })
+                    .iter()
+                    .enumerate()
+                    {
                         self.cap(x + n as i32 * 26, y, t, true);
                     }
                     50
                 }
-                Key::Pause | Key::Mini | Key::Next | Key::Prev => self.cap(x, y, match k { Key::Pause | Key::Mini if self.p.on_glass() => "Pause", Key::Prev if self.p.on_glass() => "L", Key::Next if self.p.on_glass() => "R", Key::Mini => "SELECT", Key::Prev => "LT", _ => "RT" }, true),
+                Key::Pause | Key::Mini | Key::Next | Key::Prev => self.cap(
+                    x,
+                    y,
+                    match k {
+                        Key::Pause | Key::Mini if self.p.on_glass() => "Pause",
+                        Key::Prev if self.p.on_glass() => "L",
+                        Key::Next if self.p.on_glass() => "R",
+                        Key::Mini => "SELECT",
+                        Key::Prev => "LT",
+                        _ => "RT",
+                    },
+                    true,
+                ),
                 Key::Dirs | Key::Sides => {
                     self.hi.fill(x + 7, y, 7, 20, 0xffc8ccc8);
                     self.hi.fill(x, y + 7, 21, 7, 0xffc8ccc8);
                     21
                 }
                 _ => {
-                    let t = self.p.binds.letter_of(match k { Key::Ok => 0, Key::Back => 1, Key::Menu => 3, _ => 2 });
+                    let t = self.p.binds.letter_of(match k {
+                        Key::Ok => 0,
+                        Key::Back => 1,
+                        Key::Menu => 3,
+                        _ => 2,
+                    });
                     let c = match t {
                         "A" => 0xff40d030,
                         "B" => 0xfff04038,
@@ -226,7 +252,11 @@ impl Game {
     /// What gear adds, as a line of numbers; the usual description for the rest.
     /// Gear's numbers, or its words once "View Description" was pressed.
     pub fn gear_about(&self, content: i32) -> String {
-        if self.show_words && self.d.ways.screens == Screens::Six { self.d.info(content).to_string() } else { self.about(content) }
+        if self.show_words && self.d.ways.screens == Screens::Six {
+            self.d.info(content).to_string()
+        } else {
+            self.about(content)
+        }
     }
     pub fn about(&self, content: i32) -> String {
         use crate::data::Kind;
@@ -234,11 +264,19 @@ impl Game {
         let v: Vec<(i32, i32)> = match self.d.kind(content) {
             Kind::Weapon(w) if six => return self.six_bonuses("weapon", w),
             Kind::Armor(a) if six => return self.six_bonuses("armor", a),
-            Kind::Weapon(w) => vec![(84, self.d.i("weapon", w, "attack")), (85, self.d.i("weapon", w, "accuracy_rate")), (87, self.d.i("weapon", w, "evasion_rate") - self.d.i("weapon", w, "weight"))],
+            Kind::Weapon(w) => vec![
+                (84, self.d.i("weapon", w, "attack")),
+                (85, self.d.i("weapon", w, "accuracy_rate")),
+                (87, self.d.i("weapon", w, "evasion_rate") - self.d.i("weapon", w, "weight")),
+            ],
             Kind::Armor(a) => vec![(86, self.d.i("armor", a, "defense")), (87, self.d.i("armor", a, "evasion_rate") - self.d.i("armor", a, "weight"))],
             _ => return self.d.info(content).to_string(),
         };
-        v.into_iter().filter(|p| p.1 != 0).map(|(n, x)| self.t(if x > 0 { 57 } else { 58 }).replace("(STATUS_NAME)", &self.t(n)).replace("(VALUE_NUM)", &x.abs().to_string())).collect::<Vec<_>>().join(" ")
+        v.into_iter()
+            .filter(|p| p.1 != 0)
+            .map(|(n, x)| self.t(if x > 0 { 57 } else { 58 }).replace("(STATUS_NAME)", &self.t(n)).replace("(VALUE_NUM)", &x.abs().to_string()))
+            .collect::<Vec<_>>()
+            .join(" ")
     }
     /// Shortens text with dots so it fits.
     pub fn fit(&self, s: &str, w: i32) -> String {
@@ -406,7 +444,10 @@ impl Game {
             // FFV's: Jobs and Abilities after Equip, greyed until the first
             // crystal (original, on the world map at the start).
             let jobs = !self.s.jobs.is_empty();
-            return [131, 132, 133, 129, 130, 134, 135, 136, 137, 138, 434].iter().map(|&n| (w(n), (jobs || (n != 129 && n != 130)) && (n != 138 || can_save))).collect();
+            return [131, 132, 133, 129, 130, 134, 135, 136, 137, 138, 434]
+                .iter()
+                .map(|&n| (w(n), (jobs || (n != 129 && n != 130)) && (n != 138 || can_save)))
+                .collect();
         }
         if self.d.ways.screens == Screens::Six {
             // FFVI's: Abilities for Magic, Formation for Order (original,
@@ -461,7 +502,13 @@ impl Game {
         let step = if four { 24 } else { 26 };
         self.hi.window(8, 8, LW, if four { step * items.len() as i32 + 24 } else { 254 });
         for (k, (t, ok)) in items.iter().enumerate() {
-            let c = if k == sel { YELLOW } else if *ok { WHITE } else { GREY };
+            let c = if k == sel {
+                YELLOW
+            } else if *ok {
+                WHITE
+            } else {
+                GREY
+            };
             self.hi.text(32, 22 - (26 - step) + k as i32 * step, t, c);
         }
         if sel < items.len() {
@@ -478,7 +525,13 @@ impl Game {
         }
         let t = self.s.secs as i64;
         let (a, b) = (self.t(51), self.t(50));
-        let y = if self.d.ways.screens == Screens::Six { 328 } else if four { 352 } else { 326 };
+        let y = if self.d.ways.screens == Screens::Six {
+            328
+        } else if four {
+            352
+        } else {
+            326
+        };
         self.pair(20, y, LW - 22, &a, &format!("{:02}:{:02}", t / 3600, t / 60 % 60));
         self.hi.rule(16, y + 19, LW - 14);
         let gil = self.s.gil;
@@ -507,7 +560,11 @@ impl Game {
         self.d.ways.places
     }
     fn row_h(&self) -> i32 {
-        if self.slots() == 5 { 78 } else { 97 }
+        if self.slots() == 5 {
+            78
+        } else {
+            97
+        }
     }
     /// The place member `k` takes: FFIV's party stands in the middle of its
     /// five places (a lone Cecil in the third, as `INIT_PARTY_3` says).
@@ -549,7 +606,11 @@ impl Game {
     }
     /// Where the hand points at member `k`.
     pub fn row_hand(&self, k: usize) -> (i32, i32) {
-        if self.slots() == 5 { (RX + 12, self.row_y(k) + 30) } else { (RX + 91, 48 + k as i32 * 97) }
+        if self.slots() == 5 {
+            (RX + 12, self.row_y(k) + 30)
+        } else {
+            (RX + 91, 48 + k as i32 * 97)
+        }
     }
     /// A member's face (FFIV), `size` dots square; false when the game has none.
     pub fn face(&mut self, cid: i32, x: i32, y: i32, size: i32) -> bool {
@@ -585,7 +646,18 @@ impl Game {
             for (a, b, w, h) in [(0, 0, 70, 2), (0, 68, 70, 2), (0, 0, 2, 70), (68, 0, 2, 70)] {
                 self.hi.fill(RX + 14 + a, y + 13 + b, w, h, edge);
             }
-            self.member(&c, if c.hp == 0 { "Down_00" } else if self.d.near_death(c.hp, c.mhp) { "Dying_00" } else { "Default_00" }, RX + 17, y + 14);
+            self.member(
+                &c,
+                if c.hp == 0 {
+                    "Down_00"
+                } else if self.d.near_death(c.hp, c.mhp) {
+                    "Dying_00"
+                } else {
+                    "Default_00"
+                },
+                RX + 17,
+                y + 14,
+            );
             let job = self.job_name(c.job);
             if self.d.ways.screens == Screens::Three {
                 // FFIII writes the class small, and its job level at the right.
@@ -602,7 +674,13 @@ impl Game {
             self.hi.text(RX + 94, y + 34, &c.name, if hand.is_some_and(|h| h.0 == k) { YELLOW } else { WHITE });
             self.hi.text(RX + 94, y + 78, &words[2], CYAN);
             self.hi.text_r(RX + 170, y + 78, &c.lv.to_string(), WHITE);
-            let col = if c.hp == 0 { gfx::RED } else if self.d.near_death(c.hp, c.mhp) { YELLOW } else { WHITE };
+            let col = if c.hp == 0 {
+                gfx::RED
+            } else if self.d.near_death(c.hp, c.mhp) {
+                YELLOW
+            } else {
+                WHITE
+            };
             let x = RX + 218;
             self.hi.text(x, y + 12, &words[0], CYAN);
             self.hi.text_r(x + 100, y + 12, &c.hp.to_string(), col);
@@ -663,7 +741,13 @@ impl Game {
             // (its level stands right under the name)
             self.signs(&c, RX + 106 + gfx::text_w(&c.name), y + 19);
             let x = RX + 196;
-            let col = if c.hp == 0 { gfx::RED } else if self.d.near_death(c.hp, c.mhp) { YELLOW } else { WHITE };
+            let col = if c.hp == 0 {
+                gfx::RED
+            } else if self.d.near_death(c.hp, c.mhp) {
+                YELLOW
+            } else {
+                WHITE
+            };
             self.hi.text(x, y + 6, &words[0], CYAN);
             self.hi.text_r(x + 110, y + 6, &c.hp.to_string(), col);
             self.hi.text(x + 114, y + 6, "/", WHITE);
@@ -718,13 +802,26 @@ impl Game {
                 // FFVI's faces go by the member's look (the soldiers share
                 // one): bc_ff6_p019 has face fa_ff6_p019.
                 let a = self.look(&c);
-                a.strip_prefix("bc_ff6_p").and_then(|n| self.art(&format!("face/fa_ff6_p{n}_default_00"), SIX_FACE, SIX_FACE)).map(|i| (i, RX + 14 + if c.back { SIX_FRAME_W - 4 - SIX_FACE } else { 0 }, y + 4))
+                a.strip_prefix("bc_ff6_p")
+                    .and_then(|n| self.art(&format!("face/fa_ff6_p{n}_default_00"), SIX_FACE, SIX_FACE))
+                    .map(|i| (i, RX + 14 + if c.back { SIX_FRAME_W - 4 - SIX_FACE } else { 0 }, y + 4))
             } else {
                 self.art(&format!("face/fa_ff2_p{:03}_default_00", c.cid), 56, 72).map(|i| (i, RX + 17, y + 6))
             };
             match pic {
                 Some((i, px, py)) => self.hi.blit(&i, px, py),
-                None if five => self.member(&c, if c.hp == 0 { "Down_00" } else if self.d.near_death(c.hp, c.mhp) { "Dying_00" } else { "Default_00" }, RX + 23, y + 18),
+                None if five => self.member(
+                    &c,
+                    if c.hp == 0 {
+                        "Down_00"
+                    } else if self.d.near_death(c.hp, c.mhp) {
+                        "Dying_00"
+                    } else {
+                        "Default_00"
+                    },
+                    RX + 23,
+                    y + 18,
+                ),
                 None => self.member(&c, "Default_00", RX + 13, y + 10),
             }
             let tx = RX + if six { 18 + SIX_FRAME_W } else { 100 };
@@ -745,7 +842,15 @@ impl Game {
             let x = RX + if six { 206 } else { 196 };
             // FFV's numbers start under the class band.
             let hy = if five { y + 26 } else { y + 10 };
-            let col = if six { crate::six_menu::hp_colour(&c) } else if c.hp == 0 { gfx::RED } else if self.d.near_death(c.hp, c.mhp) { YELLOW } else { WHITE };
+            let col = if six {
+                crate::six_menu::hp_colour(&c)
+            } else if c.hp == 0 {
+                gfx::RED
+            } else if self.d.near_death(c.hp, c.mhp) {
+                YELLOW
+            } else {
+                WHITE
+            };
             self.hi.text(x, hy, &words[0], CYAN);
             self.hi.text_r(x + 110, hy, &c.hp.to_string(), col);
             self.hi.text(x + 114, hy, "/", WHITE);

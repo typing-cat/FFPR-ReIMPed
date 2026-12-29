@@ -42,7 +42,8 @@ fn read(p: &PathBuf) -> Scene {
             "ChangeMap" if first > 0 => s.maps.push(first),
             _ => {}
         }
-        s.next.extend(o["sValues"].as_array().into_iter().flatten().filter_map(|w| w.as_str()).map(|w| w.trim().to_lowercase()).filter(|w| w.starts_with("sc_")));
+        s.next
+            .extend(o["sValues"].as_array().into_iter().flatten().filter_map(|w| w.as_str()).map(|w| w.trim().to_lowercase()).filter(|w| w.starts_with("sc_")));
     }
     s
 }
@@ -85,25 +86,25 @@ impl Compass {
             todo.sort();
             todo.dedup();
             for root in todo {
-            let mut done: HashSet<String> = HashSet::new();
-            let mut todo = vec![root.clone()];
-            while let Some(n) = todo.pop() {
-                if !done.insert(n.clone()) {
-                    continue;
+                let mut done: HashSet<String> = HashSet::new();
+                let mut todo = vec![root.clone()];
+                while let Some(n) = todo.pop() {
+                    if !done.insert(n.clone()) {
+                        continue;
+                    }
+                    // (several maps have a scene of the same name: its own first)
+                    let own = Map::folder(d, map).join(format!("{n}.json"));
+                    let Some(p) = own.is_file().then_some(&own).or(files.get(&n)) else { continue };
+                    let s = scenes.entry(p.clone()).or_insert_with(|| read(p));
+                    for f in &s.flags {
+                        c.holds.entry(*f).or_default().insert(map);
+                        c.sets.entry((map, root.clone())).or_default().insert(*f);
+                    }
+                    for m in &s.maps {
+                        c.back.entry(*m).or_default().insert(map);
+                    }
+                    todo.extend(s.next.iter().cloned());
                 }
-                // (several maps have a scene of the same name: its own first)
-                let own = Map::folder(d, map).join(format!("{n}.json"));
-                let Some(p) = own.is_file().then_some(&own).or(files.get(&n)) else { continue };
-                let s = scenes.entry(p.clone()).or_insert_with(|| read(p));
-                for f in &s.flags {
-                    c.holds.entry(*f).or_default().insert(map);
-                    c.sets.entry((map, root.clone())).or_default().insert(*f);
-                }
-                for m in &s.maps {
-                    c.back.entry(*m).or_default().insert(map);
-                }
-                todo.extend(s.next.iter().cloned());
-            }
             }
         }
         c

@@ -162,14 +162,43 @@ impl Game {
                     return ("2nd Display".into(), on(self.p.display.apart), None, "Shows the menu, the map or the fight on the device's other screen.".into());
                 }
                 let what = ["Off", "Below", "Right"][self.p.display.second.min(2) as usize];
-                ("2nd Display".into(), what.into(), None, "Shows the menu, the map or the fight beside the game. On the right, the game itself is 640x480.".into())
+                (
+                    "2nd Display".into(),
+                    what.into(),
+                    None,
+                    "Shows the menu, the map or the fight beside the game. On the right, the game itself is 640x480.".into(),
+                )
             }
             Row::Page => {
                 let what = ["Menu", "Map"][self.p.display.page.min(1) as usize];
-                ("2nd Display Shows".into(), what.into(), None, format!("While walking about; {} changes it too, or a click. Fights show their own page.", if self.p.on_glass() { "a tap on its lower edge" } else if self.p.pad_used { "the right stick, pressed," } else { &key }))
+                (
+                    "2nd Display Shows".into(),
+                    what.into(),
+                    None,
+                    format!(
+                        "While walking about; {} changes it too, or a click. Fights show their own page.",
+                        if self.p.on_glass() {
+                            "a tap on its lower edge"
+                        } else if self.p.pad_used {
+                            "the right stick, pressed,"
+                        } else {
+                            &key
+                        }
+                    ),
+                )
             }
-            Row::Touch => ("Touch Buttons".into(), ["Small", "Medium", "Large"][self.p.display.touch.min(2) as usize].into(), None, "Kept for each way of holding the phone, like the screen's shape and the 2nd display.".into()),
-            Row::Letters => ("Button Layout".into(), ["Nintendo", "Xbox"][self.p.display.xbox as usize].into(), None, "Nintendo: A at the right, B at the bottom. Xbox: A at the bottom, B at the right.".into()),
+            Row::Touch => (
+                "Touch Buttons".into(),
+                ["Small", "Medium", "Large"][self.p.display.touch.min(2) as usize].into(),
+                None,
+                "Kept for each way of holding the phone, like the screen's shape and the 2nd display.".into(),
+            ),
+            Row::Letters => (
+                "Button Layout".into(),
+                ["Nintendo", "Xbox"][self.p.display.xbox as usize].into(),
+                None,
+                "Nintendo: A at the right, B at the bottom. Xbox: A at the bottom, B at the right.".into(),
+            ),
             Row::Shake => ("Vibration".into(), on(self.p.display.shake), None, "A short shake for each touch button pressed.".into()),
             Row::SavesOut => ("Export Saves".into(), String::new(), None, "Writes all saves to a file. Uninstalling the app deletes them.".into()),
             Row::SavesIn => ("Import Saves".into(), String::new(), None, "Takes saves back from such a file.".into()),
@@ -211,7 +240,15 @@ impl Game {
                     Row::Window => d.window = turn(d.window, 3),
                     Row::Second if pad::other_screen() => d.apart = !d.apart,
                     // (a phone has room for it on one side only)
-                    Row::Second if pad::phone() => d.second = if d.second > 0 { 0 } else if self.p.upright { 1 } else { 2 },
+                    Row::Second if pad::phone() => {
+                        d.second = if d.second > 0 {
+                            0
+                        } else if self.p.upright {
+                            1
+                        } else {
+                            2
+                        }
+                    }
                     Row::Second => d.second = turn(d.second, 3),
                     Row::Touch => d.touch = turn(d.touch, 3),
                     Row::Letters => d.xbox = !d.xbox,
@@ -256,7 +293,13 @@ impl Game {
         let height = |r: Row| if r == Row::Brightness { 36 + SAMPLE.1 + 8 } else { 36 };
         let fits = |from: usize| {
             let mut left = tall - 24;
-            rows[from..].iter().take_while(|&&r| { left -= height(r); left >= 0 }).count()
+            rows[from..]
+                .iter()
+                .take_while(|&&r| {
+                    left -= height(r);
+                    left >= 0
+                })
+                .count()
         };
         loop {
             self.backdrop();
@@ -384,7 +427,13 @@ impl Game {
                     }
                 }
                 _ => {
-                    let step = if nav & pad::RIGHT != 0 { 1 } else if nav & pad::LEFT != 0 { -1 } else { 0 };
+                    let step = if nav & pad::RIGHT != 0 {
+                        1
+                    } else if nav & pad::LEFT != 0 {
+                        -1
+                    } else {
+                        0
+                    };
                     let slides = matches!(row, Row::Master | Row::Bgm | Row::Se | Row::Brightness);
                     if step != 0 || title.is_none() && !slides && self.hit(pad::OK) {
                         self.change_setting(row, if step == 0 { 1 } else { step });

@@ -97,7 +97,11 @@ impl Tex {
             1 => i.clamp(0, n - 1),
             _ => {
                 let k = i.rem_euclid(n * 2);
-                if k < n { k } else { n * 2 - 1 - k }
+                if k < n {
+                    k
+                } else {
+                    n * 2 - 1 - k
+                }
             }
         }
     }
@@ -316,7 +320,13 @@ impl Look {
             queue: if queue < 0 { 3000 } else { queue },
             blend,
             keeps_alpha: f("_AlphaMask", 15.0) == 14.0,
-            fade: if has("DISSOLVE") { Fade::Dissolve } else if has("SUBTRACT") { Fade::Subtract } else { Fade::Times },
+            fade: if has("DISSOLVE") {
+                Fade::Dissolve
+            } else if has("SUBTRACT") {
+                Fade::Subtract
+            } else {
+                Fade::Times
+            },
             pixel: if has("PIXELATE") { f("_PixelScale", 32.0) } else { 0.0 },
             noise_scale: f("_NoiseScale", 0.0),
             noise_off: two("_NOffset", 0.0),
@@ -344,11 +354,20 @@ impl Look {
             premul: has("PREMULTIPLYALPHA"),
             held: false,
             covers: false,
-            ramp: if has("GRADIENT_TEX") { pic("ramp", None).map(|strip| Ramp { strip, by: f("_GradientTexBlend", 1.0), speed: f("_GradientTexSpeed", 0.0), other: black, at: 0.0 }) } else { None },
+            ramp: if has("GRADIENT_TEX") {
+                pic("ramp", None).map(|strip| Ramp { strip, by: f("_GradientTexBlend", 1.0), speed: f("_GradientTexSpeed", 0.0), other: black, at: 0.0 })
+            } else {
+                None
+            },
             needs_cover: has("PREMULTIPLYALPHA") || matches!(blend, Blend::Glow | Blend::Mix),
             clock: (f("_BuiltInTime", 1.0) < 0.5).then(|| f("_ElapsedSec", 0.0)),
             cull: f("_Cull", 0.0) as i32,
-            rush: m["own"].as_str().is_some_and(|k| k.ends_with("EffectBlur")).then(|| Rush { to: [f("_CenterX", 0.5), f("_CenterY", 0.5)], far: f("_EffectAmount", 0.0), white: f("_Whiteness", 0.0), cover: f("_Transparency", 1.0) }),
+            rush: m["own"].as_str().is_some_and(|k| k.ends_with("EffectBlur")).then(|| Rush {
+                to: [f("_CenterX", 0.5), f("_CenterY", 0.5)],
+                far: f("_EffectAmount", 0.0),
+                white: f("_Whiteness", 0.0),
+                cover: f("_Transparency", 1.0),
+            }),
         }
     }
     /// Hides everything behind it.
@@ -490,7 +509,20 @@ impl Look {
             (Blend::Mix, _) => Lay::Mix,
             _ => Lay::Over,
         };
-        let more = !same || self.held || self.covers || self.mask.is_some() || self.noise.is_some() || extra.cut > 0 || extra.any.is_some() || self.premul && lay != Lay::OverOwn || extra.wane != Wane::Times || extra.rim.is_some() || extra.steps.is_some() || extra.alpha_steps.is_some() || extra.pixel > 0.0 || extra.polar;
+        let more = !same
+            || self.held
+            || self.covers
+            || self.mask.is_some()
+            || self.noise.is_some()
+            || extra.cut > 0
+            || extra.any.is_some()
+            || self.premul && lay != Lay::OverOwn
+            || extra.wane != Wane::Times
+            || extra.rim.is_some()
+            || extra.steps.is_some()
+            || extra.alpha_steps.is_some()
+            || extra.pixel > 0.0
+            || extra.polar;
         let none = [(0.0, 0.0); 2];
         let more = more.then_some(More { extra, same, by_step: [0; 4], mask: None, noise: None, push: [(0, 0); 2], plain: none, to_dots: none });
         Quick { tex, level, lay, by: [0; 4], keeps: self.keeps_alpha, needs_cover: self.needs_cover, more }
@@ -574,7 +606,8 @@ impl Look {
                 v = (v * self.pixel).floor() / self.pixel;
             }
             if let Some(n) = &self.noise {
-                let s = n.at(0, (u + self.noise_off[0]) * self.noise_tile[0] + self.noise_run[0], (v + self.noise_off[1]) * self.noise_tile[1] + self.noise_run[1]);
+                let s =
+                    n.at(0, (u + self.noise_off[0]) * self.noise_tile[0] + self.noise_run[0], (v + self.noise_off[1]) * self.noise_tile[1] + self.noise_run[1]);
                 let k = self.noise_scale * if self.by_alpha { 1.0 - c[3] } else { 1.0 };
                 u += ((s >> 16 & 255) as f32 / 255.0 - 0.5) * k;
                 v += ((s >> 8 & 255) as f32 / 255.0 - 0.5) * k;
@@ -750,7 +783,16 @@ fn rush(r: &Rush, tex: &Tex, dst: &mut [u32], w: usize, y0: i32, y1: i32) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn tri<const PLAIN: bool>(l: &Look, tex: &Tex, mut p: [V; 3], dst: &mut [u32], w: usize, (y0, y1): (i32, i32), cols: &std::ops::Range<i32>, extra: Option<&Extra>) {
+fn tri<const PLAIN: bool>(
+    l: &Look,
+    tex: &Tex,
+    mut p: [V; 3],
+    dst: &mut [u32],
+    w: usize,
+    (y0, y1): (i32, i32),
+    cols: &std::ops::Range<i32>,
+    extra: Option<&Extra>,
+) {
     let det = (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[2].x - p[0].x) * (p[1].y - p[0].y);
     if det.abs() < 1e-3 || !det.is_finite() || (l.cull == 2 && det < 0.0) || (l.cull == 1 && det > 0.0) {
         return;
@@ -1072,7 +1114,12 @@ pub fn paint_film(scene: &Scene, dst: &mut Img) {
     while from < kinds.len() {
         let to = (from..kinds.len()).find(|k| kinds[*k] != kinds[from]).unwrap_or(kinds.len());
         let size = if kinds[from].is_some() { 0.25 } else { 1.0 };
-        let part = Scene { v: scene.v.iter().map(|v| V { x: v.x * size, y: v.y * size, ..*v }).collect(), tris: scene.tris.clone(), batches: scene.batches[from..to].to_vec(), ..Default::default() };
+        let part = Scene {
+            v: scene.v.iter().map(|v| V { x: v.x * size, y: v.y * size, ..*v }).collect(),
+            tris: scene.tris.clone(),
+            batches: scene.batches[from..to].to_vec(),
+            ..Default::default()
+        };
         if let Some(adds) = kinds[from] {
             let mut small = Img::new((w / 4 + 2) as i32, (h / 4 + 2) as i32);
             small.ox = 0;
@@ -1182,7 +1229,22 @@ mod tests {
             };
             let (t, m, n) = (pic(round % 2 == 0, (round % 3) as u8), pic(true, 0), pic(true, 0));
             let mut keys = vec![];
-            for k in ["MASK", "NOISE", "SCALE_WITH_ALPHA", "PREMULTIPLYALPHA", "SCROLL", "MASK_SCROLL", "CUTOFF", "PIXELATE", "ALPHA_EDGE", "COLOR_REDUCTION", "ALPHA_REDUCTION", "DISSOLVE", "SUBTRACT", "POLAR"] {
+            for k in [
+                "MASK",
+                "NOISE",
+                "SCALE_WITH_ALPHA",
+                "PREMULTIPLYALPHA",
+                "SCROLL",
+                "MASK_SCROLL",
+                "CUTOFF",
+                "PIXELATE",
+                "ALPHA_EDGE",
+                "COLOR_REDUCTION",
+                "ALPHA_REDUCTION",
+                "DISSOLVE",
+                "SUBTRACT",
+                "POLAR",
+            ] {
                 if dice(4) == 0 {
                     keys.push(k);
                 }
@@ -1191,10 +1253,25 @@ mod tests {
             let mut f = |lo: f32, hi: f32| lo + (hi - lo) * dice(1000) as f32 / 1000.0;
             let look = json!({"tex": ["t"], "mask": ["m"], "noise": ["n"], "keys": keys, "_Src": src, "_Dst": dst, "_NoiseScale": f(0.0, 0.3), "_TileX": f(0.5, 2.0), "_TileY": f(0.5, 2.0),
                 "_BaseScrollX": f(-1.0, 1.0), "_MaskScrollY": f(-1.0, 1.0), "_NTileX": f(0.5, 2.0), "_NoiseScrollX": f(-1.0, 1.0), "_MOffsetX": f(-1.0, 1.0), "_Emission": f(0.0, 2.5), "_CutOffThreshold": f(0.0, 0.2), "_AEmission": f(0.0, 2.0), "_FlipX": (round % 7 == 0) as u8, "_AlphaEdgeMin": f(0.0, 0.3), "_AlphaEdgeMax": f(0.4, 1.0), "_AlphaEdgeColor": [f(0.0, 1.0), f(0.0, 1.0), f(0.0, 2.0)], "_Edge": f(0.3, 1.0)});
-            let mut l = Look::read(&look, &mut |k, _| Some([&t, &m, &n][match k { "t" => 0, "m" => 1, _ => 2 }].clone()));
+            let mut l = Look::read(&look, &mut |k, _| {
+                Some(
+                    [&t, &m, &n][match k {
+                        "t" => 0,
+                        "m" => 1,
+                        _ => 2,
+                    }]
+                    .clone(),
+                )
+            });
             l.set(&[], f(0.0, 5.0));
             let one = [f(0.2, 1.0), f(0.2, 1.0), f(0.2, 1.0), if round % 5 == 0 { f(0.02, 0.1) } else { f(0.2, 1.0) }];
-            let mut v = || V { x: f(-20.0, 84.0), y: f(-20.0, 84.0), u: f(-1.0, 2.0), v: f(-1.0, 2.0), c: if round % 4 == 0 { [f(0.0, 1.0), f(0.0, 1.0), f(0.0, 1.0), f(0.0, 1.0)] } else { one } };
+            let mut v = || V {
+                x: f(-20.0, 84.0),
+                y: f(-20.0, 84.0),
+                u: f(-1.0, 2.0),
+                v: f(-1.0, 2.0),
+                c: if round % 4 == 0 { [f(0.0, 1.0), f(0.0, 1.0), f(0.0, 1.0), f(0.0, 1.0)] } else { one },
+            };
             let p = [v(), v(), v()];
             let paint = |slowly: bool| {
                 let extra = if slowly { None } else { l.extra() };
@@ -1208,7 +1285,8 @@ mod tests {
             let lean = |s: u32| a.iter().zip(&b).map(|(a, b)| (a >> s & 255) as i32 - (b >> s & 255) as i32).sum::<i32>().abs() as f32 / a.len() as f32;
             let leans = lean(0).max(lean(8)).max(lean(16));
             // (light squared shows the mask's smaller copies more)
-            if leans > lean_most.0 && !matches!(l.blend, Blend::Any(..)) && !l.polar && l.pixel == 0.0 && l.steps == 0.0 && l.alpha_steps == 0.0 && l.cut == 0.0 {
+            if leans > lean_most.0 && !matches!(l.blend, Blend::Any(..)) && !l.polar && l.pixel == 0.0 && l.steps == 0.0 && l.alpha_steps == 0.0 && l.cut == 0.0
+            {
                 lean_most = (leans, format!("{round} {} {look}", p[0].c[3]));
             }
             let mean = (off(0) + off(8) + off(16) + off(24)) / 4.0 / a.len() as f32;
@@ -1244,7 +1322,8 @@ mod tests {
                     tri::<false>(&s, &t, p, &mut sheet, 32, (0, 32), &(0..32), extra.as_ref());
                     let mut to = bare.clone();
                     to.iter_mut().zip(sheet).for_each(|(d, s)| crate::fx_quick::lay_ready(d, s, false));
-                    let far = (0..32 * 32).map(|i| [0, 8, 16].map(|c| (direct[i] >> c & 255).abs_diff(to[i] >> c & 255)).into_iter().max().unwrap()).max().unwrap();
+                    let far =
+                        (0..32 * 32).map(|i| [0, 8, 16].map(|c| (direct[i] >> c & 255).abs_diff(to[i] >> c & 255)).into_iter().max().unwrap()).max().unwrap();
                     assert!(far <= 3, "({src}, {dst}) at {bright}: {far} off, slowly {slowly}");
                 }
             }
@@ -1254,7 +1333,9 @@ mod tests {
     #[test]
     #[ignore = "a measurement"]
     fn dot_pace() {
-        let pic = |smooth: bool, n: i32| Arc::new(Tex { levels: vec![(n, n, (0..n * n).map(|i| (i as u32).wrapping_mul(2_654_435_761) | 0x4000_0000).collect())], smooth, wrap: [0; 2] });
+        let pic = |smooth: bool, n: i32| {
+            Arc::new(Tex { levels: vec![(n, n, (0..n * n).map(|i| (i as u32).wrapping_mul(2_654_435_761) | 0x4000_0000).collect())], smooth, wrap: [0; 2] })
+        };
         for (name, smooth, keys, flags) in [
             ("sharp picture", false, vec![], (5, 1)),
             ("soft picture", true, vec![], (5, 1)),
@@ -1267,7 +1348,10 @@ mod tests {
             ("polar, pushed", true, vec!["NOISE", "POLAR"], (5, 1)),
         ] {
             let (t, m) = (pic(smooth, 256), pic(smooth, 256));
-            let l = Look::read(&json!({"tex": ["t"], "mask": ["m"], "noise": ["m"], "keys": keys, "_Src": flags.0, "_Dst": flags.1, "_NoiseScale": 0.1}), &mut |k, _| Some(if k == "t" { t.clone() } else { m.clone() }));
+            let l = Look::read(
+                &json!({"tex": ["t"], "mask": ["m"], "noise": ["m"], "keys": keys, "_Src": flags.0, "_Dst": flags.1, "_NoiseScale": 0.1}),
+                &mut |k, _| Some(if k == "t" { t.clone() } else { m.clone() }),
+            );
             let v = |x: f32, y: f32| V { x, y, u: x / 256.0, v: y / 256.0, c: [0.9, 0.8, 0.7, 0.6] };
             let mut d = vec![0xff20_3040u32; 320 * 240];
             let time = |slow: bool, d: &mut [u32]| {

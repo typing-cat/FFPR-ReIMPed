@@ -126,7 +126,9 @@ fn system(v: &Val, meshes: &mut Meshes) -> Value {
             .at("m_Bursts")
             .list()
             .iter()
-            .map(|b| json!([num(b.at("time").f()), curve(b.at("countCurve")), b.at("cycleCount").i(), num(b.at("repeatInterval").f()), num(b.at("probability").f())]))
+            .map(|b| {
+                json!([num(b.at("time").f()), curve(b.at("countCurve")), b.at("cycleCount").i(), num(b.at("repeatInterval").f()), num(b.at("probability").f())])
+            })
             .collect();
         set(&mut o, "emit", json!({"rate": curve(m.at("rateOverTime")), "dist": curve(m.at("rateOverDistance")), "bursts": b}));
     }
@@ -178,7 +180,11 @@ fn system(v: &Val, meshes: &mut Meshes) -> Value {
         set(&mut o, "inherit", json!([m.at("m_Mode").i(), curve(m.at("m_Curve"))]));
     }
     if let Some(m) = on("ForceModule") {
-        set(&mut o, "force", json!({"v": [curve(m.at("x")), curve(m.at("y")), curve(m.at("z"))], "world": m.at("inWorldSpace").i(), "any": m.at("randomizePerFrame").i()}));
+        set(
+            &mut o,
+            "force",
+            json!({"v": [curve(m.at("x")), curve(m.at("y")), curve(m.at("z"))], "world": m.at("inWorldSpace").i(), "any": m.at("randomizePerFrame").i()}),
+        );
     }
     if let Some(m) = on("ClampVelocityModule") {
         set(
@@ -189,7 +195,11 @@ fn system(v: &Val, meshes: &mut Meshes) -> Value {
         );
     }
     if let Some(m) = on("NoiseModule") {
-        let s = if m.at("separateAxes").yes() { json!([curve(m.at("strength")), curve(m.at("strengthY")), curve(m.at("strengthZ"))]) } else { json!([curve(m.at("strength"))]) };
+        let s = if m.at("separateAxes").yes() {
+            json!([curve(m.at("strength")), curve(m.at("strengthY")), curve(m.at("strengthZ"))])
+        } else {
+            json!([curve(m.at("strength"))])
+        };
         set(
             &mut o,
             "noise",
@@ -237,7 +247,8 @@ fn mesh(v: &Val) -> Result<Value, String> {
     let mut runs: Vec<(usize, usize)> = vec![];
     for k in 0..=ch.iter().map(|c| c.at("stream").i()).max().unwrap_or(0) {
         let from = runs.last().map_or(0, |r: &(usize, usize)| (r.0 + n * r.1).div_ceil(16) * 16);
-        let each = ch.iter().filter(|c| c.at("stream").i() == k && c.at("dimension").i() & 15 > 0).map(|c| c.at("offset").i() as usize + size(c)).max().unwrap_or(0);
+        let each =
+            ch.iter().filter(|c| c.at("stream").i() == k && c.at("dimension").i() & 15 > 0).map(|c| c.at("offset").i() as usize + size(c)).max().unwrap_or(0);
         runs.push((from, each.div_ceil(4) * 4));
     }
     let place = |c: &Val, i: usize| {
@@ -299,7 +310,11 @@ fn mesh(v: &Val) -> Result<Value, String> {
 fn from_half(h: u16) -> f32 {
     let (s, e, m) = (h >> 15, (h >> 10 & 31) as i32, (h & 1023) as f32);
     let v = if e == 0 { m / 1024.0 * 2f32.powi(-14) } else { (1.0 + m / 1024.0) * 2f32.powi(e - 15) };
-    if s == 1 { -v } else { v }
+    if s == 1 {
+        -v
+    } else {
+        v
+    }
 }
 
 pub fn crc(s: &str) -> u32 {
@@ -362,7 +377,9 @@ fn clip(v: &Val, paths: &HashMap<u32, usize>, floats: &[&str]) -> Value {
             (198, a) if a == crc("simulationSpeed") => "speed".to_string(),
             (212, a) if custom == 0 => ["r", "g", "b", "a"].iter().find(|c| crc(&format!("m_Color.{c}")) == a).map_or(String::new(), |c| format!("col.{c}")),
             (212, _) if custom == 23 => "sprite".to_string(),
-            (114, a) => [("backgroundScale", "back.size"), ("backgroundAlpha", "back.cover")].iter().find(|n| crc(n.0) == a).map_or(String::new(), |n| n.1.to_string()),
+            (114, a) => {
+                [("backgroundScale", "back.size"), ("backgroundAlpha", "back.cover")].iter().find(|n| crc(n.0) == a).map_or(String::new(), |n| n.1.to_string())
+            }
             (_, a) if custom == 22 => floats.iter().find(|f| crc(f) & 0x0fff_ffff == a & 0x0fff_ffff).map_or(String::new(), |f| f.to_string()),
             _ => String::new(),
         };
@@ -375,11 +392,50 @@ fn clip(v: &Val, paths: &HashMap<u32, usize>, floats: &[&str]) -> Value {
 }
 
 const FLOATS: &[&str] = &[
-    "_FlipX", "_GradientTexBlend", "_GradientTexSpeed",
-    "_AEmission", "_AlphaEdgeMax", "_AlphaEdgeMin", "_AlphaMask", "_AlphaReductionLevel", "_BaseOffsetX", "_BaseOffsetY", "_BaseScrollX", "_BaseScrollY", "_BuiltInTime",
-    "_CenterX", "_CenterY", "_ColorReductionLevel", "_Cull", "_CutOffThreshold", "_DissolveOffset", "_Dst", "_Edge", "_EffectAmount", "_ElapsedSec", "_Emission", "_MOffsetX", "_MOffsetY", "_MTileX", "_MTileY",
-    "_MaskScrollX", "_MaskScrollY", "_NOffsetX", "_NOffsetY", "_NTileX", "_NTileY", "_NoiseScale", "_NoiseScrollX", "_NoiseScrollY", "_PixelScale", "_Src", "_TileX", "_TileY",
-    "_Transparency", "_UVScale", "_Whiteness",
+    "_FlipX",
+    "_GradientTexBlend",
+    "_GradientTexSpeed",
+    "_AEmission",
+    "_AlphaEdgeMax",
+    "_AlphaEdgeMin",
+    "_AlphaMask",
+    "_AlphaReductionLevel",
+    "_BaseOffsetX",
+    "_BaseOffsetY",
+    "_BaseScrollX",
+    "_BaseScrollY",
+    "_BuiltInTime",
+    "_CenterX",
+    "_CenterY",
+    "_ColorReductionLevel",
+    "_Cull",
+    "_CutOffThreshold",
+    "_DissolveOffset",
+    "_Dst",
+    "_Edge",
+    "_EffectAmount",
+    "_ElapsedSec",
+    "_Emission",
+    "_MOffsetX",
+    "_MOffsetY",
+    "_MTileX",
+    "_MTileY",
+    "_MaskScrollX",
+    "_MaskScrollY",
+    "_NOffsetX",
+    "_NOffsetY",
+    "_NTileX",
+    "_NTileY",
+    "_NoiseScale",
+    "_NoiseScrollX",
+    "_NoiseScrollY",
+    "_PixelScale",
+    "_Src",
+    "_TileX",
+    "_TileY",
+    "_Transparency",
+    "_UVScale",
+    "_Whiteness",
 ];
 
 pub struct Pictures {
@@ -485,7 +541,10 @@ impl One<'_> {
         if rule.1 {
             o.insert("own".into(), json!(self.rec(rule.0).map_or("", |s| s.1.at("m_ParsedForm").at("m_Name").s())));
         }
-        for (k, f) in [("tex", "_MainTex"), ("mask", "_MaskTex"), ("noise", "_NoiseTex"), ("ramp", "_GradientTex")].into_iter().filter(|k| !rule.1 && (k.0 != "ramp" || m.at("m_ShaderKeywords").s().contains("GRADIENT_TEX_ON"))) {
+        for (k, f) in [("tex", "_MainTex"), ("mask", "_MaskTex"), ("noise", "_NoiseTex"), ("ramp", "_GradientTex")]
+            .into_iter()
+            .filter(|k| !rule.1 && (k.0 != "ramp" || m.at("m_ShaderKeywords").s().contains("GRADIENT_TEX_ON")))
+        {
             if let Some(t) = p.at("m_TexEnvs").list().iter().find(|t| t.at("first").s() == f) {
                 let id = t.at("second").at("m_Texture").link().0;
                 if let Some(n) = self.pics.names.get(&id).cloned() {
@@ -521,7 +580,13 @@ impl One<'_> {
         let Some((OBJECT, o)) = self.rec(object).cloned() else { return };
         let me = self.nodes.len();
         let name = o.at("m_Name").s().to_string();
-        let path = if parent < 0 { String::new() } else if path.is_empty() { name.clone() } else { format!("{path}/{name}") };
+        let path = if parent < 0 {
+            String::new()
+        } else if path.is_empty() {
+            name.clone()
+        } else {
+            format!("{path}/{name}")
+        };
         paths.push((me, path.clone()));
         self.nodes.push(json!({"name": name, "up": parent, "on": o.at("m_IsActive").i()}));
         self.index.insert(object, me);
@@ -556,7 +621,11 @@ impl One<'_> {
                         "sort": v.at("m_SortMode").i(), "fudge": num(v.at("m_SortingFudge").f()), "vscale": num(v.at("m_VelocityScale").f()), "lscale": num(v.at("m_LengthScale").f()),
                         "align": v.at("m_RenderAlignment").i(), "pivot": xyz(v.at("m_Pivot")), "flip": xyz(v.at("m_Flip")), "maxsize": num(v.at("m_MaxParticleSize").f())});
                     if mode == 4 {
-                        let l: Vec<Value> = ["m_Mesh", "m_Mesh1", "m_Mesh2", "m_Mesh3"].iter().filter(|k| v.at(k).link().0 != 0).map(|k| json!(self.meshes.name(v.at(k)))).collect();
+                        let l: Vec<Value> = ["m_Mesh", "m_Mesh1", "m_Mesh2", "m_Mesh3"]
+                            .iter()
+                            .filter(|k| v.at(k).link().0 != 0)
+                            .map(|k| json!(self.meshes.name(v.at(k))))
+                            .collect();
                         d["meshes"] = json!(l);
                     }
                     self.nodes[me]["draw"] = d;
@@ -673,11 +742,16 @@ impl One<'_> {
             let p = e.at("followProperty");
             r["make"] = spot(p);
             r["make"]["hold"] = json!(p.at("followType").i());
-            r["make"]["own"] = p.at("individualFollowProperty").list().iter().map(|q| {
-                let mut s = spot(q);
-                s["cid"] = json!(q.at("characterId").i());
-                s
-            }).collect();
+            r["make"]["own"] = p
+                .at("individualFollowProperty")
+                .list()
+                .iter()
+                .map(|q| {
+                    let mut s = spot(q);
+                    s["cid"] = json!(q.at("characterId").i());
+                    s
+                })
+                .collect();
             makes = p.at(if p.at("followType").i() == 0 { "followCreatePrefab" } else { "followPrefab" }).link().0;
         }
         let l = self.nodes[me].as_object_mut().unwrap().entry("react").or_insert(json!([])).as_array_mut().unwrap();
@@ -723,15 +797,28 @@ impl One<'_> {
             18 => r["name"] = json!(e.at("uniqueName").s()),
             26 => {
                 let a = e.at("afterImageProperty");
-                r["trail"] = json!([a.at("size").i(), num(a.at("distance").f()), num(a.at("duration").f()), num(a.at("fadeTime").f()), num(a.at("lifeTime").f()), num(a.at("defalutAlpha").f())]);
+                r["trail"] = json!([
+                    a.at("size").i(),
+                    num(a.at("distance").f()),
+                    num(a.at("duration").f()),
+                    num(a.at("fadeTime").f()),
+                    num(a.at("lifeTime").f()),
+                    num(a.at("defalutAlpha").f())
+                ]);
             }
             31 => {
                 self.points.push((me, e.at("moveCharaMultiSetting").at("targetObject").link().0));
-                r["dives"] = e.at("moveCharaMultiSetting").at("moveCharaMultiProperties").list().iter().map(|m| {
-                    let mut g = way(m);
-                    (g["delay"], g["time"]) = (num(m.at("delayTime").f()), num(m.at("activeTime").f()));
-                    g
-                }).collect();
+                r["dives"] = e
+                    .at("moveCharaMultiSetting")
+                    .at("moveCharaMultiProperties")
+                    .list()
+                    .iter()
+                    .map(|m| {
+                        let mut g = way(m);
+                        (g["delay"], g["time"]) = (num(m.at("delayTime").f()), num(m.at("activeTime").f()));
+                        g
+                    })
+                    .collect();
             }
             33 => {
                 let m = e.at("moveCharaVortexProperty");
@@ -785,8 +872,17 @@ pub fn effect(b: &Bundle, pics: &mut Pictures, shapes: &mut BTreeMap<String, i64
             recs.insert(o.id, (o.class, b.record(o)?));
         }
     }
-    let root = recs.iter().find(|(_, r)| r.0 == OBJECT && matches!(r.1.at("m_Name").s(), "EffectPrefab" | "EncountPrefab" | "BgPrefab")).map(|r| *r.0).ok_or("no effect inside")?;
-    let shot = recs.values().filter(|r| r.0 == SCRIPTED).flat_map(|r| ["screenshotRenderer", "blackfilterRenderer"].map(|n| r.1.at(n).link().0)).filter(|l| *l != 0).collect();
+    let root = recs
+        .iter()
+        .find(|(_, r)| r.0 == OBJECT && matches!(r.1.at("m_Name").s(), "EffectPrefab" | "EncountPrefab" | "BgPrefab"))
+        .map(|r| *r.0)
+        .ok_or("no effect inside")?;
+    let shot = recs
+        .values()
+        .filter(|r| r.0 == SCRIPTED)
+        .flat_map(|r| ["screenshotRenderer", "blackfilterRenderer"].map(|n| r.1.at(n).link().0))
+        .filter(|l| *l != 0)
+        .collect();
     let own = |id: i64| b.get(id).is_some_and(|o| o.class == MESH).then(|| shape(b, id));
     tree(recs, root, shot, pics, shapes, &own)
 }
@@ -839,7 +935,22 @@ pub fn part(recs: Recs, root: i64, pics: &mut Pictures, own: Own) -> Result<Stri
 pub type Recs = HashMap<i64, (i32, Val)>;
 type Own<'a> = &'a dyn Fn(i64) -> Option<Result<Value, String>>;
 fn tree(recs: Recs, root: i64, shot: Vec<i64>, pics: &mut Pictures, shapes: &mut BTreeMap<String, i64>, own: Own) -> Result<String, String> {
-    let mut x = One { shot, bones: vec![], recs, nodes: vec![], index: HashMap::new(), mats: vec![], mat_no: HashMap::new(), pics, meshes: Meshes::default(), flying: vec![], points: vec![], made: vec![], cells: vec![], cell_no: HashMap::new() };
+    let mut x = One {
+        shot,
+        bones: vec![],
+        recs,
+        nodes: vec![],
+        index: HashMap::new(),
+        mats: vec![],
+        mat_no: HashMap::new(),
+        pics,
+        meshes: Meshes::default(),
+        flying: vec![],
+        points: vec![],
+        made: vec![],
+        cells: vec![],
+        cell_no: HashMap::new(),
+    };
     x.walk(root, -1, "", &mut vec![]);
     for (n, id) in std::mem::take(&mut x.flying) {
         let at = x.nodes.len();
@@ -871,7 +982,9 @@ fn tree(recs: Recs, root: i64, shot: Vec<i64>, pics: &mut Pictures, shapes: &mut
     for (n, id) in std::mem::take(&mut x.points) {
         let nth = named.entry(n).or_insert(0);
         let at = x.index.get(&id).copied();
-        if let Some(r) = x.nodes[n]["react"].as_array_mut().into_iter().flatten().filter(|r| matches!(r["type"].as_i64(), Some(31 | 37 | 43 | BLADES))).nth(*nth) {
+        if let Some(r) =
+            x.nodes[n]["react"].as_array_mut().into_iter().flatten().filter(|r| matches!(r["type"].as_i64(), Some(31 | 37 | 43 | BLADES))).nth(*nth)
+        {
             r["part"] = json!(at);
         }
         *nth += 1;
@@ -955,7 +1068,26 @@ pub fn shape(b: &Bundle, id: i64) -> Result<Value, String> {
     mesh(&b.record(o)?)
 }
 /// The kinds of records a part is made of.
-pub const KINDS: [i32; 18] = [OBJECT, CAMERA, PLACE, MATERIAL, MESH_DRAW, MESH_OF, CLIP, CONTROL, ANIMATOR, RIBBON, SCRIPTED, SCRIPT, SYSTEM, SYSTEM_DRAW, SPRITE_DRAW, SPRITE, SHADER, SKINNED];
+pub const KINDS: [i32; 18] = [
+    OBJECT,
+    CAMERA,
+    PLACE,
+    MATERIAL,
+    MESH_DRAW,
+    MESH_OF,
+    CLIP,
+    CONTROL,
+    ANIMATOR,
+    RIBBON,
+    SCRIPTED,
+    SCRIPT,
+    SYSTEM,
+    SYSTEM_DRAW,
+    SPRITE_DRAW,
+    SPRITE,
+    SHADER,
+    SKINNED,
+];
 /// A shape out of its record.
 pub fn shape_of(v: &Val) -> Result<Value, String> {
     mesh(v)

@@ -29,7 +29,11 @@ fn size_of(a: V3) -> f32 {
 }
 fn unit(a: V3) -> V3 {
     let l = size_of(a);
-    if l > 1e-9 { mul(a, 1.0 / l) } else { [0.0, 0.0, 1.0] }
+    if l > 1e-9 {
+        mul(a, 1.0 / l)
+    } else {
+        [0.0, 0.0, 1.0]
+    }
 }
 fn cross(a: V3, b: V3) -> V3 {
     [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -605,7 +609,20 @@ impl Effect {
     }
     /// The poses and moves in it, in order.
     pub fn deeds(&self) -> Vec<Deed> {
-        let mut v: Vec<Deed> = self.reacts.iter().filter(|r| r.pose.is_some() || r.go.is_some() && r.kind != ASIDE || r.whirl.is_some() || r.kind == 36).map(|r| Deed { delay: r.delay, time: r.time, pose: r.pose, go: r.go.clone(), dissolve: r.kind == 36, whirl: r.whirl, who: if r.go.is_some() || r.whirl.is_some() { 3 } else { r.who } }).collect();
+        let mut v: Vec<Deed> = self
+            .reacts
+            .iter()
+            .filter(|r| r.pose.is_some() || r.go.is_some() && r.kind != ASIDE || r.whirl.is_some() || r.kind == 36)
+            .map(|r| Deed {
+                delay: r.delay,
+                time: r.time,
+                pose: r.pose,
+                go: r.go.clone(),
+                dissolve: r.kind == 36,
+                whirl: r.whirl,
+                who: if r.go.is_some() || r.whirl.is_some() { 3 } else { r.who },
+            })
+            .collect();
         v.sort_by(|a, b| a.delay.total_cmp(&b.delay));
         v
     }
@@ -712,7 +729,10 @@ fn system(v: &Value, shape_of: &mut dyn FnMut(&str) -> Arc<Solid>) -> System {
         max: n(&v["max"]).clamp(0, 1000) as usize,
         rate: curve(&e["rate"]),
         dist: curve(&e["dist"]),
-        bursts: list(&e["bursts"]).iter().map(|b| Burst { time: f(&b[0]), count: curve(&b[1]), cycles: n(&b[2]), gap: f(&b[3]).max(0.01), chance: f(&b[4]) }).collect(),
+        bursts: list(&e["bursts"])
+            .iter()
+            .map(|b| Burst { time: f(&b[0]), count: curve(&b[1]), cycles: n(&b[2]), gap: f(&b[3]).max(0.01), chance: f(&b[4]) })
+            .collect(),
         emits: e.is_object(),
         shape: opt("shape").map(|s| Shape {
             kind: n(&s["type"]),
@@ -758,7 +778,13 @@ fn system(v: &Value, shape_of: &mut dyn FnMut(&str) -> Arc<Solid>) -> System {
         inherit: opt("inherit").map(|m| curve(&m[1])),
         force: opt("force").map(|m| curves(&m["v"])).unwrap_or_default(),
         force_world: opt("force").is_some_and(|m| n(&m["world"]) == 1),
-        limit: opt("limit").map(|m| Limit { to: curve(&m["to"]), dampen: f(&m["dampen"]).clamp(0.0, 1.0), drag: curve(&m["drag"]), by_size: n(&m["bysize"]) == 1, by_speed: n(&m["byvel"]) == 1 }),
+        limit: opt("limit").map(|m| Limit {
+            to: curve(&m["to"]),
+            dampen: f(&m["dampen"]).clamp(0.0, 1.0),
+            drag: curve(&m["drag"]),
+            by_size: n(&m["bysize"]) == 1,
+            by_speed: n(&m["byvel"]) == 1,
+        }),
         noise: opt("noise").map(|m| Noise {
             by: curves(&m["by"]),
             freq: f(&m["freq"]).max(0.001),
@@ -796,7 +822,18 @@ pub struct Store {
 }
 fn go(g: &Value) -> Go {
     let two = |k: &str| [f(&g[k][0]), f(&g[k][1])];
-    Go { x: keys(&g["x"]), y: keys(&g["y"]), from: n(&g["from"]), to: n(&g["to"]), a: two("a"), b: two("b"), a2: two("a2"), b2: two("b2"), high: f(&g["high"]), spot: n(&g["at"]) }
+    Go {
+        x: keys(&g["x"]),
+        y: keys(&g["y"]),
+        from: n(&g["from"]),
+        to: n(&g["to"]),
+        a: two("a"),
+        b: two("b"),
+        a2: two("a2"),
+        b2: two("b2"),
+        high: f(&g["high"]),
+        spot: n(&g["at"]),
+    }
 }
 pub fn wave(w: &Value) -> Wave {
     Wave { far: [f(&w["far"][0]), f(&w["far"][1])], often: f(&w["often"]), speed: f(&w["speed"]) }
@@ -825,7 +862,12 @@ fn react(r: &Value, melts: &HashMap<String, Arc<Tex>>) -> React {
         make: r["make"]["node"].as_u64().map(|node| {
             let seat = |s: &Value| Seat { at: n(&s["at"]), pos: v3(&s["pos"]), rot: v3(&s["rot"]), scale: v3(&s["scale"]) };
             let m = &r["make"];
-            Make { node: node as usize, hold: m["hold"].as_i64().map(|h| h == 0), seat: seat(m), own: list(&m["own"]).iter().map(|o| (n(&o["cid"]), seat(o))).collect() }
+            Make {
+                node: node as usize,
+                hold: m["hold"].as_i64().map(|h| h == 0),
+                seat: seat(m),
+                own: list(&m["own"]).iter().map(|o| (n(&o["cid"]), seat(o))).collect(),
+            }
         }),
         sway: r["sway"].is_object().then(|| (keys(&r["sway"]["x"]), keys(&r["sway"]["y"]), [f(&r["sway"]["far"][0]), f(&r["sway"]["far"][1])])),
         pose: r["pose"].is_array().then(|| (n(&r["pose"][0]).max(0) as usize, n(&r["pose"][1]) == 1)),
@@ -906,7 +948,15 @@ impl Store {
         let mut shape_of = |k: &str| {
             solids
                 .entry(k.to_string())
-                .or_insert_with(|| Arc::new(if k.starts_with("std") { standard(k) } else if own[k].is_object() { solid(&own[k]) } else { misty(k, solid(&shapes[k])) }))
+                .or_insert_with(|| {
+                    Arc::new(if k.starts_with("std") {
+                        standard(k)
+                    } else if own[k].is_object() {
+                        solid(&own[k])
+                    } else {
+                        misty(k, solid(&shapes[k]))
+                    })
+                })
                 .clone()
         };
         let mats = |v: &Value| list(v).iter().map(|m| m.as_u64().map(|m| m as usize)).collect::<Vec<_>>();
@@ -951,7 +1001,14 @@ impl Store {
                     width: curve(&r["width"]),
                     cols: colour(&r["cols"]),
                 }),
-                place: x.get("place").map(|p| Place { kind: n(&p["use"]), layer: n(&p["layer"]).clamp(0, 4) as usize, at: n(&p["at"]), delay: f(&p["delay"]), once: n(&p["once"]) == 1, big: n(&p["big"]) == 1 }),
+                place: x.get("place").map(|p| Place {
+                    kind: n(&p["use"]),
+                    layer: n(&p["layer"]).clamp(0, 4) as usize,
+                    at: n(&p["at"]),
+                    delay: f(&p["delay"]),
+                    once: n(&p["once"]) == 1,
+                    big: n(&p["big"]) == 1,
+                }),
                 clip: x.get("clip").map(|c| Clip {
                     end: f(&c["end"]),
                     again: n(&c["loop"]) == 1,
@@ -1182,7 +1239,20 @@ impl Show {
     }
     /// `reverse`: the foes' side is the one acting.
     pub fn new(fx: Arc<Effect>, from: (usize, Spot), targets: &[(usize, Spot)], reverse: bool, seed: u32) -> Show {
-        let mut s = Show { fx: fx.clone(), casts: vec![], front_next: false, t: 0.0, dice: Dice(seed | 1), next: 1, targets: targets.iter().map(|t| t.0).collect(), from: from.0, spots: (from.1, targets.iter().map(|t| t.1).collect(), 0), length: 0.0, seen: None, wide: 320.0 };
+        let mut s = Show {
+            fx: fx.clone(),
+            casts: vec![],
+            front_next: false,
+            t: 0.0,
+            dice: Dice(seed | 1),
+            next: 1,
+            targets: targets.iter().map(|t| t.0).collect(),
+            from: from.0,
+            spots: (from.1, targets.iter().map(|t| t.1).collect(), 0),
+            length: 0.0,
+            seen: None,
+            wide: 320.0,
+        };
         let mut roots: Vec<usize> = (0..fx.nodes.len()).filter(|&i| fx.nodes[i].up == 0).collect();
         if roots.is_empty() {
             roots.push(0);
@@ -1200,7 +1270,12 @@ impl Show {
                 pos[2] = x.pos[2];
                 // The frame log: where each part starts, in screen dots.
                 let caster = [from.1.x, from.1.y];
-                crate::trace::fx(if matches!(kind, 2 | 3) { "from" } else { "at" }, (MIDDLE.0 + pos[0], MIDDLE.1 - pos[1]), (MIDDLE.0 + caster[0], MIDDLE.1 - caster[1]), layer);
+                crate::trace::fx(
+                    if matches!(kind, 2 | 3) { "from" } else { "at" },
+                    (MIDDLE.0 + pos[0], MIDDLE.1 - pos[1]),
+                    (MIDDLE.0 + caster[0], MIDDLE.1 - caster[1]),
+                    layer,
+                );
                 let mut scale = x.scale;
                 if big && q.w * q.h >= 4096.0 {
                     scale = mul(scale, 1.5);
@@ -1260,13 +1335,39 @@ impl Show {
         let seen = Some((Arc::new(Tex::of(field)), [field.w as f32, field.h as f32]));
         // The picture keeps the screen's shape: 240 rows to a screen's height.
         let wide = (240.0 * field.w as f32 / field.h.max(1) as f32).max(320.0);
-        let mut s = Show { fx, casts: vec![], front_next: false, t: 0.0, dice: Dice(seed | 1), next: 1, targets: vec![], from: 0, spots: (Spot::default(), vec![], 0), length: 0.0, seen, wide };
+        let mut s = Show {
+            fx,
+            casts: vec![],
+            front_next: false,
+            t: 0.0,
+            dice: Dice(seed | 1),
+            next: 1,
+            targets: vec![],
+            from: 0,
+            spots: (Spot::default(), vec![], 0),
+            length: 0.0,
+            seen,
+            wide,
+        };
         s.place(0, 0, 0.0, false, [0.0; 3], [1.0; 3], None);
         s
     }
     /// A part of a larger scene that moves and switches it (FFVI's opera).
     pub fn staged(fx: Arc<Effect>, seed: u32) -> Show {
-        let mut s = Show { fx, casts: vec![], front_next: false, t: 0.0, dice: Dice(seed | 1), next: 1, targets: vec![], from: 0, spots: (Spot::default(), vec![], 0), length: 0.0, seen: None, wide: 320.0 };
+        let mut s = Show {
+            fx,
+            casts: vec![],
+            front_next: false,
+            t: 0.0,
+            dice: Dice(seed | 1),
+            next: 1,
+            targets: vec![],
+            from: 0,
+            spots: (Spot::default(), vec![], 0),
+            length: 0.0,
+            seen: None,
+            wide: 320.0,
+        };
         s.place(0, 0, 0.0, false, [0.0; 3], [1.0; 3], None);
         s
     }
@@ -1361,7 +1462,8 @@ impl Show {
     fn advance(&mut self, dt: f32) -> bool {
         self.t += dt;
         let fx = self.fx.clone();
-        let mut busy = fx.reacts.iter().any(|r| r.kind != 11 && !r.again && (r.time < 15.0 || r.melt.is_some() || r.sway.is_some()) && self.t < r.delay + r.time);
+        let mut busy =
+            fx.reacts.iter().any(|r| r.kind != 11 && !r.again && (r.time < 15.0 || r.melt.is_some() || r.sway.is_some()) && self.t < r.delay + r.time);
         let mut endless = false;
         for c in &mut self.casts {
             let mut step = dt;
@@ -1497,7 +1599,12 @@ impl Show {
     }
     /// The colour a tint that isn't taken back leaves on someone, once it has begun.
     pub fn leaves(&self, unit: usize) -> Option<[f32; 4]> {
-        let r = self.fx.reacts.iter().filter(|r| r.kind == 3 && r.keep && self.means(r, unit) && self.t >= r.delay && !self.passed(r)).max_by(|a, b| a.delay.total_cmp(&b.delay))?;
+        let r = self
+            .fx
+            .reacts
+            .iter()
+            .filter(|r| r.kind == 3 && r.keep && self.means(r, unit) && self.t >= r.delay && !self.passed(r))
+            .max_by(|a, b| a.delay.total_cmp(&b.delay))?;
         let k = ((self.t - r.delay) / r.time.max(1e-3)).min(1.0);
         let (c, fade) = (r.tint.at(k), on_keys(&r.fade, k).clamp(0.0, 1.0));
         Some(c.map(|c| 1.0 + (c - 1.0) * fade))
@@ -1509,7 +1616,9 @@ impl Show {
     /// A tint that stays gives way to the next one for the same (a foe hidden
     /// for a moment, then coming into view).
     fn passed(&self, r: &React) -> bool {
-        r.kind == 3 && r.keep && self.fx.reacts.iter().any(|n| n.kind == 3 && n.who == r.who && !std::ptr::eq(n, r) && n.delay >= r.delay + r.time - 0.001 && self.t >= n.delay)
+        r.kind == 3
+            && r.keep
+            && self.fx.reacts.iter().any(|n| n.kind == 3 && n.who == r.who && !std::ptr::eq(n, r) && n.delay >= r.delay + r.time - 0.001 && self.t >= n.delay)
     }
     fn means(&self, r: &React, unit: usize) -> bool {
         (r.who == 0 && self.targets.contains(&unit)) || (r.who == 3 && unit == self.from)
@@ -1534,7 +1643,10 @@ impl Show {
     }
     /// How far someone is moved from their place, right and up.
     pub fn sway(&self, unit: usize) -> (f32, f32) {
-        let Some(r) = self.fx.reacts.iter().find(|r| r.sway.is_some() && self.means(r, unit) && self.t >= r.delay && (r.keep || self.t < r.delay + r.time)) else { return (0.0, 0.0) };
+        let Some(r) = self.fx.reacts.iter().find(|r| r.sway.is_some() && self.means(r, unit) && self.t >= r.delay && (r.keep || self.t < r.delay + r.time))
+        else {
+            return (0.0, 0.0);
+        };
         let (x, y, far) = r.sway.as_ref().unwrap();
         let k = ((self.t - r.delay) / r.time.max(0.01)).min(1.0);
         // Curves shorter than the whole time go round and round.
@@ -1611,7 +1723,11 @@ impl Show {
     pub fn deep(&self, unit: usize) -> i32 {
         let on = |r: &&React| self.t >= r.delay && (r.keep || self.t < r.delay + r.time) && self.means(r, unit);
         let d = self.fx.reacts.iter().filter(|r| r.deep.is_some()).filter(on).max_by(|a, b| a.delay.total_cmp(&b.delay)).and_then(|r| r.deep).unwrap_or(0.0);
-        if d == 0.0 { 0 } else { d.signum() as i32 }
+        if d == 0.0 {
+            0
+        } else {
+            d.signum() as i32
+        }
     }
     pub fn backdrop(&self) -> Dye {
         self.dyes(|r| r.who == 1)
@@ -1769,7 +1885,11 @@ impl State {
         }
     }
     fn scale_for(&self, p: &System) -> V3 {
-        if p.own_scale { self.scale } else { self.ws }
+        if p.own_scale {
+            self.scale
+        } else {
+            self.ws
+        }
     }
     fn out(&self, p: &System, v: V3) -> V3 {
         add(self.wp, turn(self.wq, each(self.scale_for(p), v)))
@@ -1888,7 +2008,9 @@ fn birth(s: &Shape, d: &mut Dice, part: f32, spread: f32) -> (V3, V3, [f32; 2]) 
 fn wobble(p: V3, salt: u32) -> f32 {
     let (i, u): ([i32; 3], V3) = (p.map(|v| v.floor() as i32), p.map(|v| v - v.floor()));
     let s = u.map(|t| t * t * (3.0 - 2.0 * t));
-    let g = |x: i32, y: i32, z: i32| of((i[0] + x) as u32 ^ ((i[1] + y) as u32).wrapping_mul(0x1f12_3bb5) ^ ((i[2] + z) as u32).wrapping_mul(0x5f35_6495), salt) * 2.0 - 1.0;
+    let g = |x: i32, y: i32, z: i32| {
+        of((i[0] + x) as u32 ^ ((i[1] + y) as u32).wrapping_mul(0x1f12_3bb5) ^ ((i[2] + z) as u32).wrapping_mul(0x5f35_6495), salt) * 2.0 - 1.0
+    };
     let l = |a: f32, b: f32, t: f32| a + (b - a) * t;
     let row = |y: i32, z: i32| l(g(0, y, z), g(1, y, z), s[0]);
     l(l(row(0, 0), row(1, 0), s[1]), l(row(0, 1), row(1, 1), s[1]), s[2])
@@ -2235,7 +2357,11 @@ fn new_dot(p: &System, node: &State, s: &Source, scale: V3, (part, late, spread)
     }
 }
 fn takes_size(p: &System, o: &Dot, takes: i32) -> f32 {
-    if takes & 2 != 0 { grown(p, o)[0] } else { 1.0 }
+    if takes & 2 != 0 {
+        grown(p, o)[0]
+    } else {
+        1.0
+    }
 }
 fn tone(p: &System, o: &Dot) -> [f32; 4] {
     match &p.cols {
@@ -2476,7 +2602,11 @@ impl Show {
 /// whole screen only when it is well before them.
 fn covers(part: &[Node], all: bool) -> bool {
     let near = part[0].pos[2] + nearest(part);
-    if all { near < -5.0 } else { near < 5.0 }
+    if all {
+        near < -5.0
+    } else {
+        near < 5.0
+    }
 }
 /// How near the nearest thing drawn in a part lies, from the part's own place.
 fn nearest(part: &[Node]) -> f32 {
@@ -2492,7 +2622,11 @@ fn nearest(part: &[Node]) -> f32 {
             near = near.min(z[i]);
         }
     }
-    if near == f32::MAX { 0.0 } else { near }
+    if near == f32::MAX {
+        0.0
+    } else {
+        near
+    }
 }
 
 /// Whether these reach from side to side of the screen.
@@ -2570,7 +2704,13 @@ fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, sheet: Option<&Til
         };
         let c = ((k.start.at(0.0, of(o.seed, 26)) + run) * cells as f32 + 1e-3).floor() as i32;
         let c = c.rem_euclid(cells);
-        let row = if !k.row { c / k.x } else if k.any { (of(o.seed, 24) * k.y as f32) as i32 } else { k.index };
+        let row = if !k.row {
+            c / k.x
+        } else if k.any {
+            (of(o.seed, 24) * k.y as f32) as i32
+        } else {
+            k.index
+        };
         let (x, y) = ((c % k.x) as f32, (k.y - 1 - row.clamp(0, k.y - 1)) as f32);
         let (w, h) = (1.0 / k.x as f32, 1.0 / k.y as f32);
         uv = [x * w, y * h, (x + 1.0) * w, (y + 1.0) * h];
@@ -2601,7 +2741,13 @@ fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, sheet: Option<&Til
             for ((v, w), &a) in m.v.iter().zip(&m.uv).zip(&m.a) {
                 let v = [v[0] * mirror + d.pivot[0], v[1] + d.pivot[1], v[2] + d.pivot[2]];
                 let r = add(at, turn(q, each(v, z)));
-                out.v.push(V { x: MIDDLE.0 + r[0], y: MIDDLE.1 - r[1], u: uv[0] + w[0] * (uv[2] - uv[0]), v: uv[1] + w[1] * (uv[3] - uv[1]), c: [col[0], col[1], col[2], col[3] * a] });
+                out.v.push(V {
+                    x: MIDDLE.0 + r[0],
+                    y: MIDDLE.1 - r[1],
+                    u: uv[0] + w[0] * (uv[2] - uv[0]),
+                    v: uv[1] + w[1] * (uv[3] - uv[1]),
+                    c: [col[0], col[1], col[2], col[3] * a],
+                });
             }
             // a mirrored shape still shows the same side
             out.tris.extend(m.i.iter().map(|t| if mirror < 0.0 { [t[0] + b, t[2] + b, t[1] + b] } else { t.map(|k| k + b) }));

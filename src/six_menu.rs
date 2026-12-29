@@ -146,7 +146,12 @@ impl Char {
     }
     /// Known abilities of one group, in the order the player chose.
     pub fn six_known(&self, d: &Data, group: i32) -> Vec<i32> {
-        let mut v: Vec<i32> = self.known.iter().copied().filter(|&a| if group == RAGE { d.i("ability", a, "type_id") == RAGE_TYPE } else { d.i("ability", a, "ability_group_id") == group }).collect();
+        let mut v: Vec<i32> = self
+            .known
+            .iter()
+            .copied()
+            .filter(|&a| if group == RAGE { d.i("ability", a, "type_id") == RAGE_TYPE } else { d.i("ability", a, "ability_group_id") == group })
+            .collect();
         if group == 1 {
             let kind = |a: i32| (d.i("ability", a, "sort_id"), a);
             match self.spell_order {
@@ -325,7 +330,13 @@ impl Game {
             for (k, x) in kinds.iter().enumerate() {
                 let hand = by_hand && k == kind;
                 let (y, t) = (18 + k as i32 * 21, self.own(if hand { 230 } else { x.word }));
-                let col = if x.list.is_empty() { GREY } else if k == kind && !hand { YELLOW } else { WHITE };
+                let col = if x.list.is_empty() {
+                    GREY
+                } else if k == kind && !hand {
+                    YELLOW
+                } else {
+                    WHITE
+                };
                 self.hi.text(RX + 40, y, &t, col);
                 if k == kind {
                     self.hand(RX + 36, y, inside);
@@ -357,7 +368,13 @@ impl Game {
                         }
                     } else {
                         let ok = !inside || self.six_usable(&c, a);
-                        let col = if (on && held.is_none() || held == Some(k)) && ok { YELLOW } else if ok { WHITE } else { GREY };
+                        let col = if (on && held.is_none() || held == Some(k)) && ok {
+                            YELLOW
+                        } else if ok {
+                            WHITE
+                        } else {
+                            GREY
+                        };
                         if group == RAGE {
                             let m = self.d.i("ability", a, "data_a");
                             let t = crate::data::strip(self.d.msg(self.d.s("monster", m, "mes_id_name")));
@@ -380,7 +397,13 @@ impl Game {
                 }
                 self.scroll_marks(RX, 92, RW, 264, top, per, n.div_ceil(cols));
             }
-            let spell = if group == 0 && stone { esper_summon(&self.d, at) } else if group > 0 { at } else { 0 };
+            let spell = if group == 0 && stone {
+                esper_summon(&self.d, at)
+            } else if group > 0 {
+                at
+            } else {
+                0
+            };
             let price = (spell > 0 && [0, 1, 5].contains(&group)).then(|| cost(self, spell));
             let t = if spell > 0 { self.d.info(self.d.content_of_ability(spell)).to_string() } else { String::new() };
             self.six_about(&t, price);
@@ -434,7 +457,13 @@ impl Game {
             }
             // (as the page keys do in a fight's lists: `long-lists`)
             if !taught && n > 0 {
-                let to = if self.hit(pad::PGDN) { (sel + per * cols).min(n - 1) } else if self.hit(pad::PGUP) { sel.saturating_sub(per * cols) } else { sel };
+                let to = if self.hit(pad::PGDN) {
+                    (sel + per * cols).min(n - 1)
+                } else if self.hit(pad::PGUP) {
+                    sel.saturating_sub(per * cols)
+                } else {
+                    sel
+                };
                 if to != sel {
                     self.move_sound();
                     sel = to;
@@ -523,7 +552,8 @@ impl Game {
         self.hi.text_r(RX + RW - 24, 104, &r, CYAN);
         let c = self.s.party[w].clone();
         let lt = self.d.t("learning");
-        let rows: Vec<(i32, i32)> = lt.ids.iter().filter(|&&r| lt.i(r, "type_id") == 2 && lt.i(r, "value1") == stone).map(|&r| (lt.i(r, "content_id"), lt.i(r, "value2"))).collect();
+        let rows: Vec<(i32, i32)> =
+            lt.ids.iter().filter(|&&r| lt.i(r, "type_id") == 2 && lt.i(r, "value1") == stone).map(|&r| (lt.i(r, "content_id"), lt.i(r, "value2"))).collect();
         for (k, (content, rate)) in rows.into_iter().enumerate() {
             let y = 132 + k as i32 * 27;
             let ab = self.d.i("content", content, "type_value");
@@ -638,7 +668,12 @@ impl Game {
     }
     fn six_usable(&self, c: &Char, a: i32) -> bool {
         let fg = self.d.i("ability", a, "menu_function_group_id");
-        self.d.i("ability", a, "ability_group_id") == 1 && fg > 0 && c.hp > 0 && !c.cond.contains(&STONE()) && c.mp >= c.mp_cost(&self.d, self.d.i("ability", a, "use_value")) && self.d.functions(fg).iter().all(|f| f[0] != 28 || self.six_place_allows(f[1]))
+        self.d.i("ability", a, "ability_group_id") == 1
+            && fg > 0
+            && c.hp > 0
+            && !c.cond.contains(&STONE())
+            && c.mp >= c.mp_cost(&self.d, self.d.i("ability", a, "use_value"))
+            && self.d.functions(fg).iter().all(|f| f[0] != 28 || self.six_place_allows(f[1]))
     }
     fn six_cast(&mut self, w: usize, a: i32) -> Option<Flow> {
         let cost = self.s.party[w].mp_cost(&self.d, self.d.i("ability", a, "use_value"));
@@ -747,7 +782,18 @@ impl Game {
             for k in 0..n {
                 let c = self.s.party[k].clone();
                 let y = top + 8 + k as i32 * step;
-                self.member(&c, if c.hp == 0 { "Down_00" } else if self.d.near_death(c.hp, c.mhp) { "Dying_00" } else { "Default_00" }, RX + 40, y);
+                self.member(
+                    &c,
+                    if c.hp == 0 {
+                        "Down_00"
+                    } else if self.d.near_death(c.hp, c.mhp) {
+                        "Dying_00"
+                    } else {
+                        "Default_00"
+                    },
+                    RX + 40,
+                    y,
+                );
                 self.hi.text(RX + 120, y + 12, &c.name, WHITE);
                 self.signs(&c, RX + 120, y + 38);
                 let col = hp_colour(&c);
@@ -860,7 +906,13 @@ impl Game {
     pub fn stat_box6(&mut self, now: [i32; 9], new: Option<[i32; 9]>) {
         self.hi.window(RX, 266, RW, 92);
         for (k, a) in now.into_iter().enumerate() {
-            let (col, row) = if k < 4 { (0, k) } else if k < 7 { (1, k - 4) } else { (2, k - 7) };
+            let (col, row) = if k < 4 {
+                (0, k)
+            } else if k < 7 {
+                (1, k - 4)
+            } else {
+                (2, k - 7)
+            };
             let (x, y) = (RX + 12 + [0, 134, 268][col], 274 + row as i32 * 20);
             let w = if col == 2 { 148 } else { 116 };
             let t = self.own(197 + k as i32);
@@ -870,7 +922,13 @@ impl Game {
                 continue;
             };
             self.hi.text_r(x + w - 36, y, &a.to_string(), WHITE);
-            let c = if b > a { GREEN } else if b < a { RED } else { WHITE };
+            let c = if b > a {
+                GREEN
+            } else if b < a {
+                RED
+            } else {
+                WHITE
+            };
             self.hi.text_r(x + w, y, &b.to_string(), c);
         }
         for x in [RX + 136, RX + 270] {
@@ -915,7 +973,12 @@ impl Game {
             let t = self.own(206);
             self.hi.text(x + 24, 142, &t, CYAN);
             let shown = |k: &i32| self.d.i("command", *k, "release_type") != 3;
-            let names: Vec<String> = c.six_commands(&self.d, self.s.trance).iter().filter(|k| shown(k)).map(|&k| crate::data::strip(self.d.msg(self.d.s("command", k, "mes_id_name")))).collect();
+            let names: Vec<String> = c
+                .six_commands(&self.d, self.s.trance)
+                .iter()
+                .filter(|k| shown(k))
+                .map(|&k| crate::data::strip(self.d.msg(self.d.s("command", k, "mes_id_name"))))
+                .collect();
             for (k, t) in names.iter().enumerate() {
                 self.hi.text(x + 40, 166 + k as i32 * 24, t, WHITE);
             }
@@ -961,7 +1024,13 @@ impl Game {
 /// `healing`).
 const LOW: i32 = 8;
 pub fn hp_colour(c: &Char) -> u32 {
-    if c.hp == 0 { GREY } else if c.hp * LOW <= c.mhp { RED } else { WHITE }
+    if c.hp == 0 {
+        GREY
+    } else if c.hp * LOW <= c.mhp {
+        RED
+    } else {
+        WHITE
+    }
 }
 
 /// `condition` 13.

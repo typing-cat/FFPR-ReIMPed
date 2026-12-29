@@ -128,7 +128,23 @@ pub struct Opera {
 impl Opera {
     /// `fx_pics`: the pictures all effects share.
     pub fn new(list: Vec<Bundle>, fx_pics: Pictures, out: PathBuf) -> Opera {
-        Opera { objects: vec![], films: vec![], shown: vec![], fx_pics, sheets: list.iter().map(|_| HashMap::new()).collect(), books: Books::new(list), pics: BTreeMap::new(), names: HashMap::new(), maps: vec![], whole: HashMap::new(), reliefs: HashSet::new(), sizes: HashMap::new(), out, failed: None, of_node: HashMap::new() }
+        Opera {
+            objects: vec![],
+            films: vec![],
+            shown: vec![],
+            fx_pics,
+            sheets: list.iter().map(|_| HashMap::new()).collect(),
+            books: Books::new(list),
+            pics: BTreeMap::new(),
+            names: HashMap::new(),
+            maps: vec![],
+            whole: HashMap::new(),
+            reliefs: HashSet::new(),
+            sizes: HashMap::new(),
+            out,
+            failed: None,
+            of_node: HashMap::new(),
+        }
     }
     fn save(&mut self, file: &str, im: &unity::Image) {
         if let Err(e) = crate::extract::write_png(&self.out.join(format!("{file}.png")), im) {
@@ -186,7 +202,11 @@ impl Opera {
         let own = m.at("m_CustomRenderQueue").i();
         let p = m.at("m_SavedProperties");
         let floats = p.at("m_Floats").list();
-        let v: Map<String, Value> = floats.iter().filter(|f| crate::six_light::NAMES.contains(&f.at("first").s())).map(|f| (f.at("first").s().to_string(), num(f.at("second").f()))).collect();
+        let v: Map<String, Value> = floats
+            .iter()
+            .filter(|f| crate::six_light::NAMES.contains(&f.at("first").s()))
+            .map(|f| (f.at("first").s().to_string(), num(f.at("second").f())))
+            .collect();
         let map = |k: &str| p.at("m_TexEnvs").list().iter().find(|t| t.at("first").s() == k).map_or(0, |t| t.at("second").at("m_Texture").link().0);
         let pair = (map("_NormalTex"), map("_OcclusionTex"));
         let maps = (kind != "plain" && pair != (0, 0)).then(|| {
@@ -215,7 +235,12 @@ impl Opera {
         }
         for t in [normal, shade] {
             if !self.whole.contains_key(&t) {
-                let im = self.books.at.get(&t).and_then(|&k| self.books.list[k].get(t).map(|o| (k, o))).and_then(|(k, o)| self.books.list[k].texture(o).map_err(|e| eprintln!("opera relief: {e}")).ok());
+                let im = self
+                    .books
+                    .at
+                    .get(&t)
+                    .and_then(|&k| self.books.list[k].get(t).map(|o| (k, o)))
+                    .and_then(|(k, o)| self.books.list[k].texture(o).map_err(|e| eprintln!("opera relief: {e}")).ok());
                 self.whole.insert(t, im);
             }
         }
@@ -264,7 +289,13 @@ impl Opera {
         let Some((OBJECT, o)) = self.books.rec(object) else { return };
         let me = nodes.len();
         let name = o.at("m_Name").s().to_string();
-        let path = if up < 0 { String::new() } else if path.is_empty() { name } else { format!("{path}/{name}") };
+        let path = if up < 0 {
+            String::new()
+        } else if path.is_empty() {
+            name
+        } else {
+            format!("{path}/{name}")
+        };
         let parts: Vec<(i32, Val)> = o.at("m_Component").list().iter().filter_map(|c| self.books.rec(c.at("component").link().0)).collect();
         // (the lettering on it is ours to write)
         let Some((_, place)) = parts.iter().find(|p| p.0 == PLACE) else { return };
@@ -371,15 +402,18 @@ impl Opera {
             let Some(mine) = curves.get(from..at) else { continue };
             if b.at("isPPtrCurve").yes() {
                 if class == SPRITE_DRAW as i64 {
-                    let keys: Vec<Value> = mine[0].iter().map(|k| {
-                        // (an empty one: nothing is drawn)
-                        let id = swaps.get(k[4].round() as usize).copied().unwrap_or(0);
-                        let pic = self.pic(id);
-                        if let Some(k) = self.of_node.get(&node).copied() {
-                            self.relief(id, k);
-                        }
-                        json!([num(k[0]), pic.unwrap_or_default()])
-                    }).collect();
+                    let keys: Vec<Value> = mine[0]
+                        .iter()
+                        .map(|k| {
+                            // (an empty one: nothing is drawn)
+                            let id = swaps.get(k[4].round() as usize).copied().unwrap_or(0);
+                            let pic = self.pic(id);
+                            if let Some(k) = self.of_node.get(&node).copied() {
+                                self.relief(id, k);
+                            }
+                            json!([num(k[0]), pic.unwrap_or_default()])
+                        })
+                        .collect();
                     out.push(json!({"node": node, "what": "pic", "k": keys}));
                 }
                 continue;

@@ -86,7 +86,11 @@ pub fn marked(c: u32) -> bool {
 }
 fn unit(v: [f32; 3]) -> [f32; 3] {
     let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    if l > 0.0 { v.map(|x| x / l) } else { [0.0; 3] }
+    if l > 0.0 {
+        v.map(|x| x / l)
+    } else {
+        [0.0; 3]
+    }
 }
 struct Lamp {
     at: [f32; 2],

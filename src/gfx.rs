@@ -237,7 +237,13 @@ impl Img {
                 let c = if o.tint.1 > 0 { mix(c, o.tint.0, o.tint.1) } else { c };
                 let a = (a + (a >> 7)) * o.alpha >> 8;
                 let p = &mut self.px[(yy * self.w + xx) as usize];
-                *p = if a >= 256 && !o.add { c } else if o.add { add(*p, c, a) } else { mix(*p, c, a) };
+                *p = if a >= 256 && !o.add {
+                    c
+                } else if o.add {
+                    add(*p, c, a)
+                } else {
+                    mix(*p, c, a)
+                };
             }
         }
     }
@@ -408,7 +414,13 @@ impl Img {
                 continue;
             }
             let k = r * 256 / h;
-            let c = if (96..176).contains(&k) { 0xff3342b5 } else if k < 96 { 0xff1e34ab } else { 0xff2030a2 };
+            let c = if (96..176).contains(&k) {
+                0xff3342b5
+            } else if k < 96 {
+                0xff1e34ab
+            } else {
+                0xff2030a2
+            };
             let cut = cut.max(1) + 1;
             self.fill(x + cut, y + r, w - 2 * cut, 1, c);
         }
@@ -571,7 +583,13 @@ fn glyph(c: char) -> (Glyph, u8) {
     }
     // Signs the letters lack: the Blitz hint's arrows, a song's note.
     if let Some(k) = "←→↑↓♪".chars().position(|x| x == c) {
-        let cols = [[0x08, 0x1C, 0x2A, 0x08, 0x08], [0x08, 0x08, 0x2A, 0x1C, 0x08], [0x04, 0x02, 0x7F, 0x02, 0x04], [0x10, 0x20, 0x7F, 0x20, 0x10], [0x60, 0x60, 0x3F, 0x02, 0x04]][k];
+        let cols = [
+            [0x08, 0x1C, 0x2A, 0x08, 0x08],
+            [0x08, 0x08, 0x2A, 0x1C, 0x08],
+            [0x04, 0x02, 0x7F, 0x02, 0x04],
+            [0x10, 0x20, 0x7F, 0x20, 0x10],
+            [0x60, 0x60, 0x3F, 0x02, 0x04],
+        ][k];
         return (Glyph { cols, w: 5 }, 0);
     }
     // Full-width letters are the plain ones.
@@ -696,11 +714,8 @@ pub fn stretch(img: &mut Img, sx: f32, sy: f32, at: (f32, f32)) {
         let v = my + (y as f32 + 0.5 - my) / sy.max(0.001);
         for x in 0..w {
             let u = mx + (x as f32 + 0.5 - mx) / sx.max(0.001);
-            img.px[(y * w + x) as usize] = if u >= 0.0 && v >= 0.0 && (u as i32) < w && (v as i32) < h {
-                src[(v as i32 * w + u as i32) as usize]
-            } else {
-                0xff000000
-            };
+            img.px[(y * w + x) as usize] =
+                if u >= 0.0 && v >= 0.0 && (u as i32) < w && (v as i32) < h { src[(v as i32 * w + u as i32) as usize] } else { 0xff000000 };
         }
     }
 }

@@ -25,7 +25,8 @@ const PITCH_AIR: f32 = 35.0;
 const FOV: (f32, f32) = (35.0, 60.0);
 /// Length and slope (in steps of `Lens::bend`) of the strips ahead of the camera's point;
 /// behind it the ground is level.
-const STRIPS: [(f32, f32); 10] = [(45.0, 1.0), (45.0, 2.0), (22.5, 3.0), (22.5, 4.0), (11.25, 5.0), (11.25, 6.0), (5.625, 7.0), (5.625, 8.0), (5.625, 9.0), (5.625, 10.0)];
+const STRIPS: [(f32, f32); 10] =
+    [(45.0, 1.0), (45.0, 2.0), (22.5, 3.0), (22.5, 4.0), (11.25, 5.0), (11.25, 6.0), (5.625, 7.0), (5.625, 8.0), (5.625, 9.0), (5.625, 10.0)];
 /// On foot the camera's point lies half a tile ahead of the party's tile (map
 /// dots); the feet stand on the tile's lower edge, 43.8 units behind the point.
 pub const AFOOT: f32 = 8.0;
@@ -183,10 +184,24 @@ impl Flight {
     }
     /// Banks into a turn and looks along a climb, but only under way.
     pub fn lean(&mut self, under_way: bool, turning: f32, climbing: f32, dt: f32) {
-        let sign = |v: f32| if v > 0.0 { 1.0 } else if v < 0.0 { -1.0 } else { 0.0 };
+        let sign = |v: f32| {
+            if v > 0.0 {
+                1.0
+            } else if v < 0.0 {
+                -1.0
+            } else {
+                0.0
+            }
+        };
         let bank = if under_way { sign(turning) * BANK } else { 0.0 };
         self.bank += (bank - self.bank).clamp(-BANK * dt, BANK * dt);
-        let look = if !under_way || climbing == 0.0 { 0.0 } else if climbing > 0.0 { -LOOK_UP } else { LOOK_DOWN };
+        let look = if !under_way || climbing == 0.0 {
+            0.0
+        } else if climbing > 0.0 {
+            -LOOK_UP
+        } else {
+            LOOK_DOWN
+        };
         self.look += (look - self.look).clamp(-LOOK_PACE * dt, LOOK_PACE * dt);
     }
     pub fn lens(&self) -> Lens {
@@ -194,7 +209,10 @@ impl Flight {
         let mix = |a: f32, b: f32| a + (b - a) * up;
         let (pitch, fov) = (mix(PITCH_WALK, PITCH_AIR) + self.look, mix(FOV.1, FOV.0 + (FOV.1 - FOV.0) * self.alt));
         let film = mix(FILM.0, FILM.1);
-        Lens { film, ..Lens::new(pitch + (OVERHEAD - pitch) * self.tip, fov + (FOV.1 - fov) * self.tip, self.rise, self.bank, self.heading * up, mix(WIDE_AFOOT, 1.0)) }
+        Lens {
+            film,
+            ..Lens::new(pitch + (OVERHEAD - pitch) * self.tip, fov + (FOV.1 - fov) * self.tip, self.rise, self.bank, self.heading * up, mix(WIDE_AFOOT, 1.0))
+        }
     }
     /// How high the ship hangs, in map dots.
     pub fn hangs(&self) -> f32 {
@@ -265,17 +283,39 @@ const ROWS: i32 = 240;
 impl Lens {
     fn new(pitch: f32, fov: f32, rise: f32, bank: f32, heading: f32, wide: f32) -> Lens {
         let (sin, cos) = pitch.to_radians().sin_cos();
-        let l = Lens { sin, cos, y: DISTANCE * sin + rise, z: -DISTANCE * cos, focal: 90.0 / (fov.to_radians() / 2.0).tan(), haze: { let k = ((pitch - PITCH_AIR) / (PITCH_WALK - PITCH_AIR)).clamp(0.0, 1.0); (0.5 + (60.0 - fov) * 0.0056 - 0.1667 * k, (1.0 / 360.0) * (1.0 - k) + (0.9734 / 270.0) * k) }, on: pitch > 62.0, roll: bank.to_radians().sin_cos(), head: heading.to_radians().sin_cos(), rows: Vec::new(), bend: 6.0 - 5.0 * ((fov - FOV.0) / (FOV.1 - FOV.0)).clamp(0.0, 1.0), wide, film: 0.0, tall: 0 };
+        let l = Lens {
+            sin,
+            cos,
+            y: DISTANCE * sin + rise,
+            z: -DISTANCE * cos,
+            focal: 90.0 / (fov.to_radians() / 2.0).tan(),
+            haze: {
+                let k = ((pitch - PITCH_AIR) / (PITCH_WALK - PITCH_AIR)).clamp(0.0, 1.0);
+                (0.5 + (60.0 - fov) * 0.0056 - 0.1667 * k, (1.0 / 360.0) * (1.0 - k) + (0.9734 / 270.0) * k)
+            },
+            on: pitch > 62.0,
+            roll: bank.to_radians().sin_cos(),
+            head: heading.to_radians().sin_cos(),
+            rows: Vec::new(),
+            bend: 6.0 - 5.0 * ((fov - FOV.0) / (FOV.1 - FOV.0)).clamp(0.0, 1.0),
+            wide,
+            film: 0.0,
+            tall: 0,
+        };
         l.sized(ROWS)
     }
     /// The same view on a picture of so many rows: more is seen above and below.
     pub fn sized(mut self, tall: i32) -> Lens {
         if self.tall != tall {
             self.tall = tall;
-            self.rows = (-SPARE..tall + SPARE).map(|r| self.meet((tall / 2) as f32 - (r as f32 + 0.5)).map(|(u, k)| {
-                    let near = (FAR / u.max(1.0)).min(1.0) / self.wide;
-                    (u * near, k * near)
-                })).collect();
+            self.rows = (-SPARE..tall + SPARE)
+                .map(|r| {
+                    self.meet((tall / 2) as f32 - (r as f32 + 0.5)).map(|(u, k)| {
+                        let near = (FAR / u.max(1.0)).min(1.0) / self.wide;
+                        (u * near, k * near)
+                    })
+                })
+                .collect();
         }
         self
     }
@@ -428,7 +468,9 @@ impl Lens {
                 if (tx, ty) != (last.0, last.1) {
                     last = (tx, ty, m.stack(tx, ty, ms, open));
                 }
-                let c = m.dot(&last.2, wx, wy, false, ms, || sea.map_or(nothing, |s| s.dot(place.0, place.1, s.sun(0.5 + side / (self.film * 16.0 / 9.0), 0.5 + u / self.film))));
+                let c = m.dot(&last.2, wx, wy, false, ms, || {
+                    sea.map_or(nothing, |s| s.dot(place.0, place.1, s.sun(0.5 + side / (self.film * 16.0 / 9.0), 0.5 + u / self.film)))
+                });
                 let fog = haze[i];
                 let fa = fog >> 24;
                 *p = if fa > 0 { crate::bird::blend(c, fog, fa + (fa >> 7)) } else { c };
@@ -466,7 +508,11 @@ mod tests {
         // camera tips on taking off.
         for tip in 0..=1000 {
             let l = Flight { up: 1.0, up_to: 1.0, tip: tip as f32 / 1000.0, ..Flight::default() }.lens();
-            assert!(l.rows.iter().flatten().all(|r| r.0 < FAR + 1.0 && r.1 * 200.0 <= 2.0 * FAR), "tip {tip} {:?}", l.rows.iter().flatten().map(|r| r.0.max(r.1 * 200.0)).fold(0.0, f32::max));
+            assert!(
+                l.rows.iter().flatten().all(|r| r.0 < FAR + 1.0 && r.1 * 200.0 <= 2.0 * FAR),
+                "tip {tip} {:?}",
+                l.rows.iter().flatten().map(|r| r.0.max(r.1 * 200.0)).fold(0.0, f32::max)
+            );
         }
         // A row's ground projects back onto that row.
         for r in [100, 130, 200] {

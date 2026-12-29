@@ -284,10 +284,15 @@ fn music(x: &mut Ex, n: u8, progress: &mut dyn FnMut(f32, &str)) -> Result<(), S
                 let mut loud = None;
                 for (style, needed) in [("", true), ("_original", false)] {
                     let whole = format!("{stem}{style}");
-                    let Some((p, o)) = b.container().iter().find(|(p, _)| {
-                        let n = base(p).to_lowercase();
-                        n.strip_prefix(&whole).is_some_and(|t| t.starts_with('.') && t.contains(".mab"))
-                    }).cloned() else {
+                    let Some((p, o)) = b
+                        .container()
+                        .iter()
+                        .find(|(p, _)| {
+                            let n = base(p).to_lowercase();
+                            n.strip_prefix(&whole).is_some_and(|t| t.starts_with('.') && t.contains(".mab"))
+                        })
+                        .cloned()
+                    else {
                         if needed {
                             x.warn.push(format!("music {name} isn't in this copy"));
                         }
@@ -629,7 +634,11 @@ fn small_pictures(x: &mut Ex, bad: &mut Vec<String>) {
     // The battle's own digits for damage and the "HIT"/"HITS" words beside a
     // count of blows and "MISS" (white set, as the anim logs show: _2).
     let digits = |x: &mut Ex| -> Result<(), String> {
-        for (bundle, keep) in [("view_damage", "Battle_Common_DamageNumber_"), ("hit_sprite", "Battle_Common_DamageNumber_HIT"), ("miss_sprite", "Battle_Common_DamageNumber_Miss")] {
+        for (bundle, keep) in [
+            ("view_damage", "Battle_Common_DamageNumber_"),
+            ("hit_sprite", "Battle_Common_DamageNumber_HIT"),
+            ("miss_sprite", "Battle_Common_DamageNumber_Miss"),
+        ] {
             let b = x.open(bundle)?;
             let mut cache = HashMap::new();
             for s in b.sprites()?.iter().filter(|s| s.name.starts_with(keep)) {
@@ -644,7 +653,10 @@ fn small_pictures(x: &mut Ex, bad: &mut Vec<String>) {
         Ok(())
     };
     let shared = x.shared.to_path_buf();
-    let dots = x.textures_in(&shared, "chara_battle", &|p, _| (base(p).starts_with("monster_dithering_tex_") || base(p).starts_with("dither_boss_") || base(p).starts_with("FF6_Dissotex02")).then(|| format!("effect/{}", base(p))));
+    let dots = x.textures_in(&shared, "chara_battle", &|p, _| {
+        (base(p).starts_with("monster_dithering_tex_") || base(p).starts_with("dither_boss_") || base(p).starts_with("FF6_Dissotex02"))
+            .then(|| format!("effect/{}", base(p)))
+    });
     if let Err(e) = dots {
         bad.push(format!("dots of a fall: {e}"));
     }
@@ -720,7 +732,8 @@ pub fn run(game: &Path, gamedata: &Path, progress: &mut dyn FnMut(f32, &str)) ->
 
 /// Maps with their scenes, what lies far behind them, and the sky.
 fn maps(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String> {
-    let mut maps: Vec<String> = x.names.keys().filter(|k| k.strip_prefix("map_").is_some_and(|r| r.len() == 5 && r.bytes().all(|c| c.is_ascii_digit()))).cloned().collect();
+    let mut maps: Vec<String> =
+        x.names.keys().filter(|k| k.strip_prefix("map_").is_some_and(|r| r.len() == 5 && r.bytes().all(|c| c.is_ascii_digit()))).cloned().collect();
     maps.sort();
     let total = maps.len() as f32;
     for (i, m) in maps.iter().enumerate() {
@@ -951,4 +964,3 @@ pub fn wav_bytes(p: &crate::hca::Pcm) -> Vec<u8> {
     o.extend(data);
     o
 }
-

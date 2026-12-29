@@ -182,7 +182,8 @@ impl Battle {
 
 /// The green arrow upwards between the old value and the new.
 fn slant(g: &mut Game, x: i32, y: i32) {
-    const ROWS: [&str; 10] = ["..#######.", "...######.", "....#####.", "...######.", "..#######.", ".#####.##.", "#####...#.", ".###......", "..#.......", ".........."];
+    const ROWS: [&str; 10] =
+        ["..#######.", "...######.", "....#####.", "...######.", "..#######.", ".#####.##.", "#####...#.", ".###......", "..#.......", ".........."];
     for (r, l) in ROWS.iter().enumerate() {
         for (c, _) in l.bytes().enumerate().filter(|b| b.1 == b'#') {
             g.hi.fill(x + c as i32, y + r as i32, 1, 1, GREEN);

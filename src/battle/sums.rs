@@ -157,7 +157,11 @@ pub(super) fn five_magic(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit
 /// A move's number in its table. FFVI's items and machines act as moves too:
 /// they come as their number below zero.
 pub(super) fn move_i(d: &Data, ab: i32, col: &str) -> i32 {
-    if ab < 0 { d.i("item", -ab, col) } else { d.i("ability", ab, col) }
+    if ab < 0 {
+        d.i("item", -ab, col)
+    } else {
+        d.i("ability", ab, col)
+    }
 }
 
 pub(super) fn move_flags(d: &Data, ab: i32) -> Vec<i32> {
@@ -197,7 +201,13 @@ pub fn magic(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit, ab: i32, p
         dmg = dmg * 3 / 2;
     }
     if t.hero.is_some() {
-        dmg -= if t.st.meva < 100 { dmg / 8 } else if t.st.meva < 200 { dmg / 4 } else { dmg / 2 };
+        dmg -= if t.st.meva < 100 {
+            dmg / 8
+        } else if t.st.meva < 200 {
+            dmg / 4
+        } else {
+            dmg / 2
+        };
     }
     dmg.clamp(1, 9999)
 }

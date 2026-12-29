@@ -114,7 +114,8 @@ impl Game {
                 continue; // (filmed below)
             }
             let here = fx::Spot { x: 0.0, y: 0.0, w: 0.0, h: 0.0, ..fx::Spot::default() };
-            let show = e.show.get_or_insert_with(|| Rc::new(RefCell::new(Show::new(film.clone(), (0, here), &[(0, here)], false, seed.wrapping_mul(31) + i as u32))));
+            let show =
+                e.show.get_or_insert_with(|| Rc::new(RefCell::new(Show::new(film.clone(), (0, here), &[(0, here)], false, seed.wrapping_mul(31) + i as u32))));
             let on = show.borrow_mut().step(dt);
             if !on && e.fx == "spark" && e.repeat > 0 {
                 e.forced = false;
@@ -247,7 +248,9 @@ impl Game {
         // Only the flyers made for this view, the party and the buildings
         // that stand on the map (castles, towers) are seen from up here.
         let march = self.f.march;
-        let shown = |e: &&Ent| e.alpha > 0.0 && !e.on_screen() && e.sheet.is_some() && (e.id < -1000 || e.obj.kind() == 5 || e.obj.i("birdview_puppet") != 0 && !parked(m, e));
+        let shown = |e: &&Ent| {
+            e.alpha > 0.0 && !e.on_screen() && e.sheet.is_some() && (e.id < -1000 || e.obj.kind() == 5 || e.obj.i("birdview_puppet") != 0 && !parked(m, e))
+        };
         for e in self.f.ents.iter().chain(self.f.men.iter()).filter(shown) {
             let (mut dx, mut dy) = (e.x * 16.0 + 8.0 - at.0, e.y * 16.0 + 8.0 - at.1);
             if m.wrap {
@@ -267,13 +270,30 @@ impl Game {
             let Some(s) = &e.sheet else { continue };
             // The march's walkers keep to the ground.
             let flies = e.obj.i("birdview_puppet") != 0 && !march;
-            let size = k * if flies { 1.0 - (1.0 - crate::bird::FLYER_SIZE) * low } else if march { crate::bird::MARCH_SIZE } else { 1.0 };
+            let size = k * if flies {
+                1.0 - (1.0 - crate::bird::FLYER_SIZE) * low
+            } else if march {
+                crate::bird::MARCH_SIZE
+            } else {
+                1.0
+            };
             let o = Opt { alpha: (e.alpha * 256.0) as u32, ..O };
             if flies {
                 if let Some(&(rx, ry, rw, rh)) = s.rects.get("Shadow_01") {
                     let (sw, sh) = ((rw as f32 * size).round() as i32, (rh as f32 * size).round() as i32);
                     // The flat map shows no shadows under them.
-                    lo.stretch(&s.img, rx, ry, rw, rh, (sx - sw as f32 / 2.0).round() as i32, (sy - sh as f32 / 2.0).round() as i32, sw, sh, Opt { alpha: (o.alpha as f32 / 2.0 * low) as u32, ..O });
+                    lo.stretch(
+                        &s.img,
+                        rx,
+                        ry,
+                        rw,
+                        rh,
+                        (sx - sw as f32 / 2.0).round() as i32,
+                        (sy - sh as f32 / 2.0).round() as i32,
+                        sw,
+                        sh,
+                        Opt { alpha: (o.alpha as f32 / 2.0 * low) as u32, ..O },
+                    );
                 }
             }
             let key = if e.forced && s.anims.contains_key(&e.anim) { e.anim.as_str() } else { e.facing() };
@@ -520,7 +540,11 @@ impl Game {
     /// Where the party's arrow points on the world's picture: aboard FFVI's
     /// airship where that heads.
     pub fn map_heading(&self) -> u8 {
-        if self.s.ride == 3 && self.six_view() { [0u8, 3, 2, 1][(self.f.fly.heading / 90.0).round() as usize % 4] } else { self.f.men[0].dir }
+        if self.s.ride == 3 && self.six_view() {
+            [0u8, 3, 2, 1][(self.f.fly.heading / 90.0).round() as usize % 4]
+        } else {
+            self.f.men[0].dir
+        }
     }
     /// The small map of the place in the corner.
     fn mini_map(&mut self) {
@@ -807,7 +831,13 @@ impl Game {
         let man = e.id < -1000;
         let Some(f) = self.frame_of(e, s) else { return };
         self.watch_figure(e, s, f, (x, y), o.alpha);
-        let ride = if man && self.s.ride == 5 { self.s.mount } else if man && self.s.armor > 0 { self.s.armor } else { e.ride };
+        let ride = if man && self.s.ride == 5 {
+            self.s.mount
+        } else if man && self.s.armor > 0 {
+            self.s.armor
+        } else {
+            e.ride
+        };
         if let Some((bird, front)) = self.bird_sheets(ride) {
             // On a chocobo: the bird, the rider's upper part 13 dots up, then
             // the bird's front in the same picture (frame log of the guards in
@@ -818,7 +848,13 @@ impl Game {
             if !man {
                 self.watch_mount(e, facing);
             }
-            let k = if saddled { self.bird_key() } else if bird.anims.contains_key(facing) { facing } else { "Default" };
+            let k = if saddled {
+                self.bird_key()
+            } else if bird.anims.contains_key(facing) {
+                facing
+            } else {
+                "Default"
+            };
             let running = |s| run_frame(s, k, self.time).filter(|_| saddled);
             let Some(af) = running(bird).or_else(|| step_frame(bird, k, e)).or_else(|| rest_frame(bird, k)) else { return };
             draw_frame(lo, bird, af, x, y, o);
@@ -915,7 +951,13 @@ impl Game {
     }
     fn trace_rect(&self, e: &Ent, part: &str, f: &crate::map::Frame, r: (i32, i32, i32, i32), alpha: u32, flip: bool) {
         if crate::trace::on() {
-            let who = if e.id == LEADER { "player" } else if e.id < -1000 { "man" } else { "npc" };
+            let who = if e.id == LEADER {
+                "player"
+            } else if e.id < -1000 {
+                "man"
+            } else {
+                "npc"
+            };
             crate::trace::spr(e.id, &format!("{who}/{part}"), &f.name, r, (e.x * 16.0, e.y * 16.0), alpha as f32 / 256.0 * f.alpha, e.layer, flip);
         }
     }
@@ -956,7 +998,10 @@ impl Game {
 /// A flyer's shadow, lying on the ground.
 pub(super) fn shadow(lo: &mut gfx::Img, lens: &crate::flight::Lens, s: &gfx::Img, (rx, ry, rw, rh): (i32, i32, i32, i32), (dx, dy): (f32, f32)) {
     let u = lens.depth(dx, dy);
-    let (Some((x, y, k)), Some(a), Some(b)) = (lens.project(dx, dy, 0.0, lo.w), lens.place(u + 4.0, 0.0, 0.0, lo.w), lens.place(u - 4.0, 0.0, 0.0, lo.w)) else { return };
+    let (Some((x, y, k)), Some(a), Some(b)) = (lens.project(dx, dy, 0.0, lo.w), lens.place(u + 4.0, 0.0, 0.0, lo.w), lens.place(u - 4.0, 0.0, 0.0, lo.w))
+    else {
+        return;
+    };
     let (w, h) = ((rw as f32 * k).round() as i32, ((b.1 - a.1) * rh as f32 / (8.0 * lens.wide)).round() as i32);
     lo.stretch(s, rx, ry, rw, rh, (x - w as f32 / 2.0).round() as i32, (y - h as f32 / 2.0).round() as i32, w, h, Opt { alpha: 140, ..O });
 }

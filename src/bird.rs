@@ -80,7 +80,14 @@ impl Sky {
     /// The lit capital under a black sky.
     pub fn capital(sky: &Path) -> Option<Sky> {
         let get = |n: &str| Img::load(&sky.join(n));
-        Some(Sky { clouds: get("castle_town.png")?, sky_fog: get("bird_view_skyfog_black.png")?, fog: get("bird_view_fogtex_black.png")?, backdrop: false, risen: Some(CAPITAL.0), thick: None })
+        Some(Sky {
+            clouds: get("castle_town.png")?,
+            sky_fog: get("bird_view_skyfog_black.png")?,
+            fog: get("bird_view_fogtex_black.png")?,
+            backdrop: false,
+            risen: Some(CAPITAL.0),
+            thick: None,
+        })
     }
     /// The ground's haze at a height of its picture (0 near, 1 far).
     pub fn haze(&self, v: f32) -> u32 {
@@ -107,7 +114,11 @@ impl Sky {
         let fy = (self.sky_fog.h - 1 + (row as f32 * HAZE_PACE) as i32).clamp(0, self.sky_fog.h - 1);
         let fog = self.sky_fog.px[(fy * self.sky_fog.w) as usize];
         let fa = fog >> 24;
-        if fa > 0 { blend(c, fog, fa + (fa >> 7)) } else { c | 0xff000000 }
+        if fa > 0 {
+            blend(c, fog, fa + (fa >> 7))
+        } else {
+            c | 0xff000000
+        }
     }
     /// `sky` is `gamedata/ffN/map/sky`, `map` the map's own name (Map_10010).
     pub fn load(sky: &Path, map: &str, dark: bool) -> Option<Sky> {
@@ -125,7 +136,14 @@ impl Sky {
         let get = |n: &str| Img::load(&sky.join(n));
         let mut dark = Img::new(1, 1);
         dark.px[0] = 0xff000000;
-        Some(Sky { clouds: dark, sky_fog: get("bird_view_skyfog_black.png")?, fog: get("bird_view_fogtex_black.png")?, backdrop: false, risen: None, thick: None })
+        Some(Sky {
+            clouds: dark,
+            sky_fog: get("bird_view_skyfog_black.png")?,
+            fog: get("bird_view_fogtex_black.png")?,
+            backdrop: false,
+            risen: None,
+            thick: None,
+        })
     }
     /// FFVI's mine under the Magitek factory: a dull brown far off, 54 rows high
     /// and gone 12 rows further up, and haze of the same colour (by picture).
@@ -142,7 +160,14 @@ impl Sky {
     /// A skybox picture of its own (`nalshe_op`) with its ground haze.
     pub fn backdrop(sky: &Path, name: &str) -> Option<Sky> {
         let fog = Img::load(&sky.join(format!("bird_view_fogtex_{name}.png")))?;
-        Some(Sky { clouds: Img::load(&sky.join(format!("{name}.png")))?, sky_fog: Img::load(&sky.join("skyfogtex.png"))?, fog, backdrop: true, risen: None, thick: None })
+        Some(Sky {
+            clouds: Img::load(&sky.join(format!("{name}.png")))?,
+            sky_fog: Img::load(&sky.join("skyfogtex.png"))?,
+            fog,
+            backdrop: true,
+            risen: None,
+            thick: None,
+        })
     }
 }
 

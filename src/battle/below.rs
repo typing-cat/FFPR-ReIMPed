@@ -50,11 +50,19 @@ impl Battle {
         let one = |i: usize| g.d.ways.one_foe.iter().position(|w| !w.1 && w.0.contains(&self.units[i].monster));
         let told = |i: usize| self.units[i].told != 0 && self.units[i].told == self.units[i].monster;
         let all = foes.clone();
-        foes.retain(|&i| told(i) || one(i).is_none_or(|w| all.iter().find(|&&o| one(o) == Some(w)) == Some(&i) && !all.iter().any(|&o| one(o) == Some(w) && told(o))));
+        foes.retain(|&i| {
+            told(i) || one(i).is_none_or(|w| all.iter().find(|&&o| one(o) == Some(w)) == Some(&i) && !all.iter().any(|&o| one(o) == Some(w) && told(o)))
+        });
         let gauge = |i: usize| {
             let u = &self.units[i];
             let trance = self.six_game && u.has(TRANCE) && self.trance > 0.0 && u.hp > 0;
-            let full = if trance { self.trance / self.tranced.max(0.1) } else if self.six_game && u.hp == 0 { 0.0 } else { self.atb.get(i).copied().unwrap_or(0.0) };
+            let full = if trance {
+                self.trance / self.tranced.max(0.1)
+            } else if self.six_game && u.hp == 0 {
+                0.0
+            } else {
+                self.atb.get(i).copied().unwrap_or(0.0)
+            };
             (full, trance)
         };
         let key: Vec<_> = heroes
@@ -108,9 +116,34 @@ impl Battle {
     fn hero_below(&self, g: &mut Game, i: usize, y: i32, (full, trance): (f32, bool)) {
         let u = &self.units[i];
         let k = u.hero.unwrap();
-        let ink = if u.hp == 0 { if self.six_game { GREY } else { RED } } else if g.d.near_death(u.hp, u.mhp) { if self.six_game { RED } else { YELLOW } } else { WHITE };
+        let ink = if u.hp == 0 {
+            if self.six_game {
+                GREY
+            } else {
+                RED
+            }
+        } else if g.d.near_death(u.hp, u.mhp) {
+            if self.six_game {
+                RED
+            } else {
+                YELLOW
+            }
+        } else {
+            WHITE
+        };
         gfx::set_scale(gfx::MEDIUM);
-        g.hi.text(PARTY_X + 16, y, &u.name, if self.active == Some(i) { YELLOW } else if u.hp == 0 { ink } else { WHITE });
+        g.hi.text(
+            PARTY_X + 16,
+            y,
+            &u.name,
+            if self.active == Some(i) {
+                YELLOW
+            } else if u.hp == 0 {
+                ink
+            } else {
+                WHITE
+            },
+        );
         if !self.atb.is_empty() {
             atb_row(g, k, (PARTY_X + 2, y), (u.hp, u.mhp, ink), full, trance);
         } else {

@@ -67,7 +67,8 @@ impl Game {
     pub(super) fn hide_others(&mut self, op: &Op) {
         let to = if op.name == "HideMob" { 1.0 } else { 0.0 };
         let pace = 1.0 / op.r[0].max(0.001);
-        let named: Vec<i32> = op.i[..5].iter().map(|&n| if n == -1010 { LEADER } else { self.f.actors.iter().find(|a| a.0 == n).map_or(n, |a| LEADER - a.1 as i32) }).collect();
+        let named: Vec<i32> =
+            op.i[..5].iter().map(|&n| if n == -1010 { LEADER } else { self.f.actors.iter().find(|a| a.0 == n).map_or(n, |a| LEADER - a.1 as i32) }).collect();
         // (fires and other things that move too: `Entity.HideMob` leaves out
         // nothing but still tiles; case `scene-wake`)
         for e in self.f.ents.iter_mut().chain(&mut self.f.men).filter(|e| e.id == 0 || to == 0.0 || !named.contains(&e.id)) {

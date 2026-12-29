@@ -28,7 +28,11 @@ enum Next {
 /// (`Message.Msg`, `battleMessageSpeedTable`).
 pub(super) fn speech(g: &Game, id: &str, secs: f32) -> f32 {
     let own = g.d.misc["battle_description_message_speed"].as_array().is_some_and(|l| l.iter().any(|r| r["message_id"] == id));
-    if own { secs / [0.5, 0.75, 1.0, 1.25, 1.5][g.settings.battle_words.clamp(0, 4) as usize] } else { secs }
+    if own {
+        secs / [0.5, 0.75, 1.0, 1.25, 1.5][g.settings.battle_words.clamp(0, 4) as usize]
+    } else {
+        secs
+    }
 }
 
 impl Battle {
@@ -61,7 +65,18 @@ impl Battle {
     /// (`steps_aside`); only the gauges stand still for it (case `list-stays`,
     /// `BattlePlayController.BattleMainUpdate`).
     fn ask_meanwhile(&mut self, g: &mut Game, secs: f32) {
-        if !self.six_game || self.active.is_some() || self.spoils || self.hide_ui || g.auto_battle || g.alone || self.atb.len() < self.units.len() || self.story.forced > 0 || self.story.held || self.story.drop_acts || self.fled {
+        if !self.six_game
+            || self.active.is_some()
+            || self.spoils
+            || self.hide_ui
+            || g.auto_battle
+            || g.alone
+            || self.atb.len() < self.units.len()
+            || self.story.forced > 0
+            || self.story.held
+            || self.story.drop_acts
+            || self.fled
+        {
             return;
         }
         if ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) || self.foes_up().is_empty() {
@@ -79,7 +94,8 @@ impl Battle {
         if self.resume.is_some_and(|r| changing(self, r.0)) {
             return;
         }
-        let can = |b: &Battle, i: usize| b.ready.contains(&i) && b.six_full(i) && !b.busy.contains(&i) && !b.aloft(i) && !b.own_will(&g.d, i) && !changing(b, i);
+        let can =
+            |b: &Battle, i: usize| b.ready.contains(&i) && b.six_full(i) && !b.busy.contains(&i) && !b.aloft(i) && !b.own_will(&g.d, i) && !changing(b, i);
         let open = self.resume.map(|r| r.0).filter(|&i| can(self, i));
         let Some(i) = open.or_else(|| self.ready.iter().copied().find(|&i| can(self, i))) else { return };
         self.ready.retain(|&r| r != i);
@@ -186,13 +202,7 @@ impl Battle {
             } else {
                 // Rates as the SNES game's, estimated: back and surrounded
                 // 1 in 16 between them, side 1 in 32, first strike 1 in 16.
-                let w = [
-                    240,
-                    if allowed[1] { 8 } else { 0 },
-                    if allowed[2] { 8 } else { 0 },
-                    if allowed[3] { 8 } else { 0 },
-                    if allowed[4] { 16 } else { 0 },
-                ];
+                let w = [240, if allowed[1] { 8 } else { 0 }, if allowed[2] { 8 } else { 0 }, if allowed[3] { 8 } else { 0 }, if allowed[4] { 16 } else { 0 }];
                 g.rng.weighted(&w) + 1
             };
             (first, ambushed) = (matches!(pick, 4 | 5), matches!(pick, 2 | 3));
@@ -668,7 +678,11 @@ impl Battle {
         }
         for i in 0..self.units.len().min(n) {
             if self.six_full(i) && !self.ready.contains(&i) && !at.queue.iter().any(|q| q.0 == i) {
-                if self.units[i].hero.is_some() { self.ready.push(i) } else { at.queue.push_back((i, Act::Nothing)) }
+                if self.units[i].hero.is_some() {
+                    self.ready.push(i)
+                } else {
+                    at.queue.push_back((i, Act::Nothing))
+                }
             }
         }
         if self.clock - at.looked > 0.5 {
@@ -862,7 +876,9 @@ impl Battle {
             Act::Attack(t) if g.d.ways.battle == Rules::Six && hero.is_some() => self.six_attack(g, i, t),
             Act::Attack(t) => self.attack(g, i, t),
             Act::Steal { target, mug } => self.steal(g, i, target, mug),
-            Act::Cast { ab, target, .. } if self.six_game && hero.is_none() && g.d.i("ability", ab, "type_id") == six_jump::UP => self.six_foe_rise(g, i, ab, target & !ALL),
+            Act::Cast { ab, target, .. } if self.six_game && hero.is_none() && g.d.i("ability", ab, "type_id") == six_jump::UP => {
+                self.six_foe_rise(g, i, ab, target & !ALL)
+            }
             Act::Cast { ab, target, level } => return self.pay_and_cast(g, i, ab, target, level),
             Act::Item { content, target } => return self.use_item(g, i, content, target),
         }
@@ -1090,7 +1106,11 @@ impl Battle {
         let to = if !out {
             0.0
         } else if self.units[i].hero.is_some() {
-            if self.six_game { self.six_step(i) } else { -18.0 }
+            if self.six_game {
+                self.six_step(i)
+            } else {
+                -18.0
+            }
         } else {
             // Foes never leave their places.
             0.0
@@ -1102,7 +1122,11 @@ impl Battle {
                 self.units[i].pose = "WalkL_00";
             }
             self.units[i].shift = from + (to - from) * k as f32 / 6.0;
-            if walks { self.wait(g, 0.0157) } else { self.pause(g, 0.016) }
+            if walks {
+                self.wait(g, 0.0157)
+            } else {
+                self.pause(g, 0.016)
+            }
         }
         if walks {
             self.units[i].pose = "Default_00";

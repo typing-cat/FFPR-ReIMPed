@@ -25,7 +25,11 @@ pub struct Glow {
 fn key(p: u32) -> u8 {
     let bits = |f: &dyn Fn(u32) -> bool| [16, 8, 0].iter().fold(0, |b, k| b << 1 | u8::from(f(p >> k & 255)));
     let (bright, middling) = (bits(&|c| c > 170), bits(&|c| (85..=170).contains(&c)));
-    if bright > 0 { (8 + bright + middling).min(15) } else { middling }
+    if bright > 0 {
+        (8 + bright + middling).min(15)
+    } else {
+        middling
+    }
 }
 
 impl Glow {

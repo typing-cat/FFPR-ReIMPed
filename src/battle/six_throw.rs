@@ -18,7 +18,10 @@ fn blade(g: &Game, weapon: i32) -> i32 {
         69 => return 1059,
         _ => {}
     }
-    let named = g.d.misc["thorw_weapon_effect_asset"].as_array().and_then(|l| l.iter().find(|v| v["weapon_id"] == weapon)).and_then(|v| v["battle_effect_asset_id"].as_i64());
+    let named = g.d.misc["thorw_weapon_effect_asset"]
+        .as_array()
+        .and_then(|l| l.iter().find(|v| v["weapon_id"] == weapon))
+        .and_then(|v| v["battle_effect_asset_id"].as_i64());
     named.unwrap_or(match g.d.i("weapon", weapon, "category_type") {
         1 => 1049,
         3 => 1051,
@@ -39,7 +42,8 @@ impl Battle {
             // A thrown blade: a sure blow with its battle power,
             // twice as hard as wielding it.
             let mut a = self.units[i].clone();
-            (a.six.bp, a.six.own, a.six.arm, a.six.bp2, a.six.four, a.six.sure, a.six.raw, a.six.grip) = (g.d.i("weapon", w, "attack"), 0, w, 0, false, true, true, false);
+            (a.six.bp, a.six.own, a.six.arm, a.six.bp2, a.six.four, a.six.sure, a.six.raw, a.six.grip) =
+                (g.d.i("weapon", w, "attack"), 0, w, 0, false, true, true, false);
             self.step_out(g, i, true);
             self.banner = g.d.plain_name(content);
             self.pause(g, 0.3);
@@ -77,7 +81,11 @@ impl Battle {
         let many = !copies.is_empty();
         let mut off = |size: f32| {
             let n = g.rng.range(0, (size / 4.0) as i32) as f32;
-            if g.rng.range(1, 2) == 1 { -n } else { n }
+            if g.rng.range(1, 2) == 1 {
+                -n
+            } else {
+                n
+            }
         };
         let ends: Vec<(f32, f32)> = (0..=copies.len())
             .map(|_| match many {

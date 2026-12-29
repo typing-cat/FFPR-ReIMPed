@@ -104,7 +104,43 @@ impl Robot {
     pub fn new(frames: u64) -> Robot {
         let patience = std::env::var("FFPR_PATIENCE").ok().and_then(|v| v.parse().ok()).unwrap_or(400);
         let seed = std::env::var("FFPR_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
-        Robot { left: frames, rng: crate::rng::Rng::new(seed * 2), flags: BTreeSet::new(), states: HashSet::new(), ever: HashMap::new(), lately: HashMap::new(), seen: HashMap::new(), taken: HashMap::new(), came: (-1, -1), queued: 0, from: -1, sides: HashMap::new(), goal: None, still: 0, at: (0, 0, 0), waiting: (0, String::new()), asked: HashMap::new(), reply: None, last: None, dull: 0, patience, map: -1, script: String::new(), acted: 0, turn: 0, via: None, stuck: 0, swapped: 0, missed: HashMap::new(), doors: HashMap::new(), first: true, caught: true, rest: 0, stood: HashMap::new(), compass: None }
+        Robot {
+            left: frames,
+            rng: crate::rng::Rng::new(seed * 2),
+            flags: BTreeSet::new(),
+            states: HashSet::new(),
+            ever: HashMap::new(),
+            lately: HashMap::new(),
+            seen: HashMap::new(),
+            taken: HashMap::new(),
+            came: (-1, -1),
+            queued: 0,
+            from: -1,
+            sides: HashMap::new(),
+            goal: None,
+            still: 0,
+            at: (0, 0, 0),
+            waiting: (0, String::new()),
+            asked: HashMap::new(),
+            reply: None,
+            last: None,
+            dull: 0,
+            patience,
+            map: -1,
+            script: String::new(),
+            acted: 0,
+            turn: 0,
+            via: None,
+            stuck: 0,
+            swapped: 0,
+            missed: HashMap::new(),
+            doors: HashMap::new(),
+            first: true,
+            caught: true,
+            rest: 0,
+            stood: HashMap::new(),
+            compass: None,
+        }
     }
     /// A floor that comes and goes (the Cave to the Sealed Gate): each time it
     /// has changed, on to the firm ground nearest the way out that can be
@@ -117,8 +153,14 @@ impl Robot {
         let home = (g.s.at.x, g.s.at.y);
         let map = g.s.at.map;
         // Where the floor may go: every tile one falls from.
-        let falls: HashSet<(i32, i32)> = g.f.ents.iter().filter(|e| e.obj.kind() == 2 && g.d.s("script", e.obj.i("script_id"), "script_name") == "sc_e_0445").map(|e| (e.x.round() as i32, e.y.round() as i32)).collect();
-        let outs: Vec<(i32, i32, i32)> = g.f.ents.iter().filter(|e| e.obj.kind() == 3).map(|e| (e.obj.i("map_id"), e.x.round() as i32, e.y.round() as i32)).collect();
+        let falls: HashSet<(i32, i32)> =
+            g.f.ents
+                .iter()
+                .filter(|e| e.obj.kind() == 2 && g.d.s("script", e.obj.i("script_id"), "script_name") == "sc_e_0445")
+                .map(|e| (e.x.round() as i32, e.y.round() as i32))
+                .collect();
+        let outs: Vec<(i32, i32, i32)> =
+            g.f.ents.iter().filter(|e| e.obj.kind() == 3).map(|e| (e.obj.i("map_id"), e.x.round() as i32, e.y.round() as i32)).collect();
         let Some(out) = outs.iter().copied().max_by_key(|o| (self.closer(g, o.0), -self.seen.get(&o.0).copied().unwrap_or(0))) else { return };
         let spread = |g: &mut Game, start: (i32, i32)| {
             let mut from: HashMap<(i32, i32), ((i32, i32), usize, i32)> = HashMap::from([(start, (start, 0, 0))]);
@@ -144,14 +186,19 @@ impl Robot {
         let now = spread(g, home);
         // The way out over the whole floor, as if none of it were missing
         // (but 18 and 19 are two neighbours that never lie there together).
-        let gaps: Vec<usize> = (0..g.f.ents.len()).filter(|&i| g.f.ents[i].obj.kind() == 5 && g.f.ents[i].solid && g.f.ents[i].sheet.is_none() && !matches!(tag(&g.f.ents[i]), 18 | 19)).collect();
+        let gaps: Vec<usize> = (0..g.f.ents.len())
+            .filter(|&i| g.f.ents[i].obj.kind() == 5 && g.f.ents[i].solid && g.f.ents[i].sheet.is_none() && !matches!(tag(&g.f.ents[i]), 18 | 19))
+            .collect();
         gaps.iter().for_each(|&i| g.f.ents[i].solid = false);
         let far = spread(g, (out.1, out.2));
         gaps.iter().for_each(|&i| g.f.ents[i].solid = true);
         self.dull += 20;
         *self.stood.entry((map, home)).or_insert(0) += 1;
         let cost = |p: &(i32, i32)| far.get(p).map_or(999, |w| w.2) + 3 * self.stood.get(&(map, *p)).copied().unwrap_or(0);
-        let Some(to) = now.iter().filter(|(p, w)| !falls.contains(p) && (w.2 as f32) * 0.28 < left - 0.2).map(|(p, w)| (cost(p), w.2, *p)).min().map(|b| b.2) else { return };
+        let Some(to) = now.iter().filter(|(p, w)| !falls.contains(p) && (w.2 as f32) * 0.28 < left - 0.2).map(|(p, w)| (cost(p), w.2, *p)).min().map(|b| b.2)
+        else {
+            return;
+        };
         let mut path = VecDeque::new();
         let mut p = to;
         while p != home {
@@ -180,10 +227,17 @@ impl Robot {
             println!("[{}]   scene {}", g.frame, self.script);
         }
         if g.s.flags != self.flags {
-            let new: Vec<String> = g.s.flags.difference(&self.flags).map(|f| format!("+{}:{}", f.0, f.1)).chain(self.flags.difference(&g.s.flags).map(|f| format!("-{}:{}", f.0, f.1))).collect();
+            let new: Vec<String> =
+                g.s.flags
+                    .difference(&self.flags)
+                    .map(|f| format!("+{}:{}", f.0, f.1))
+                    .chain(self.flags.difference(&g.s.flags).map(|f| format!("-{}:{}", f.0, f.1)))
+                    .collect();
             // Chests (5 and up) don't move the story on, nor does a flag that
             // goes on and off: only a state never seen before.
-            let state = g.s.flags.iter().filter(|f| f.0 < 5).fold(0u64, |a, f| a ^ ((f.0 as u64) << 32 | f.1 as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29).wrapping_mul(0xbf58_476d_1ce4_e5b9));
+            let state = g.s.flags.iter().filter(|f| f.0 < 5).fold(0u64, |a, f| {
+                a ^ ((f.0 as u64) << 32 | f.1 as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29).wrapping_mul(0xbf58_476d_1ce4_e5b9)
+            });
             let story = self.states.insert(state);
             println!("[{}]   flags {}", g.frame, new.join(" "));
             self.flags = g.s.flags.clone();
@@ -222,11 +276,18 @@ impl Robot {
         };
         let many = m.walls.iter().filter(|w| !w.is_empty()).count() > 1;
         let map = g.s.at.map;
-        let mut things: Vec<(Aim, i32, i32, Option<usize>)> = g.f.ents.iter().filter(|e| matches!(e.obj.kind(), 5 | 6 | 7 | 10 | 11 | 17) && e.obj.i("action_id") >= 2 && e.obj.i("action_id") != 9 && e.alpha_to > 0.0).map(|e| (Aim::Act(tag(e)), e.x.round() as i32, e.y.round() as i32, None)).collect();
+        let mut things: Vec<(Aim, i32, i32, Option<usize>)> =
+            g.f.ents
+                .iter()
+                .filter(|e| matches!(e.obj.kind(), 5 | 6 | 7 | 10 | 11 | 17) && e.obj.i("action_id") >= 2 && e.obj.i("action_id") != 9 && e.alpha_to > 0.0)
+                .map(|e| (Aim::Act(tag(e)), e.x.round() as i32, e.y.round() as i32, None))
+                .collect();
         // Who walks a set route is met wherever it leads (the turtles).
-        let people: HashMap<i32, usize> = g.f.ents.iter().enumerate().filter(|(_, e)| things.iter().any(|t| t.0 == Aim::Act(tag(e)))).map(|(i, e)| (tag(e), i)).collect();
+        let people: HashMap<i32, usize> =
+            g.f.ents.iter().enumerate().filter(|(_, e)| things.iter().any(|t| t.0 == Aim::Act(tag(e)))).map(|(i, e)| (tag(e), i)).collect();
         things.extend(g.f.routes.iter().flat_map(|r| r.0.stops()).filter_map(|(who, x, y)| Some((Aim::Act(who), x, y, Some(*people.get(&who)?)))));
-        let foes: Vec<(i32, i32, i32)> = g.f.ents.iter().filter(|e| e.obj.i("action_id") == 9 && e.alpha_to > 0.0).map(|e| (tag(e), e.x.round() as i32, e.y.round() as i32)).collect();
+        let foes: Vec<(i32, i32, i32)> =
+            g.f.ents.iter().filter(|e| e.obj.i("action_id") == 9 && e.alpha_to > 0.0).map(|e| (tag(e), e.x.round() as i32, e.y.round() as i32)).collect();
         let mut sides = HashSet::new();
         let veldt = Self::wants_gau(g) && g.s.items.iter().any(|i| i.0 == MEAT);
         // Ways over tiles that play a scene come last: some push one back
@@ -337,7 +398,10 @@ impl Robot {
         aims
     }
     fn lacks_someone(g: &Game) -> bool {
-        g.d.game == 6 && ASKED_FOR.iter().any(|w| g.s.flag(1, w.0) && !g.s.flag(1, w.1) && !g.s.party.iter().any(|c| c.cid == w.2) && g.s.reserve.iter().any(|c| c.cid == w.2))
+        g.d.game == 6
+            && ASKED_FOR
+                .iter()
+                .any(|w| g.s.flag(1, w.0) && !g.s.flag(1, w.1) && !g.s.party.iter().any(|c| c.cid == w.2) && g.s.reserve.iter().any(|c| c.cid == w.2))
     }
     /// Between Mobliz and the Crescent Mountain, with a place free for Gau.
     fn wants_gau(g: &Game) -> bool {
@@ -354,7 +418,8 @@ impl Robot {
         let on = |n: i32| g.s.flag(1 + (n / 256) as u8, n % 256);
         // (a side story's flag far ahead of the rest isn't where the story is)
         // (Locke's part of the three is played after the others' flags are set)
-        let row = if g.d.game == 6 && g.s.flag(1, 50) && !g.s.flag(1, 64) && g.s.party.iter().any(|c| c.cid == 2) && g.s.party.len() < 3 { 50..64 } else { 0..512 };
+        let row =
+            if g.d.game == 6 && g.s.flag(1, 50) && !g.s.flag(1, 64) && g.s.party.iter().any(|c| c.cid == 2) && g.s.party.len() < 3 { 50..64 } else { 0..512 };
         let top = row.clone().rev().find(|&n| on(n) && (n < 10 || row.start == 50 || (n - 10..n).filter(|&k| on(k)).count() >= 5)).unwrap_or(-1);
         match (c.far(top, map), c.far(top, g.s.at.map)) {
             (Some(a), Some(b)) => (b - a).clamp(-3, 3),
@@ -368,7 +433,8 @@ impl Robot {
     fn fly(&mut self, g: &mut Game) {
         let map = g.s.at.map;
         let mut to: Vec<(i32, Aim, i32, i32)> = Vec::new();
-        let ways: HashMap<i32, i32> = g.f.ents.iter().filter(|e| e.obj.kind() == 3).map(|e| e.obj.i("map_id")).collect::<Vec<_>>().into_iter().map(|m| (m, self.closer(g, m))).collect();
+        let ways: HashMap<i32, i32> =
+            g.f.ents.iter().filter(|e| e.obj.kind() == 3).map(|e| e.obj.i("map_id")).collect::<Vec<_>>().into_iter().map(|m| (m, self.closer(g, m))).collect();
         for e in &g.f.ents {
             let aim = match e.obj.kind() {
                 2 if !g.s.spent.contains(&(map, e.id)) => Aim::Event(e.obj.i("script_id")),
@@ -408,7 +474,11 @@ impl Robot {
                 return;
             }
             let m = g.map();
-            let mut near: Vec<(i32, i32, i32)> = (-7..=7).flat_map(|a: i32| (-7..=7).map(move |b: i32| (a.abs() + b.abs(), a, b))).filter_map(|(d, a, b)| m.norm(x + a, y + b).map(|(x, y)| (d, x, y))).filter(|c| g.can_land(c.1, c.2)).collect();
+            let mut near: Vec<(i32, i32, i32)> = (-7..=7)
+                .flat_map(|a: i32| (-7..=7).map(move |b: i32| (a.abs() + b.abs(), a, b)))
+                .filter_map(|(d, a, b)| m.norm(x + a, y + b).map(|(x, y)| (d, x, y)))
+                .filter(|c| g.can_land(c.1, c.2))
+                .collect();
             near.sort_unstable();
             for (_, cx, cy) in near.into_iter().step_by(5).take(5) {
                 (g.s.at.x, g.s.at.y, g.s.ride) = (cx, cy, 1);
@@ -457,7 +527,12 @@ impl Robot {
             return self.next_of_list(g, aims);
         }
         // (not out of the Phoenix Cave or Kefka's Tower, back to the airship)
-        let out = |n: i32| g.f.ents.iter().find(|e| tag(e) == n).is_some_and(|e| matches!(g.d.s("script", e.obj.i("script_id"), "script_name"), "sc_e_0793" | "sc_e_1098" | "sc_e_1099" | "sc_e_1100"));
+        let out = |n: i32| {
+            g.f.ents
+                .iter()
+                .find(|e| tag(e) == n)
+                .is_some_and(|e| matches!(g.d.s("script", e.obj.i("script_id"), "script_name"), "sc_e_0793" | "sc_e_1098" | "sc_e_1099" | "sc_e_1100"))
+        };
         let asks = |n: i32| g.d.game == 6 && g.d.s("script", n, "script_name") == "sc_e_0831";
         aims.retain(|a| !matches!(a.0, Aim::Act(n) if out(n)) && !matches!(a.0, Aim::Event(n) if asks(n)));
         self.doors.entry(map).or_default().extend(aims.iter().filter_map(|a| if let Aim::Exit(m, p) = a.0 { Some((m, p)) } else { None }));
@@ -472,7 +547,13 @@ impl Robot {
                 Some((*aim, self.promise(g, script)))
             })
             .collect();
-        let ways: HashMap<i32, i32> = aims.iter().filter_map(|a| if let Aim::Exit(m, _) = a.0 { Some(m) } else { None }).collect::<HashSet<_>>().into_iter().map(|m| (m, self.closer(g, m))).collect();
+        let ways: HashMap<i32, i32> = aims
+            .iter()
+            .filter_map(|a| if let Aim::Exit(m, _) = a.0 { Some(m) } else { None })
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .map(|m| (m, self.closer(g, m)))
+            .collect();
         let count = aims.len();
         let here: Vec<i32> = g.f.ents.iter().filter(|e| e.obj.kind() == 2 && e.covers(g.s.at.x, g.s.at.y)).map(|e| e.obj.i("script_id")).collect();
         // (now and then it gives a switch up, should the way on need all)
@@ -508,18 +589,37 @@ impl Robot {
                 Aim::Event(e) => 60 * ever.min(4) + if here.contains(&e) { 300 } else { 0 },
                 // The ghost train stops with its first and third lever down
                 // and the second up (`sc_e_0214`): right ones stay as they are.
-                Aim::Act(n @ (14 | 10 | 6)) if g.d.game == 6 && map == 371 && match n {
-                    14 => g.s.flag(1, 120),
-                    10 => !g.s.flag(1, 121),
-                    _ => g.s.flag(1, 122),
-                } => 5000,
+                Aim::Act(n @ (14 | 10 | 6))
+                    if g.d.game == 6
+                        && map == 371
+                        && match n {
+                            14 => g.s.flag(1, 120),
+                            10 => !g.s.flag(1, 121),
+                            _ => g.s.flag(1, 122),
+                        } =>
+                {
+                    5000
+                }
                 // (Vector's soldiers send one back: better not meet them)
                 Aim::Act(n) if ever > 0 && g.f.ents.iter().any(|e| tag(e) == n && e.obj.i("action_id") == 9) => 1500,
                 Aim::Act(_) => 40 + 30 * ever.min(4),
                 // Where it hasn't come in yet first; back where it just came
                 // from last.
-                Aim::Exit(m, p) if !self.taken.contains_key(&(m, p)) => 60 + if m != self.from { 0 } else if *d <= 4 && (g.s.at.x - self.came.0).abs() + (g.s.at.y - self.came.1).abs() <= 3 { 240 } else { 40 },
-                Aim::Exit(m, p) => 80 + 40 * self.taken.get(&(m, p)).copied().unwrap_or(0) + 10 * self.seen.get(&m).copied().unwrap_or(0).min(6) + if m == self.from { 150 } else { 0 } + if *d <= 2 { 60 } else { 0 },
+                Aim::Exit(m, p) if !self.taken.contains_key(&(m, p)) => {
+                    60 + if m != self.from {
+                        0
+                    } else if *d <= 4 && (g.s.at.x - self.came.0).abs() + (g.s.at.y - self.came.1).abs() <= 3 {
+                        240
+                    } else {
+                        40
+                    }
+                }
+                Aim::Exit(m, p) => {
+                    80 + 40 * self.taken.get(&(m, p)).copied().unwrap_or(0)
+                        + 10 * self.seen.get(&m).copied().unwrap_or(0).min(6)
+                        + if m == self.from { 150 } else { 0 }
+                        + if *d <= 2 { 60 } else { 0 }
+                }
                 Aim::Board => 60,
                 // Off a floor switch only as another party: this one holds it.
                 Aim::Swap if hold => return -2000,
@@ -551,8 +651,22 @@ impl Robot {
             if g.s.timer.as_ref().is_some_and(|t| !t.1.is_empty()) {
                 return true;
             }
-            let near: Vec<String> = g.f.ents.iter().filter(|e| e.id > -1000 && e.alpha_to > 0.0 && (e.x - g.s.at.x as f32).abs() + (e.y - g.s.at.y as f32).abs() <= 1.5).map(|e| format!("{} kind {} layer {} solid {}", e.id, e.obj.kind(), e.layer, e.solid)).collect();
-            println!("[{}] nowhere to go on map {map} from {},{} layer {} ride {}; near: {near:?}; ways {:?}; {} things", g.frame, g.s.at.x, g.s.at.y, g.f.men[0].layer, g.s.ride, (0..4).map(|d| (matches!(g.can_step(d), crate::field::Step::Go), g.up_stairs(d))).collect::<Vec<_>>(), g.f.ents.iter().filter(|e| e.id > -1000).count());
+            let near: Vec<String> =
+                g.f.ents
+                    .iter()
+                    .filter(|e| e.id > -1000 && e.alpha_to > 0.0 && (e.x - g.s.at.x as f32).abs() + (e.y - g.s.at.y as f32).abs() <= 1.5)
+                    .map(|e| format!("{} kind {} layer {} solid {}", e.id, e.obj.kind(), e.layer, e.solid))
+                    .collect();
+            println!(
+                "[{}] nowhere to go on map {map} from {},{} layer {} ride {}; near: {near:?}; ways {:?}; {} things",
+                g.frame,
+                g.s.at.x,
+                g.s.at.y,
+                g.f.men[0].layer,
+                g.s.ride,
+                (0..4).map(|d| (matches!(g.can_step(d), crate::field::Step::Go), g.up_stairs(d))).collect::<Vec<_>>(),
+                g.f.ents.iter().filter(|e| e.id > -1000).count()
+            );
             return false;
         };
         if aim == Aim::Swap {
@@ -588,7 +702,13 @@ impl Robot {
         if now == self.waiting.1 {
             self.waiting.0 += 1;
             // (a fight with talk in it may take longer)
-            if self.waiting.0 > if g.at_op.contains("Encount") || g.at_op.contains("コロシアム") || g.at_op.contains("スタッフロール") || g.screen == "opera" { 60_000 } else { 10_800 } {
+            if self.waiting.0
+                > if g.at_op.contains("Encount") || g.at_op.contains("コロシアム") || g.at_op.contains("スタッフロール") || g.screen == "opera" {
+                    60_000
+                } else {
+                    10_800
+                }
+            {
                 self.stand(g, "this scene doesn't go on");
                 return false;
             }
@@ -617,7 +737,11 @@ impl Robot {
                         // (Figaro Castle: over to Kohlingen, and stay
                         // there until Setzer is found)
                         usize::from(q.ends_with(" 3"))
-                    } else if times < n { times } else { self.rng.range(0, n as i32 - 1) as usize };
+                    } else if times < n {
+                        times
+                    } else {
+                        self.rng.range(0, n as i32 - 1) as usize
+                    };
                     println!("[{}]     answers {} of {n} at {q}", g.frame, a + 1);
                     self.reply = Some((q, a));
                     if let Some(k) = self.last.filter(|_| times + 1 < n) {
@@ -673,7 +797,10 @@ impl Robot {
                     self.acted += 1;
                     if g.f.men[0].dir as usize != dir {
                         (g.f.men[0].dir, g.s.at.dir) = (dir as u8, dir as u8);
-                    } else if self.acted > 3 && self.still < 1200 && matches!(goal.aim, Aim::Act(n) if g.f.routes.iter().any(|r| r.0.stops().any(|s| s.0 == n)) && g.ahead().is_none_or(|i| tag(&g.f.ents[i]) != n)) {
+                    } else if self.acted > 3
+                        && self.still < 1200
+                        && matches!(goal.aim, Aim::Act(n) if g.f.routes.iter().any(|r| r.0.stops().any(|s| s.0 == n)) && g.ahead().is_none_or(|i| tag(&g.f.ents[i]) != n))
+                    {
                         self.acted = 4;
                     } else if self.acted > 3 {
                         // Someone who walks about has gone on: after them, a few
@@ -738,7 +865,19 @@ impl Robot {
         return true;
     }
     fn stand(&self, g: &Game, why: &str) {
-        println!("[{}] STOPPED: {why}; map {} at {},{} layer {}, screen {}, scene {} {}; party {:?}; {} flags", g.frame, g.s.at.map, g.s.at.x, g.s.at.y, g.f.men.first().map_or(0, |m| m.layer), g.screen, g.trace_script, g.at_op, g.s.party.iter().map(|c| c.cid).collect::<Vec<_>>(), self.flags.len());
+        println!(
+            "[{}] STOPPED: {why}; map {} at {},{} layer {}, screen {}, scene {} {}; party {:?}; {} flags",
+            g.frame,
+            g.s.at.map,
+            g.s.at.x,
+            g.s.at.y,
+            g.f.men.first().map_or(0, |m| m.layer),
+            g.screen,
+            g.trace_script,
+            g.at_op,
+            g.s.party.iter().map(|c| c.cid).collect::<Vec<_>>(),
+            self.flags.len()
+        );
     }
 }
 impl Driver for Robot {
@@ -761,7 +900,7 @@ impl Driver for Robot {
             println!("[{}]     buys dried meat", g.frame);
             g.s.give(MEAT, 1);
         }
-        g.auto_battle = true;       // each fight's end turns it off
+        g.auto_battle = true; // each fight's end turns it off
         let had = self.flags.len();
         self.news(g);
         self.left -= 1;
@@ -770,7 +909,18 @@ impl Driver for Robot {
             return false;
         }
         if g.frame % 3000 == 0 && std::env::var_os("FFPR_TRACE").is_some() {
-            println!("[{}]     . {} event {} at {},{} still {} {} {} foes {:?}", g.frame, g.screen, g.f.event, g.s.at.x, g.s.at.y, self.still, g.trace_script, g.at_op, g.probe.get("foe_hp"));
+            println!(
+                "[{}]     . {} event {} at {},{} still {} {} {} foes {:?}",
+                g.frame,
+                g.screen,
+                g.f.event,
+                g.s.at.x,
+                g.s.at.y,
+                self.still,
+                g.trace_script,
+                g.at_op,
+                g.probe.get("foe_hp")
+            );
         }
         if self.left == 0 {
             self.stand(g, "out of time");

@@ -162,16 +162,58 @@ impl Decoder {
         let joint = ch == 2 && stereo > 0;
         let step = 2f64.powf(53.0 / 128.0);
         let scale: Vec<f32> = (0..64).map(|i| (128f64.sqrt() * step.powi(i - 63)) as f32).collect();
-        let range: Vec<f32> = (0..16usize).map(|r| if r == 0 { 1.0 } else if r < 8 { 2.0 / (2 * r + 1) as f32 } else { 2.0 / ((1u32 << (r - 3)) - 1) as f32 }).collect();
+        let range: Vec<f32> = (0..16usize)
+            .map(|r| {
+                if r == 0 {
+                    1.0
+                } else if r < 8 {
+                    2.0 / (2 * r + 1) as f32
+                } else {
+                    2.0 / ((1u32 << (r - 3)) - 1) as f32
+                }
+            })
+            .collect();
         let mut cs = vec![
-            Chan { sf: [0; 128], res: [0; 128], gain: [0.; 128], hfr: [0; 128], inten: [0; 8], spec: [[0.; 128]; 8], prev: [0.; 128], coded: base + stereo, second: false };
+            Chan {
+                sf: [0; 128],
+                res: [0; 128],
+                gain: [0.; 128],
+                hfr: [0; 128],
+                inten: [0; 8],
+                spec: [[0.; 128]; 8],
+                prev: [0.; 128],
+                coded: base + stereo,
+                second: false
+            };
             ch
         ];
         if joint {
             cs[1].coded = base;
             cs[1].second = true;
         }
-        Ok(Decoder { ch, rate, frames, delay, pad, hs, fsize, rmin, rmax, total, base, stereo, bph, ms, groups, joint, scale, range, step, dct: Dct::new(), cs })
+        Ok(Decoder {
+            ch,
+            rate,
+            frames,
+            delay,
+            pad,
+            hs,
+            fsize,
+            rmin,
+            rmax,
+            total,
+            base,
+            stereo,
+            bph,
+            ms,
+            groups,
+            joint,
+            scale,
+            range,
+            step,
+            dct: Dct::new(),
+            cs,
+        })
     }
 
     /// Forgets the overlap carried from the previous frame (after a jump).
@@ -233,7 +275,13 @@ impl Decoder {
                 if sf > 0 {
                     let lvl = (packed + i as i32) >> 8;
                     let pos = lvl + 1 - ((5 * sf) >> 1);
-                    r = if pos < 0 { 15 } else if pos <= 65 { CURVE[pos as usize] } else { 0 };
+                    r = if pos < 0 {
+                        15
+                    } else if pos <= 65 {
+                        CURVE[pos as usize]
+                    } else {
+                        0
+                    };
                     r = r.clamp(rmin, rmax);
                 }
                 c.res[i] = r;

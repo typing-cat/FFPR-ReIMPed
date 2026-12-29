@@ -42,7 +42,9 @@ pub fn write(dir: &Path, slot: usize, s: &State) -> bool {
     let tmp = p.with_extension("tmp");
     // On a phone it must have reached the storage before it replaces the old
     // one: with the battery empty a moment later, both would be gone.
-    std::fs::write(&tmp, t).is_ok() && (!crate::platform::PHONE || std::fs::File::open(&tmp).and_then(|f| f.sync_all()).is_ok()) && std::fs::rename(&tmp, &p).is_ok()
+    std::fs::write(&tmp, t).is_ok()
+        && (!crate::platform::PHONE || std::fs::File::open(&tmp).and_then(|f| f.sync_all()).is_ok())
+        && std::fs::rename(&tmp, &p).is_ok()
 }
 
 impl Game {
@@ -103,7 +105,13 @@ impl Game {
                 if k > top {
                     self.hi.rule(22, y, 584);
                 }
-                let c = if k == sel { YELLOW } else if s.is_some() || !loading { WHITE } else { GREY };
+                let c = if k == sel {
+                    YELLOW
+                } else if s.is_some() || !loading {
+                    WHITE
+                } else {
+                    GREY
+                };
                 let name = match slots[k] {
                     0 => self.t(215),
                     QUICK => self.t(216),

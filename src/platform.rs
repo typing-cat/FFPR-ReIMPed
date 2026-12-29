@@ -1,8 +1,8 @@
 //! Window, pad and speaker through the system's own SDL2, loaded while running so
 //! the same program works on desktops and on handheld firmwares without extras.
 use crate::audio::Mixer;
-use crate::layout::{self, Rect};
 use crate::gfx::{self, Img};
+use crate::layout::{self, Rect};
 use crate::touch::{self, Touch};
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::sync::{Arc, Mutex};
@@ -331,7 +331,11 @@ fn covered() -> (i32, i32, i32, i32) {
         static ASKED: std::sync::OnceLock<(i32, i32, i32, i32)> = std::sync::OnceLock::new();
         *ASKED.get_or_init(|| {
             let v: Vec<i32> = std::env::var("FFPR_COVERED").unwrap_or_default().split(',').filter_map(|n| n.parse().ok()).collect();
-            if let [l, t, r, b] = v[..] { (l, t, r, b) } else { (0, 0, 0, 0) }
+            if let [l, t, r, b] = v[..] {
+                (l, t, r, b)
+            } else {
+                (0, 0, 0, 0)
+            }
         })
     }
 }
@@ -356,7 +360,44 @@ unsafe extern "C" fn fill(user: P, out: *mut u8, len: c_int) {
 impl Platform {
     pub fn headless() -> Platform {
         let mixer = Arc::new(Mutex::new(Mixer::new(44100)));
-        Platform { #[cfg(target_os = "android")] lit: false, api: None, scr: None, held: 0, hit: 0, stick: 0, quit: false, next: Instant::now(), unthrottled: true, _mix: Box::new(mixer.clone()), mixer, raw: vec![], repeat: [0; 4], binds: Default::default(), listens: false, heard: None, shown: 0, pad_used: phone() || cfg!(target_arch = "aarch64"), display: Display::default(), other: Display::upright(), upright: false, touch: Touch::default(), fingers: 0, glass_size: (1, 1), touched: phone(), places: Default::default(), tap: None, stale: true, arrow: 0, display_file: None, tapped: false, away: false, leaving: false, glass: glass(), wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)) }
+        Platform {
+            #[cfg(target_os = "android")]
+            lit: false,
+            api: None,
+            scr: None,
+            held: 0,
+            hit: 0,
+            stick: 0,
+            quit: false,
+            next: Instant::now(),
+            unthrottled: true,
+            _mix: Box::new(mixer.clone()),
+            mixer,
+            raw: vec![],
+            repeat: [0; 4],
+            binds: Default::default(),
+            listens: false,
+            heard: None,
+            shown: 0,
+            pad_used: phone() || cfg!(target_arch = "aarch64"),
+            display: Display::default(),
+            other: Display::upright(),
+            upright: false,
+            touch: Touch::default(),
+            fingers: 0,
+            glass_size: (1, 1),
+            touched: phone(),
+            places: Default::default(),
+            tap: None,
+            stale: true,
+            arrow: 0,
+            display_file: None,
+            tapped: false,
+            away: false,
+            leaving: false,
+            glass: glass(),
+            wav: std::env::var_os("FFPR_WAV").and_then(|f| std::fs::File::create(f).ok()).map(|f| (f, 0)),
+        }
     }
 
     /// The width pictures are drawn at.
@@ -503,7 +544,17 @@ impl Platform {
                     p.open_pad(&api, i);
                 }
                 if (api.InitSubSystem)(0x10) == 0 {
-                    let mut s = Spec { freq: 44100, format: 0x8010, channels: 2, silence: 0, samples: 1024, pad: 0, size: 0, cb: fill, user: &*p._mix as *const _ as P };
+                    let mut s = Spec {
+                        freq: 44100,
+                        format: 0x8010,
+                        channels: 2,
+                        silence: 0,
+                        samples: 1024,
+                        pad: 0,
+                        size: 0,
+                        cb: fill,
+                        user: &*p._mix as *const _ as P,
+                    };
                     let mut got = s;
                     s.pad = 0;
                     let d = (api.OpenAudioDevice)(std::ptr::null(), 0, &s, &mut got, 0);
@@ -764,7 +815,16 @@ impl Platform {
                 for (b, &t) in self.touch.buttons.iter().zip(&s.keys) {
                     let on = down.contains(&b.key) || b.key == touch::CROSS && dirs != 0;
                     // (across they lie over the picture: see-through; estimated)
-                    (api.SetTextureAlphaMod)(t, if on { 255 } else if upright { 235 } else { 140 });
+                    (api.SetTextureAlphaMod)(
+                        t,
+                        if on {
+                            255
+                        } else if upright {
+                            235
+                        } else {
+                            140
+                        },
+                    );
                     (api.SetTextureColorMod)(t, 255, 255, if on { 110 } else { 255 });
                     (api.RenderCopy)(s.ren, t, std::ptr::null(), &b.at);
                 }

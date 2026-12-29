@@ -6,8 +6,8 @@ use crate::battle::monster_picture;
 use crate::game::Game;
 use crate::gfx::{self, Img, CYAN, GREY, WHITE, YELLOW};
 use crate::platform as pad;
-use crate::worldmap;
 use crate::ui::Key;
+use crate::worldmap;
 use std::collections::BTreeMap;
 
 /// Lines of the list on one page, and their height.
@@ -105,7 +105,13 @@ impl Game {
             self.hi.window(8, 48, LIST, 384);
             for (k, e) in all.iter().enumerate().skip(top).take(PER) {
                 let y = 48 + 16 + (k - top) as i32 * STEP;
-                let ink = if k == sel { YELLOW } else if known[k] { WHITE } else { GREY };
+                let ink = if k == sel {
+                    YELLOW
+                } else if known[k] {
+                    WHITE
+                } else {
+                    GREY
+                };
                 let t = if known[k] { self.beast_name(e.rows[0]) } else { self.own(360) };
                 self.hi.text(24, y, &format!("{:03}", e.number), ink);
                 self.hi.text(58, y, &t, ink);
@@ -178,7 +184,8 @@ impl Game {
     /// The page about a monster; the shoulder buttons go to the next one
     /// beaten. Returns the entry last shown.
     fn beast_page(&mut self, all: &[Entry], start: (usize, usize)) -> usize {
-        let stops: Vec<(usize, usize)> = all.iter().enumerate().flat_map(|(e, x)| (0..x.rows.len()).map(move |r| (e, r))).filter(|&(e, r)| self.beaten(all[e].rows[r]) > 0).collect();
+        let stops: Vec<(usize, usize)> =
+            all.iter().enumerate().flat_map(|(e, x)| (0..x.rows.len()).map(move |r| (e, r))).filter(|&(e, r)| self.beaten(all[e].rows[r]) > 0).collect();
         let mut at = stops.iter().position(|s| *s == start).unwrap_or(0);
         loop {
             let (e, r) = stops[at];
@@ -222,7 +229,13 @@ impl Game {
                     }
                 }
                 self.scroll_marks(AT, 48, WIDE, 384, top, LINES, lines.len());
-                let (a, b) = if self.p.on_glass() { ("L".into(), "R".into()) } else if self.p.pad_used { ("LB".into(), "RB".into()) } else { (self.p.binds.key_of(8), self.p.binds.key_of(9)) };
+                let (a, b) = if self.p.on_glass() {
+                    ("L".into(), "R".into())
+                } else if self.p.pad_used {
+                    ("LB".into(), "RB".into())
+                } else {
+                    (self.p.binds.key_of(8), self.p.binds.key_of(9))
+                };
                 self.cap(AT + 26, 16, &a, self.p.pad_used);
                 self.cap(AT + WIDE - 46, 16, &b, self.p.pad_used);
                 let keys = [(Key::Dirs, self.own(425)), (Key::Back, self.t(2))];
@@ -258,11 +271,19 @@ impl Game {
         let pair = |w: i32, c: &str| Line::Pair(self.own(w), num(c));
         let mut v = vec![Line::Pair(self.own(366), total.min(99999).to_string()), pair(146, "lv"), Line::Gap];
         v.extend([Line::Pair(self.t(53), num("hp")), Line::Pair(self.t(283), num("mp"))]);
-        v.extend([(201, "attack"), (202, "defense"), (203, "evasion_rate"), (204, "ability_defense"), (200, "ability_attack"), (205, "magic_evasion_rate")].map(|(w, c)| pair(w, c)));
+        v.extend(
+            [(201, "attack"), (202, "defense"), (203, "evasion_rate"), (204, "ability_defense"), (200, "ability_attack"), (205, "magic_evasion_rate")]
+                .map(|(w, c)| pair(w, c)),
+        );
         v.extend([Line::Gap, Line::Pair(self.t(23), num("gill")), Line::Pair(self.t(24), num("exp"))]);
         let list = |v: &mut Vec<Line>, head: i32, mut what: Vec<String>, none: i32| {
             v.push(Line::Head(self.own(head)));
-            what = what.into_iter().fold(vec![], |mut l, t| { if !l.contains(&t) { l.push(t) } l });
+            what = what.into_iter().fold(vec![], |mut l, t| {
+                if !l.contains(&t) {
+                    l.push(t)
+                }
+                l
+            });
             if !told {
                 what = vec![secret.clone()];
             } else if what.is_empty() {
@@ -270,7 +291,9 @@ impl Game {
             }
             v.extend(what.into_iter().map(Line::Item));
         };
-        let goods = |kind: &str, n: i32| (1..=n).map(|k| d.i("monster", m, &format!("{kind}_content_id{k}"))).filter(|&c| c > 0).map(|c| d.name(c).to_string()).collect::<Vec<_>>();
+        let goods = |kind: &str, n: i32| {
+            (1..=n).map(|k| d.i("monster", m, &format!("{kind}_content_id{k}"))).filter(|&c| c > 0).map(|c| d.name(c).to_string()).collect::<Vec<_>>()
+        };
         list(&mut v, 403, goods("steal", 4), 371);
         list(&mut v, 402, goods("drop", 8), 371);
         v.push(Line::Gap);

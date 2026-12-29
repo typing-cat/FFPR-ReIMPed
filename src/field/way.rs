@@ -141,7 +141,11 @@ impl Game {
     /// does nothing).
     pub(super) fn push_aside(&mut self, x: i32, y: i32, dir: usize) -> bool {
         let (on, many) = (self.man().layer, self.map().walls.iter().filter(|w| !w.is_empty()).count() > 1);
-        let Some(i) = self.f.ents.iter().position(|e| e.solid && e.at(x, y) && matches!(e.obj.kind(), 6 | 17) && e.obj.i("pushed") != 0 && e.walks() && e.mv.is_none() && (e.layer == on || !many)) else { return false };
+        let Some(i) = self.f.ents.iter().position(|e| {
+            e.solid && e.at(x, y) && matches!(e.obj.kind(), 6 | 17) && e.obj.i("pushed") != 0 && e.walks() && e.mv.is_none() && (e.layer == on || !many)
+        }) else {
+            return false;
+        };
         let frame = self.frame;
         let e = &mut self.f.ents[i];
         e.push = if frame > e.pushed_at + 1 { self.dt } else { e.push + self.dt };

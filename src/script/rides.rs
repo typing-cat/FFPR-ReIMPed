@@ -173,9 +173,18 @@ impl Game {
         }
         // FFVI's airships: on board in the view from the air, and off again
         // where it then waits.
-        if self.d.ways.two_airships && name.starts_with("乗り物に乗る") && ["ブラックジャック", "ファルコン", "トランスティナ", "鳥"].iter().any(|n| name.contains(n)) {
+        if self.d.ways.two_airships
+            && name.starts_with("乗り物に乗る")
+            && ["ブラックジャック", "ファルコン", "トランスティナ", "鳥"].iter().any(|n| name.contains(n))
+        {
             // Esper Terra and the bird that carries the letter fly likewise.
-            self.s.flown = if name.contains("ティナ") { 7 } else if name.contains("鳥") { 8 } else { 0 };
+            self.s.flown = if name.contains("ティナ") {
+                7
+            } else if name.contains("鳥") {
+                8
+            } else {
+                0
+            };
             if self.s.flown == 0 {
                 self.s.airship_kind = if name.contains("ファルコン") { 5 } else { 4 };
                 // Flown once: from now on the wheel leaves the ship where it

@@ -30,7 +30,14 @@ impl Game {
             "発車" => {
                 // How the first step gathers speed is estimated.
                 let leg = |a: f32, b: f32, secs: f32, ease: u8| Leg { from: (a * 16.0, 0.0), to: (b * 16.0, 0.0), secs, ease };
-                let legs = [leg(14.0, 15.0, 2.56, 1), leg(15.0, 20.0, 4.0, 0), leg(20.0, 23.0, 1.6, 0), leg(23.0, 26.0, 1.4, 0), leg(26.0, 32.0, 1.4, 0), leg(32.0, 38.0, 1.2, 0)];
+                let legs = [
+                    leg(14.0, 15.0, 2.56, 1),
+                    leg(15.0, 20.0, 4.0, 0),
+                    leg(20.0, 23.0, 1.6, 0),
+                    leg(23.0, 26.0, 1.4, 0),
+                    leg(26.0, 32.0, 1.4, 0),
+                    leg(32.0, 38.0, 1.2, 0),
+                ];
                 let words = [(3.56, "E0214_03_372_a_06"), (4.61, ""), (7.61, "E0214_03_372_a_07"), (8.56, ""), (8.66, "E0214_03_372_a_08"), (9.71, "")];
                 self.slide_legs(&[0, 1], &legs, &words);
                 set(self, &[0, 1], None, Some((96.0, 0.0)));
@@ -97,7 +104,15 @@ impl Game {
         run.local[0] = self.light_caught() as i32;
         if std::env::var_os("FFPR_TRACE").is_some() {
             let m = &self.f.men[0];
-            println!("[{}]     light {:?}, party {},{} facing {}: {}", self.frame, self.f.ents.iter().find(|e| e.id == 16).map(|e| (e.x, e.y)), m.x, m.y, m.dir, run.local[0]);
+            println!(
+                "[{}]     light {:?}, party {},{} facing {}: {}",
+                self.frame,
+                self.f.ents.iter().find(|e| e.id == 16).map(|e| (e.x, e.y)),
+                m.x,
+                m.y,
+                m.dir,
+                run.local[0]
+            );
         }
     }
 }

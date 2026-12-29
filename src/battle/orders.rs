@@ -15,7 +15,18 @@ pub(super) fn commands_window(g: &mut Game, names: &[(String, bool)], sel: usize
     small(|| {
         for (n, (t, ok)) in names.iter().enumerate() {
             let t = g.fit(t, 86);
-            g.hi.text(34 + dx, WIN_Y + 13 + n as i32 * 22, &t, if n == sel { YELLOW } else if *ok { WHITE } else { GREY });
+            g.hi.text(
+                34 + dx,
+                WIN_Y + 13 + n as i32 * 22,
+                &t,
+                if n == sel {
+                    YELLOW
+                } else if *ok {
+                    WHITE
+                } else {
+                    GREY
+                },
+            );
         }
         g.hand(31 + dx, WIN_Y + 13 + sel as i32 * 22, parked);
     });
@@ -32,11 +43,15 @@ impl Battle {
     /// FFVI: what Shadow can throw (weapons and scrolls marked throwable).
     pub(super) fn throwables(&self, g: &Game) -> Vec<(i32, i32)> {
         let d = &g.d;
-        g.s.items.iter().filter(|i| match d.kind(i.0) {
-            Kind::Weapon(w) => d.i("weapon", w, "throw_flag") == 1,
-            Kind::Item(v) => d.i("item", v, "throw_flag") == 1,
-            _ => false,
-        }).copied().collect()
+        g.s.items
+            .iter()
+            .filter(|i| match d.kind(i.0) {
+                Kind::Weapon(w) => d.i("weapon", w, "throw_flag") == 1,
+                Kind::Item(v) => d.i("item", v, "throw_flag") == 1,
+                _ => false,
+            })
+            .copied()
+            .collect()
     }
     /// FFVI: Edgar's machines in the bag (`item.machine_flag`).
     pub(super) fn tools(&self, g: &Game) -> Vec<(i32, i32)> {
@@ -187,7 +202,11 @@ impl Battle {
         let again = |target: usize| {
             let u = &self.units[target & !ALL];
             // (all of one side: whichever of them stands, `one_side`)
-            if u.hero.is_none() && !u.up() && (target & ALL == 0 || !self.parted(false)) { first | target & ALL } else { target }
+            if u.hero.is_none() && !u.up() && (target & ALL == 0 || !self.parted(false)) {
+                first | target & ALL
+            } else {
+                target
+            }
         };
         match self.last[k] {
             Act::Cast { ab: six_control::CONTROL, .. } if self.six_game && self.units.iter().any(|u| u.holds.is_some()) => Act::Attack(first),
@@ -518,7 +537,9 @@ impl Battle {
                 None
             } else if self.six_game {
                 self.six_next(list, sel[side], nav, side == 1, out, may[side][1], some(1 - side))
-            } else { self.nearest(list, sel[side], nav, side == 1) };
+            } else {
+                self.nearest(list, sel[side], nav, side == 1)
+            };
             if self.six_game && both && g.hit(pad::PGUP) {
                 all = !all;
             } else if let Some(k) = near {
@@ -559,7 +580,8 @@ impl Battle {
         if self.parted(side == 1) {
             let half = self.on_right(list[sel[side]]);
             // The nearest further on, on this side of the middle.
-            let next = (0..list.len()).filter(|&k| self.on_right(list[k]) == half && if right { self.units[list[k]].x > here + 3 } else { self.units[list[k]].x < here - 3 });
+            let next = (0..list.len())
+                .filter(|&k| self.on_right(list[k]) == half && if right { self.units[list[k]].x > here + 3 } else { self.units[list[k]].x < here - 3 });
             let next = next.min_by_key(|&k| ((self.units[list[k]].x - here).abs(), (self.units[list[k]].y - self.units[list[sel[side]]].y).abs()));
             let split = self.one_side(range, list[sel[side]], list.clone()).len() < list.len();
             let other = (0..list.len()).find(|&k| self.on_right(list[k]) != half);
@@ -659,7 +681,13 @@ impl Battle {
         let mine = self.units[i].hero.is_some() || self.is_held(i) || muddled;
         let heroes = || if mine { self.heroes().filter(|&k| !self.units[k].gone && !self.aloft(k)).collect() } else { self.heroes_open() };
         let foes = || if mine { self.foes_open() } else { self.foes_up() };
-        let side = |h: bool| -> Vec<usize> { if h { heroes() } else { foes() } };
+        let side = |h: bool| -> Vec<usize> {
+            if h {
+                heroes()
+            } else {
+                foes()
+            }
+        };
         // One of them; if that one is down by now, the first foe or any hero
         // takes the place.
         let one = |t: usize, rng: &mut crate::rng::Rng| {
@@ -686,7 +714,11 @@ impl Battle {
             }
             13 => {
                 let v = side(!mine);
-                if v.is_empty() { v } else { vec![v[rng.range(0, v.len() as i32 - 1) as usize]] }
+                if v.is_empty() {
+                    v
+                } else {
+                    vec![v[rng.range(0, v.len() as i32 - 1) as usize]]
+                }
             }
             _ if all => self.one_side(range, t, side(self.units[t].hero.is_some())),
             3 | 6 | 7 | 14 | 20 | 21 => one(t, rng),
@@ -800,14 +832,26 @@ impl Battle {
                     g.no_sound();
                     continue;
                 };
-                if !tek && (ch.mp < ch.mp_cost(&g.d, g.d.i("ability", s, "use_value")) || self.units[self.hero_at(k)].has(SILENCE())) || g.d.i("ability", s, "battle_function_group_id") == 0 {
+                if !tek && (ch.mp < ch.mp_cost(&g.d, g.d.i("ability", s, "use_value")) || self.units[self.hero_at(k)].has(SILENCE()))
+                    || g.d.i("ability", s, "battle_function_group_id") == 0
+                {
                     g.no_sound();
                     continue;
                 }
                 g.ok_sound();
                 Self::recall_at(g, k, kind, s as usize);
                 if let Some(t) = self.pick_ability(g, s, self.hero_at(k)) {
-                    return Some(Act::Cast { ab: s, target: t, level: if magitek { TEK_CAST } else if tek { CMD_CAST } else { MP_CAST } });
+                    return Some(Act::Cast {
+                        ab: s,
+                        target: t,
+                        level: if magitek {
+                            TEK_CAST
+                        } else if tek {
+                            CMD_CAST
+                        } else {
+                            MP_CAST
+                        },
+                    });
                 }
             }
         }

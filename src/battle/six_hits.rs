@@ -15,7 +15,6 @@ pub(super) struct Going {
     side: f32,
 }
 
-
 /// A foe's own line in one of misc.json's lists: 263 is hit 65 dots to the
 /// side, 270 and 271 at the middle where a move goes for the foot
 /// (`EffectEntityController.GetCustomEffectOffset`, `EffectEntity.Init`).
@@ -37,15 +36,20 @@ impl Battle {
         }
         // Everything is worked out as it will be, and then put back.
         let seed = g.rng.0;
-        let (units, atb, state, blown, prizes, dog) = (self.units.clone(), self.atb.clone(), g.s.clone(), self.story.blown.clone(), self.prizes.clone(), self.dog);
+        let (units, atb, state, blown, prizes, dog) =
+            (self.units.clone(), self.atb.clone(), g.s.clone(), self.story.blown.clone(), self.prizes.clone(), self.dog);
         let (pops, banner) = (std::mem::take(&mut self.pops), self.banner.clone());
         self.come = false;
         g.hush = true;
-        let seen = targets.iter().copied().filter(|&t| {
-            self.pops.clear();
-            self.apply(g, i, t, ab, fg, power);
-            self.pops.is_empty() || !self.pops.iter().all(|p| p.miss)
-        }).collect();
+        let seen = targets
+            .iter()
+            .copied()
+            .filter(|&t| {
+                self.pops.clear();
+                self.apply(g, i, t, ab, fg, power);
+                self.pops.is_empty() || !self.pops.iter().all(|p| p.miss)
+            })
+            .collect();
         g.hush = false;
         // (each one once: several Reflects can send it to the same)
         self.coming = targets.iter().enumerate().filter(|(k, t)| !targets[..*k].contains(t)).map(|(_, &t)| (t, self.units[t].cond.clone())).collect();

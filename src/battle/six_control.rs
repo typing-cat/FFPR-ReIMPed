@@ -19,7 +19,11 @@ impl Battle {
     /// (`UserAddConditionFunctionSerial.CheckHittable`).
     pub(super) fn six_control(&self, g: &mut Game, i: usize, t: usize) -> bool {
         let u = &self.units[t];
-        if u.boss || self.is_held(t) || g.d.extra_rows("not_manipulate_monster_list").any(|r| r["monster_id"].as_i64() == Some(u.monster as i64)) || u.cond.iter().any(|c| ENDS.contains(&g.d.i("condition", c.0, "condition_type"))) {
+        if u.boss
+            || self.is_held(t)
+            || g.d.extra_rows("not_manipulate_monster_list").any(|r| r["monster_id"].as_i64() == Some(u.monster as i64))
+            || u.cond.iter().any(|c| ENDS.contains(&g.d.i("condition", c.0, "condition_type")))
+        {
             return false;
         }
         let crown = self.units[i].hero.is_some_and(|h| g.s.party[h].has_on(&g.d, crate::rules::relic::HYPNO_CROWN));

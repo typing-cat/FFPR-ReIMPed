@@ -47,21 +47,37 @@ pub enum Cond {
     Confuse,
 }
 #[allow(non_snake_case)]
-pub fn KO() -> i32 { cond_no(4) }
+pub fn KO() -> i32 {
+    cond_no(4)
+}
 #[allow(non_snake_case)]
-pub fn SILENCE() -> i32 { cond_no(5) }
+pub fn SILENCE() -> i32 {
+    cond_no(5)
+}
 #[allow(non_snake_case)]
-pub fn SLEEP() -> i32 { cond_no(6) }
+pub fn SLEEP() -> i32 {
+    cond_no(6)
+}
 #[allow(non_snake_case)]
-pub fn PARALYSIS() -> i32 { cond_no(7) }
+pub fn PARALYSIS() -> i32 {
+    cond_no(7)
+}
 #[allow(non_snake_case)]
-pub fn DARK() -> i32 { cond_no(8) }
+pub fn DARK() -> i32 {
+    cond_no(8)
+}
 #[allow(non_snake_case)]
-pub fn POISON() -> i32 { cond_no(9) }
+pub fn POISON() -> i32 {
+    cond_no(9)
+}
 #[allow(non_snake_case)]
-pub fn STONE() -> i32 { cond_no(10) }
+pub fn STONE() -> i32 {
+    cond_no(10)
+}
 #[allow(non_snake_case)]
-pub fn CONFUSE() -> i32 { cond_no(11) }
+pub fn CONFUSE() -> i32 {
+    cond_no(11)
+}
 
 #[derive(Clone, Serialize, Deserialize, Default, PartialEq, Debug)]
 #[serde(default)]
@@ -433,7 +449,15 @@ impl Char {
     /// Elements the armour gives as this kind (`attribute_group.type_id`:
     /// 1 weak, 2 half, 3 none, 4 taken in as health).
     pub fn elements(&self, d: &Data, kind: i32) -> Vec<i32> {
-        (0..6).filter_map(|s| match d.kind(self.gear[s]) { Kind::Armor(a) => Some(d.attributes(d.i("armor", a, "resistance_attribute"))), _ => None }).flatten().filter(|x| x.1 == kind).map(|x| x.0).collect()
+        (0..6)
+            .filter_map(|s| match d.kind(self.gear[s]) {
+                Kind::Armor(a) => Some(d.attributes(d.i("armor", a, "resistance_attribute"))),
+                _ => None,
+            })
+            .flatten()
+            .filter(|x| x.1 == kind)
+            .map(|x| x.0)
+            .collect()
     }
     pub fn resists_cond(&self, d: &Data) -> Vec<i32> {
         (0..6)
@@ -711,7 +735,11 @@ impl Char {
     /// FFVI: whether a worn relic's `wear_function_group` has function 62
     /// with this value (Genji Glove 252, Gold Hairpin 291 …).
     pub fn relic_fn(&self, d: &Data, v: i32) -> bool {
-        d.ways.relics && self.gear.iter().any(|&g| matches!(d.kind(g), Kind::Armor(a) if d.functions(d.i("armor", a, "wear_function_group_id")).iter().any(|f| f[0] == 62 && f[1] == v)))
+        d.ways.relics
+            && self
+                .gear
+                .iter()
+                .any(|&g| matches!(d.kind(g), Kind::Armor(a) if d.functions(d.i("armor", a, "wear_function_group_id")).iter().any(|f| f[0] == 62 && f[1] == v)))
     }
     /// FFVI: maximum HP and MP follow the gear worn. Several pieces add up
     /// (estimated).
@@ -850,7 +878,30 @@ pub struct Options {
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { master: 100, ap: 2, brightness: 50, classic: false, first_tunes: false, bgm: 5, se: 5, run: false, fast: false, encounters: true, exp: 2, gil: 2, battle_speed: 1, atb_speed: 2, atb_active: false, battle_words: 2, cursor_memory: false, keep_auto: false, re_equip_none: false, minimap: true, binds: Default::default(), levels: 1 }
+        Options {
+            master: 100,
+            ap: 2,
+            brightness: 50,
+            classic: false,
+            first_tunes: false,
+            bgm: 5,
+            se: 5,
+            run: false,
+            fast: false,
+            encounters: true,
+            exp: 2,
+            gil: 2,
+            battle_speed: 1,
+            atb_speed: 2,
+            atb_active: false,
+            battle_words: 2,
+            cursor_memory: false,
+            keep_auto: false,
+            re_equip_none: false,
+            minimap: true,
+            binds: Default::default(),
+            levels: 1,
+        }
     }
 }
 
@@ -1082,7 +1133,8 @@ impl State {
     /// FFVI: makes exactly these characters the party, in this order, from
     /// the party, the reserve or (guests such as the Narshe moogles) fresh.
     pub fn take_party(&mut self, d: &Data, cids: &[i32]) {
-        let mut new: Vec<Char> = cids.iter().filter(|&&c| c > 0 && !self.party.iter().chain(&self.reserve).any(|k| k.cid == c)).map(|&c| self.fresh(d, c)).collect();
+        let mut new: Vec<Char> =
+            cids.iter().filter(|&&c| c > 0 && !self.party.iter().chain(&self.reserve).any(|k| k.cid == c)).map(|&c| self.fresh(d, c)).collect();
         let mut pool: Vec<Char> = std::mem::take(&mut self.party);
         pool.append(&mut self.reserve);
         for &cid in cids.iter().filter(|&&c| c > 0) {
@@ -1245,7 +1297,13 @@ impl State {
                 .iter()
                 .map(|i| i.0)
                 .filter(|&c| self.party[who].can_equip(d, c))
-                .filter(|&c| if d.ways.relics && slot == 1 && (genji || gauntlet) { genji && matches!(d.kind(c), Kind::Weapon(_)) } else { fits(d, slot, c) && (!d.ways.relics || slot > 1 || slot_of(d, c) == Some(slot)) })
+                .filter(|&c| {
+                    if d.ways.relics && slot == 1 && (genji || gauntlet) {
+                        genji && matches!(d.kind(c), Kind::Weapon(_))
+                    } else {
+                        fits(d, slot, c) && (!d.ways.relics || slot > 1 || slot_of(d, c) == Some(slot))
+                    }
+                })
                 // FFIV: the favoured hand takes a weapon, the other a shield.
                 .filter(|&c| !d.ways.either_hand || slot > 1 || matches!(d.kind(c), Kind::Weapon(_)) == (slot == self.party[who].favored_slot(d)))
                 .max_by_key(|&c| score(c));
@@ -1268,7 +1326,11 @@ impl State {
                 let after = t.stats(d);
                 let better = if d.ways.battle == crate::ways::Rules::Six {
                     score(b) > score(now)
-                } else if slot == 0 { after.atk * after.hits > before.atk * before.hits } else { after.def > before.def || (after.def == before.def && score(b) > score(now)) };
+                } else if slot == 0 {
+                    after.atk * after.hits > before.atk * before.hits
+                } else {
+                    after.def > before.def || (after.def == before.def && score(b) > score(now))
+                };
                 if better {
                     self.equip(d, who, slot, b);
                 }
@@ -1293,26 +1355,26 @@ pub enum Bonus {
 pub fn esper_bonus(esper: i32) -> Option<Bonus> {
     use Bonus::*;
     Some(match esper {
-        1 => Sta(1),   // Ramuh
-        3 => Hp(10),   // Siren
-        4 => Mag(1),   // Cait Sith
-        5 => Str(1),   // Ifrit
-        8 => Mag(1),   // Maduin
-        9 => Hp(10),   // Catoblepas
-        10 => Mp(10),  // Phantom
-        12 => Str(2),  // Bismarck
-        13 => Sta(2),  // Golem
-        14 => Mag(2),  // Zona Seeker
-        16 => Spd(1),  // Quetzalli
-        17 => Mp(30),  // Fenrir
-        18 => Mag(2),  // Valigarmanda
-        19 => Hp(30),  // Midgardsormr
-        20 => Sta(2),  // Lakshmi
-        21 => Str(2),  // Alexander
-        23 => Spd(2),  // Odin
-        24 => Hp(50),  // Bahamut
-        26 => Mp(50),  // Crusader
-        27 => Spd(2),  // Raiden
+        1 => Sta(1),  // Ramuh
+        3 => Hp(10),  // Siren
+        4 => Mag(1),  // Cait Sith
+        5 => Str(1),  // Ifrit
+        8 => Mag(1),  // Maduin
+        9 => Hp(10),  // Catoblepas
+        10 => Mp(10), // Phantom
+        12 => Str(2), // Bismarck
+        13 => Sta(2), // Golem
+        14 => Mag(2), // Zona Seeker
+        16 => Spd(1), // Quetzalli
+        17 => Mp(30), // Fenrir
+        18 => Mag(2), // Valigarmanda
+        19 => Hp(30), // Midgardsormr
+        20 => Sta(2), // Lakshmi
+        21 => Str(2), // Alexander
+        23 => Spd(2), // Odin
+        24 => Hp(50), // Bahamut
+        26 => Mp(50), // Crusader
+        27 => Spd(2), // Raiden
         _ => return None,
     })
 }
@@ -1328,5 +1390,9 @@ pub fn esper_summon(d: &Data, esper: i32) -> i32 {
     let stone = esper_content(d, esper);
     let name = d.s("content", stone, "mes_id_name").to_string();
     let t = d.t("content");
-    t.ids.iter().copied().find(|&c| t.i(c, "type_id") == 4 && t.s(c, "mes_id_name") == name && d.i("ability", t.i(c, "type_value"), "ability_group_id") == 2).map_or(0, |c| t.i(c, "type_value"))
+    t.ids
+        .iter()
+        .copied()
+        .find(|&c| t.i(c, "type_id") == 4 && t.s(c, "mes_id_name") == name && d.i("ability", t.i(c, "type_value"), "ability_group_id") == 2)
+        .map_or(0, |c| t.i(c, "type_value"))
 }

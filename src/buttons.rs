@@ -32,8 +32,19 @@ const DEEDS: [(u32, u32); 16] = [
 const ORDER: [usize; 16] = [0, 1, 3, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 /// Keys that always work, unless they were given another task: the arrows,
 /// Shift, Escape, the pad's Enter, Page Up and Page Down, Android's Back.
-const ALSO: [(u32, u32); 11] =
-    [(82, pad::UP), (81, pad::DOWN), (80, pad::LEFT), (79, pad::RIGHT), (88, pad::OK), (225, pad::BACK), (229, pad::BACK), (41, pad::BACK), (75, pad::PGUP), (78, pad::PGDN), (270, pad::BACK)];
+const ALSO: [(u32, u32); 11] = [
+    (82, pad::UP),
+    (81, pad::DOWN),
+    (80, pad::LEFT),
+    (79, pad::RIGHT),
+    (88, pad::OK),
+    (225, pad::BACK),
+    (229, pad::BACK),
+    (41, pad::BACK),
+    (75, pad::PGUP),
+    (78, pad::PGDN),
+    (270, pad::BACK),
+];
 
 const ESCAPE: u32 = 41;
 
@@ -203,7 +214,13 @@ impl Game {
             let n = lines.len();
             let fits = |from: usize| {
                 let mut left = TALL - 16;
-                lines[from..].iter().take_while(|&l| { left -= height(l); left >= 0 }).count()
+                lines[from..]
+                    .iter()
+                    .take_while(|&l| {
+                        left -= height(l);
+                        left >= 0
+                    })
+                    .count()
             };
             if !can(&lines[sel]) {
                 sel += 1;
@@ -331,7 +348,11 @@ impl Game {
                         if self.ask_over(&q, true) {
                             let usual = Binds::default();
                             let b = &mut self.p.binds;
-                            if keyboard { b.keys = usual.keys } else { b.pad = usual.pad }
+                            if keyboard {
+                                b.keys = usual.keys
+                            } else {
+                                b.pad = usual.pad
+                            }
                             self.settings.binds = b.clone();
                             crate::save::save_options(&self.dirs.saves, &self.settings);
                             self.p.let_go();

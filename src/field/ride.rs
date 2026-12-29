@@ -29,7 +29,11 @@ pub(super) fn parked(m: &Map, e: &Ent) -> bool {
     let (x, y) = (e.x.round(), e.y.round());
     // Not a wide, tall thing whose foot is just below the edge: it reaches in
     // (the table of FFVI's ending, map 584).
-    let reaches = !m.wrap && e.obj.kind() == 10 && y >= m.h as f32 && y < m.h as f32 + 2.0 && e.sheet.as_ref().is_some_and(|s| s.rects.values().any(|r| r.2 >= 160 && r.3 >= 48));
+    let reaches = !m.wrap
+        && e.obj.kind() == 10
+        && y >= m.h as f32
+        && y < m.h as f32 + 2.0
+        && e.sheet.as_ref().is_some_and(|s| s.rects.values().any(|r| r.2 >= 160 && r.3 >= 48));
     e.mv.is_none() && !reaches && (x < 0.0 || y < 0.0 || x >= m.w as f32 || y >= m.h as f32)
 }
 
@@ -186,7 +190,8 @@ impl Game {
     }
     pub(super) fn lands(&self, ride: i32, x: i32, y: i32) -> bool {
         let t = self.map().terrain_at(x, y);
-        self.d.i("landing_group", self.d.i("transportation", self.transport(ride), "landing_group_id"), &type_col2(t)) == 1 && !self.f.ents.iter().any(|e| matches!(e.obj.kind(), 3 | 2) && e.covers(x, y))
+        self.d.i("landing_group", self.d.i("transportation", self.transport(ride), "landing_group_id"), &type_col2(t)) == 1
+            && !self.f.ents.iter().any(|e| matches!(e.obj.kind(), 3 | 2) && e.covers(x, y))
     }
     /// The scene that takes the place of landing there: cells of kind 21, for
     /// the ships they name (`TransportationEvent.OnStartLanding`): FFII's

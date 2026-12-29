@@ -23,12 +23,12 @@ mod three;
 mod two;
 mod words;
 
-use crate::ways::Screens;
-use crate::field::{dir_of_bits, Ent, Mv, DX, DY, LEADER};
 use crate::audio::{OTHER, PLACE};
+use crate::field::{dir_of_bits, Ent, Mv, DX, DY, LEADER};
 use crate::game::Game;
 use crate::map::Map;
 use crate::rules::{KO, STONE};
+use crate::ways::Screens;
 pub use load::*;
 pub use pages::*;
 pub use puppets::*;

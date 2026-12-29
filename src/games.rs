@@ -93,9 +93,7 @@ pub fn bundle_dir(game: &Path) -> Option<PathBuf> {
     let mut tries: Vec<PathBuf> = ALL.iter().map(|e| game.join(e.data).join("StreamingAssets/aa/StandaloneWindows64")).collect();
     tries.push(game.join("StreamingAssets/aa/StandaloneWindows64"));
     tries.push(game.to_path_buf());
-    tries.into_iter().find(|p| {
-        crate::install::names(p).is_ok_and(|d| d.iter().any(|f| f.starts_with("master_assets_all")))
-    })
+    tries.into_iter().find(|p| crate::install::names(p).is_ok_and(|d| d.iter().any(|f| f.starts_with("master_assets_all"))))
 }
 
 /// Which game an install is: from its folder names, else from its music bundle.

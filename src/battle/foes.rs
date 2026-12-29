@@ -55,7 +55,8 @@ impl Battle {
         if id == 0 || name.is_empty() || name == "none" {
             return None;
         }
-        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(crate::games::resolve(&g.d.root.join("ai").join(format!("{name}.json")))).ok()?).ok()?;
+        let v: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(crate::games::resolve(&g.d.root.join("ai").join(format!("{name}.json")))).ok()?).ok()?;
         let nums = |o: &serde_json::Value, k: &str| -> Vec<f64> { o[k].as_array().into_iter().flatten().map(|x| x.as_f64().unwrap_or(0.0)).collect() };
         let lines = v["Mnemonics"].as_array()?.iter().map(|m| {
             let o = &m["operands"];
@@ -73,7 +74,11 @@ impl Battle {
     fn script_unit(&self, g: &Game, side: i32, who: i32) -> Option<usize> {
         if side == 1 {
             let heroes = self.heroes_up();
-            heroes.iter().copied().find(|&k| self.units[k].hero.is_some_and(|h| g.s.party.get(h).is_some_and(|c| c.cid == who))).or_else(|| heroes.first().copied())
+            heroes
+                .iter()
+                .copied()
+                .find(|&k| self.units[k].hero.is_some_and(|h| g.s.party.get(h).is_some_and(|c| c.cid == who)))
+                .or_else(|| heroes.first().copied())
         } else {
             let foes = self.foes_up();
             foes.iter().copied().find(|&k| self.units[k].place as i32 == who - 1).or_else(|| foes.first().copied())
@@ -223,7 +228,9 @@ impl Battle {
     /// Returns None when no line of moves is reached on a turn.
     fn six_script(&mut self, g: &mut Game, i: usize, v: &serde_json::Value, ev: Ev, target: usize) -> Option<Vec<Act>> {
         let ms = v["Mnemonics"].as_array()?;
-        let nums = |m: &serde_json::Value, k: &str| -> Vec<i32> { m["operands"][k].as_array().into_iter().flatten().map(|x| x.as_f64().unwrap_or(0.0) as i32).collect() };
+        let nums = |m: &serde_json::Value, k: &str| -> Vec<i32> {
+            m["operands"][k].as_array().into_iter().flatten().map(|x| x.as_f64().unwrap_or(0.0) as i32).collect()
+        };
         let hit = match ev {
             Ev::Hit(h) => h,
             _ => Struck::default(),
@@ -246,7 +253,8 @@ impl Battle {
             let name = m["mnemonic"].as_str().unwrap_or("");
             let iv = nums(m, "iValues");
             let rv = nums(m, "rValues");
-            let words: Vec<String> = m["operands"]["sValues"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|x| !x.is_empty()).map(str::to_string).collect();
+            let words: Vec<String> =
+                m["operands"]["sValues"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|x| !x.is_empty()).map(str::to_string).collect();
             if let Some((yes, to)) = self.script_asks(g, i, ev, &hit, name, &words, &iv, &rv) {
                 if yes && to > 0 {
                     pc = to as usize;
@@ -330,7 +338,13 @@ impl Battle {
     fn script_asks(&mut self, g: &Game, i: usize, ev: Ev, hit: &Struck, name: &str, words: &[String], iv: &[i32], rv: &[i32]) -> Option<(bool, i32)> {
         let op = words.first().map_or("", |w| w.as_str());
         let a = |k: usize| iv.get(k).copied().unwrap_or(0);
-        let side = |s: i32| -> Vec<usize> { if s == 1 { self.heroes_up() } else { self.foes_up() } };
+        let side = |s: i32| -> Vec<usize> {
+            if s == 1 {
+                self.heroes_up()
+            } else {
+                self.foes_up()
+            }
+        };
         match name {
             "IsMyCondition" => Some((self.units[i].has(a(0)), a(1))),
             "IsNotCondition" => Some((!self.has_type(&g.d, i, a(0)), a(1))),
@@ -369,7 +383,13 @@ impl Battle {
             "IsGroupAlive" => Some((self.foes().filter(|&k| self.units[k].monster == self.units[i].monster).all(|k| self.units[k].up()), a(0))),
             "IsUnitAliveCount" => Some((compare(side(a(0)).len() as i32, op, a(1)), a(2))),
             // [side, condition type, 1 has it / 0 hasn't, line]: anyone there.
-            "IsCheckUnitStatus" => Some((side(a(0)).iter().chain(self.heroes().filter(|&h| a(0) == 1 && !self.units[h].up()).collect::<Vec<_>>().iter()).any(|&k| self.has_type(&g.d, k, a(1)) == (a(2) == 1)), a(3))),
+            "IsCheckUnitStatus" => Some((
+                side(a(0))
+                    .iter()
+                    .chain(self.heroes().filter(|&h| a(0) == 1 && !self.units[h].up()).collect::<Vec<_>>().iter())
+                    .any(|&k| self.has_type(&g.d, k, a(1)) == (a(2) == 1)),
+                a(3),
+            )),
             // An ally in that place was struck: its friend answers.
             "IsReverseUnit" => Some((hit.who != usize::MAX && hit.who != i && self.placed(a(0), a(1)) == Some(hit.who), a(2))),
             "IsCheckPlayerId" => Some((self.heroes().any(|h| self.units[h].hero.is_some_and(|p| g.s.party.get(p).is_some_and(|c| c.cid == a(0)))), a(1))),
@@ -386,10 +406,25 @@ impl Battle {
             // shapes).
             "IsModeSelecting" => Some((self.units[i].ai_mode == a(0), a(1))),
             // FFV: [1 fight / 2 magic / 3 item, line] (estimated).
-            "IsCounterTypeIdAllSystemType" => Some((hit.kind != 0 && match a(0) { 1 => hit.physical, 3 => hit.item != 0, _ => !hit.physical && hit.item == 0 }, a(1))),
+            "IsCounterTypeIdAllSystemType" => Some((
+                hit.kind != 0
+                    && match a(0) {
+                        1 => hit.physical,
+                        3 => hit.item != 0,
+                        _ => !hit.physical && hit.item == 0,
+                    },
+                a(1),
+            )),
             // FFV: [side, parameter, 0 = / 1 > / 2 <, value, line]; read
             // as the monster's own HP (estimated: Byblos's 800).
-            "IsParameterValue" => Some((match a(2) { 0 => self.units[i].hp == a(3), 1 => self.units[i].hp > a(3), _ => self.units[i].hp < a(3) }, a(4))),
+            "IsParameterValue" => Some((
+                match a(2) {
+                    0 => self.units[i].hp == a(3),
+                    1 => self.units[i].hp > a(3),
+                    _ => self.units[i].hp < a(3),
+                },
+                a(4),
+            )),
             // FFV: [element, line] when struck by that element.
             "IsRecevieAttribute" => Some((hit.el != 0 && hit.el == a(0), a(1))),
             _ => None,
@@ -553,7 +588,13 @@ impl Battle {
         // Those naming a command or an ability put it first, with
         // a rate of 0.
         let skip = match name {
-            "CounterActReceiveCommand" | "CounterActByAbility" | "CounterActRecevieAbility" | "CounterActByAbilityOne" | "CounterActAttribute" | "CounterActAttributeMultiAbility" | "CounterActByForAiTypeId" => 1,
+            "CounterActReceiveCommand"
+            | "CounterActByAbility"
+            | "CounterActRecevieAbility"
+            | "CounterActByAbilityOne"
+            | "CounterActAttribute"
+            | "CounterActAttributeMultiAbility"
+            | "CounterActByForAiTypeId" => 1,
             "CounterActAnyConditionTarget" => 2,
             _ => 0,
         };
@@ -625,7 +666,11 @@ impl Battle {
                     let friend = self.foes().filter(|&j| j != k).find(|&j| before.get(j).is_some_and(|b| b.2 && self.units[j].hp < b.0));
                     if let (Some(j), Some(v)) = (friend, self.script_of(g, k)) {
                         let (side, place) = (2, self.units[j].place + 1);
-                        let asks = v["Mnemonics"].as_array().into_iter().flatten().any(|m| m["mnemonic"] == "IsReverseUnit" && m["operands"]["iValues"][0] == side && m["operands"]["iValues"][1] == place);
+                        let asks = v["Mnemonics"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .any(|m| m["mnemonic"] == "IsReverseUnit" && m["operands"]["iValues"][0] == side && m["operands"]["iValues"][1] == place);
                         if asks {
                             let acts = self.six_script(g, k, &v, Ev::Hit(Struck { who: j, ..hit }), i).unwrap_or_default();
                             for a in acts {

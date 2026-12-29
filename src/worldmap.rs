@@ -24,7 +24,11 @@ pub struct World {
 /// The row for a map: the one a scene chose (ChangeGpsData), if it is this
 /// map's, otherwise the map's first.
 pub fn row(d: &Data, s: &State, map: i32) -> i32 {
-    if d.i("gps", s.gps, "map_id") == map { s.gps } else { d.t("gps").find("map_id", map).unwrap_or(1) }
+    if d.i("gps", s.gps, "map_id") == map {
+        s.gps
+    } else {
+        d.t("gps").find("map_id", map).unwrap_or(1)
+    }
 }
 
 /// The row the large map shows inside a place: that of the world last walked

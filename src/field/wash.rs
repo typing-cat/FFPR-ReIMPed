@@ -42,7 +42,11 @@ impl Wash {
         }
     }
     pub fn seen(&self) -> bool {
-        if self.times { self.now[..3] != [1.0; 3] } else { self.now[3] > 0.0 }
+        if self.times {
+            self.now[..3] != [1.0; 3]
+        } else {
+            self.now[3] > 0.0
+        }
     }
     /// The colour as one number, and its strength.
     pub fn pair(&self) -> (u32, f32) {

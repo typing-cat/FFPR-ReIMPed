@@ -2,8 +2,8 @@
 //! key is pressed, the picture fades, and the last save is offered (FFVI
 //! first shows its leader alone in the dark, `sc_e_0258_1`; MECHANICS.md,
 //! "Defeat").
-use crate::gfx::{self, WHITE, YELLOW};
 use crate::game::{Game, H, W};
+use crate::gfx::{self, WHITE, YELLOW};
 use crate::platform as pad;
 use crate::rules::State;
 use crate::script::Flow;

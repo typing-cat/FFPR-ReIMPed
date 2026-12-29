@@ -16,7 +16,8 @@ impl Game {
             return self.fly_to(n);
         };
         let ui = self.d.root.join("ui");
-        self.f.arrows = ["unselected", "selected02", "selected01"].iter().filter_map(|n| crate::gfx::Img::load(&ui.join(format!("ui_ff6_arrow_{n}.png")))).collect();
+        self.f.arrows =
+            ["unselected", "selected02", "selected01"].iter().filter_map(|n| crate::gfx::Img::load(&ui.join(format!("ui_ff6_arrow_{n}.png")))).collect();
         self.f.path = Some((way, 0.0));
         while let Some((_, t)) = self.f.path {
             let asked = t - (way.secs() - FORK_SECS);
@@ -72,7 +73,10 @@ impl Game {
         self.f.face = n.strip_prefix("顔グラ表示：").and_then(|w| self.d.ja_names.iter().find(|(_, j)| w.contains(j.as_str())).map(|p| p.0));
     }
     pub(super) fn ending_roll(&mut self, n: &str) {
-        let k: usize = n["スタッフロール再生：".len()..].chars().filter_map(|c| c.to_digit(10).or_else(|| "０１２３４５６７８９".chars().position(|d| d == c).map(|d| d as u32))).fold(0, |a, d| a * 10 + d as usize);
+        let k: usize = n["スタッフロール再生：".len()..]
+            .chars()
+            .filter_map(|c| c.to_digit(10).or_else(|| "０１２３４５６７８９".chars().position(|d| d == c).map(|d| d as u32)))
+            .fold(0, |a, d| a * 10 + d as usize);
         let parts = read_roll(&self.d.root.join("message").join("roll"), 7);
         if let Some(lines) = parts.get(k.max(1) - 1).filter(|l| !l.is_empty()) {
             self.f.roll = Some((lines.clone(), self.time));
@@ -136,7 +140,13 @@ impl Game {
         let leads = n.contains("先頭") && !n.contains("以外");
         let picks: Vec<(usize, usize, usize)> = if n.contains("２・３") {
             vec![(1, 2, 0), (2, 3, 0)]
-        } else if let Some(p) = if n.contains("スロット２") { Some(2) } else if n.contains("スロット３") { Some(3) } else { None } {
+        } else if let Some(p) = if n.contains("スロット２") {
+            Some(2)
+        } else if n.contains("スロット３") {
+            Some(3)
+        } else {
+            None
+        } {
             (if n.contains("以外") { 1 } else { 0 }..if leads { 1 } else { 4 }).map(|k| (k, p, k)).collect()
         } else {
             vec![]

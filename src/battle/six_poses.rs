@@ -157,7 +157,11 @@ impl Battle {
         let u = &self.units[i];
         let cid = g.s.party.get(u.hero?)?.cid;
         // (in the armour everyone rides in)
-        if self.mech.is_some() || !u.up() { None } else { entrance(cid, self.opening, u.turn) }
+        if self.mech.is_some() || !u.up() {
+            None
+        } else {
+            entrance(cid, self.opening, u.turn)
+        }
     }
     /// Whoever an effect brought in and is done stands in their place.
     pub(super) fn arrived(&mut self, who: &[(usize, i32)], home: &[(i32, i32)], all: bool) {
@@ -195,7 +199,11 @@ impl Battle {
     /// Victory: once round on the spot in 0.3 s, then cheering.
     pub(super) fn six_cheer(&self, g: &Game) -> Option<&'static str> {
         let t = g.time - self.won.filter(|_| self.six_game && self.mech.is_none())?;
-        Some(if t < 0.3 { ["Win_00", "HandsUp_00", "WinR_00", "HandsUpB_00"][((t / 0.075) as usize).min(3)] } else { ["Win_00", "WalkL_01"][((t - 0.3) / 0.4) as usize % 2] })
+        Some(if t < 0.3 {
+            ["Win_00", "HandsUp_00", "WinR_00", "HandsUpB_00"][((t / 0.075) as usize).min(3)]
+        } else {
+            ["Win_00", "WalkL_01"][((t - 0.3) / 0.4) as usize % 2]
+        })
     }
     /// How far a hero steps out to act: 16 before the front row's place.
     pub(super) fn six_step(&self, i: usize) -> f32 {
@@ -293,7 +301,13 @@ impl Battle {
         for row in self.six_arms(g, i) {
             let asset = g.d.i("weapon", row, "battle_equipment_asset_id");
             let name = g.d.s("battle_equipment_asset", asset, "asset_name").to_string();
-            blades.push(Blade { row, sheet: g.sheets.get(&name), kind: g.d.i("battle_equipment_asset", asset, "type_id"), motion: g.d.i("battle_equipment_asset", asset, "motion_type"), fx: g.d.i("weapon", row, "battle_effect_asset_id") });
+            blades.push(Blade {
+                row,
+                sheet: g.sheets.get(&name),
+                kind: g.d.i("battle_equipment_asset", asset, "type_id"),
+                motion: g.d.i("battle_equipment_asset", asset, "motion_type"),
+                fx: g.d.i("weapon", row, "battle_effect_asset_id"),
+            });
         }
         if blades.is_empty() {
             blades.push(Blade { row: 1, sheet: None, kind: 3, motion: 7, fx: g.d.i("weapon", 1, "battle_effect_asset_id") });
@@ -426,17 +440,20 @@ impl Battle {
             return vec![];
         }
         let who: Vec<usize> = std::iter::once(by).chain(at.iter().copied().filter(|&t| t != by && self.units[t].hero.is_some())).collect();
-        let was = who.iter().map(|&k| {
-            let u = &mut self.units[k];
-            let old = (k, u.x, u.y, u.shift, self.story.home.get(k).copied().unwrap_or((u.x, u.y)));
-            // (the moves know of places, not of steps)
-            u.x += u.shift as i32;
-            u.shift = 0.0;
-            if let Some(h) = self.story.home.get_mut(k) {
-                *h = self.leaps.filter(|_| k == by).unwrap_or((u.x, u.y));
-            }
-            old
-        }).collect();
+        let was = who
+            .iter()
+            .map(|&k| {
+                let u = &mut self.units[k];
+                let old = (k, u.x, u.y, u.shift, self.story.home.get(k).copied().unwrap_or((u.x, u.y)));
+                // (the moves know of places, not of steps)
+                u.x += u.shift as i32;
+                u.shift = 0.0;
+                if let Some(h) = self.story.home.get_mut(k) {
+                    *h = self.leaps.filter(|_| k == by).unwrap_or((u.x, u.y));
+                }
+                old
+            })
+            .collect();
         self.act_moves(&e, by, at);
         was
     }
@@ -462,11 +479,16 @@ impl Battle {
     /// several any, `estimated`).
     pub(super) fn six_guard(&mut self, g: &mut Game, t: usize) {
         let Some(h) = self.units[t].hero.filter(|_| !self.clad(t) && self.units[t].up()) else { return };
-        let icons: Vec<i32> = g.s.party[h].gear.iter().map(|&c| match g.d.kind(c) {
-            Kind::Weapon(w) => g.d.i("weapon", w, "guard_icon"),
-            Kind::Armor(a) => g.d.i("armor", a, "guard_icon"),
-            _ => 0,
-        }).filter(|&n| n > 0).collect();
+        let icons: Vec<i32> = g.s.party[h]
+            .gear
+            .iter()
+            .map(|&c| match g.d.kind(c) {
+                Kind::Weapon(w) => g.d.i("weapon", w, "guard_icon"),
+                Kind::Armor(a) => g.d.i("armor", a, "guard_icon"),
+                _ => 0,
+            })
+            .filter(|&n| n > 0)
+            .collect();
         self.units[t].pose = "WalkL_00";
         self.wait(g, 0.17);
         if !icons.is_empty() {

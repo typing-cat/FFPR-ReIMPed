@@ -51,7 +51,13 @@ pub fn begin(file: PathBuf, game: u8) {
         let said = std::process::Command::new("getprop").arg("ro.product.model").output();
         model = said.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
     }
-    note(&format!("FF{game} speed test, version {}, {} {}, {} cores", env!("CARGO_PKG_VERSION"), std::env::consts::ARCH, model.trim_matches(['\0', '\n', ' ']), std::thread::available_parallelism().map_or(1, |n| n.get())));
+    note(&format!(
+        "FF{game} speed test, version {}, {} {}, {} cores",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::ARCH,
+        model.trim_matches(['\0', '\n', ' ']),
+        std::thread::available_parallelism().map_or(1, |n| n.get())
+    ));
     note(&format!("{:16} {:>9} {:>9} {:>9} {:>12} {:>6}", "", "work, ms", "slowest", "one", "pictures", "late"));
     note(&format!("{:16} {:>9} {:>9} {:>9} {:>12} {:>6}", "place", "average", "half sec.", "picture", "a second", ""));
 }

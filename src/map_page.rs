@@ -205,7 +205,8 @@ impl Game {
             _ => &[9],
         };
         let all = &self.d.t("transportation").ids;
-        let mut names: Vec<&str> = all.iter().filter(|&&i| kinds.contains(&self.d.i("transportation", i, "type_id"))).map(|&i| name(i)).filter(|n| self.d.has_msg(n)).collect();
+        let mut names: Vec<&str> =
+            all.iter().filter(|&&i| kinds.contains(&self.d.i("transportation", i, "type_id"))).map(|&i| name(i)).filter(|n| self.d.has_msg(n)).collect();
         names.dedup();
         match names[..] {
             [one] => self.d.msg(one).to_string(),
@@ -221,7 +222,10 @@ impl Game {
         let shops = self.d.t("shop_sign").ids.clone();
         let mut at = x;
         for (n, pic) in pics.iter().enumerate() {
-            let sign = |i: &&i32| self.d.i("shop_sign", **i, "gps_area_id") == s.area && self.d.ways.signs.get(self.d.i("shop_sign", **i, "sign_type") as usize) == Some(&(n as i32 + 1));
+            let sign = |i: &&i32| {
+                self.d.i("shop_sign", **i, "gps_area_id") == s.area
+                    && self.d.ways.signs.get(self.d.i("shop_sign", **i, "sign_type") as usize) == Some(&(n as i32 + 1))
+            };
             let open = |i: &i32| {
                 let (a, b) = (self.d.i("shop_sign", *i, "display_start"), self.d.i("shop_sign", *i, "display_end"));
                 (a <= 0 || worldmap::flag(&self.s, a)) && (b <= 0 || !worldmap::flag(&self.s, b))
@@ -243,7 +247,8 @@ impl Game {
     /// how many there are (treasure_box.csv).
     fn found_in(&self, area: i32, kind: i32) -> (usize, usize) {
         let t = |i: &i32, c| self.d.i("treasure_box", *i, c);
-        let of: Vec<i32> = self.d.t("treasure_box").ids.iter().filter(|i| t(i, "gps_area_id") == area && t(i, "treasure_type") == kind).map(|i| t(i, "flag")).collect();
+        let of: Vec<i32> =
+            self.d.t("treasure_box").ids.iter().filter(|i| t(i, "gps_area_id") == area && t(i, "treasure_type") == kind).map(|i| t(i, "flag")).collect();
         (of.iter().filter(|f| self.s.flag(5, **f)).count(), of.len())
     }
 }

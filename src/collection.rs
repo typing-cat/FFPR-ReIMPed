@@ -50,7 +50,11 @@ fn sound(gamedata: &Path, n: u8, id: i32) -> Option<Arc<Clip>> {
 fn offset(k: usize, pos: f32, n: usize) -> f32 {
     let n = n as f32;
     let d = (k as f32 - pos).rem_euclid(n);
-    if d > n / 2.0 { d - n } else { d }
+    if d > n / 2.0 {
+        d - n
+    } else {
+        d
+    }
 }
 
 fn draw(img: &mut Img, cards: &[Card], pos: f32) {

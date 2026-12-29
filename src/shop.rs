@@ -4,8 +4,8 @@ use crate::game::Game;
 use crate::gfx::{self, CYAN, GREY, WHITE, YELLOW};
 use crate::platform as pad;
 use crate::rules::slot_of;
-use crate::ways::Screens;
 use crate::ui::{Key, LW, RW, RX};
+use crate::ways::Screens;
 
 const PER: usize = 7;
 const PER_SELL: usize = 10;
@@ -43,7 +43,12 @@ impl Game {
         // (FFVI's Figaro sells at half price while Edgar leads).
         let goods: Vec<(i32, i32)> = t.ids.iter().filter(|&&i| t.i(i, "group_id") == group).map(|&i| (t.i(i, "content_id"), t.i(i, "coefficient"))).collect();
         let goods: Vec<(i32, i32)> = goods.into_iter().map(|(c, k)| (c, (self.d.price(c) + k).max(1))).collect();
-        let limit: Vec<(i32, i32)> = t.ids.iter().filter(|&&i| t.i(i, "group_id") == group && t.i(i, "purchase_limit") > 0).map(|&i| (t.i(i, "content_id"), t.i(i, "purchase_limit"))).collect();
+        let limit: Vec<(i32, i32)> = t
+            .ids
+            .iter()
+            .filter(|&&i| t.i(i, "group_id") == group && t.i(i, "purchase_limit") > 0)
+            .map(|&i| (t.i(i, "content_id"), t.i(i, "purchase_limit")))
+            .collect();
         let title = strip(self.d.msg(self.d.s("product_group", group, "mes_id_name")));
         let spells = goods.iter().any(|&(c, _)| matches!(self.d.kind(c), Kind::Ability(_)));
         if !hello.is_empty() && hello != "None" {
@@ -213,22 +218,28 @@ impl Game {
             if self.d.ways.screens == Screens::Six {
                 self.six_shop_party(on, marks);
             } else {
-            for k in 0..self.s.party.len() {
-                let x = RX + 34 + k as i32 * 104;
-                let (who, down) = ((self.s.party[k].cid, self.s.party[k].job), self.s.party[k].hp == 0);
-                let pose = if down { "Down_00" } else if asking && marks[k] > 0 { "Win_00" } else { "Default_00" };
-                self.figure_of(who, pose, x + 4, 282);
-                match marks[k] {
-                    1 => self.put_art("ui_common_shopstatusarrow01", x - 12, 288, 21, 15),
-                    -1 => self.put_art("ui_common_shopstatusarrow02", x - 12, 288, 21, 15),
-                    _ => {}
-                }
-                if let Some(Kind::Ability(a)) = on.map(|c| self.d.kind(c)) {
-                    if self.s.party[k].knows(a) {
-                        self.put_art("ui_common_shopequipped01", x + 66, 304, 24, 24);
+                for k in 0..self.s.party.len() {
+                    let x = RX + 34 + k as i32 * 104;
+                    let (who, down) = ((self.s.party[k].cid, self.s.party[k].job), self.s.party[k].hp == 0);
+                    let pose = if down {
+                        "Down_00"
+                    } else if asking && marks[k] > 0 {
+                        "Win_00"
+                    } else {
+                        "Default_00"
+                    };
+                    self.figure_of(who, pose, x + 4, 282);
+                    match marks[k] {
+                        1 => self.put_art("ui_common_shopstatusarrow01", x - 12, 288, 21, 15),
+                        -1 => self.put_art("ui_common_shopstatusarrow02", x - 12, 288, 21, 15),
+                        _ => {}
+                    }
+                    if let Some(Kind::Ability(a)) = on.map(|c| self.d.kind(c)) {
+                        if self.s.party[k].knows(a) {
+                            self.put_art("ui_common_shopequipped01", x + 66, 304, 24, 24);
+                        }
                     }
                 }
-            }
             }
         }
         self.hi.window(RX, 356, RW, 80);
@@ -272,7 +283,13 @@ impl Game {
             let x = RX + 34 + k as i32 * 104;
             let p = self.s.party[k].clone();
             let can = on.is_some_and(|c| slot_of(&self.d, c).is_some() && p.can_equip(&self.d, c));
-            let pose = if p.hp == 0 { "Down_00" } else if can && self.time % 1.0 < 0.5 { "Win_00" } else { "Default_00" };
+            let pose = if p.hp == 0 {
+                "Down_00"
+            } else if can && self.time % 1.0 < 0.5 {
+                "Win_00"
+            } else {
+                "Default_00"
+            };
             self.member(&p, pose, x + 4, 286);
             if can && on.is_some_and(|c| p.gear.contains(&c)) {
                 self.put_art("ui_common_shopequipped02", x + 18, 279, 20, 20);
@@ -352,7 +369,13 @@ impl Game {
                 continue;
             }
             let have = self.s.count(c);
-            let mut most = if v.selling { have } else if price > 0 { (self.s.gil / price).min(99 - have) } else { 0 };
+            let mut most = if v.selling {
+                have
+            } else if price > 0 {
+                (self.s.gil / price).min(99 - have)
+            } else {
+                0
+            };
             if let Some(&(_, l)) = v.limit.iter().find(|x| x.0 == c).filter(|_| !v.selling) {
                 most = most.min(l);
             }
@@ -531,10 +554,22 @@ impl Game {
             };
             let mut to = (w, k);
             if nav & pad::DOWN != 0 {
-                to = if k < 2 { (w, k + 1) } else if w + 2 < n && can[w + 2] { (w + 2, 0) } else { to };
+                to = if k < 2 {
+                    (w, k + 1)
+                } else if w + 2 < n && can[w + 2] {
+                    (w + 2, 0)
+                } else {
+                    to
+                };
             }
             if nav & pad::UP != 0 {
-                to = if k > 0 { (w, k - 1) } else if w >= 2 && can[w - 2] { (w - 2, 2) } else { to };
+                to = if k > 0 {
+                    (w, k - 1)
+                } else if w >= 2 && can[w - 2] {
+                    (w - 2, 2)
+                } else {
+                    to
+                };
             }
             if nav & (pad::LEFT | pad::RIGHT) != 0 {
                 // The next member who can learn it.

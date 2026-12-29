@@ -97,7 +97,8 @@ impl Page {
             }
             let near = |of: &[(usize, i32)]| of.iter().min_by_key(|c| (c.1 - x).abs()).map(|c| c.0);
             // (the second row of the list has the first one's columns)
-            let found = if to == 1 { (0..COLS).min_by_key(|&k| (self.lies(k) - x).abs()).map(|k| k + COLS).filter(|&k| k < self.here.len()) } else { near(&rows[to]) };
+            let found =
+                if to == 1 { (0..COLS).min_by_key(|&k| (self.lies(k) - x).abs()).map(|k| k + COLS).filter(|&k| k < self.here.len()) } else { near(&rows[to]) };
             if let Some(k) = found {
                 return k;
             }
@@ -132,7 +133,9 @@ impl Page {
             Forming::LastBattle => (0..LINE).find(|&k| self.cells[LIST + k].is_none()),
             Forming::Parties(n) => {
                 let most = most.min(self.here.len() / n).max(1);
-                (0..n).find(|p| self.placed(p * PARTY..(p + 1) * PARTY).len() < most).and_then(|p| (p * PARTY..(p + 1) * PARTY).find(|&k| self.cells[LIST + k].is_none()))
+                (0..n)
+                    .find(|p| self.placed(p * PARTY..(p + 1) * PARTY).len() < most)
+                    .and_then(|p| (p * PARTY..(p + 1) * PARTY).find(|&k| self.cells[LIST + k].is_none()))
             }
         };
         let (Some(from), Some(to)) = (from, to) else { return if self.picked.is_some() { pad::BACK } else { pad::MENU } };
@@ -153,7 +156,11 @@ impl Page {
                 at = self.next(at, pad::DOWN);
                 row(at) == row(aim)
             });
-            if there { pad::DOWN } else { pad::LEFT }
+            if there {
+                pad::DOWN
+            } else {
+                pad::LEFT
+            }
         }
     }
 }
@@ -281,10 +288,13 @@ impl Game {
         } else {
             self.hi.clear(0xff000000);
         }
-        let (head, told) = (self.own(320), self.own(match p.kind {
-            Forming::Parties(n) => 325 + n as i32,
-            Forming::LastBattle => 332,
-        }));
+        let (head, told) = (
+            self.own(320),
+            self.own(match p.kind {
+                Forming::Parties(n) => 325 + n as i32,
+                Forming::LastBattle => 332,
+            }),
+        );
         self.hi.window(8, 8, 136, 36);
         self.hi.text_c(76, 18, &head, WHITE);
         self.hi.window(146, 8, W - 154, 36);
@@ -322,7 +332,11 @@ impl Game {
         }
         let point = |cell: usize| {
             let (x, y) = p.at(cell);
-            if cell >= LIST { (x + 24, y + 54) } else { (x + 16, y + 34) }
+            if cell >= LIST {
+                (x + 24, y + 54)
+            } else {
+                (x + 16, y + 34)
+            }
         };
         if let Some(from) = p.picked {
             let (x, y) = point(from);

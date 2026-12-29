@@ -108,7 +108,8 @@ pub(super) fn silenced(d: &Data, u: &Unit, ab: i32) -> bool {
 /// (`BattleAddExpPlug.GetExp`): some call others without end.
 pub(super) fn paid_for(d: &Data, formation: i32, monster: i32) -> usize {
     let row = d.misc["monster_party_max_exp"].as_array().into_iter().flatten().find(|v| v["monster_party_id"] == formation);
-    row.and_then(|r| r["monster_max_exp_value"].as_array()?.iter().find(|v| v["monster_id"] == monster)?["max_value"].as_u64()).map_or(usize::MAX, |n| n as usize)
+    row.and_then(|r| r["monster_max_exp_value"].as_array()?.iter().find(|v| v["monster_id"] == monster)?["max_value"].as_u64())
+        .map_or(usize::MAX, |n| n as usize)
 }
 /// Monsters that count as one beaten, however many there were.
 pub(super) fn counts_once(d: &Data, monster: i32) -> bool {
@@ -291,24 +292,31 @@ impl Battle {
             return targets;
         }
         let mine = self.units[i].hero.is_some();
-        targets.into_iter().filter_map(|t| {
-            let u = &self.units[t];
-            if !has_any(&g.d, u, &[REFLECT_T]) || unseen(&g.d, u) {
-                return Some(t);
-            }
-            if u.hero.is_some() != mine {
-                return Some(i);
-            }
-            let others = if mine { self.foes_open() } else { self.heroes_open() };
-            (!others.is_empty()).then(|| others[g.rng.range(0, others.len() as i32 - 1) as usize])
-        }).collect()
+        targets
+            .into_iter()
+            .filter_map(|t| {
+                let u = &self.units[t];
+                if !has_any(&g.d, u, &[REFLECT_T]) || unseen(&g.d, u) {
+                    return Some(t);
+                }
+                if u.hero.is_some() != mine {
+                    return Some(i);
+                }
+                let others = if mine { self.foes_open() } else { self.heroes_open() };
+                (!others.is_empty()).then(|| others[g.rng.range(0, others.len() as i32 - 1) as usize])
+            })
+            .collect()
     }
     /// Whom a confused monster's move is for: the sides are changed over. One
     /// standing monster of all, itself among them, where a hero would be; a hero
     /// for what it would do for itself (`ActSelect.GetAttackTargetDecisionConfusion`).
     pub(super) fn six_muddled(&self, g: &mut Game, ab: i32) -> usize {
         let of = if matches!(g.d.i("ability", ab, "battle_renge_id"), 1 | 2 | 5) { self.heroes_open() } else { self.foes_open() };
-        if of.is_empty() { 0 } else { of[g.rng.range(0, of.len() as i32 - 1) as usize] }
+        if of.is_empty() {
+            0
+        } else {
+            of[g.rng.range(0, of.len() as i32 - 1) as usize]
+        }
     }
     /// Whether `six_will` decides for someone.
     pub(super) fn willful(&self, d: &Data, i: usize) -> bool {
