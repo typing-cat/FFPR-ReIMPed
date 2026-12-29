@@ -597,7 +597,7 @@ impl Game {
         self.s = State::new(&self.d, party);
         self.s.gil = self.d.init("INIT_GIL").0;
         for (c, n) in self.d.init_items() {
-            self.s.give(c, n);
+            self.s.give(&self.d, c, n);
         }
         self.arrive(map, point)
     }
@@ -611,7 +611,7 @@ impl Game {
         let gil = self.d.init("INIT_GIL").0;
         self.s.gil = gil;
         for (c, n) in self.d.init_items() {
-            self.s.give(c, n);
+            self.s.give(&self.d, c, n);
         }
         let name = self.d.s("script", script, "script_name").to_string();
         let name = if name.is_empty() { "sc_e_0001".to_string() } else { name };

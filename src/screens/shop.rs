@@ -388,10 +388,10 @@ impl Game {
             if let Some(n) = self.how_many(v, &q, c, price, Some(most)) {
                 if v.selling {
                     self.s.take(c, n);
-                    self.s.give(1, price * n);
+                    self.s.give(&self.d, 1, price * n);
                 } else {
                     self.s.gil -= price * n;
-                    self.s.give(c, n);
+                    self.s.give(&self.d, c, n);
                 }
                 self.se(7);
             }

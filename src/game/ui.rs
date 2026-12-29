@@ -462,20 +462,10 @@ impl Game {
         }
         [42, 43, 44, 45, 46, 47, 48, 49, 375].iter().map(|&n| (self.t(n), n != 49 || can_save)).collect()
     }
-    /// The rows of the menu that FFI's list doesn't have: FFII's Key Terms,
-    /// FFIII's Jobs, FFV's Jobs and Abilities.
-    fn extra_rows(&self) -> &'static [usize] {
-        match self.d.game {
-            2 => &[5],
-            3 => &[3],
-            5 => &[3, 4],
-            _ => &[],
-        }
-    }
     /// The row of the menu that holds an entry of FFI's list.
     pub fn menu_row(&self, cmd: usize) -> usize {
         let mut row = cmd;
-        for &e in self.extra_rows() {
+        for &e in self.d.ways.more_rows {
             if e <= row {
                 row += 1;
             }
@@ -484,7 +474,7 @@ impl Game {
     }
     /// FFI's entry a row of the menu stands for (none: an extra row).
     pub fn menu_cmd(&self, row: usize) -> Option<usize> {
-        let extra = self.extra_rows();
+        let extra = self.d.ways.more_rows;
         if extra.contains(&row) {
             return None;
         }

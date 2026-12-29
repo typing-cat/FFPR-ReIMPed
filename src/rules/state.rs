@@ -1,6 +1,6 @@
 //! What a game in play keeps: the party, the bag, flags, places.
 use crate::data::{Data, Kind};
-use crate::rules::{fits, gear_slots, relic, slot_of, Char, MOST_GIL};
+use crate::rules::{fits, gear_slots, relic, slot_of, Char};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -400,9 +400,9 @@ impl State {
         self.items.iter().find(|i| i.0 == content).map_or(0, |i| i.1)
     }
     /// Adds things (or gil); false when nothing more fits.
-    pub fn give(&mut self, content: i32, n: i32) -> bool {
+    pub fn give(&mut self, d: &Data, content: i32, n: i32) -> bool {
         if content == 1 {
-            self.gil = (self.gil + n).min(MOST_GIL.load(std::sync::atomic::Ordering::Relaxed));
+            self.gil = (self.gil + n).min(d.most_gil);
             return true;
         }
         match self.items.iter_mut().find(|i| i.0 == content) {
@@ -437,11 +437,11 @@ impl State {
             self.take(content, 1);
         }
         if old != 0 {
-            self.give(old, 1);
+            self.give(d, old, 1);
         }
         let other = self.party[who].hold(d, slot, content);
         if other != 0 {
-            self.give(other, 1);
+            self.give(d, other, 1);
         }
         for row in d.misc["equipment_recovery_conditions"].as_array().into_iter().flatten().filter(|r| r["equipment_content_id"] == content) {
             self.party[who].cond.retain(|&c| !row["recovery_condition_ids"].as_array().is_some_and(|l| l.iter().any(|v| *v == c)));

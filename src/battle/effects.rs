@@ -23,7 +23,8 @@ impl Battle {
             return;
         }
         // (FFVI: some that don't strike wake as blows do)
-        let before = (self.six_game && !g.d.functions(fg).iter().any(|f| f[0] == 2)).then(|| (self.units[t].hp, self.units[t].cond.clone(), self.mp_of(g, t)));
+        let before = (self.rules == Rules::Six && !g.d.functions(fg).iter().any(|f| f[0] == 2))
+            .then(|| (self.units[t].hp, self.units[t].cond.clone(), self.mp_of(g, t)));
         for f in g.d.functions(fg) {
             if g.d.ways.battle == Rules::Six {
                 let harmed = before.as_ref().is_some_and(|b| self.units[t].hp < b.0);
@@ -91,7 +92,7 @@ impl Battle {
                 self.six_warmed(g, t);
             }
         }
-        if !done && self.six_game {
+        if !done && self.rules == Rules::Six {
             self.miss(g, t);
         } else if !done {
             self.pop(t, g.d.sys(17).to_string(), GREY);
@@ -275,7 +276,7 @@ impl Battle {
         }
         let l = g.d.cond_group(f[1]);
         // (FFVI: who stands and has none of them is missed, `RecoveryConditionMultiFunction.Calc`)
-        if self.six_game && self.units[t].up() && !self.units[t].cond.iter().any(|c| l.contains(&c.0)) {
+        if self.rules == Rules::Six && self.units[t].up() && !self.units[t].cond.iter().any(|c| l.contains(&c.0)) {
             return if l.contains(&KO()) { Did::NoMore } else { Did::No };
         }
         self.units[t].cond.retain(|c| !l.contains(&c.0));
@@ -298,7 +299,7 @@ impl Battle {
         }
         if six_states::as_a_blow(&g.d, ab) {
             self.six_struck(g, t, &h);
-        } else if self.six_game && h.hits > 0 && h.fire {
+        } else if self.rules == Rules::Six && h.hits > 0 && h.fire {
             self.six_warmed(g, t);
         }
         if h.hits == 0 {

@@ -55,10 +55,10 @@ impl Battle {
         });
         let gauge = |i: usize| {
             let u = &self.units[i];
-            let trance = self.six_game && u.has(TRANCE) && self.trance > 0.0 && u.hp > 0;
+            let trance = self.rules == Rules::Six && u.has(TRANCE) && self.trance > 0.0 && u.hp > 0;
             let full = if trance {
                 self.trance / self.tranced.max(0.1)
-            } else if self.six_game && u.hp == 0 {
+            } else if self.rules == Rules::Six && u.hp == 0 {
                 0.0
             } else {
                 self.atb.get(i).copied().unwrap_or(0.0)
@@ -116,13 +116,13 @@ impl Battle {
         let u = &self.units[i];
         let k = u.hero.unwrap();
         let ink = if u.hp == 0 {
-            if self.six_game {
+            if self.rules == Rules::Six {
                 GREY
             } else {
                 RED
             }
         } else if g.d.near_death(u.hp, u.mhp) {
-            if self.six_game {
+            if self.rules == Rules::Six {
                 RED
             } else {
                 YELLOW

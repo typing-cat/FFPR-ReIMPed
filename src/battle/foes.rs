@@ -159,10 +159,10 @@ impl Battle {
             return Act::Nothing;
         }
         let target = self.whom(g, &heroes);
-        if let Some(a) = if self.six_game { self.six_will(g, i) } else { None } {
+        if let Some(a) = if self.rules == Rules::Six { self.six_will(g, i) } else { None } {
             return a;
         }
-        if !self.six_game && self.units[i].has(CONFUSE()) {
+        if self.rules != Rules::Six && self.units[i].has(CONFUSE()) {
             let all: Vec<usize> = (0..self.units.len()).filter(|&k| k != i && self.units[k].up()).collect();
             return Act::Attack(all[g.rng.range(0, all.len() as i32 - 1) as usize]);
         }
@@ -509,7 +509,7 @@ impl Battle {
         }
         self.banner.clear();
         // (its window goes first: 2.3 s for words of 2, case `ymir-clock`)
-        if self.six_game {
+        if self.rules == Rules::Six {
             self.wait(g, 0.3);
         }
     }
@@ -733,7 +733,7 @@ impl Battle {
                 }
             }
             ab => {
-                if !self.six_game && six_states::barred(&g.d, &self.units[i], ab) {
+                if self.rules != Rules::Six && six_states::barred(&g.d, &self.units[i], ab) {
                     return Some(Act::Attack(target));
                 }
                 let target = match g.d.i("ability", ab, "battle_renge_id") {
@@ -794,11 +794,11 @@ impl Battle {
         };
         let (by, at) = (one(v / 100 % 100)? % ALL, one(v % 100)?);
         let ab = v / 10_000;
-        let jump = self.units[by].hero.is_some() && self.six_game && g.d.i("ability", ab, "type_id") == six_jump::UP;
+        let jump = self.units[by].hero.is_some() && self.rules == Rules::Six && g.d.i("ability", ab, "type_id") == six_jump::UP;
         let act = match ab {
             _ if jump => Act::Jump(at),
-            12 if self.six_game => Act::Sketch(at),
-            8 | 9 if self.six_game => Act::Steal { target: at, mug: ab == 9 },
+            12 if self.rules == Rules::Six => Act::Sketch(at),
+            8 | 9 if self.rules == Rules::Six => Act::Steal { target: at, mug: ab == 9 },
             _ => Act::Cast { ab, target: at, level: -1 },
         };
         self.act(g, by, act, true)

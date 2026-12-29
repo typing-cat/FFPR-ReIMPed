@@ -154,7 +154,7 @@ impl Battle {
                 odd("off the screen", format!("{} at {},{}", self.called(i), u.x, u.y));
             }
             let picked: Vec<i32> = if u.hero.is_some() { self.foes_up() } else { self.heroes_up() }.iter().map(|&k| self.units[k].x).collect();
-            if self.six_game
+            if self.rules == Rules::Six
                 && u.hero.is_some()
                 && !middle
                 && !picked.is_empty()
@@ -180,7 +180,7 @@ impl Battle {
     /// A foe of several parts: its part lies over the rest, and its name stands
     /// once in the list (`names`: monster, name, how many).
     pub(super) fn watch_parts(&self, d: &Data, order: &[usize]) {
-        if !crate::base::watch::on() || !self.six_game {
+        if !crate::base::watch::on() || self.rules != Rules::Six {
             return;
         }
         for (k, &i) in order.iter().enumerate().filter(|(_, i)| self.part_of(d, **i)) {
@@ -194,7 +194,7 @@ impl Battle {
         }
     }
     pub(super) fn watch_list(&self, d: &Data, names: &[(i32, String, i32)]) {
-        if !crate::base::watch::on() || !self.six_game {
+        if !crate::base::watch::on() || self.rules != Rules::Six {
             return;
         }
         for i in self.foes_up().into_iter().filter(|&i| self.part_of(d, i)) {

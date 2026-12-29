@@ -121,7 +121,7 @@ impl Game {
             }
         }
         for g in back {
-            self.s.give(g, 1);
+            self.s.give(&self.d, g, 1);
         }
     }
     pub(super) fn best_gear(&mut self) {
@@ -200,7 +200,7 @@ impl Game {
                             // Weapons first, then the rest, as the original lists them.
                             gear.sort_by_key(|&g| !matches!(self.d.kind(g), crate::data::Kind::Weapon(_)));
                             for g in gear {
-                                self.s.give(g, 1);
+                                self.s.give(&self.d, g, 1);
                             }
                         }
                     }

@@ -668,7 +668,7 @@ pub struct Battle {
     /// FFVI: what the Golem still takes for the party, and the elements a
     /// Force Field keeps from everyone.
     golem: i32,
-    six_game: bool,
+    rules: Rules,
     /// Seconds of the fight not yet dealt with (`six_pass`).
     passed: f32,
     /// FFVI: the one clock all monsters' timed script lines go by
@@ -780,7 +780,7 @@ impl Battle {
     /// 76, NotTargeting) while anyone else stands.
     pub fn foes_open(&self) -> Vec<usize> {
         let up = self.foes_up();
-        let open: Vec<usize> = up.iter().copied().filter(|&i| !self.six_game || !self.units[i].has(NOT_AIMED_AT) && !self.aloft(i)).collect();
+        let open: Vec<usize> = up.iter().copied().filter(|&i| self.rules != Rules::Six || !self.units[i].has(NOT_AIMED_AT) && !self.aloft(i)).collect();
         if open.is_empty() || self.atb.is_empty() {
             up
         } else {

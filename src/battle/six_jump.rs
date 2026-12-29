@@ -40,7 +40,7 @@ impl Battle {
         self.mech.is_some() && self.units[i].hero.is_some()
     }
     pub(super) fn aloft(&self, i: usize) -> bool {
-        self.six_game && self.units[i].has(ALOFT)
+        self.rules == Rules::Six && self.units[i].has(ALOFT)
     }
     /// Those of the party a foe can reach.
     pub(super) fn heroes_open(&self) -> Vec<usize> {
@@ -57,7 +57,7 @@ impl Battle {
     }
     /// Everyone is on the ground again.
     pub(super) fn all_down(&mut self) {
-        if self.six_game {
+        if self.rules == Rules::Six {
             for u in &mut self.units {
                 u.cond.retain(|c| c.0 != ALOFT);
             }

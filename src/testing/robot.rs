@@ -648,7 +648,7 @@ impl Driver for Robot {
         // Dried meat, as if bought where it is sold (Mobliz).
         if Self::wants_gau(g) && g.s.flag(4, 141) && !g.s.items.iter().any(|i| i.0 == MEAT) {
             println!("[{}]     buys dried meat", g.frame);
-            g.s.give(MEAT, 1);
+            g.s.give(&g.d, MEAT, 1);
         }
         g.auto_battle = true; // each fight's end turns it off
         let had = self.flags.len();

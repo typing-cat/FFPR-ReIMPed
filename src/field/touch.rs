@@ -304,7 +304,7 @@ impl Game {
             return r;
         }
         let (c, n) = (o.i("content_id"), o.i("content_num").max(1));
-        if !self.s.give(c, n) {
+        if !self.s.give(&self.d, c, n) {
             self.say_key("MSG_OTHER_13");
             return Flow::Go;
         }

@@ -1,5 +1,6 @@
 //! What knows nothing of the games' rules: dice, helper threads, where installs are,
 //! and the records that tests read.
+pub mod clock;
 pub mod crew;
 pub mod files;
 pub mod games;

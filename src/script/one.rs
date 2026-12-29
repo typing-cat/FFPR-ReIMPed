@@ -59,7 +59,7 @@ impl Game {
             "船の入手" => self.s.ship = Some((203, 146)),
             "カヌーの入手" => {
                 self.s.canoe = true;
-                self.s.give(58, 0);
+                self.s.give(&self.d, 58, 0);
             }
             "飛行船の入手" => {
                 self.s.airship = Some((212, 234));

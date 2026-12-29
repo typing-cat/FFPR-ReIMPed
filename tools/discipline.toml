@@ -32,97 +32,31 @@ most = 167
 why = "a list: one entry for each order of a tour"
 
 [[allow]]
-rule = "game"
-place = "battle/panel.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "game"
-place = "battle/setup.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "game"
-place = "battle/story.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "game"
-place = "field/watching.rs"
-most = 3
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "game"
-place = "game/ui.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "game"
-place = "rules/cond.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "game"
-place = "screens/menu.rs"
-most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "game"
-place = "script/mod.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
 rule = "global"
 place = "battle/watching.rs"
 most = 1
-why = "from before the audit (docs/AUDIT.md)"
+why = "what the watcher of tests has seen; the game never reads it"
+
+[[allow]]
+rule = "global"
+place = "data/ways.rs"
+most = 1
+why = "the game that runs, one at a time; conditions have its numbers in every formula"
 
 [[allow]]
 rule = "global"
 place = "draw/gfx.rs"
 most = 1
-why = "from before the audit (docs/AUDIT.md)"
+why = "the size of the letters now, a pen of the one picture being drawn; gfx::sized puts it back"
 
 [[allow]]
 rule = "global"
 place = "field/watching.rs"
 most = 1
-why = "from before the audit (docs/AUDIT.md)"
+why = "what the watcher of tests has seen; the game never reads it"
 
 [[allow]]
 rule = "global"
 place = "fx/lean.rs"
 most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "global"
-place = "rules/cond.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "global"
-place = "rules/mod.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "layer"
-place = "data/mod.rs rules"
-most = 2
-why = "from before the audit (docs/AUDIT.md)"
-
-[[allow]]
-rule = "unsafe"
-place = "screens/six_pages.rs"
-most = 1
-why = "from before the audit (docs/AUDIT.md)"
+why = "how fast this machine paints, measured on its one painting thread"

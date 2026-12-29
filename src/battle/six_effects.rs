@@ -216,7 +216,7 @@ impl Battle {
     /// A thing whose function (46) draws the move it does: the Chainsaw's
     /// blow, or one time in four the mask that fells at once.
     pub(super) fn six_drawn(&self, g: &mut Game, fg: i32) -> Option<i32> {
-        if !self.six_game {
+        if self.rules != Rules::Six {
             return None;
         }
         let grp = g.d.functions(fg).iter().find(|f| f[0] == 46)?[1];

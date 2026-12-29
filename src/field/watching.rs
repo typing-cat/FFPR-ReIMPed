@@ -220,7 +220,8 @@ impl Game {
         }
         if s.walk.0 >= 6.0 {
             let each = s.walk.1 as f32 / s.walk.0;
-            if self.d.game == 6 && !(1.5..=2.5).contains(&each) {
+            let usual = self.d.ways.step_pictures;
+            if usual > 0.0 && (each - usual).abs() > 0.5 {
                 odd("pace", format!("{each:.1} pictures a tile at {run:.3} s a tile ({place})"));
             }
             s.walk = (0.0, 0, h.frame);
@@ -228,7 +229,8 @@ impl Game {
     }
     /// A sheet that is one of the playable characters'.
     fn is_hero(&self, name: &str) -> bool {
-        self.d.game != 6 && self.f.men.iter().filter_map(|m| m.sheet.as_ref()).any(|r| self.sheet_name(std::rc::Rc::as_ptr(r) as usize) == name)
-            || self.d.game == 6 && (1..=14).any(|k| name.ends_with(&format!("_p{k:03}")))
+        let own = self.d.ways.hero_sheets;
+        own == 0 && self.f.men.iter().filter_map(|m| m.sheet.as_ref()).any(|r| self.sheet_name(std::rc::Rc::as_ptr(r) as usize) == name)
+            || (1..=own).any(|k| name.ends_with(&format!("_p{k:03}")))
     }
 }

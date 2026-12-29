@@ -16,7 +16,7 @@ const ROW: i32 = 11;
 impl Battle {
     /// The kind of opening whose places are in use (FFV keeps the usual ones).
     fn six_kind(&self) -> u8 {
-        if self.six_game {
+        if self.rules == Rules::Six {
             self.opening
         } else {
             1
@@ -142,7 +142,7 @@ impl Battle {
     /// Whether these stand on both sides of the others: FFVI's foes in a pincer,
     /// its heroes in a side attack.
     pub(super) fn parted(&self, heroes: bool) -> bool {
-        self.six_game && self.opening == if heroes { SIDE } else { PINCER }
+        self.rules == Rules::Six && self.opening == if heroes { SIDE } else { PINCER }
     }
     /// The right one of the two sides.
     pub(super) fn on_right(&self, i: usize) -> bool {

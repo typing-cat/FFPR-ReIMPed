@@ -432,7 +432,7 @@ impl Battle {
     /// (`change_ability_for_mp_shortage_list`) or nothing at all.
     pub(super) fn foe_pays(&mut self, g: &Game, i: usize, ab: i32) -> Option<i32> {
         let cost = g.d.i("ability", ab, "use_value");
-        if !self.six_game || self.units[i].hero.is_some() || cost <= 0 {
+        if self.rules != Rules::Six || self.units[i].hero.is_some() || cost <= 0 {
             return Some(ab);
         }
         if self.units[i].mp >= cost {

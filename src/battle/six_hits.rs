@@ -31,7 +31,7 @@ impl Battle {
     pub(super) fn six_shown(&mut self, g: &mut Game, i: usize, targets: &[usize], ab: i32, fg: i32, power: i32) -> Vec<usize> {
         const OBLIVION: i32 = 131;
         let always = self.sketches || matches!(g.d.i("ability", ab, "type_id"), 601 | 602 | 604) && ab != OBLIVION;
-        if !self.six_game || always {
+        if self.rules != Rules::Six || always {
             return targets.to_vec();
         }
         // Everything is worked out as it will be, and then put back.
@@ -78,7 +78,7 @@ impl Battle {
             show.falls(blade);
         }
         // FFVI's heroes jump, dash and pose as their moves say.
-        let acts = self.six_game && !self.clad(by) && (self.units[by].hero.is_some() || self.leaps.is_some());
+        let acts = self.rules == Rules::Six && !self.clad(by) && (self.units[by].hero.is_some() || self.leaps.is_some());
         let was = if acts { self.six_begin(by, at, fx_id, g) } else { vec![] };
         if self.leaps.is_some() {
             // (up in the air from the first picture on)
@@ -86,7 +86,7 @@ impl Battle {
         }
         // Some go on with a second sound once they arrive.
         let second = Some(g.d.i("battle_effect_asset", fx_id, "se_asset_id_2")).filter(|s| *s > 0);
-        let (arrives, calc) = (show.arrives(), show.calc_at().filter(|_| self.six_game));
+        let (arrives, calc) = (show.arrives(), show.calc_at().filter(|_| self.rules == Rules::Six));
         let brings = show.brings_at().unwrap_or(f32::INFINITY);
         let wears = show.wears().then_some((by, ""));
         self.show = Some(show);

@@ -196,7 +196,7 @@ impl Battle {
     }
     /// Victory: once round on the spot in 0.3 s, then cheering.
     pub(super) fn six_cheer(&self, g: &Game) -> Option<&'static str> {
-        let t = g.time - self.won.filter(|_| self.six_game && self.mech.is_none())?;
+        let t = g.time - self.won.filter(|_| self.rules == Rules::Six && self.mech.is_none())?;
         Some(if t < 0.3 {
             ["Win_00", "HandsUp_00", "WinR_00", "HandsUpB_00"][((t / 0.075) as usize).min(3)]
         } else {

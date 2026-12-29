@@ -11,12 +11,6 @@ pub use growth::*;
 use serde::{Deserialize, Serialize};
 pub use state::*;
 use std::collections::BTreeSet;
-
-/// The most gil one can own (`MAX_GIL`).
-static MOST_GIL: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(999_999);
-pub fn set_most_gil(n: i32) {
-    MOST_GIL.store(n, std::sync::atomic::Ordering::Relaxed);
-}
 #[derive(Clone, Serialize, Deserialize, Default, PartialEq, Debug)]
 #[serde(default)]
 pub struct Char {

@@ -394,7 +394,7 @@ impl Game {
             let g = self.s.party[w].gear[slot];
             if g != 0 && !self.s.party[w].can_equip(d, g) {
                 self.s.party[w].gear[slot] = 0;
-                self.s.give(g, 1);
+                self.s.give(&self.d, g, 1);
             }
         }
         let (s, d) = (&mut self.s, &self.d);

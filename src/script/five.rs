@@ -2,6 +2,16 @@
 use super::*;
 
 impl Game {
+    /// Scenes that may be skipped here though the original has no skip mark in
+    /// them: Tycoon, Galuf and Lenna, the meteor: on to Bartz in the world;
+    /// the scenes set nothing the story needs.
+    pub(super) fn five_skips(&mut self, n: &str) {
+        match n {
+            "sc_e_0001" => self.skip_to = Some((1, 1000, "sc_e_0001_9".to_string())),
+            "sc_e_0001_9" => self.skip_to = None,
+            _ => {}
+        }
+    }
     /// FFV's own SysCalls (docs/ff5/SCRIPTS.md); None when the name isn't one.
     pub(super) fn five_sys_call(&mut self, name: &str) -> Option<Option<End>> {
         match name {

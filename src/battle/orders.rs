@@ -220,7 +220,7 @@ impl Battle {
             }
         };
         match self.last[k] {
-            Act::Cast { ab: six_control::CONTROL, .. } if self.six_game && self.units.iter().any(|u| u.holds.is_some()) => Act::Attack(first),
+            Act::Cast { ab: six_control::CONTROL, .. } if self.rules == Rules::Six && self.units.iter().any(|u| u.holds.is_some()) => Act::Attack(first),
             Act::Cast { ab, target, level } if level == MP_CAST && g.s.party[k].mp >= g.s.party[k].mp_cost(&g.d, g.d.i("ability", ab, "use_value")) => {
                 let target = again(target);
                 Act::Cast { ab, target, level }
@@ -273,7 +273,7 @@ impl Battle {
             self.closed();
         }
         // (FFVI's stands still: logs of tests/cases/ff6/open-side)
-        if !self.six_game {
+        if self.rules != Rules::Six {
             self.slide_to(g, i, -10.0);
         }
         // The first page holds the usual orders, the second defending and flight.
@@ -294,12 +294,12 @@ impl Battle {
         }
         let r = loop {
             // (Control may have ended, or an imp's spells gone, meanwhile)
-            if deep != 0 && self.six_game && !self.six_commands(g, k).iter().any(|c| c.0 == deep && c.2) {
+            if deep != 0 && self.rules == Rules::Six && !self.six_commands(g, k).iter().any(|c| c.0 == deep && c.2) {
                 deep = 0;
                 self.closed();
             }
             if deep != 0 {
-                if self.six_game {
+                if self.rules == Rules::Six {
                     let names = self.six_commands(g, k).into_iter().map(|c| (c.1, c.2)).collect();
                     self.offered = (names, sel);
                 }
@@ -314,7 +314,7 @@ impl Battle {
                     break a;
                 }
             }
-            self.flowing = self.six_game && self.owed <= 0.0;
+            self.flowing = self.rules == Rules::Six && self.owed <= 0.0;
             self.owed = (self.owed - g.dt).max(0.0);
             if self.flowing {
                 self.listed += g.dt * six_time::gauge_pace(g);
@@ -323,7 +323,7 @@ impl Battle {
                 Some(t) => self.lived >= t,
                 None => self.flowing && self.six_breaks_in(&g.d),
             };
-            if leaves || self.six_game && ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) {
+            if leaves || self.rules == Rules::Six && ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) {
                 (self.paused, self.flowing) = (true, false);
                 self.resume = Some((i, sel, page, run_held, slid, turn, 0));
                 return None;
@@ -404,7 +404,7 @@ impl Battle {
         };
         self.flowing = false;
         // (FFVI's never stepped forward, and may be in the middle of a blow)
-        if !self.six_game {
+        if self.rules != Rules::Six {
             self.slide_to(g, i, 0.0);
         }
         r
@@ -434,7 +434,7 @@ impl Battle {
         (self.reels, self.first_of_two) = (None, None);
     }
     fn under(&mut self, g: &mut Game, k: usize, command: i32) -> Option<Act> {
-        self.flowing = self.six_game && g.settings.atb_active;
+        self.flowing = self.rules == Rules::Six && g.settings.atb_active;
         self.asked = command;
         let a = self.six_order(g, k, command);
         self.aimed.clear();
@@ -511,7 +511,7 @@ impl Battle {
             self.draw(g);
             self.pointers(g, &t);
             let both = may[side][0] && may[side][1];
-            if self.six_game && both {
+            if self.rules == Rules::Six && both {
                 self.six_key(g, Key::Prev, if all { [216, 214] } else { [215, 213] }[side], WIN_Y - 26);
             }
             g.end_frame();
@@ -534,12 +534,12 @@ impl Battle {
             }
             let near = if all || nav & pad::DIRS == 0 {
                 None
-            } else if self.six_game {
+            } else if self.rules == Rules::Six {
                 self.six_next(list, sel[side], nav, side == 1, out, may[side][1], some(1 - side))
             } else {
                 self.nearest(list, sel[side], nav, side == 1)
             };
-            if self.six_game && both && g.hit(pad::PGUP) {
+            if self.rules == Rules::Six && both && g.hit(pad::PGUP) {
                 all = !all;
             } else if let Some(k) = near {
                 sel[side] = k;
@@ -637,7 +637,7 @@ impl Battle {
                 g.finger((u.x - u.w / 2) * 2 + 4, (u.y - u.h / 2) * 2 - 8);
             }
         }
-        if self.six_game {
+        if self.rules == Rules::Six {
             // (its names are marked in the windows below)
             return;
         }

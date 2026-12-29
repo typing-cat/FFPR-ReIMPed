@@ -608,7 +608,7 @@ impl Tour {
                 if let crate::data::Kind::Esper(e) = g.d.kind(n(1)) {
                     g.s.espers.insert(e);
                 } else {
-                    g.s.give(n(1), n(2));
+                    g.s.give(&g.d, n(1), n(2));
                 }
             }
             // Who is in the party, and at which level: `party 2:7 1:5`

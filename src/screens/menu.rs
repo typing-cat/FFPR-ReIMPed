@@ -265,7 +265,7 @@ impl Game {
             self.backdrop();
             self.left_column(ITEMS, true);
             self.hi.window(RX, 8, RW - 100, 36);
-            let words = self.item_words();
+            let words = self.d.ways.item_words;
             for (k, w) in [words[0], words[1]].into_iter().enumerate() {
                 let x = RX + 70 + k as i32 * 160;
                 let t = self.own(w);
@@ -543,27 +543,6 @@ impl Game {
     }
 
     // ---- equipment ----------------------------------------------------------
-    /// The Magic screen's words in this game's numbering: the command,
-    /// "MP", "Cannot use magic." and FFII's "Forget" (0: none).
-    pub(super) fn magic_words(&self) -> [i32; 4] {
-        match self.d.game {
-            2 => [60, 58, 14, 69],
-            5 => [132, 143, 154, 0],
-            6 => [172, 148, 178, 0],
-            _ => [136, 147, 160, 0],
-        }
-    }
-    /// The Items screen's words in this game's numbering: Use, Key Items,
-    /// Sort, "No items." and "No key items.".
-    fn item_words(&self) -> [i32; 5] {
-        match self.d.game {
-            1 => [56, 54, 55, 60, 61],
-            2 => [60, 59, 61, 65, 66],
-            3 => [264, 263, 265, 269, 270],
-            5 => [146, 145, 147, 151, 152],
-            _ => [149, 148, 150, 154, 155],
-        }
-    }
     /// One of this game's own numbered words (FFII to FFVI number theirs
     /// differently from FFI).
     pub fn own(&self, n: i32) -> String {

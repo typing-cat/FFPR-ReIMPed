@@ -385,7 +385,7 @@ impl Battle {
             aimed: Vec::new(),
             took: Vec::new(),
             golem: 0,
-            six_game: g.d.ways.battle == Rules::Six,
+            rules: g.d.ways.battle,
             passed: 0.0,
             script_clock: 0.0,
             script_clock_held: false,
@@ -644,7 +644,8 @@ impl Battle {
         let home: Vec<(i32, i32)> = self.units.iter().map(|u| (u.x, u.y)).collect();
         // (FFVI: heroes with an entrance of their own make it, all at once, when
         // the others are in their places; nobody waits for the foes)
-        let own: Vec<(usize, i32)> = if self.six_game { self.heroes().filter_map(|i| self.six_own_way(g, i).map(|e| (i, e))).collect() } else { vec![] };
+        let own: Vec<(usize, i32)> =
+            if self.rules == Rules::Six { self.heroes().filter_map(|i| self.six_own_way(g, i).map(|e| (i, e))).collect() } else { vec![] };
         let mut entered = None;
         loop {
             let party = (t * 0.8 / 0.375_f32).min(1.0);
@@ -666,9 +667,9 @@ impl Battle {
                     u.shift = if u.up() { (1.0 - party) * from * u.way() } else { 0.0 };
                     // They walk in (FFVI) or run with one arm swinging, a
                     // picture for 0.1 or 0.19 s (anim logs of all six).
-                    u.pose = match g.d.game {
+                    u.pose = match g.d.ways.battle {
                         _ if party >= 1.0 || !u.up() => "Default_00",
-                        6 => Battle::six_walk(t),
+                        Rules::Six => Battle::six_walk(t),
                         _ if (t / 0.19) as i32 % 2 == 0 => "RightAttack_01",
                         _ => "Default_00",
                     };

@@ -48,7 +48,7 @@ impl Battle {
         // The spoils are shared by those still standing.
         let up: Vec<usize> = self.heroes_up().iter().map(|&i| self.units[i].hero.unwrap()).collect();
         let each = exp / up.len().max(1) as i32;
-        g.s.give(1, gil);
+        g.s.give(&g.d, 1, gil);
         let found = self.finds(g, &beaten);
         // Everyone's share, before and after.
         let mut grown: Vec<(usize, Char, Char, i32)> = Vec::new();
@@ -124,7 +124,7 @@ impl Battle {
         }
         for (c, n) in finds {
             {
-                if g.s.give(c, n) {
+                if g.s.give(&g.d, c, n) {
                     // FFVI lists each find with its count, alike ones once.
                     let name = g.d.name(c).to_string();
                     if g.d.ways.battle == Rules::Six {

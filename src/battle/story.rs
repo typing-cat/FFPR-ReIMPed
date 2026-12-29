@@ -260,8 +260,8 @@ pub fn load(g: &Game, name: &str) -> Vec<Line> {
 const KEFKA: i32 = 299;
 
 /// Kefka at the last hangs in the air, and his end is one of its own.
-pub(super) fn last_kefka(game: u8, u: &Unit) -> bool {
-    game == 6 && u.monster == KEFKA
+pub(super) fn last_kefka(rules: Rules, u: &Unit) -> bool {
+    rules == Rules::Six && u.monster == KEFKA
 }
 
 impl Battle {

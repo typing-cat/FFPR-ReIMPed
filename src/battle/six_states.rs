@@ -129,7 +129,7 @@ impl Battle {
     /// what a script does by itself (kinds 34 and 35); while it is controlled
     /// it strikes its own side, the one it was sent at if it was one.
     pub(super) fn six_barred(&mut self, g: &mut Game, i: usize, ab: i32, aimed: usize) -> bool {
-        if !self.six_game || !barred(&g.d, &self.units[i], ab) {
+        if self.rules != Rules::Six || !barred(&g.d, &self.units[i], ab) {
             return false;
         }
         note!(trace: "  {} can't do {ab} now", self.units[i].name);
@@ -221,7 +221,7 @@ impl Battle {
     /// Monsters that are all zombies have lost (`condition.game_over_target`).
     pub(super) fn six_dead(&mut self, g: &Game) {
         let up = self.foes_up();
-        if !self.six_game || up.is_empty() || !up.iter().all(|&k| self.units[k].zombie) {
+        if self.rules != Rules::Six || up.is_empty() || !up.iter().all(|&k| self.units[k].zombie) {
             return;
         }
         for k in up {
@@ -233,7 +233,7 @@ impl Battle {
     /// Whoever falls with Reraise on gets up again, once
     /// (`ReraiseConditionFunction.ExecuteReraise`).
     pub(super) fn six_reraise(&mut self, g: &mut Game) {
-        if !self.six_game {
+        if self.rules != Rules::Six {
             return;
         }
         while let Some(i) = (0..self.units.len()).find(|&i| self.units[i].has(KO()) && !self.units[i].away && has_any(&g.d, &self.units[i], &[RERAISE_T])) {
@@ -252,7 +252,7 @@ impl Battle {
     }
     /// The same, for the conditions there before the move.
     pub(super) fn six_struck_of(&mut self, g: &mut Game, t: usize, (landed, fire): (bool, bool), held: &[i32]) {
-        if !self.six_game {
+        if self.rules != Rules::Six {
             return;
         }
         for &c in held {
@@ -287,7 +287,7 @@ impl Battle {
     /// the other side to its caster, from one's own to any of the other side.
     /// It isn't thrown back twice.
     pub(super) fn six_reflect(&self, g: &mut Game, i: usize, ab: i32, targets: Vec<usize>) -> Vec<usize> {
-        if !self.six_game || g.d.i("ability", ab, "invalid_reflection") != 0 {
+        if self.rules != Rules::Six || g.d.i("ability", ab, "invalid_reflection") != 0 {
             return targets;
         }
         let mine = self.units[i].hero.is_some();

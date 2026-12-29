@@ -28,9 +28,10 @@ GROUP = ["game", "field", "script", "battle", "screens", "opera"]
 TOP = ["lib", "main"]
 # One game's own files: they may know which game it is.
 OWN = re.compile(r"(^|/)(one|two|three|four|five|six)(_\w+)?\.rs$")
-GAME = re.compile(r"\bgame\s*[!=]=\s*\d|\.game\s*[<>]=?\s*\d|match [\w.]*\bgame\b|matches!\([\w.]*\bgame\b")
+# (a name built from the number is no question)
+GAME = re.compile(r"^(?!.*format!).*\bd\.game\b|\bgame\s*[!=]=\s*\d|match [\w.]*\bgame\b|matches!\([\w.]*\bgame\b")
 SWITCHES = "base/switches.rs"
-UNSAFE = ("device/", "base/crew.rs")
+UNSAFE = ("device/", "base/crew.rs", "base/clock.rs")
 
 
 def sources():

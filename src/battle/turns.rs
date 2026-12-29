@@ -67,7 +67,7 @@ impl Battle {
     /// (`steps_aside`); only the gauges stand still for it (case `list-stays`,
     /// `BattlePlayController.BattleMainUpdate`).
     fn ask_meanwhile(&mut self, g: &mut Game, secs: f32) {
-        if !self.six_game
+        if self.rules != Rules::Six
             || self.active.is_some()
             || self.spoils
             || self.hide_ui
@@ -133,7 +133,7 @@ impl Battle {
             Act::Cast { ab, .. } => g.d.i("ability", ab, "ability_wait"),
             _ => 0,
         };
-        self.clock + if self.six_game { self.six_wait(&g.d, i, a) } else { wait as f32 * 0.1 }
+        self.clock + if self.rules == Rules::Six { self.six_wait(&g.d, i, a) } else { wait as f32 * 0.1 }
     }
     fn ask_player(&mut self, g: &mut Game, i: usize, k: usize) -> Option<Act> {
         // (a list left open for a moment sounds only the first time)
@@ -359,7 +359,7 @@ impl Battle {
         let mut n = self.units.len();
         self.atb = (0..n)
             .map(|i| match (self.units[i].hero.is_some(), first, ambushed) {
-                (hero, ..) if self.six_game => self.six_start(g, hero, first, ambushed),
+                (hero, ..) if self.rules == Rules::Six => self.six_start(g, hero, first, ambushed),
                 (true, true, _) | (false, _, true) => 1.0,
                 (true, _, true) | (false, true, _) => 0.0,
                 _ => g.rng.range(0, 60) as f32 / 100.0,
@@ -418,15 +418,15 @@ impl Battle {
             // A hero with a full gauge is asked what to do.
             self.ready.retain(|&i| self.units[i].can_act() && !at.queue.iter().any(|q| q.0 == i));
             // Whoever acts by themselves doesn't wait for another's list (`estimated`).
-            if self.six_game {
+            if self.rules == Rules::Six {
                 if let Some(p) = self.ready.iter().position(|&i| self.own_will(&g.d, i)) {
                     let i = self.ready.remove(p);
                     self.ready.insert(0, i);
                 }
             }
-            let kept = |b: &Battle, i: usize| b.ready.first() == Some(&i) || b.six_game && b.ready.contains(&i);
+            let kept = |b: &Battle, i: usize| b.ready.first() == Some(&i) || b.rules == Rules::Six && b.ready.contains(&i);
             if let Some(was) = self.resume.filter(|w| !kept(self, w.0)) {
-                if let Some(u) = self.units.get_mut(was.0).filter(|_| !self.six_game) {
+                if let Some(u) = self.units.get_mut(was.0).filter(|_| self.rules != Rules::Six) {
                     u.shift = 0.0;
                 }
                 self.resume = None;
@@ -467,7 +467,7 @@ impl Battle {
             self.fill_gauges(n, dt, &mut at);
             // Poison, regeneration and waking up go by time, as rounds would.
             at.since_tick += dt;
-            if !self.six_game {
+            if self.rules != Rules::Six {
                 self.clock += dt;
             }
             if self.time_did(g, gone, dt) {
@@ -476,7 +476,7 @@ impl Battle {
             if at.since_tick >= 6.0 {
                 at.since_tick = 0.0;
                 self.round += 1;
-                if !self.six_game {
+                if self.rules != Rules::Six {
                     if let Some(o) = self.end_of_round(g) {
                         return o;
                     }
@@ -525,7 +525,7 @@ impl Battle {
             let act = if self.units[i].hero.is_none() && !matches!(act, Act::Fall { .. }) { self.foe_choice(g, i) } else { act };
             self.units[i].defending = act == Act::Defend;
             let before: Vec<Before> = self.units.iter().map(|u| Before { hp: u.hp, cond: u.cond.clone(), up: u.up() }).collect();
-            if let (6, Some(h), Act::Cast { ab, .. }) = (g.d.game, self.units[i].hero, act) {
+            if let (Rules::Six, Some(h), Act::Cast { ab, .. }) = (g.d.ways.battle, self.units[i].hero, act) {
                 if g.d.i("ability", ab, "ability_group_id") == 1 {
                     self.story.casters.push(g.s.party[h].cid);
                 }
@@ -558,7 +558,7 @@ impl Battle {
             return Next::Again;
         }
         // (whoever goes into Trance may act again at once: tests/cases/ff6/trance-commands)
-        self.atb[i] = if self.six_game && matches!(act, Act::Cast { ab: TRANCE_MOVE, .. }) && self.units[i].has(TRANCE) { 1.0 } else { 0.0 };
+        self.atb[i] = if self.rules == Rules::Six && matches!(act, Act::Cast { ab: TRANCE_MOVE, .. }) && self.units[i].has(TRANCE) { 1.0 } else { 0.0 };
         note!(trace: "  done {:.2} {} in {:.2}", self.lived, self.units[i].name, self.lived - began);
         if let Some(h) = self.units[i].hero {
             self.said[h].clear();
@@ -571,7 +571,7 @@ impl Battle {
     /// measured: 1.2 s each, case `ymir-clock`).
     fn six_lasts(&mut self, g: &mut Game, i: usize, start: f32, seen: &[bool]) {
         const LEAST: f32 = 1.2;
-        if !self.six_game || self.units.get(i).is_none_or(|u| u.hero.is_some()) || self.foes_up().is_empty() || self.story.drop_acts {
+        if self.rules != Rules::Six || self.units.get(i).is_none_or(|u| u.hero.is_some()) || self.foes_up().is_empty() || self.story.drop_acts {
             return;
         }
         let left = LEAST - (self.lived - start) / 1.5;
@@ -651,10 +651,10 @@ impl Battle {
     }
     fn choose_order(&mut self, g: &mut Game, i: usize, k: usize) -> Option<Act> {
         let auto = self.auto.iter().find(|a| a.0 == i).map(|a| a.1);
-        if self.six_game && self.six_will(g, i).is_some() {
+        if self.rules == Rules::Six && self.six_will(g, i).is_some() {
             // (chosen as it is carried out)
             Some(Act::Nothing)
-        } else if !self.six_game && self.units[i].has(CONFUSE()) {
+        } else if self.rules != Rules::Six && self.units[i].has(CONFUSE()) {
             Some(Act::Attack(i))
         } else if g.d.ways.battle == Rules::Six && self.units[i].has(OWN_WAY) {
             Some(self.six_umaro(g, i))
@@ -665,7 +665,7 @@ impl Battle {
         } else if g.auto_battle {
             {
                 let again = self.repeat(g, k);
-                Some(if self.six_game { self.six_again(g, k, again) } else { again })
+                Some(if self.rules == Rules::Six { self.six_again(g, k, again) } else { again })
             }
         } else {
             self.ask_player(g, i, k)
@@ -714,7 +714,7 @@ impl Battle {
                 continue;
             }
             // (FFVI's fill as they are drawn: `six_fill`)
-            if !self.six_game {
+            if self.rules != Rules::Six {
                 let rate = (u.agi.clamp(0, 255) + 20) as f32 / 411.0;
                 self.atb[i] = (self.atb[i] + dt * rate).min(1.0);
             }
@@ -770,7 +770,7 @@ impl Battle {
         if self.foes_up().is_empty() && self.story_goes_on() {
             return None;
         }
-        if self.foes_up().is_empty() && self.units.iter().any(|u| u.ends && story::last_kefka(g.d.game, u)) {
+        if self.foes_up().is_empty() && self.units.iter().any(|u| u.ends && story::last_kefka(g.d.ways.battle, u)) {
             // Nobody cheers: from the dimmed sky straight to black.
             return Some(Outcome::Won);
         }

@@ -166,7 +166,7 @@ impl Game {
             self.backdrop();
             self.left_column(MAGIC, true);
             // The kind of magic, and the member with their points.
-            let words = self.magic_words();
+            let words = self.d.ways.magic_words;
             self.hi.window(RX, 8, 150, 72);
             let t = self.own(words[0]);
             if words[3] > 0 {

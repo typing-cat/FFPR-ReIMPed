@@ -300,7 +300,7 @@ impl Game {
             Outcome::Fled => 3,
         };
         if out == Outcome::Won && prize > 0 {
-            self.s.give(prize, 1);
+            self.s.give(&self.d, prize, 1);
         }
         self.f.fade = (0xff000000, 1.0);
         self.f.fade_to = (1.0, 1.0);

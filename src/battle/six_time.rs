@@ -140,7 +140,7 @@ impl Battle {
     /// The order list is left for a moment: a foe acts, an order given
     /// earlier is due, or time does its work.
     pub(super) fn six_breaks_in(&self, d: &Data) -> bool {
-        self.six_game
+        self.rules == Rules::Six
             && (self.clock >= self.due_at
                 || self.passed > 0.5
                 || self.foes_up().iter().any(|&k| self.six_full(k) && !self.busy.contains(&k))
@@ -155,7 +155,7 @@ impl Battle {
     /// turn. It leaves its place in `trail`, as does each list below it, and
     /// is opened again there, so nobody sees it go.
     pub(super) fn steps_aside(&mut self, g: &Game) -> bool {
-        if !self.six_game {
+        if self.rules != Rules::Six {
             return false;
         }
         if self.flowing {
@@ -172,7 +172,7 @@ impl Battle {
     /// setting says so (`BattleProgressATBFF6.Update`), nor in a script's
     /// `BattlePause` (the talk before Ymir: tests/cases/ff6/ymir-talk).
     pub(super) fn six_fill(&mut self, g: &Game) {
-        if !self.six_game || self.active.is_some() && !self.flowing || self.atb.len() < self.units.len() || self.story.forced > 0 || self.story.held {
+        if self.rules != Rules::Six || self.active.is_some() && !self.flowing || self.atb.len() < self.units.len() || self.story.forced > 0 || self.story.held {
             return;
         }
         let dt = g.dt * gauge_pace(g);
@@ -200,7 +200,7 @@ impl Battle {
     /// What the time gone by does: conditions end, poison and Sap harm,
     /// Regen heals, Doom counts down. True if anyone was harmed or healed.
     pub(super) fn six_pass(&mut self, g: &mut Game) -> bool {
-        if !self.six_game {
+        if self.rules != Rules::Six {
             return false;
         }
         let dt = std::mem::take(&mut self.passed);

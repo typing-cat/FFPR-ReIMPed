@@ -162,12 +162,12 @@ impl Battle {
     /// The effect a foe of kind 3 ends with; FFVI names its own in the code
     /// (`PlayDisappearEffect`).
     pub(super) fn own_end(&self, d: &Data, t: usize) -> i32 {
-        match (d.game, self.units[t].monster) {
+        match (d.ways.battle, self.units[t].monster) {
             _ if self.units[t].fall.kind != 3 => 0,
-            (6, 128) => 1238,
-            (6, 161) => 1163,
-            (6, 256) => 1043,
-            (6, 299) => 1041,
+            (Rules::Six, 128) => 1238,
+            (Rules::Six, 161) => 1163,
+            (Rules::Six, 256) => 1043,
+            (Rules::Six, 299) => 1041,
             _ => d.constant("LAST_BOSS_DOWN_EFFECT_ID", 0),
         }
     }

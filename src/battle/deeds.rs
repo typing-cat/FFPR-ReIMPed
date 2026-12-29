@@ -9,7 +9,7 @@ impl Battle {
         self.began = self.clock;
         let act = if matches!(act, Act::Fall { .. }) {
             act
-        } else if self.six_game && hero.is_some() {
+        } else if self.rules == Rules::Six && hero.is_some() {
             self.six_will(g, i).unwrap_or(act)
         } else if hero.is_some() && self.units[i].has(CONFUSE()) {
             let all: Vec<usize> = (0..self.units.len()).filter(|&k| k != i && self.units[k].up()).collect();
@@ -21,13 +21,13 @@ impl Battle {
             self.last_hero = Some(act);
         }
         let act = self.desperation(g, i, act);
-        if self.six_game {
+        if self.rules == Rules::Six {
             self.six_turn_to(i, act);
         }
-        if self.six_game && self.dance_step(g, i, act) {
+        if self.rules == Rules::Six && self.dance_step(g, i, act) {
             return None;
         }
-        if self.six_game && self.order_barred(g, i, act) {
+        if self.rules == Rules::Six && self.order_barred(g, i, act) {
             return None;
         }
         match act {
@@ -43,7 +43,7 @@ impl Battle {
             Act::Attack(t) if g.d.ways.battle == Rules::Six && hero.is_some() => self.six_attack(g, i, t),
             Act::Attack(t) => self.attack(g, i, t),
             Act::Steal { target, mug } => self.steal(g, i, target, mug),
-            Act::Cast { ab, target, .. } if self.six_game && hero.is_none() && g.d.i("ability", ab, "type_id") == six_jump::UP => {
+            Act::Cast { ab, target, .. } if self.rules == Rules::Six && hero.is_none() && g.d.i("ability", ab, "type_id") == six_jump::UP => {
                 self.six_foe_rise(g, i, ab, target & !ALL)
             }
             Act::Cast { ab, target, level } => return self.pay_and_cast(g, i, ab, target, level),
@@ -53,7 +53,7 @@ impl Battle {
     }
     /// Up out of sight, then down on the foe (FFVI: `six_jump`).
     pub(super) fn jump(&mut self, g: &mut Game, i: usize, target: usize) -> Option<Outcome> {
-        if self.six_game {
+        if self.rules == Rules::Six {
             self.six_rise(g, i, target);
             return None;
         }
@@ -196,7 +196,7 @@ impl Battle {
         if !seen.is_empty() {
             self.effect(g, g.d.i("item", it, "battle_effect_asset_id"), i, &seen);
         }
-        if self.six_game {
+        if self.rules == Rules::Six {
             g.rng.0 = seed;
         }
         self.six_unshow();
@@ -271,7 +271,7 @@ impl Battle {
         let to = if !out {
             0.0
         } else if self.units[i].hero.is_some() {
-            if self.six_game {
+            if self.rules == Rules::Six {
                 self.six_step(i)
             } else {
                 -18.0
@@ -281,7 +281,7 @@ impl Battle {
             0.0
         };
         let from = self.units[i].shift;
-        let walks = self.six_game && self.units[i].hero.is_some() && from != to;
+        let walks = self.rules == Rules::Six && self.units[i].hero.is_some() && from != to;
         for k in 1..=6 {
             if walks {
                 self.units[i].pose = "WalkL_00";

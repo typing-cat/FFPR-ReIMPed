@@ -149,7 +149,7 @@ impl Battle {
     /// A part of another foe (FFVI: Ymir's head, the Blades, Rahu and Ketu).
     fn is_part(&self, d: &crate::data::Data, i: usize) -> bool {
         let u = &self.units[i];
-        self.six_game
+        self.rules == Rules::Six
             && u.hero.is_none()
             && d.group("monster_flag_group", d.i("monster", u.monster, "monster_flag_group_id"), "monster_flag_id").contains(&PART)
     }
@@ -346,7 +346,7 @@ impl Battle {
         if u.away || u.lost || aloft || gone || u.hero.is_some() && (clear <= 0.0 || self.room.away) {
             return;
         }
-        if self.six_game && (self.mech.is_none() || u.hero.is_none()) {
+        if self.rules == Rules::Six && (self.mech.is_none() || u.hero.is_none()) {
             // (its fighters don't flicker when they are hit)
             u.blink = 0.0;
         }
@@ -392,7 +392,7 @@ impl Battle {
         // Nothing under one that hangs in the air (Kefka at the last).
         let grows = u.coming.filter(|c| c.0.grows());
         let above = above + u.coming.map_or(0, |(way, t)| way.away(t).1 as i32);
-        if grows.is_none_or(|c| c.0 != come::Way::Boss) && !u.ends && !story::last_kefka(g.d.game, u) {
+        if grows.is_none_or(|c| c.0 != come::Way::Boss) && !u.ends && !story::last_kefka(g.d.ways.battle, u) {
             let (sh, foot) = &self.shadows[sprite];
             let thin = match (grows, going.as_ref()) {
                 (Some((way, t)), _) => Some(self.growth.show(sh, way, t, &self.dots)),
@@ -472,7 +472,7 @@ impl Battle {
         } else if self.story.runs {
             // Running from the Phantom Train all the while.
             ["WalkL_00", "WalkL_01", "WalkL_00", "WalkL_02"][(g.frame / 8 % 4) as usize]
-        } else if self.six_game && mech.is_none() {
+        } else if self.rules == Rules::Six && mech.is_none() {
             rest
         } else {
             "Default_00"

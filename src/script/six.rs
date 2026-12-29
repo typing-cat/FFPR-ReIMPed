@@ -8,6 +8,28 @@ const FORKS: [&str; 3] = ["sc_e_0246_3", "sc_e_0246_6", "sc_e_1501_1"];
 const FORK_SECS: f32 = 3.0;
 
 impl Game {
+    /// Scenes that may be skipped here though the original has no skip mark in
+    /// them: Terra's memory of Kefka and the crown, on to the cave. Whatever
+    /// the skipped part would have left behind is done here.
+    pub(super) fn six_skips(&mut self, n: &str) {
+        match n {
+            "sc_e_0017_2" => self.skip_to = Some((318, 1, "sc_e_0017_4".to_string())),
+            "sc_e_0017_4" => {
+                self.skip_to = None;
+                if let Some(k) = self.d.cond_of_type(crate::battle::IN_ARMOR) {
+                    self.s.party.iter_mut().for_each(|c| c.cond.retain(|&c| c != k));
+                }
+            }
+            _ => {}
+        }
+    }
+    /// A scene was skipped, on to this one.
+    pub(super) fn six_skipped(&mut self, script: &str) {
+        // (what `sc_e_0017_3` does at its end)
+        if self.d.game == 6 && script == "sc_e_0017_4" {
+            self.end_tune(PLACE, 0.7);
+        }
+    }
     /// A stretch of the Serpent Trench; the script waits for its end. Before a
     /// fork its last seconds ask for a direction (left if nothing is pressed),
     /// and the map's first variable tells the script which way to go on.

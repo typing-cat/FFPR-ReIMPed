@@ -24,6 +24,9 @@ pub enum Screens {
 }
 
 pub struct Ways {
+    /// The row of KO in the `condition` table; seven more follow it in the
+    /// same order (`rules/cond.rs`).
+    pub first_cond: i32,
     /// Whose rules of battle (MECHANICS.md).
     pub battle: Rules,
     /// Fights run by gauges, not rounds; a scene's countdown runs on in them.
@@ -113,6 +116,20 @@ pub struct Ways {
     pub closes_back: bool,
     /// Whose menu screens: their lay-out and words.
     pub screens: Screens,
+    /// Rows of the menu that FFI's list doesn't have: FFII's Key Terms,
+    /// FFIII's Jobs, FFV's Jobs and Abilities.
+    pub more_rows: &'static [usize],
+    /// The Magic page's words: the command, "MP", "Cannot use magic." and
+    /// FFII's "Forget" (0: none).
+    pub magic_words: [i32; 4],
+    /// The Items page's: Use, Key Items, Sort, "No items.", "No key items.".
+    pub item_words: [i32; 5],
+    /// Types of `transportation` that are a chocobo.
+    pub chocobos: &'static [i32],
+    /// Two pictures to each tile walked, as measured; 0: not measured.
+    pub step_pictures: f32,
+    /// Heroes' own sheets are numbered up to this (0: those of the party).
+    pub hero_sheets: i32,
     /// The menu shows its party in panels with faces.
     pub panel: bool,
     /// Foes of several parts that share one line in the fight's list, and
@@ -122,6 +139,7 @@ pub struct Ways {
 
 /// What most of them share.
 const COMMON: Ways = Ways {
+    first_cond: 5,
     battle: Rules::Classic,
     gauges: false,
     stacks: false,
@@ -165,12 +183,19 @@ const COMMON: Ways = Ways {
     skip_word: 377,
     closes_back: false,
     screens: Screens::One,
+    more_rows: &[],
+    magic_words: [136, 147, 160, 0],
+    item_words: [149, 148, 150, 154, 155],
+    chocobos: &[9, 11],
+    step_pictures: 0.0,
+    hero_sheets: 0,
     panel: false,
     one_foe: &[],
 };
 
 static WAYS: [Ways; 6] = [
     Ways {
+        first_cond: 4,
         battle: Rules::One,
         stacks: true,
         fight_tune: 77,
@@ -186,6 +211,7 @@ static WAYS: [Ways; 6] = [
         roofs: true,
         signs: [0, 3, 4, 2, 5, 6, 1, 0, 0, 0],
         sign_file: "ui_ff1_minimapicon",
+        item_words: [56, 54, 55, 60, 61],
         ..COMMON
     },
     Ways {
@@ -199,6 +225,9 @@ static WAYS: [Ways; 6] = [
         panel: true,
         signs: [0, 3, 4, 2, 5, 0, 1, 0, 6, 0],
         sign_file: "ui_ff2_minimapicon",
+        more_rows: &[5],
+        magic_words: [60, 58, 14, 69],
+        item_words: [60, 59, 61, 65, 66],
         ..COMMON
     },
     Ways {
@@ -211,6 +240,8 @@ static WAYS: [Ways; 6] = [
         screens: Screens::Three,
         signs: [0, 2, 3, 5, 4, 0, 1, 0, 0, 0],
         sign_file: "ui_ff3_minimapicon",
+        more_rows: &[3],
+        item_words: [264, 263, 265, 269, 270],
         ..COMMON
     },
     Ways {
@@ -237,6 +268,10 @@ static WAYS: [Ways; 6] = [
         sign_file: "ui_ff5_minimapicon",
         // Neo Exdeath, the Dragon Flowers, the Launchers
         one_foe: &[(&[389, 387, 388, 390, 511], false), (&[320, 321, 322, 323, 324], true), (&[371, 372], true)],
+        more_rows: &[3, 4],
+        magic_words: [132, 143, 154, 0],
+        item_words: [146, 145, 147, 151, 152],
+        chocobos: &[11],
         ..COMMON
     },
     Ways {
@@ -267,6 +302,9 @@ static WAYS: [Ways; 6] = [
         forms: &[(13, "bc_ff6_p016")],
         // Ymir, the Whelk, Chadarnook, Erebus
         one_foe: &[(&[257, 309], false), (&[258, 310], false), (&[287, 329], false), (&[295, 353, 354, 355], true)],
+        magic_words: [172, 148, 178, 0],
+        step_pictures: 2.0,
+        hero_sheets: 14,
         ..COMMON
     },
 ];
@@ -274,4 +312,14 @@ static WAYS: [Ways; 6] = [
 /// The settings of a game, 1 to 6.
 pub fn of(game: u8) -> &'static Ways {
     &WAYS[usize::from(game.clamp(1, 6)) - 1]
+}
+
+/// The game that runs, for the few rules without its data at hand (what a
+/// condition's number is); one at a time, set when its data is read.
+static NOW: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
+pub(super) fn set_now(game: u8) {
+    NOW.store(game, std::sync::atomic::Ordering::Relaxed);
+}
+pub fn now() -> &'static Ways {
+    of(NOW.load(std::sync::atomic::Ordering::Relaxed))
 }

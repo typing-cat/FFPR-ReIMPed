@@ -24,7 +24,7 @@ mod two;
 mod words;
 
 use crate::base::switches;
-use crate::data::ways::Screens;
+use crate::data::ways::{Rules, Screens};
 use crate::device::audio::{OTHER, PLACE};
 use crate::field::{Ent, Mv, DX, DY, LEADER};
 use crate::game::Game;
@@ -121,7 +121,11 @@ impl Game {
                 break;
             };
             note!(trace: "script {n}");
-            self.own_skips(&n);
+            match self.d.ways.battle {
+                Rules::Five => self.five_skips(&n),
+                Rules::Six => self.six_skips(&n),
+                _ => {}
+            }
             // Only the leader is seen when a script begins, whomever the one before
             // had placed (`Integrator.InitializePlayerPuppetEntities`).
             if follows && !code.keeps {
@@ -353,7 +357,7 @@ impl Game {
                 "AutoSave" => self.auto_save_line(),
                 "OpenSaveWindow" => self.open_save_window(),
                 "GoToTitle" => end = self.go_to_title(),
-                "SetVehicle" if matches!((self.d.i("transportation", op.i[0], "type_id"), self.d.game), (11, _) | (9, 1..=4 | 6)) => self.set_chocobo(op),
+                "SetVehicle" if self.d.ways.chocobos.contains(&self.d.i("transportation", op.i[0], "type_id")) => self.set_chocobo(op),
                 "SetVehicle" if self.d.ways.two_airships && matches!(op.i[0], 4 | 5) => self.set_airship(op),
                 "SetVehicle" => self.s.set_vehicle = op.i[0],
                 "OnTheVehicle" if self.d.ways.two_airships => self.on_the_vehicle(op),
@@ -404,34 +408,12 @@ impl Game {
             (self.s.at.x, self.s.at.y, self.s.at.layer, self.s.at.dir) = (x, y, layer, dir);
         }
     }
-    /// Scenes that may be skipped here though the original has no skip mark in
-    /// them. Whatever the skipped part would have left behind is done here.
-    fn own_skips(&mut self, n: &str) {
-        match (self.d.game, n) {
-            // Tycoon, Galuf and Lenna, the meteor: on to Bartz in the world;
-            // the scenes set nothing the story needs.
-            (5, "sc_e_0001") => self.skip_to = Some((1, 1000, "sc_e_0001_9".to_string())),
-            (5, "sc_e_0001_9") => self.skip_to = None,
-            // Terra's memory of Kefka and the crown: on to the cave.
-            (6, "sc_e_0017_2") => self.skip_to = Some((318, 1, "sc_e_0017_4".to_string())),
-            (6, "sc_e_0017_4") => {
-                self.skip_to = None;
-                if let Some(k) = self.d.cond_of_type(crate::battle::IN_ARMOR) {
-                    self.s.party.iter_mut().for_each(|c| c.cond.retain(|&c| c != k));
-                }
-            }
-            _ => {}
-        }
-    }
     /// Leaves a skipped scene: everything of it stops, and the scene its
     /// script named goes on from its map and entrance.
     fn skip_scene(&mut self) -> End {
         self.skipping = false;
         let Some((map, at, script)) = self.skip_to.take() else { return End::Done };
-        // (what `sc_e_0017_3` does at its end)
-        if self.d.game == 6 && script == "sc_e_0017_4" {
-            self.end_tune(PLACE, 0.7);
-        }
+        self.six_skipped(&script);
         // (estimated: the order that ends it may be in the part skipped)
         self.shake.stop();
         self.f.jobs.clear();

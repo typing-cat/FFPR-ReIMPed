@@ -13,7 +13,7 @@ impl Battle {
         self.units[i].fall.number = 0.0;
         let u = &self.units[i];
         // (FFVI's "Miss" is as white as its numbers)
-        let color = if self.six_game && color == GREY { WHITE } else { color };
+        let color = if self.rules == Rules::Six && color == GREY { WHITE } else { color };
         self.pops.push(Pop { miss: false, text, color, x: u.x, y: u.y - u.h / 2, t: 0.0 });
     }
     /// Plays an effect from `by` onto `at` and waits for it to end.
@@ -30,7 +30,7 @@ impl Battle {
     /// it hits (case `many-steals`).
     pub(super) fn steal(&mut self, g: &mut Game, i: usize, t: usize, mug: bool) {
         let Some(t) = self.stands_in(g, t) else { return };
-        let leaps = self.six_game && self.mech.is_none();
+        let leaps = self.rules == Rules::Six && self.mech.is_none();
         if mug {
             self.attack(g, i, t);
             if !self.landed {
@@ -62,7 +62,7 @@ impl Battle {
             if got > 0 {
                 self.took.push(got);
             }
-            if got > 0 && g.s.give(got, 1) {
+            if got > 0 && g.s.give(&g.d, got, 1) {
                 g.d.msg("MSG_SYSTEM_004").replace("(ITEM_N)", &g.d.plain_name(got))
             } else {
                 g.d.msg("MSG_SYSTEM_003").to_string()
@@ -76,7 +76,7 @@ impl Battle {
         }
     }
     pub(super) fn hurt(&mut self, i: usize, n: i32) {
-        if self.six_game {
+        if self.rules == Rules::Six {
             return self.six_hurt(i, n);
         }
         let u = &mut self.units[i];
@@ -90,7 +90,7 @@ impl Battle {
         }
     }
     pub(super) fn inflict(&mut self, d: &Data, i: usize, c: i32) {
-        if self.six_game {
+        if self.rules == Rules::Six {
             return self.six_inflict(d, i, c);
         }
         let u = &mut self.units[i];
@@ -101,14 +101,14 @@ impl Battle {
                 return;
             }
             // Haste and slow undo one another.
-            match (d.game, kind(c)) {
-                (1, 15) => u.cond.retain(|k| k.0 != 16 && k.0 != 17),
-                (1, 16 | 105) if u.has(15) => {
+            match (d.ways.battle, kind(c)) {
+                (Rules::One, 15) => u.cond.retain(|k| k.0 != 16 && k.0 != 17),
+                (Rules::One, 16 | 105) if u.has(15) => {
                     u.cond.retain(|k| k.0 != 15);
                     return;
                 }
-                (5, 15) => u.cond.retain(|k| kind(k.0) != 16),
-                (5, 16) => u.cond.retain(|k| kind(k.0) != 15),
+                (Rules::Five, 15) => u.cond.retain(|k| kind(k.0) != 16),
+                (Rules::Five, 16) => u.cond.retain(|k| kind(k.0) != 15),
                 _ => {}
             }
             u.fell |= c == KO();
@@ -160,7 +160,7 @@ impl Battle {
             return;
         }
         // (a machine moves its user itself: do-tools)
-        let tool = self.six_game && self.mech.is_none() && g.d.i("item", it, "machine_flag") == 1;
+        let tool = self.rules == Rules::Six && self.mech.is_none() && g.d.i("item", it, "machine_flag") == 1;
         if tool {
             self.wait(g, 0.23);
         } else {
@@ -181,7 +181,7 @@ impl Battle {
         if !seen.is_empty() {
             self.effect(g, fx, i, &seen);
         }
-        if self.six_game {
+        if self.rules == Rules::Six {
             g.rng.0 = seed;
         }
         self.six_unshow();
@@ -200,7 +200,7 @@ impl Battle {
         let Some(t) = self.stands_in(g, t) else { return };
         self.aim = self.units[t].hero.is_none().then_some(t);
         // FFVI's heroes hop at their foe and back (six_poses.rs).
-        let hops = self.six_game && !self.clad(i) && self.units[i].hero.is_some();
+        let hops = self.rules == Rules::Six && !self.clad(i) && self.units[i].hero.is_some();
         if !hops {
             self.step_out(g, i, true);
         }
@@ -251,7 +251,7 @@ impl Battle {
     /// A hero's weapon swings, once for every few blows.
     fn hero_swings(&mut self, g: &mut Game, i: usize, t: usize, k: usize, h: &Hit, hops: bool) {
         // (FFVI: whichever hand holds a weapon; with the Genji Glove by turns)
-        let gear = if self.six_game {
+        let gear = if self.rules == Rules::Six {
             let arms: Vec<i32> = g.s.party[k].gear[..2].iter().copied().filter(|&c| matches!(g.d.kind(c), Kind::Weapon(_))).collect();
             arms.get(self.units[i].six.hand).or(arms.first()).copied().unwrap_or(0)
         } else {
@@ -269,7 +269,7 @@ impl Battle {
         // strike of 0.13 s, the weapon sweeping through its frames, with a
         // hit spark at every strike (anim logs of the original).
         // The count of blows shows over the target from the first swing.
-        if h.hits > 0 && !self.six_game {
+        if h.hits > 0 && self.rules != Rules::Six {
             self.struck = Some((t, h.hits));
         }
         if hops {
@@ -304,12 +304,12 @@ impl Battle {
         let fx_id = g.d.i("monster", self.units[i].monster, "battle_effect_asset_id");
         // A foe stays where it is and flashes twice before it strikes; the
         // count of blows is up from the first flash.
-        if h.hits > 0 && !self.six_game {
+        if h.hits > 0 && self.rules != Rules::Six {
             self.struck = Some((t, h.hits));
         }
         self.units[i].glow = FLASHES as f32 * FLASH_SECS;
         self.wait(g, FLASHES as f32 * FLASH_SECS);
-        if self.six_game {
+        if self.rules == Rules::Six {
             self.wait(g, six_poses::AIM_SECS);
             if h.hits == 0 {
                 self.six_guard(g, t);
@@ -319,7 +319,7 @@ impl Battle {
             if h.crit {
                 self.critical(g, fx_id, i);
             }
-            if self.six_game {
+            if self.rules == Rules::Six {
                 self.six_reel(g, fx_id, i, t);
             } else {
                 self.effect(g, fx_id, i, &[t]);
@@ -328,7 +328,7 @@ impl Battle {
     }
     /// The harm of a blow that hit, with its number and whatever it adds.
     fn blow_lands(&mut self, g: &mut Game, i: usize, t: usize, mut h: Hit, edge: Option<bool>, had: i32, more: bool) {
-        if !self.six_game {
+        if self.rules != Rules::Six {
             self.wait(g, DAMAGE_DELAY);
         }
         self.struck = None;
@@ -372,7 +372,7 @@ impl Battle {
         if own > 0 && !self.units[t].ends && !g.hush {
             // (the others' end begins by itself: `falls`)
             self.units[t].ends = true;
-            if !story::last_kefka(g.d.game, &self.units[t]) {
+            if !story::last_kefka(g.d.ways.battle, &self.units[t]) {
                 self.fall_sound(g, t, g.d.constant("SOUND_WHEN_DISAPPEAR_1", 15));
             }
             self.play(g, t, own, Some(t));
@@ -412,7 +412,7 @@ impl Battle {
     }
     pub(super) fn name_condition(&mut self, g: &Game, t: usize, c: i32) {
         // (FFVI names none: tests/cases/ff6/condition-words)
-        if self.six_game {
+        if self.rules == Rules::Six {
             return;
         }
         let k = g.d.s("condition", c, "mes_id_name").to_string();
@@ -451,20 +451,20 @@ impl Battle {
             return;
         }
         // (the one chosen may have fallen, and the next stand on the other side)
-        if let ([t], true) = (&targets[..], self.six_game) {
+        if let ([t], true) = (&targets[..], self.rules == Rules::Six) {
             self.six_turn_to(i, Act::Attack(*t));
         }
         // (in armor the three beams alone walk up to a foe: `IsMagicArmorBeamAbility`)
         self.aim = (targets.len() == 1 && self.units[targets[0]].hero.is_none() && (self.mech.is_none() || matches!(ab, 218..=220))).then(|| targets[0]);
         let kind = g.d.i("ability", ab, "type_id");
         // (Trance and Revert: the effect alone moves the hero, from home)
-        let stays = mine && self.six_game && matches!(kind, 605 | 606);
+        let stays = mine && self.rules == Rules::Six && matches!(kind, 605 | 606);
         if !stays {
             self.step_out(g, i, true);
         }
         self.banner = shown.unwrap_or_else(|| g.d.ability_name(ab));
         // (FFVI's hold their arms up all through: tests/cases/ff6/cast-step)
-        let arms = if self.six_game { ["Win_00"; 2] } else { ["SkillReady_00", "SkillReady_01"] };
+        let arms = if self.rules == Rules::Six { ["Win_00"; 2] } else { ["SkillReady_00", "SkillReady_01"] };
         if stays {
         } else if mine {
             self.units[i].pose = arms[0];
@@ -480,11 +480,11 @@ impl Battle {
             _ if stays => {}
             _ if aura > 0 => self.effect(g, aura, i, &[i]),
             // (read for VI only; the other games' foes keep theirs, `estimated`)
-            1 | 2 if !self.six_game => self.effect(g, kind, i, &[i]),
+            1 | 2 if self.rules != Rules::Six => self.effect(g, kind, i, &[i]),
             // (Slot, Gil Toss, Pray and Shock come at once, the arms still
             // up: tests/cases/ff6/do-slot, do-rare)
-            613 | 614 | 617 | 618 if mine && self.six_game => self.wait(g, 0.14),
-            _ if mine && self.six_game && !self.clad(i) => {
+            613 | 614 | 617 | 618 if mine && self.rules == Rules::Six => self.wait(g, 0.14),
+            _ if mine && self.rules == Rules::Six && !self.clad(i) => {
                 self.wait(g, six_poses::ARMS_UP);
                 self.units[i].pose = "Default_00";
             }
@@ -499,8 +499,11 @@ impl Battle {
         (self.aims, self.hurled) = (targets.len().max(1) as i32, None);
         let vis = self.six_shown(g, i, &targets, ab, fg, power);
         // A foe's spell on heroes: they stand hurt until the numbers show.
-        let reel: Vec<usize> =
-            if self.six_game && !mine { targets.iter().copied().filter(|&t| self.units[t].hero.is_some() && self.units[t].up()).collect() } else { vec![] };
+        let reel: Vec<usize> = if self.rules == Rules::Six && !mine {
+            targets.iter().copied().filter(|&t| self.units[t].hero.is_some() && self.units[t].up()).collect()
+        } else {
+            vec![]
+        };
         for &t in &reel {
             self.units[t].pose = "Damage_00";
         }
@@ -511,7 +514,7 @@ impl Battle {
         let seed = g.rng.0;
         self.vanished.1 = f32::INFINITY;
         let rest = if vis.is_empty() { None } else { self.effect_part(g, g.d.i("ability", ab, "battle_effect_asset_id"), i, &vis) };
-        if self.six_game {
+        if self.rules == Rules::Six {
             // (as it was worked out)
             g.rng.0 = seed;
         }
@@ -526,7 +529,7 @@ impl Battle {
         for t in reel {
             self.units[t].pose = "Default_00";
         }
-        if self.six_game && rest.is_none() {
+        if self.rules == Rules::Six && rest.is_none() {
             self.units[i].pose = "Default_00";
             self.step_out(g, i, false);
         }

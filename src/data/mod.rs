@@ -65,6 +65,8 @@ pub struct Data {
     pub ways: &'static crate::data::ways::Ways,
     /// Near death: at this part of one's HP or less (4, in FFV and FFVI 8).
     pub near_death: i32,
+    /// The most gil one can own (`MAX_GIL`).
+    pub most_gil: i32,
     pub tables: HashMap<String, Table>,
     msg: HashMap<String, String>,
     /// The FFI number of a menu word -> this game's own key for it.
@@ -97,7 +99,7 @@ pub enum Kind {
 
 impl Data {
     pub fn load(root: &Path, lang: &str, game: u8) -> Result<Data, String> {
-        crate::rules::set_condition_numbers(game);
+        ways::set_now(game);
         let mut tables = HashMap::new();
         let dir = root.join("master");
         for e in std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?.flatten() {
@@ -170,6 +172,7 @@ impl Data {
             game,
             ways: crate::data::ways::of(game),
             near_death: 4,
+            most_gil: 999_999,
             tables,
             msg,
             words,
@@ -208,7 +211,7 @@ impl Data {
         let j = d.t("job");
         d.ja_jobs = j.ids.iter().filter_map(|&id| ja.get(j.s(id, "mes_id_name")).filter(|n| !n.is_empty()).map(|n| (id, n.clone()))).collect();
         d.name_tags = tags;
-        crate::rules::set_most_gil(d.constant("MAX_GIL", 999_999));
+        d.most_gil = d.constant("MAX_GIL", 999_999);
         d.near_death = d.constant("RATE_HAVE_NEAR_DEATH", 4);
         Ok(d)
     }

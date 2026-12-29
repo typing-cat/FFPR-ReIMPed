@@ -33,11 +33,11 @@ pub(super) fn points(g: &mut Game, (right, y): (i32, i32), n: usize, (now, most)
 /// (they have charges), in FFII and FFIV everyone's, in FFV of those with
 /// Magic among their commands, in FFVI by a rule of its own.
 pub(super) fn shows_mp(g: &Game, ch: &crate::rules::Char) -> bool {
-    match g.d.game {
-        1 | 3 => false,
-        2 | 4 => true,
-        6 => ch.mmp > 0 && g.six_shows_mp(ch),
-        _ => ch.mmp > 0 && (1..=6).any(|n| matches!(g.d.i("character_status", ch.cid, &format!("command_id{n}")), 7 | 31)),
+    match g.d.ways.battle {
+        _ if g.d.ways.charges => false,
+        Rules::Six => ch.mmp > 0 && g.six_shows_mp(ch),
+        Rules::Five => ch.mmp > 0 && (1..=6).any(|n| matches!(g.d.i("character_status", ch.cid, &format!("command_id{n}")), 7 | 31)),
+        _ => true,
     }
 }
 /// One member's HP and MP in the party's window. The originals show the MP

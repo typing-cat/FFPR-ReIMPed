@@ -24,7 +24,7 @@ impl Game {
         let i = &op.i;
         self.mark_box();
         let n = i[1].max(1);
-        self.s.give(i[0], n);
+        self.s.give(&self.d, i[0], n);
         self.f.blanks.item = self.d.plain_name(i[0]);
         self.f.blanks.num = n;
         if i[2] == 0 {
@@ -40,7 +40,7 @@ impl Game {
         if let crate::data::Kind::Esper(n) = self.d.kind(i[0]) {
             self.s.espers.insert(n);
         } else {
-            self.s.give(i[0], i[1].max(1));
+            self.s.give(&self.d, i[0], i[1].max(1));
         }
         self.f.blanks.item = self.d.plain_name(i[0]);
     }
