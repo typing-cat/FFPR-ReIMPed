@@ -8,7 +8,9 @@ mod below;
 mod blows;
 mod come;
 mod copies;
+mod deeds;
 mod draw;
+mod effects;
 mod end;
 mod fall;
 mod five;
@@ -16,10 +18,12 @@ mod foes;
 mod ground;
 mod halt;
 mod orders;
+mod panel;
 mod room;
 mod setup;
 mod six_asked;
 mod six_control;
+mod six_effects;
 mod six_hits;
 mod six_jump;
 mod six_lists;
@@ -35,23 +39,25 @@ pub(crate) mod six_sums;
 mod six_throw;
 mod six_time;
 mod story;
+mod story_calls;
+mod story_plays;
 mod sums;
 mod turns;
 mod watching;
 
-use crate::ways::Rules;
-use crate::audio::{OTHER, PLACE};
+use crate::data::ways::Rules;
 use crate::data::{Data, Kind};
-use crate::script::channel;
+use crate::device::audio::{OTHER, PLACE};
+use crate::device::platform as pad;
+use crate::draw::gfx::{self, Img, Opt, CYAN, GREEN, GREY, O, RED, WHITE, YELLOW};
 use crate::fx;
-use crate::fx_paint;
+use crate::game::ui::Key;
 use crate::game::{Game, W};
-use crate::gfx::{self, Img, CYAN, GREEN, GREY, O, Opt, RED, WHITE, YELLOW};
-use crate::map::Sheet;
-use crate::platform as pad;
 use crate::rules::*;
-use crate::ui::Key;
+use crate::script::channel;
+use crate::world::map::Sheet;
 pub use draw::*;
+pub use panel::*;
 use setup::*;
 use six_lists::Low;
 use six_sums::*;
@@ -277,7 +283,11 @@ impl Unit {
                 if g == 0 {
                     return 0;
                 }
-                t.ids.iter().filter(|&&i| t.i(i, "group_id") == g && t.i(i, "parameter_id") == what).map(|&i| t.i(i, "value") * if t.i(i, "vertical_id") == 2 { -1 } else { 1 }).sum()
+                t.ids
+                    .iter()
+                    .filter(|&&i| t.i(i, "group_id") == g && t.i(i, "parameter_id") == what)
+                    .map(|&i| t.i(i, "value") * if t.i(i, "vertical_id") == 2 { -1 } else { 1 })
+                    .sum()
             })
             .sum()
     }
@@ -389,7 +399,6 @@ const LINE_SECS: f32 = 2.0;
 /// How long each line of Libra stays (`ScanBattleFunction.IsFunctionEnd`).
 const SCAN_SECS: f32 = 1.5;
 
-
 /// Added to a target: its whole side is meant.
 const ALL: usize = 1 << 32;
 
@@ -400,19 +409,38 @@ pub enum Act {
     Defend,
     Flee,
     /// Ability, target, charge level used (-1 none), item spent (content id).
-    Cast { ab: i32, target: usize, level: i32 },
-    Item { content: i32, target: usize },
+    Cast {
+        ab: i32,
+        target: usize,
+        level: i32,
+    },
+    Item {
+        content: i32,
+        target: usize,
+    },
     /// FFVI's Steal (Locke), and Mug: a blow and a steal at once.
-    Steal { target: usize, mug: bool },
+    Steal {
+        target: usize,
+        mug: bool,
+    },
     /// FFVI's Tools (Edgar): a machine from the bag, kept after use.
-    Tool { content: i32, target: usize },
+    Tool {
+        content: i32,
+        target: usize,
+    },
     /// FFVI's Throw (Shadow): a weapon or scroll from the bag, used up.
-    Throw { content: i32, target: usize },
+    Throw {
+        content: i32,
+        target: usize,
+    },
     /// FFVI's Jump: a blow from above, half again as strong.
     Jump(usize),
     /// The way down, by this move; the target is a place past everyone if
     /// any foe will do.
-    Fall { ab: i32, target: usize },
+    Fall {
+        ab: i32,
+        target: usize,
+    },
     /// FFVI's Sketch (Relm): one of the drawn monster's own moves.
     Sketch(usize),
     /// FFV's Catch (Beastmaster): a weakened monster is taken along.
@@ -424,12 +452,26 @@ pub enum Act {
 /// What a thing in a list does, at the foot of the list's window; a long text
 /// takes two lines.
 fn about(hi: &mut Img, t: &str) {
-    let lines = crate::gfx::wrap(t, 560);
+    let lines = crate::draw::gfx::wrap(t, 560);
     for (k, l) in lines.iter().take(2).enumerate() {
         hi.text(40, if lines.len() > 1 { 284 + 20 * k as i32 } else { 304 }, l, YELLOW);
     }
 }
 
+/// How a fighter was before a move.
+pub(super) struct Before {
+    hp: i32,
+    cond: Vec<(i32, i32)>,
+    up: bool,
+}
+/// Where fighter `k` stood before their moves began, and where they belong.
+pub(super) struct Stood {
+    k: usize,
+    x: i32,
+    y: i32,
+    shift: f32,
+    home: (i32, i32),
+}
 pub struct Battle {
     /// The words over the party's window.
     caption: halt::Caption,
@@ -626,7 +668,7 @@ pub struct Battle {
     /// FFVI: what the Golem still takes for the party, and the elements a
     /// Force Field keeps from everyone.
     golem: i32,
-    six_game: bool,
+    rules: Rules,
     /// Seconds of the fight not yet dealt with (`six_pass`).
     passed: f32,
     /// FFVI: the one clock all monsters' timed script lines go by
@@ -699,7 +741,7 @@ const CMD_CAST: i32 = -5;
 const ON_STAGE: i32 = 81;
 
 /// A character's battle picture turned to face the party.
-fn facing_foe(s: &crate::map::Sheet) -> Option<Img> {
+fn facing_foe(s: &crate::world::map::Sheet) -> Option<Img> {
     let &(x, y, w, h) = s.rects.get("Default_00")?;
     let mut im = Img::new(w, h);
     for q in 0..h {
@@ -738,8 +780,12 @@ impl Battle {
     /// 76, NotTargeting) while anyone else stands.
     pub fn foes_open(&self) -> Vec<usize> {
         let up = self.foes_up();
-        let open: Vec<usize> = up.iter().copied().filter(|&i| !self.six_game || !self.units[i].has(NOT_AIMED_AT) && !self.aloft(i)).collect();
-        if open.is_empty() || self.atb.is_empty() { up } else { open }
+        let open: Vec<usize> = up.iter().copied().filter(|&i| self.rules != Rules::Six || !self.units[i].has(NOT_AIMED_AT) && !self.aloft(i)).collect();
+        if open.is_empty() || self.atb.is_empty() {
+            up
+        } else {
+            open
+        }
     }
     pub fn heroes_up(&self) -> Vec<usize> {
         self.heroes().filter(|&i| self.units[i].up()).collect()

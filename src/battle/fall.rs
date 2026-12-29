@@ -5,6 +5,7 @@
 //! 3 has an effect of its own; 4 slides off to the left; 5 is 2 after the
 //! ground has flashed twice.
 use super::*;
+use crate::draw::dye;
 
 /// From a number's first dot to the fall (recorded at 30 frames a second, FFVI: 0.95).
 const AFTER_NUMBER: f32 = 0.95;
@@ -20,7 +21,7 @@ const SHAKE: (f32, f32) = (1.0, 0.2);
 /// Off to the left: this far, 0.7 of the way in a second.
 const SLIDE: (f32, f32) = (300.0, 0.7);
 /// What a falling foe looks like: the green taken out (`_DissovleColor`).
-pub const DYE: fx::Dye = fx::Dye { mul: [1.0, 0.0, 1.0, 1.0], ..fx::PLAIN };
+pub const DYE: dye::Dye = dye::Dye { mul: [1.0, 0.0, 1.0, 1.0], ..dye::PLAIN };
 /// Which dots go first, for figures up to 128 dots and for larger ones
 /// (`EntityMeshRenderer.SetDisovleTex`).
 const PICTURES: [&str; 2] = ["monster_dithering_tex_128_custom", "monster_dithering_tex_256_custom"];
@@ -29,7 +30,7 @@ pub fn dots(d: &Data) -> Dots {
     pictures(d, &PICTURES)
 }
 pub fn pictures(d: &Data, names: &[&str]) -> Dots {
-    names.iter().filter_map(|n| Img::load(&crate::games::resolve(&d.root.join("effect").join(format!("{n}.png"))))).collect()
+    names.iter().filter_map(|n| Img::load(&crate::base::games::resolve(&d.root.join("effect").join(format!("{n}.png"))))).collect()
 }
 /// Takes away the dots that have gone when `left` is left: one dot of the
 /// picture to one of the figure, middle on middle. Brighter ones go first.
@@ -64,7 +65,7 @@ pub struct Going {
     pub left: f32,
     pub aside: f32,
     pub down: f32,
-    pub dye: Option<fx::Dye>,
+    pub dye: Option<dye::Dye>,
 }
 impl Fall {
     pub fn of(d: &Data, monster: i32) -> Fall {
@@ -123,11 +124,15 @@ impl Battle {
                 continue;
             }
             self.units[i].fall.t = Some(0.0);
-            self.fall_sound(g, i, match kind {
-                2 | 5 => g.d.constant("SOUND_WHEN_DISAPPEAR_2", 16),
-                4 => 17,
-                _ => g.d.constant("SOUND_WHEN_DISAPPEAR_1", 15),
-            });
+            self.fall_sound(
+                g,
+                i,
+                match kind {
+                    2 | 5 => g.d.constant("SOUND_WHEN_DISAPPEAR_2", 16),
+                    4 => 17,
+                    _ => g.d.constant("SOUND_WHEN_DISAPPEAR_1", 15),
+                },
+            );
         }
     }
     /// Foes falling together sound once.
@@ -139,7 +144,11 @@ impl Battle {
     }
     /// The flashes before a boss goes: begun once, and whether they still last.
     fn ground_flashes(&mut self, g: &mut Game, i: usize) -> bool {
-        let Some(id) = g.d.t("battle_effect_asset").ids.iter().copied().find(|&k| g.d.s("battle_effect_asset", k, "asset_name").eq_ignore_ascii_case("ef_ff0_bossend")) else { return false };
+        let Some(id) =
+            g.d.t("battle_effect_asset").ids.iter().copied().find(|&k| g.d.s("battle_effect_asset", k, "asset_name").eq_ignore_ascii_case("ef_ff0_bossend"))
+        else {
+            return false;
+        };
         let Some(e) = g.effect(id) else { return false };
         if self.units[i].fall.flash {
             return self.echoes.iter().any(|s| s.plays(&e));
@@ -153,12 +162,12 @@ impl Battle {
     /// The effect a foe of kind 3 ends with; FFVI names its own in the code
     /// (`PlayDisappearEffect`).
     pub(super) fn own_end(&self, d: &Data, t: usize) -> i32 {
-        match (d.game, self.units[t].monster) {
+        match (d.ways.battle, self.units[t].monster) {
             _ if self.units[t].fall.kind != 3 => 0,
-            (6, 128) => 1238,
-            (6, 161) => 1163,
-            (6, 256) => 1043,
-            (6, 299) => 1041,
+            (Rules::Six, 128) => 1238,
+            (Rules::Six, 161) => 1163,
+            (Rules::Six, 256) => 1043,
+            (Rules::Six, 299) => 1041,
             _ => d.constant("LAST_BOSS_DOWN_EFFECT_ID", 0),
         }
     }

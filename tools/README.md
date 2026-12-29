@@ -1,17 +1,19 @@
 # Tools
 
-What to use them for, and in which order, is in `../docs/GUIDE.md`.
+When to use them is in `../docs/GUIDE.md`, and for changes to code in `../CODEREFERENCE.md`.
 Run the Python ones with `python3 -I`. They need nothing beyond Python 3.14,
 ImageMagick (`magick`) and `ilspycmd` for reading the original's class names.
 
 | Tool | What it does |
 |---|---|
+| `discipline.py [--quick]` | **Before every commit:** does the code keep to `../CODEREFERENCE.md`? Format, lints, lengths, layers, repeated code; exceptions with their reasons in `discipline.toml` |
+| `moved.py [COMMIT]` | Proves that code was only moved: prints every line that is not the same as in that commit, whichever file it stands in |
 | `sweep.py [GAME …]` | Lists the commands, SysCalls, monster-script lines and ability functions the data uses and our code doesn't name. Writes `docs/SWEEP.md` |
 | `runall.py GAME scripts\|maps\|battles\|fights\|effects` | Plays every one of them in ours, without a window, and lists what goes wrong. `--pace`: also the slowest half second of each, in ms a picture, slowest first (`FFPR_PACE=1` in any tour; `FFPR_LEAN=1..4`: effects at a part of their size, as on a slow machine). `--part K/N`, `--secs S`, `--wait F` |
-| `ffpr-reimped --speed 6` | On the machine itself, in its window: visits the heaviest places by itself and writes `speed-ff6.txt` (`src/speed.rs`). Also *Speed Test* in the settings behind the title screen, with the result shown there. `pace NAME` in a tour measures a place the same way |
-| `interact.py GAME deeds\|commands\|states\|words\|turns\|buttons\|lists\|walk\|things\|scenes\|story\|parts\|after\|leaving` | System 12: plays what lies where two systems meet, while `src/watch.rs` (`FFPR_WATCH=1`, in any tour or robot run) looks at every picture for what is never right and prints `odd KIND: WHAT`. `FFPR_WATCH=FOLDER` (one that exists) also saves a picture of each finding there |
+| `ffpr-reimped --speed 6` | On the machine itself, in its window: visits the heaviest places by itself and writes `speed-ff6.txt` (`src/testing/speed.rs`). Also *Speed Test* in the settings behind the title screen, with the result shown there. `pace NAME` in a tour measures a place the same way |
+| `interact.py GAME deeds\|commands\|states\|words\|turns\|buttons\|lists\|walk\|things\|scenes\|story\|parts\|after\|leaving` | System 12: plays what lies where two systems meet, while `src/base/watch.rs` (`FFPR_WATCH=1`, in any tour or robot run) looks at every picture for what is never right and prints `odd KIND: WHAT`. `FFPR_WATCH=FOLDER` (one that exists) also saves a picture of each finding there |
 | `ends.py OLD GAME` | plays every scene in an older program and in ours and compares where the party stands afterwards: place, level, way, ride |
-| `baseline.py record\|check [--quick] [GAME ...] [KIND ...]` | For tidying: plays scripts, maps, fights, self-tests and the story robot in all six games and shows that traces, sounds and every picture are the same as before |
+| `baseline.py record\|check [--quick] [GAME ...] [KIND ...]` | For reshaping code: plays scripts, maps, fights, self-tests and the story robot in all six games and shows that traces, sounds and every picture are the same as before |
 | `aicover.py GAME WAY [SCRIPT …]` | Fights so that the monsters' scripts reach what they haven't yet (`FFPR_COVER=1` prints the lines read), and lists the moves never reached. The ways: at its top |
 | `scene.py GAME NAME` | What a scene reads, sets, fights and leads to: what a test before it needs |
 | `sidebyside.py run\|ours\|record\|list` | Plays a case in the original and in ours and compares them |
@@ -26,9 +28,9 @@ ImageMagick (`magick`) and `ilspycmd` for reading the original's class names.
 The program tests itself too: `ffpr-reimped --play N --self-test FILE` (new game, walk,
 fight, menu), and `FFPR_TOUR=FILE ffpr-reimped --play N [--at MAP:POINT]` plays a list of
 orders without a window, as fast as it can (all orders: `Tour` in
-`src/selftest.rs`). `FFPR_TRACE=1` prints scripts and whatever isn't handled.
+`src/testing/selftest.rs`). `FFPR_TRACE=1` prints scripts and whatever isn't handled.
 `FFPR_GLASS=1080x2400:FILE.png` (with `SDL_VIDEODRIVER=dummy`, not in a tour) plays on a window of that size
-and saves what is on it every second: for how displays and touch buttons are placed (`src/layout.rs`).
+and saves what is on it every second: for how displays and touch buttons are placed (`src/device/layout.rs`).
 `FFPR_TOUCH=1 FFPR_TURN=97` turns the phone every 97 pictures of any run without a window: with `baseline.py record` into a
 folder of its own (`FFPR_KEPT`), it plays everything that way; a crash shows as `panicked` in what is kept.
 `FFPR_APART=1` acts as if the device had another screen for the 2nd display. In the emulator:
@@ -39,10 +41,10 @@ Use `cargo build --profile fast` for testing: built in seconds, nearly as fast.
 ## Playing the story by itself
 
 `FFPR_STORY=<frames> target/fast/ffpr-reimped --play 6` starts a new game and walks on by the game's own
-rules (`src/robot.rs`): it prefers what it hasn't tried since a story flag last changed, fights by
+rules (`src/testing/robot.rs`): it prefers what it hasn't tried since a story flag last changed, fights by
 itself (nobody falls, every blow fells) and prints each map, scene and flag. It stops when a scene
 hangs for three minutes or when nothing new happens, and says where. Maps aren't drawn meanwhile.
-It looks into scenes for the one that sets a new flag, and `src/compass.rs` tells it which doors lead
+It looks into scenes for the one that sets a new flag, and `src/testing/compass.rs` tells it which doors lead
 towards maps with such scenes.
 
 - `FFPR_SAVES_OK=1` lets a tour save and load again: into `/tmp/ffpr-test-<process>`, never the player's files (delete it afterwards);

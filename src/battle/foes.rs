@@ -1,5 +1,7 @@
 //! What the foes do: their scripts, reactions and talk.
 use super::*;
+use crate::base::switches;
+use crate::note;
 
 /// One line of a script's table: its order, its numbers and their rates.
 type AiLine = (String, Vec<i32>, Vec<i32>);
@@ -13,6 +15,9 @@ fn pick_move(g: &mut Game, abs: &[i32], rates: &[i32]) -> Option<i32> {
     Some(abs[g.rng.weighted(&rates[..n])])
 }
 
+/// A line of a script: its command, whole numbers and fractions.
+type Line = (String, Vec<i32>, Vec<f32>);
+
 impl Battle {
     // ---- FFVI's battle scripts: story_fight.rs --------------------------------
     /// A battle script's words: the field's message window, low on the
@@ -21,7 +26,7 @@ impl Battle {
     pub(super) fn talk(&mut self, g: &mut Game, key: &str) {
         let who = g.d.speaker(key).map(str::to_string);
         let text = g.d.msg(key).to_string();
-        crate::trace::event("msg", key);
+        crate::base::trace::event("msg", key);
         let at = std::mem::replace(&mut g.msg_at, 2);
         for (p, stops) in g.pages_stops(&text) {
             let total: usize = p.iter().map(|l| l.chars().count()).sum();
@@ -49,13 +54,14 @@ impl Battle {
     // ---- fights the story plays by itself ------------------------------------
     /// The battle script of a fight marked Auto: `monster_party.script_name`
     /// names a row of `script`, whose file lies in `ai/`.
-    pub(super) fn event_code(&self, g: &Game, party: i32) -> Option<Vec<(String, Vec<i32>, Vec<f32>)>> {
+    pub(super) fn event_code(&self, g: &Game, party: i32) -> Option<Vec<Line>> {
         let id = g.d.i("monster_party", party, "script_name");
         let name = g.d.s("script", id, "script_name").to_lowercase();
         if id == 0 || name.is_empty() || name == "none" {
             return None;
         }
-        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(crate::games::resolve(&g.d.root.join("ai").join(format!("{name}.json")))).ok()?).ok()?;
+        let v: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(crate::base::games::resolve(&g.d.root.join("ai").join(format!("{name}.json")))).ok()?).ok()?;
         let nums = |o: &serde_json::Value, k: &str| -> Vec<f64> { o[k].as_array().into_iter().flatten().map(|x| x.as_f64().unwrap_or(0.0)).collect() };
         let lines = v["Mnemonics"].as_array()?.iter().map(|m| {
             let o = &m["operands"];
@@ -73,10 +79,14 @@ impl Battle {
     fn script_unit(&self, g: &Game, side: i32, who: i32) -> Option<usize> {
         if side == 1 {
             let heroes = self.heroes_up();
-            heroes.iter().copied().find(|&k| self.units[k].hero.is_some_and(|h| g.s.party.get(h).is_some_and(|c| c.cid == who))).or_else(|| heroes.first().copied())
+            heroes
+                .iter()
+                .copied()
+                .find(|&k| self.units[k].hero.is_some_and(|h| g.s.party.get(h).is_some_and(|c| c.cid == who)))
+                .or_else(|| heroes.first().copied())
         } else {
             let foes = self.foes_up();
-            foes.iter().copied().find(|&k| self.units[k].place as i32 == who - 1).or_else(|| foes.first().copied())
+            foes.iter().copied().find(|&k| self.units[k].place == who - 1).or_else(|| foes.first().copied())
         }
     }
     /// Plays a fight's own script (FFIV's Red Wings fights in the opening):
@@ -149,10 +159,10 @@ impl Battle {
             return Act::Nothing;
         }
         let target = self.whom(g, &heroes);
-        if let Some(a) = if self.six_game { self.six_will(g, i) } else { None } {
+        if let Some(a) = if self.rules == Rules::Six { self.six_will(g, i) } else { None } {
             return a;
         }
-        if !self.six_game && self.units[i].has(CONFUSE()) {
+        if self.rules != Rules::Six && self.units[i].has(CONFUSE()) {
             let all: Vec<usize> = (0..self.units.len()).filter(|&k| k != i && self.units[k].up()).collect();
             return Act::Attack(all[g.rng.range(0, all.len() as i32 - 1) as usize]);
         }
@@ -223,7 +233,9 @@ impl Battle {
     /// Returns None when no line of moves is reached on a turn.
     fn six_script(&mut self, g: &mut Game, i: usize, v: &serde_json::Value, ev: Ev, target: usize) -> Option<Vec<Act>> {
         let ms = v["Mnemonics"].as_array()?;
-        let nums = |m: &serde_json::Value, k: &str| -> Vec<i32> { m["operands"][k].as_array().into_iter().flatten().map(|x| x.as_f64().unwrap_or(0.0) as i32).collect() };
+        let nums = |m: &serde_json::Value, k: &str| -> Vec<i32> {
+            m["operands"][k].as_array().into_iter().flatten().map(|x| x.as_f64().unwrap_or(0.0) as i32).collect()
+        };
         let hit = match ev {
             Ev::Hit(h) => h,
             _ => Struck::default(),
@@ -246,8 +258,9 @@ impl Battle {
             let name = m["mnemonic"].as_str().unwrap_or("");
             let iv = nums(m, "iValues");
             let rv = nums(m, "rValues");
-            let words: Vec<String> = m["operands"]["sValues"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|x| !x.is_empty()).map(str::to_string).collect();
-            if let Some((yes, to)) = self.script_asks(g, i, ev, &hit, name, &words, &iv, &rv) {
+            let words: Vec<String> =
+                m["operands"]["sValues"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|x| !x.is_empty()).map(str::to_string).collect();
+            if let Some((yes, to)) = self.script_asks(g, i, ev, &hit, name, &words, (&iv, &rv)) {
                 if yes && to > 0 {
                     pc = to as usize;
                 }
@@ -309,7 +322,7 @@ impl Battle {
                 }
             }
         }
-        if std::env::var_os("FFPR_COVER").is_some() {
+        if switches::get().cover {
             eprintln!("  lines {} {seen:?}", g.d.i("monster", self.units[i].monster, "script_id"));
         }
         if !any {
@@ -326,11 +339,16 @@ impl Battle {
     }
     /// The questions a script asks: whether it is so, and the line to go on from
     /// then; None when the line is no question.
-    #[allow(clippy::too_many_arguments)]
-    fn script_asks(&mut self, g: &Game, i: usize, ev: Ev, hit: &Struck, name: &str, words: &[String], iv: &[i32], rv: &[i32]) -> Option<(bool, i32)> {
+    fn script_asks(&mut self, g: &Game, i: usize, ev: Ev, hit: &Struck, name: &str, words: &[String], (iv, rv): (&[i32], &[i32])) -> Option<(bool, i32)> {
         let op = words.first().map_or("", |w| w.as_str());
         let a = |k: usize| iv.get(k).copied().unwrap_or(0);
-        let side = |s: i32| -> Vec<usize> { if s == 1 { self.heroes_up() } else { self.foes_up() } };
+        let side = |s: i32| -> Vec<usize> {
+            if s == 1 {
+                self.heroes_up()
+            } else {
+                self.foes_up()
+            }
+        };
         match name {
             "IsMyCondition" => Some((self.units[i].has(a(0)), a(1))),
             "IsNotCondition" => Some((!self.has_type(&g.d, i, a(0)), a(1))),
@@ -369,7 +387,13 @@ impl Battle {
             "IsGroupAlive" => Some((self.foes().filter(|&k| self.units[k].monster == self.units[i].monster).all(|k| self.units[k].up()), a(0))),
             "IsUnitAliveCount" => Some((compare(side(a(0)).len() as i32, op, a(1)), a(2))),
             // [side, condition type, 1 has it / 0 hasn't, line]: anyone there.
-            "IsCheckUnitStatus" => Some((side(a(0)).iter().chain(self.heroes().filter(|&h| a(0) == 1 && !self.units[h].up()).collect::<Vec<_>>().iter()).any(|&k| self.has_type(&g.d, k, a(1)) == (a(2) == 1)), a(3))),
+            "IsCheckUnitStatus" => Some((
+                side(a(0))
+                    .iter()
+                    .chain(self.heroes().filter(|&h| a(0) == 1 && !self.units[h].up()).collect::<Vec<_>>().iter())
+                    .any(|&k| self.has_type(&g.d, k, a(1)) == (a(2) == 1)),
+                a(3),
+            )),
             // An ally in that place was struck: its friend answers.
             "IsReverseUnit" => Some((hit.who != usize::MAX && hit.who != i && self.placed(a(0), a(1)) == Some(hit.who), a(2))),
             "IsCheckPlayerId" => Some((self.heroes().any(|h| self.units[h].hero.is_some_and(|p| g.s.party.get(p).is_some_and(|c| c.cid == a(0)))), a(1))),
@@ -386,10 +410,25 @@ impl Battle {
             // shapes).
             "IsModeSelecting" => Some((self.units[i].ai_mode == a(0), a(1))),
             // FFV: [1 fight / 2 magic / 3 item, line] (estimated).
-            "IsCounterTypeIdAllSystemType" => Some((hit.kind != 0 && match a(0) { 1 => hit.physical, 3 => hit.item != 0, _ => !hit.physical && hit.item == 0 }, a(1))),
+            "IsCounterTypeIdAllSystemType" => Some((
+                hit.kind != 0
+                    && match a(0) {
+                        1 => hit.physical,
+                        3 => hit.item != 0,
+                        _ => !hit.physical && hit.item == 0,
+                    },
+                a(1),
+            )),
             // FFV: [side, parameter, 0 = / 1 > / 2 <, value, line]; read
             // as the monster's own HP (estimated: Byblos's 800).
-            "IsParameterValue" => Some((match a(2) { 0 => self.units[i].hp == a(3), 1 => self.units[i].hp > a(3), _ => self.units[i].hp < a(3) }, a(4))),
+            "IsParameterValue" => Some((
+                match a(2) {
+                    0 => self.units[i].hp == a(3),
+                    1 => self.units[i].hp > a(3),
+                    _ => self.units[i].hp < a(3),
+                },
+                a(4),
+            )),
             // FFV: [element, line] when struck by that element.
             "IsRecevieAttribute" => Some((hit.el != 0 && hit.el == a(0), a(1))),
             _ => None,
@@ -397,7 +436,6 @@ impl Battle {
     }
     /// What a script sets on the monster and those about it; false when the line
     /// is something else.
-    #[allow(clippy::too_many_arguments)]
     fn script_sets(&mut self, g: &mut Game, i: usize, name: &str, words: &[String], iv: &[i32], rv: &[i32]) -> bool {
         let op = words.first().map_or("", |w| w.as_str());
         let a = |k: usize| iv.get(k).copied().unwrap_or(0);
@@ -453,10 +491,8 @@ impl Battle {
     fn script_due(&mut self, now: f32, secs: i32) -> bool {
         let due = self.script_clock >= secs as f32;
         if due {
-            if std::env::var_os("FFPR_TOUR").is_some() {
-                // (read by `compare.py`, timers)
-                eprintln!("timer of {secs} at {now:.2}");
-            }
+            // (read by `compare.py`, timers)
+            note!(tour: "timer of {secs} at {now:.2}");
             (self.script_clock, self.script_clock_held) = (0.0, true);
         }
         due
@@ -473,7 +509,7 @@ impl Battle {
         }
         self.banner.clear();
         // (its window goes first: 2.3 s for words of 2, case `ymir-clock`)
-        if self.six_game {
+        if self.rules == Rules::Six {
             self.wait(g, 0.3);
         }
     }
@@ -526,7 +562,6 @@ impl Battle {
     }
     /// How a monster answers a blow by this line, if at all; every such line
     /// on the way adds its move.
-    #[allow(clippy::too_many_arguments)]
     fn script_answers(&mut self, g: &mut Game, h: &Struck, name: &str, iv: &[i32], rv: &[i32], target: usize, chosen: &mut Vec<(i32, usize)>) {
         let by = if h.by < self.units.len() { h.by } else { target };
         // Help and harm by condition only (system 2 and 5: Haste, Steal) go
@@ -553,7 +588,13 @@ impl Battle {
         // Those naming a command or an ability put it first, with
         // a rate of 0.
         let skip = match name {
-            "CounterActReceiveCommand" | "CounterActByAbility" | "CounterActRecevieAbility" | "CounterActByAbilityOne" | "CounterActAttribute" | "CounterActAttributeMultiAbility" | "CounterActByForAiTypeId" => 1,
+            "CounterActReceiveCommand"
+            | "CounterActByAbility"
+            | "CounterActRecevieAbility"
+            | "CounterActByAbilityOne"
+            | "CounterActAttribute"
+            | "CounterActAttributeMultiAbility"
+            | "CounterActByForAiTypeId" => 1,
             "CounterActAnyConditionTarget" => 2,
             _ => 0,
         };
@@ -592,7 +633,7 @@ impl Battle {
     }
     /// What a monster's script line does after the battle so far: counters
     /// from those a hero struck, last attacks from those who fell.
-    pub(super) fn six_react(&mut self, g: &mut Game, i: usize, act: Act, before: &[(i32, Vec<(i32, i32)>, bool)], no_escape: bool) -> Option<Outcome> {
+    pub(super) fn six_react(&mut self, g: &mut Game, i: usize, act: Act, before: &[Before], no_escape: bool) -> Option<Outcome> {
         let mut hit = Struck { by: i, ..Struck::default() };
         match act {
             // Steal is a move of its own (8), not a blow: Locke's merchant
@@ -612,7 +653,7 @@ impl Battle {
             return None;
         }
         for k in self.foes().collect::<Vec<_>>() {
-            let Some((hp0, c0, up0)) = before.get(k) else { continue };
+            let Some(Before { hp: hp0, cond: c0, up: up0 }) = before.get(k) else { continue };
             let u = &self.units[k];
             let fell = *up0 && !u.up();
             // Whoever is aimed at notices, even when nothing changes (Gau at
@@ -622,10 +663,14 @@ impl Battle {
                 // Untouched, but a friend may answer for the one who was hit
                 // (the Dream Stooges).
                 if g.d.ways.battle == Rules::Six && u.can_act() {
-                    let friend = self.foes().filter(|&j| j != k).find(|&j| before.get(j).is_some_and(|b| b.2 && self.units[j].hp < b.0));
+                    let friend = self.foes().filter(|&j| j != k).find(|&j| before.get(j).is_some_and(|b| b.up && self.units[j].hp < b.hp));
                     if let (Some(j), Some(v)) = (friend, self.script_of(g, k)) {
                         let (side, place) = (2, self.units[j].place + 1);
-                        let asks = v["Mnemonics"].as_array().into_iter().flatten().any(|m| m["mnemonic"] == "IsReverseUnit" && m["operands"]["iValues"][0] == side && m["operands"]["iValues"][1] == place);
+                        let asks = v["Mnemonics"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .any(|m| m["mnemonic"] == "IsReverseUnit" && m["operands"]["iValues"][0] == side && m["operands"]["iValues"][1] == place);
                         if asks {
                             let acts = self.six_script(g, k, &v, Ev::Hit(Struck { who: j, ..hit }), i).unwrap_or_default();
                             for a in acts {
@@ -650,9 +695,7 @@ impl Battle {
             }
             let Some(v) = self.script_of(g, k) else { continue };
             let acts = self.six_script(g, k, &v, ev, i).unwrap_or_default();
-            if std::env::var_os("FFPR_TOUR").is_some() {
-                eprintln!("tour: {} answers {ev:?} with {acts:?}", self.units[k].name);
-            }
+            note!(tour: "tour: {} answers {ev:?} with {acts:?}", self.units[k].name);
             for a in acts {
                 if self.heroes_up().is_empty() {
                     break;
@@ -690,7 +733,7 @@ impl Battle {
                 }
             }
             ab => {
-                if !self.six_game && six_states::barred(&g.d, &self.units[i], ab) {
+                if self.rules != Rules::Six && six_states::barred(&g.d, &self.units[i], ab) {
                     return Some(Act::Attack(target));
                 }
                 let target = match g.d.i("ability", ab, "battle_renge_id") {
@@ -751,11 +794,11 @@ impl Battle {
         };
         let (by, at) = (one(v / 100 % 100)? % ALL, one(v % 100)?);
         let ab = v / 10_000;
-        let jump = self.units[by].hero.is_some() && self.six_game && g.d.i("ability", ab, "type_id") == six_jump::UP;
+        let jump = self.units[by].hero.is_some() && self.rules == Rules::Six && g.d.i("ability", ab, "type_id") == six_jump::UP;
         let act = match ab {
             _ if jump => Act::Jump(at),
-            12 if self.six_game => Act::Sketch(at),
-            8 | 9 if self.six_game => Act::Steal { target: at, mug: ab == 9 },
+            12 if self.rules == Rules::Six => Act::Sketch(at),
+            8 | 9 if self.rules == Rules::Six => Act::Steal { target: at, mug: ab == 9 },
             _ => Act::Cast { ab, target: at, level: -1 },
         };
         self.act(g, by, act, true)

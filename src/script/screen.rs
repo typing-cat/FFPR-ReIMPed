@@ -1,6 +1,7 @@
 //! Commands for what the screen shows: fades, tints, the view, the map's look.
 use super::*;
-use crate::field::wash::Wash;
+use crate::draw::wash::Wash;
+use crate::note;
 
 impl Game {
     /// FFVI stretches the map picture: to [w, h] in r2 seconds,
@@ -76,9 +77,7 @@ impl Game {
     pub(super) fn change_view(&mut self, run: &mut Run, op: &Op) {
         let (i, r) = (&op.i, &op.r);
         let air = i[0] == 1;
-        if std::env::var_os("FFPR_TRACE").is_some() {
-            eprintln!("change view {:?} at frame {}", &i[..2], self.frame);
-        }
+        note!(trace: "change view {:?} at frame {}", &i[..2], self.frame);
         if i[1] == 1 && air != (self.f.bird && self.f.tilt_to < 1.0) {
             if air {
                 self.set_bird(true);
@@ -111,7 +110,13 @@ impl Game {
             // The wave starts at its strongest and dies away.
             *l = (1.0, 0.0, 1.0);
         }
-        l.2 = if r[0] > 0.0 { 1.0 / r[0] } else if i[0] == 2 { 1.0 } else { f32::INFINITY };
+        l.2 = if r[0] > 0.0 {
+            1.0 / r[0]
+        } else if i[0] == 2 {
+            1.0
+        } else {
+            f32::INFINITY
+        };
         if r[0] <= 0.0 && i[0] != 2 {
             l.0 = l.1;
         }
@@ -132,7 +137,10 @@ impl Game {
     pub(super) fn backdrop_color(&mut self, op: &Op) {
         let i = &op.i;
         if let Some(m) = &self.f.map {
-            m.backdrop.store(0xff000000 | (i[0].clamp(0, 255) as u32) << 16 | (i[1].clamp(0, 255) as u32) << 8 | i[2].clamp(0, 255) as u32, std::sync::atomic::Ordering::Relaxed);
+            m.backdrop.store(
+                0xff000000 | (i[0].clamp(0, 255) as u32) << 16 | (i[1].clamp(0, 255) as u32) << 8 | i[2].clamp(0, 255) as u32,
+                std::sync::atomic::Ordering::Relaxed,
+            );
         }
     }
     /// The sky of the view from the air: storm clouds, or the usual.
@@ -145,7 +153,7 @@ impl Game {
     }
     pub(super) fn sandstorm(&mut self) {
         if self.sheets.sand.is_none() {
-            self.sheets.sand = crate::gfx::Img::load(&self.dirs.data.join("map").join("far").join("bg_near_sandstorm.png"));
+            self.sheets.sand = crate::draw::gfx::Img::load(&self.dirs.data.join("map").join("far").join("bg_near_sandstorm.png"));
         }
         self.f.storm_to = 1.0;
     }

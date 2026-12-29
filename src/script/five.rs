@@ -2,6 +2,16 @@
 use super::*;
 
 impl Game {
+    /// Scenes that may be skipped here though the original has no skip mark in
+    /// them: Tycoon, Galuf and Lenna, the meteor: on to Bartz in the world;
+    /// the scenes set nothing the story needs.
+    pub(super) fn five_skips(&mut self, n: &str) {
+        match n {
+            "sc_e_0001" => self.skip_to = Some((1, 1000, "sc_e_0001_9".to_string())),
+            "sc_e_0001_9" => self.skip_to = None,
+            _ => {}
+        }
+    }
     /// FFV's own SysCalls (docs/ff5/SCRIPTS.md); None when the name isn't one.
     pub(super) fn five_sys_call(&mut self, name: &str) -> Option<Option<End>> {
         match name {
@@ -32,11 +42,28 @@ impl Game {
             // b-o by who fell (their lines 33-36: Bartz, Lenna, Faris,
             // Krile; read from which lines each scene has).
             "エンディングスクリプト分岐" => {
-                let fell: Vec<i32> = [1, 2, 4, 5].iter().enumerate().filter(|(_, &cid)| self.s.party.iter().any(|c| c.cid == cid && !c.alive())).map(|(k, _)| 33 + k as i32).collect();
+                let fell: Vec<i32> = [1, 2, 4, 5]
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, &cid)| self.s.party.iter().any(|c| c.cid == cid && !c.alive()))
+                    .map(|(k, _)| 33 + k as i32)
+                    .collect();
                 let table: [(&str, &[i32]); 15] = [
-                    ("", &[]), ("b_", &[33, 36]), ("c_", &[33, 35]), ("d_", &[33, 34]), ("e_", &[33]),
-                    ("f_", &[33, 34, 36]), ("g_", &[33, 35, 36]), ("h_", &[36]), ("i_", &[34, 35, 36]), ("j_", &[35, 36]),
-                    ("k_", &[35]), ("l_", &[34, 36]), ("m_", &[34, 35]), ("n_", &[34]), ("o_", &[33, 34, 35]),
+                    ("", &[]),
+                    ("b_", &[33, 36]),
+                    ("c_", &[33, 35]),
+                    ("d_", &[33, 34]),
+                    ("e_", &[33]),
+                    ("f_", &[33, 34, 36]),
+                    ("g_", &[33, 35, 36]),
+                    ("h_", &[36]),
+                    ("i_", &[34, 35, 36]),
+                    ("j_", &[35, 36]),
+                    ("k_", &[35]),
+                    ("l_", &[34, 36]),
+                    ("m_", &[34, 35]),
+                    ("n_", &[34]),
+                    ("o_", &[33, 34, 35]),
                 ];
                 let tag = table.iter().find(|t| t.1 == fell.as_slice()).map_or("", |t| t.0);
                 if let Some(c) = Code::load(self, &format!("sc_e_0162_{tag}14"), self.s.at.map) {
@@ -60,7 +87,11 @@ impl Game {
             // epilogue page, the flying fortress's explosions, the Jachol
             // cave and pyramid floor gimmicks' own layers, the old man's
             // picture in Lix.
-            n if n.starts_with("チュートリアル") || n.starts_with("エンディングオフセット") || n.starts_with("空中要塞爆発") || n.starts_with("ジャコールのギミック") || n.starts_with("ピラミッド") => {}
+            n if n.starts_with("チュートリアル")
+                || n.starts_with("エンディングオフセット")
+                || n.starts_with("空中要塞爆発")
+                || n.starts_with("ジャコールのギミック")
+                || n.starts_with("ピラミッド") => {}
             "物知り爺さん表示" | "エピローグメッセージ" | "ギルガメ抽選" => {}
             _ => return None,
         }

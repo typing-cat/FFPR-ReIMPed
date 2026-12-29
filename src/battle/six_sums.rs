@@ -3,7 +3,7 @@ use super::*;
 
 /// FFVI's blow, step by step from the original's code
 /// (`CalcExecuteFF6.PhysicalExecution`; MECHANICS.md, "FFVI's blows").
-pub(super) fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit) -> Hit {
+pub(super) fn six_physical(d: &Data, rng: &mut crate::base::rng::Rng, a: &Unit, t: &Unit) -> Hit {
     let mut out = Hit::default();
     let is = |u: &Unit, types: &[i32]| u.cond.iter().any(|c| types.contains(&d.i("condition", c.0, "condition_type")));
     let hero = a.hero.is_some();
@@ -127,7 +127,15 @@ pub(super) fn six_physical(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Un
         if deep {
             out.mp += cost;
         }
-        let odds = if hero { if arm.max(a.six.odds_of) > 0 { d.i("weapon", arm.max(a.six.odds_of), "critical_rate") } else { 3 } } else { d.i("monster", a.monster, "critical_rate") };
+        let odds = if hero {
+            if arm.max(a.six.odds_of) > 0 {
+                d.i("weapon", arm.max(a.six.odds_of), "critical_rate")
+            } else {
+                3
+            }
+        } else {
+            d.i("monster", a.monster, "critical_rate")
+        };
         if deep || a.six.hard || !a.six.four && rng.range(0, 99) < odds {
             dmg *= 2;
             out.crit = true;
@@ -158,7 +166,7 @@ const ULTIMA: i32 = 30;
 const VALIANT: i32 = 11;
 pub(super) const BLOOD_SWORD: i32 = 20;
 
-pub(super) fn six_magic(d: &Data, rng: &mut crate::rng::Rng, a: &Unit, t: &Unit, ab: i32, power: i32, harm: bool, many: bool) -> i32 {
+pub(super) fn six_magic(d: &Data, rng: &mut crate::base::rng::Rng, a: &Unit, t: &Unit, ab: i32, power: i32, harm: bool, many: bool) -> i32 {
     // Read from the original's code: `CalcExecuteFF6.MagicExecution`, step by
     // step. Takedown (function 78) goes by the vigor in place of the magic.
     let flags = move_flags(d, ab);
@@ -219,7 +227,15 @@ pub(crate) const IMP_ARMOR: [i32; 3] = [16, 46, 71];
 pub(super) fn gear(d: &Data, c: &Char, u: &mut Unit) {
     let [vig, agi, _, mag] = c.six_worn(d);
     u.agi = agi;
-    let mut six = Six { vig, mag, eva: c.eva, own: d.i("character_status", c.cid, "attack"), hit: 100, mdef: d.i("character_status", c.cid, "ability_defense"), ..Six::default() };
+    let mut six = Six {
+        vig,
+        mag,
+        eva: c.eva,
+        own: d.i("character_status", c.cid, "attack"),
+        hit: 100,
+        mdef: d.i("character_status", c.cid, "ability_defense"),
+        ..Six::default()
+    };
     let mut def = d.i("character_status", c.cid, "defense");
     six.imp_def = def;
     let mut meva = d.i("character_status", c.cid, "magic_evasion_rate") + c.six_ward(d);

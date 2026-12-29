@@ -4,7 +4,7 @@ use super::*;
 
 /// An effect whose numbers come before it is over: what it still has to do.
 pub(super) struct Going {
-    was: Vec<(usize, i32, i32, f32, (i32, i32))>,
+    was: Vec<Stood>,
     second: Option<i32>,
     arrives: f32,
     /// Whose picture it shows, and which pose that has now.
@@ -14,7 +14,6 @@ pub(super) struct Going {
     /// where between left and right it sounds
     side: f32,
 }
-
 
 /// A foe's own line in one of misc.json's lists: 263 is hit 65 dots to the
 /// side, 270 and 271 at the middle where a move goes for the foot
@@ -32,20 +31,25 @@ impl Battle {
     pub(super) fn six_shown(&mut self, g: &mut Game, i: usize, targets: &[usize], ab: i32, fg: i32, power: i32) -> Vec<usize> {
         const OBLIVION: i32 = 131;
         let always = self.sketches || matches!(g.d.i("ability", ab, "type_id"), 601 | 602 | 604) && ab != OBLIVION;
-        if !self.six_game || always {
+        if self.rules != Rules::Six || always {
             return targets.to_vec();
         }
         // Everything is worked out as it will be, and then put back.
         let seed = g.rng.0;
-        let (units, atb, state, blown, prizes, dog) = (self.units.clone(), self.atb.clone(), g.s.clone(), self.story.blown.clone(), self.prizes.clone(), self.dog);
+        let (units, atb, state, blown, prizes, dog) =
+            (self.units.clone(), self.atb.clone(), g.s.clone(), self.story.blown.clone(), self.prizes.clone(), self.dog);
         let (pops, banner) = (std::mem::take(&mut self.pops), self.banner.clone());
         self.come = false;
         g.hush = true;
-        let seen = targets.iter().copied().filter(|&t| {
-            self.pops.clear();
-            self.apply(g, i, t, ab, fg, power);
-            self.pops.is_empty() || !self.pops.iter().all(|p| p.miss)
-        }).collect();
+        let seen = targets
+            .iter()
+            .copied()
+            .filter(|&t| {
+                self.pops.clear();
+                self.apply(g, i, t, ab, fg, power);
+                self.pops.is_empty() || !self.pops.iter().all(|p| p.miss)
+            })
+            .collect();
         g.hush = false;
         // (each one once: several Reflects can send it to the same)
         self.coming = targets.iter().enumerate().filter(|(k, t)| !targets[..*k].contains(t)).map(|(_, &t)| (t, self.units[t].cond.clone())).collect();
@@ -74,7 +78,7 @@ impl Battle {
             show.falls(blade);
         }
         // FFVI's heroes jump, dash and pose as their moves say.
-        let acts = self.six_game && !self.clad(by) && (self.units[by].hero.is_some() || self.leaps.is_some());
+        let acts = self.rules == Rules::Six && !self.clad(by) && (self.units[by].hero.is_some() || self.leaps.is_some());
         let was = if acts { self.six_begin(by, at, fx_id, g) } else { vec![] };
         if self.leaps.is_some() {
             // (up in the air from the first picture on)
@@ -82,7 +86,7 @@ impl Battle {
         }
         // Some go on with a second sound once they arrive.
         let second = Some(g.d.i("battle_effect_asset", fx_id, "se_asset_id_2")).filter(|s| *s > 0);
-        let (arrives, calc) = (show.arrives(), show.calc_at().filter(|_| self.six_game));
+        let (arrives, calc) = (show.arrives(), show.calc_at().filter(|_| self.rules == Rules::Six));
         let brings = show.brings_at().unwrap_or(f32::INFINITY);
         let wears = show.wears().then_some((by, ""));
         self.show = Some(show);
@@ -119,7 +123,7 @@ impl Battle {
                     *had = u.pose;
                     let pic = {
                         let mut m = Img::new(w, h);
-                        m.part(&s.img, x, y, w, h, 0, 0, O);
+                        m.part(&s.img, (x, y, w, h), 0, 0, O);
                         m
                     };
                     if let Some(show) = &mut self.show {

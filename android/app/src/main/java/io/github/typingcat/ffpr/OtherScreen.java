@@ -17,7 +17,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 
-/** A second screen of the device: the game's 2nd display goes there (src/android.rs draws it). */
+/** A second screen of the device: the game's 2nd display goes there (src/device/android.rs draws it). */
 final class OtherScreen implements DisplayManager.DisplayListener {
     private final Activity app;
     private Presentation page;

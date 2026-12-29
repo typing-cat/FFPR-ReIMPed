@@ -3,12 +3,11 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**FFVI is finished: all twelve systems are closed** (2026-12-29). The last, "System interactions", came from twelve bugs the owner found in
-the first hour of play, all where two systems meet; its checks are in `GUIDE.md`. v0.7.1 has everything found with them.
-The tidying of the code was finished on 2026-12-26, updating the skill on 2026-12-28.
-**Now: Android and the 2nd display, step 8** (release), by `ANDROID.md`: all is ready but what only the owner can do (listed there at step 8); what the owner found in test7 on the phone is fixed and goes into test8. Steps 4 (the 2nd display on Linux and Windows), 5 (vertical, horizontal, touch), 6 (gamepads) and 7 (dual-screen handhelds, untested on a real one) are done and not yet released. After it: FFV, system 1 (scene scripts).
-Since v0.7.0 the project is called FFPR-ReIMPed (before: ff1-reimpl), its program `ffpr-reimped`, its switches `FFPR_…`. There are two versions:
-the developer's with all six games, and the public one with FFVI alone (`--features public`).
+**FFVI is finished: all twelve systems are closed** (2026-12-29); v0.7.1 is out, in two versions: the developer's with
+all six games, and the public one with FFVI alone (`--features public`).
+
+**The code audit is done** (2026-12-29) and merged: `AUDIT.md` has its goals and numbers.
+**Waiting for the owner:** the release v0.9.0 (Android, the 2nd display; `ANDROID.md`). **Next:** FFV, system 1.
 
 ## Systems
 
@@ -36,15 +35,7 @@ Phoenix Cave, which nobody needs for the ending, and can't solve its two-party
 puzzle; the solution kept in `tests/tours/ff6/phoenix-cave.txt` still goes through. What the runs
 don't show: in them nobody falls and every blow fells, so how hard the fights are is system 8's.
 
-**Tidying the code** (`GUIDE.md`): finished 2026-12-26. At the end all 990 pieces of the baseline
-(`tools/baseline.py`) were identical in all six games, and the quick check after each step;
-a reviewer compared the old and new code of steps 2 to 4, and the speed is the same (robot I, V, VI, self-test VI, fights V and VI).
-1. `script.rs`, `battle.rs` and `field.rs` are folders, split by subject.
-2. Over 150 lines are only three lists with one line per command: `run_code`, `sys_call`, the self-test's `party_order`.
-3. What one game alone does is in its own files (`six*.rs`, `five.rs`, `one.rs` …).
-4. Shared code asks `src/ways.rs` how the games differ, never which game it is. (The test tools still ask.)
-
-Found on the way and fixed on their own:
+**Found while tidying the code (2026-12-26)**, fixed on their own:
 - All games: a figure without the animation asked for showed a random one, another on each start. Now
   always the same (which one the original takes is not known: `estimated`).
 - V: map 492 crashed the game when entered: its water names tiles its sheet doesn't have. They show nothing now.
@@ -151,10 +142,10 @@ Layers over and under the map are drawn since 2026-12-25. Still open there:
 - V: leaving vehicles. IV: `OnTheVehicle`, the
   Enterprise. III: chocobos, choosing an item, "is a Thief here", guests. II: every
   keyword question (`NbrAsk`, `NbrSelect`: 63 scenes) and paying at inns.
-- VI: the opera is performed (`six_opera.rs`; its stage is imported by `extract_opera.rs`): the four
+- VI: the opera is performed (`opera/mod.rs`; its stage is imported by `import/opera.rs`): the four
   acts with their camera, cast, songs, texts and questions, a mistake and its end. Set beside the original
   (`tests/cases/ff6/opera*.toml`). The light is the original's
-  (`six_light.rs`); its flames, beams, dust and shooting star too (`six_films.rs`), 2026-12-26.
+  (`opera/light.rs`); its flames, beams, dust and shooting star too (`opera/films.rs`), 2026-12-26.
   The owner watched the star in both games and found it fine (no recording of the original).
   The effects cost 3.7 ms a picture on the PC (9.5 to 13.2 in the second act); not tried on the handheld.
 - VI: Mog's puppet swap in the opera and where split parties are placed are
@@ -260,7 +251,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - VI: both worlds show from the tilted camera on foot, as in the original (cases `ff6/world-balance`,
   `ff6/world-ruin`). The ground's scale on foot is the
   original's since 2026-12-27, and the sea darkens away from the sun as there.
-  So are the small and the large map (all six games: the originals' pictures and signs, `src/worldmap.rs`).
+  So are the small and the large map (all six games: the originals' pictures and signs, `src/world/worldmap.rs`).
 - Fixed 2026-12-25, all games: every world but the first was handled as a town (no
   world encounters, vehicles, sea or minimap). `Data::is_world` now tells them by
   name. What a vehicle may cross, where it lands and its tune come from its own row.
@@ -360,6 +351,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   own, as in the original (MECHANICS.md); ours left them at level 1.
 - Fixed 2026-12-25, II, IV, V, VI: a spell of an element that monster or armour takes in heals,
   and one it is immune to does nothing. Blows with an element (weapons) don't ask yet.
+- V: five job abilities are known by name only and do nothing yet: Artful Dodger (61), MP +10 % and +30 % (65, 66), Light Step (80), Find Pits (81) (system 9).
 - 49 values in `mechanics.json` are `estimated` (2026-12-27). FFVI has two of its own left, both with a reason: the dizzy sway and the staff roll. The rest are V's and the shared engine's.
 - Fixed 2026-12-26, VI: the opera kept every picture it had cut to size, up to 12 GB; now it stays near 200 MB. Slow
   zooms are drawn from halved copies (89 to 27 ms a frame on the busy laptop, 12 without a zoom),
@@ -390,21 +382,21 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   `long-lists`, `summon-list`, `change-gear`) follow the original.
 - VI, a fight's pause, its page of controls, the caption that comes and goes and auto-battle's sign (`src/battle/halt.rs`; cases
   `fight-pause`, `fight-captions`) follow the original; they hold for all six games, compared in VI only.
-- VI, settings (`src/settings.rs`; cases `settings`, `settings-pages`, `button-pages`, `picture-look`): the original's list and order, the Boost page
-  with Magic AP, brightness and the Classic display (`src/last_look.rs`), the gamepad's and the keyboard's buttons (`src/buttons.rs`).
+- VI, settings (`src/screens/settings.rs`; cases `settings`, `settings-pages`, `button-pages`, `picture-look`): the original's list and order, the Boost page
+  with Magic AP, brightness and the Classic display (`src/game/last_look.rs`), the gamepad's and the keyboard's buttons (`src/screens/buttons.rs`).
   In the field Start opens the menu in ours, the small map in the original, where Select is not listed. Not there: the mouse, Font Style
   (ours has one lettering).
-- VI, sound (`src/audio.rs`; cases `place-sounds`, `sounds-two`, `sounds-end`, and `scene-moves`, `chocobo-off`): tunes, places'
+- VI, sound (`src/device/audio.rs`; cases `place-sounds`, `sounds-two`, `sounds-end`, and `scene-moves`, `chocobo-off`): tunes, places'
   sounds, echo, left and right and loudness follow the original (MECHANICS.md, *Sounds*); `tools/sounds.py` finds nothing
   missing in any of the six. The same code plays I to V: their cases aren't recorded with sound yet. In II the first
   tune after the title came out twice as loud in the original as the rule says (`estimated` a quirk of its title). In V the tune now stays off after the antlion (`sc_e_0131_1` stops it): look at the original.
-- VI, the Bestiary (`src/bestiary.rs`; case `bestiary`) follows the original: the list with the world beside it, and a page for each
+- VI, the Bestiary (`src/screens/bestiary.rs`; case `bestiary`) follows the original: the list with the world beside it, and a page for each
   monster beaten. Not there: the world enlarged. A world is offered once the story has reached it (`estimated`). I to V have the same
   tables; which numbers their pages show is not looked up, so it isn't offered there yet.
-- VI: Formation and the files (`six_pages.rs`; cases `formation`, `load-page`) follow the original. Saving and loading are tried with
+- VI: Formation and the files (`screens/six_pages.rs`; cases `formation`, `load-page`) follow the original. Saving and loading are tried with
   `FFPR_SAVES_OK` (`tools/README.md`).
 - VI: the results of a fight (cases `results`, `results-magic`) follow the original.
-- VI: naming, forming one to three parties and the last battle's order (`six_party.rs`) follow the original (cases `name-page`,
+- VI: naming, forming one to three parties and the last battle's order (`screens/six_party.rs`) follow the original (cases `name-page`,
   `party-page`, `party-done`, `party-three`, `party-opera`, `last-order`). Whether everyone must be placed for the last battle
   isn't known.
 - VI: an imp's own pictures, the signs of conditions, the hand back on the first row and the questions over a saved game follow the
@@ -420,8 +412,8 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 the whole story three times to THE END. What the checks still name is explained: a pause in Sketch, the switch that lets nobody die,
 places outside the map that only the test goes to. The last shared change altered 10 of 972 pieces of all six games, each as meant (in FFII
 Gordon and Guy are now seen while they speak).
-- VI, 2026-12-28: each of the owner's twelve bugs is found by a check when put back (`GUIDE.md`, the table); the program from
-  before the fixes, with only the watcher added, was used for that. The slash's shape has a test of its own in `src/fx.rs`.
+- VI, 2026-12-28: each of the owner's twelve bugs is found by a check when put back (`INTERACTIONS.md`, the table); the program from
+  before the fixes, with only the watcher added, was used for that. The slash's shape has a test of its own in `src/fx/mod.rs`.
 - Found by it and fixed: Trance (Revert takes the command's place, act again at once, the green gauge); Tiger's white square and its sphere, which turns the fight
   into its negative; the names of conditions over damage, which VI doesn't show (`trance-commands`, `trance-gauge`, `tiger`, `condition-words`).
 - And in all six games: a hero of the party was seen twice in and after scenes, once as the leader and once as the story's actor (Terra on Narshe's bridge, Edgar in
@@ -456,9 +448,9 @@ Gordon and Guy are now seen while they speak).
 - VI, 2026-12-28, on the PC (`runall.py 6 maps|fights|effects|scripts --pace`): the slowest maps went from 20–28 ms a picture to
   about 2 (only loading takes longer), a quiet fight takes 0.15 ms. The heaviest effects still take 20 to 36 ms at full size (Flood, Quasar,
   Landslide). Where a machine is too slow for one, its large soft parts are painted at a half to a quarter of the size
-  (`src/fx_lean.rs`); then the slowest take 4 to 6 ms and most about 2. A PC core is `estimated` ten times as fast as the
+  (`src/fx/lean.rs`); then the slowest take 4 to 6 ms and most about 2. A PC core is `estimated` ten times as fast as the
   handheld's, so that is near the limit there.
 - Memory: about 160 MB at most in the speed test.
-- Open, VI: the opera and the ending's films (`src/six_opera.rs`) take 3 to 5 ms a picture, 9 at times; on a slow machine they are painted at half
+- Open, VI: the opera and the ending's films (`src/opera/mod.rs`) take 3 to 5 ms a picture, 9 at times; on a slow machine they are painted at half
   the size (1.9 ms). The ending stands still for 0.6 s where its films load.
 - **What is still to be measured: `ffpr-reimped --speed 6` on the H700.** It takes a minute and a half by itself and writes `speed-ff6.txt`. Nobody has run it there yet; the owner closed the system on 2026-12-28 and will run it.

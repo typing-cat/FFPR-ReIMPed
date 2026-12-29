@@ -1,6 +1,6 @@
 //! Commands for tunes and sounds.
 use super::*;
-use crate::audio::How;
+use crate::device::audio::How;
 
 impl Game {
     /// PlayBGM: the tune, ?, the channel; faded in, from so many seconds in.
@@ -70,8 +70,8 @@ impl Game {
     /// A scene waits for a tune that nobody began, or that was ended too soon
     /// (right only for a scene played by itself, without the one before it).
     fn none_plays(&self, ch: usize) {
-        if crate::watch::on() && self.mixer().lock().unwrap().tune(ch) == 0 {
-            crate::watch::odd("no tune", "the scene waits for one, and none plays".into());
+        if crate::base::watch::on() && self.mixer().lock().unwrap().tune(ch) == 0 {
+            crate::base::watch::odd("no tune", "the scene waits for one, and none plays".into());
         }
     }
     pub fn tune_over(&self, ch: usize) -> bool {

@@ -18,7 +18,7 @@ impl Regions<'_> {
     pub(super) fn ms(&self, p: (i32, i32)) -> i32 {
         let Some(r) = self.of.get(&p) else { return -1 };
         if let Some(part) = self.cued.get(r) {
-            return crate::map::HELD - (part * 1_000_000.0).round() as i32;
+            return crate::world::map::HELD - (part * 1_000_000.0).round() as i32;
         }
         let back = self.backward.contains(r);
         if self.open.contains(r) == back {
@@ -46,7 +46,11 @@ impl Game {
             (Some(a), Some(b)) if a.img.px == b.img.px => "their own".into(),
             (Some(a), _) => {
                 let of = (0..self.s.party.len()).find(|&k| self.leader_sheet(k).is_some_and(|s| s.img.px == a.img.px));
-                format!("{} instead of {:?}'s", of.map_or("a stranger's".into(), |k| format!("{}'s", self.s.party[k].cid)), self.s.party.iter().map(|c| c.cid).collect::<Vec<_>>())
+                format!(
+                    "{} instead of {:?}'s",
+                    of.map_or("a stranger's".into(), |k| format!("{}'s", self.s.party[k].cid)),
+                    self.s.party.iter().map(|c| c.cid).collect::<Vec<_>>()
+                )
             }
         }
     }
@@ -65,7 +69,12 @@ impl Game {
         let mut moved = false;
         let was = &self.f.actors_of;
         let stay: Vec<usize> = (0..was.len()).filter(|&k| of.contains(&was[k])).collect();
-        if self.f.casts.is_empty() && stay.len() < was.len() && !stay.is_empty() && was.len() <= self.f.men.len() && stay.iter().zip(&of).all(|(&k, c)| was[k] == *c) {
+        if self.f.casts.is_empty()
+            && stay.len() < was.len()
+            && !stay.is_empty()
+            && was.len() <= self.f.men.len()
+            && stay.iter().zip(&of).all(|(&k, c)| was[k] == *c)
+        {
             let mut men: Vec<Option<Ent>> = std::mem::take(&mut self.f.men).into_iter().map(Some).collect();
             let rest = (0..men.len()).filter(|k| !stay.contains(k));
             let order: Vec<usize> = stay.iter().copied().chain(rest).collect();
@@ -100,9 +109,6 @@ impl Game {
         (e.x, e.y, e.layer, e.dir) = (m.x, m.y, m.layer, m.dir);
         (e.alpha, e.alpha_to) = (0.0, 0.0);
         self.f.ents.push(e);
-    }
-    pub fn job_sheet(&mut self, job: i32) -> Option<Rc<Sheet>> {
-        self.member_field_sheet(1, job)
     }
     pub fn member_field_sheet(&mut self, cid: i32, job: i32) -> Option<Rc<Sheet>> {
         if let Some(s) = self.disguise(cid).and_then(|p| self.sheets.get(&format!("mo_{p}"))) {
@@ -159,7 +165,14 @@ impl Game {
         for i in 0..self.f.ents.len() {
             let e = &self.f.ents[i];
             let kind = e.obj.i("move_type");
-            if e.mv.is_some() || e.home.is_some() || e.push > 0.0 || !matches!(kind, 2 | 3) || !matches!(e.obj.kind(), 6 | 17) || e.alpha_to <= 0.0 || self.f.met.is_some() {
+            if e.mv.is_some()
+                || e.home.is_some()
+                || e.push > 0.0
+                || !matches!(kind, 2 | 3)
+                || !matches!(e.obj.kind(), 6 | 17)
+                || e.alpha_to <= 0.0
+                || self.f.met.is_some()
+            {
                 continue;
             }
             // Someone a scene has set walking goes that way only.
@@ -210,7 +223,13 @@ impl Game {
         let e = &self.f.ents[i];
         let is_line = |o: &Obj| o.kind() == 14 && o.i("object_id") == e.obj.i("link_object_id");
         // A scene may have moved the line (the lights in Narshe's mine).
-        let line = self.f.ents.iter().find(|l| is_line(&l.obj)).map(|l| (&l.obj, l.tx() - l.obj.x, l.ty() - l.obj.y)).or_else(|| m.objs.iter().find(|o| is_line(o)).map(|o| (o, 0, 0)));
+        let line = self
+            .f
+            .ents
+            .iter()
+            .find(|l| is_line(&l.obj))
+            .map(|l| (&l.obj, l.tx() - l.obj.x, l.ty() - l.obj.y))
+            .or_else(|| m.objs.iter().find(|o| is_line(o)).map(|o| (o, 0, 0)));
         let Some((line, sx, sy)) = line else { return false };
         let tiles = line.tiles();
         let (x, y, script) = (e.tx(), e.ty(), e.obj.i("script_id"));
@@ -228,7 +247,11 @@ impl Game {
             }
             Some(k) => {
                 back = if back { k > 0 } else { k + 1 >= n };
-                if back { k.saturating_sub(1) } else { (k + 1).min(n - 1) }
+                if back {
+                    k.saturating_sub(1)
+                } else {
+                    (k + 1).min(n - 1)
+                }
             }
         };
         let Some(&(tx, ty)) = tiles.get(next) else { return false };

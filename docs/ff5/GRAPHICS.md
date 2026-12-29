@@ -4,7 +4,7 @@
 - **Field sprites don't.** Each character has one `mo_ff5_pNNN_c00` sheet (`field_character_asset`; all of a hero's jobs point at the same one), so a job change keeps the field look. The original's own bundles hold only `_c00` for each hero, and ours does the same.
 - **Sheet layout.** These are 16×16 frames in a strip with a `.txt` frame list: Default, Walk, WalkB, AttackL, HandsUp, LookDown, Laugh, Surprise, DownL, Bind, KickL, RightHandUp and others. Battle sheets use the shared pose names (Default, Win, Damage, Chant, Attack …).
 - **Weapon pictures.** There are 76 `wp_ff5_*` sheets, swung with the attack (`battle_equipment_asset`).
-- **Effects.** 546 effect files, in the format all six games share. Ours plays them through `src/fx.rs`.
+- **Effects.** 546 effect files, in the format all six games share. Ours plays them through `src/fx/mod.rs`.
 - **Screen filters:**
   - the sepia memories (`特殊セピア`, 230 uses), the same colour filter as FFVI's;
   - colour fades (`ColorFade`, 732 uses);

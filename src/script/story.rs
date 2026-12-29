@@ -52,7 +52,8 @@ impl Game {
         let bg = if self.d.is_world(self.s.at.map) { self.d.i("foot_information", self.terrain(), "battle_background_asset_id") } else { 0 };
         // A lost fight ends the game, unless the script that
         // follows asks how it went (FFVI: the story goes on).
-        let asks = !op.s[0].is_empty() && Code::load(self, &op.s[0], self.s.at.map).is_some_and(|c| c.ops.iter().any(|o| o.name == "SysCall" && o.s[0] == "戦闘結果取得"));
+        let asks = !op.s[0].is_empty()
+            && Code::load(self, &op.s[0], self.s.at.map).is_some_and(|c| c.ops.iter().any(|o| o.name == "SysCall" && o.s[0] == "戦闘結果取得"));
         self.may_lose = asks;
         // One of up to four line-ups.
         let mut line = i[0];

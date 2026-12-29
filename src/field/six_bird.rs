@@ -38,7 +38,7 @@ impl Game {
         if self.hit(pad::PGUP) {
             self.move_sound();
             self.f.from_above = !self.f.from_above;
-            self.f.fly = crate::flight::Flight::default();
+            self.f.fly = crate::world::flight::Flight::default();
             self.put_ship(here.0, here.1);
             self.head(0);
             return Some(Flow::Go);

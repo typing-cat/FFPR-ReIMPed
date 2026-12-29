@@ -1,11 +1,10 @@
 //! Battlefields that move: water that waves (`RasterAnimation`), a picture
 //! that runs past (`IS_UVSCROLL`), further pictures, splashes and falls in
 //! front of it. All of it is in the field's own prefab (`BackgroundAnimController`).
-use crate::fx::{self, Scene, Show};
-use crate::fx_bend::{Bend, Wave};
-use crate::fx_paint;
-use crate::games::resolve;
-use crate::gfx::{Img, O};
+use crate::base::games::resolve;
+use crate::draw::gfx::{Img, O};
+use crate::fx::bend::{Bend, Wave};
+use crate::fx::{self, paint, Scene, Show};
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -53,14 +52,14 @@ impl Ground {
         if let Some(s) = &self.more {
             let ox = std::mem::replace(&mut lo.ox, (lo.w - 320).max(0) / 2);
             s.scene(0, scene);
-            fx_paint::paint(scene, lo, None);
+            paint::paint(scene, lo, None);
             lo.ox = ox;
         }
         if let Some(w) = self.wave {
             // (the field is 232 rows high; the wave counts from its foot)
             let h = lo.h.min(232);
             let mut field = Img::new(lo.w, h);
-            field.part(lo, 0, 0, lo.w, h, 0, 0, O);
+            field.part(lo, (0, 0, lo.w, h), 0, 0, O);
             let done = Bend { wave: Some((w, self.t * w.speed)), ..Bend::default() }.of(&field, true).0;
             lo.px[..done.px.len()].copy_from_slice(&done.px);
         }

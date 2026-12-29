@@ -1,0 +1,62 @@
+# What does not keep to CODEREFERENCE.md yet, or never will, and why (tools/discipline.py).
+# This list only gets shorter: lower `most` or take an entry out, never the other way round.
+
+[[allow]]
+rule = "function"
+place = "battle/six_sums.rs six_physical"
+most = 153
+why = "one formula, step by step in the order of the original; each step reads the ones before"
+
+[[allow]]
+rule = "function"
+place = "battle/story_calls.rs side_call"
+most = 175
+why = "a list: one line for each name the battle scripts call"
+
+[[allow]]
+rule = "function"
+place = "script/calls.rs sys_call"
+most = 215
+why = "a list: one line for each request the scenes make"
+
+[[allow]]
+rule = "function"
+place = "script/mod.rs run_code"
+most = 189
+why = "a list: one line for each command of the scenes"
+
+[[allow]]
+rule = "function"
+place = "testing/selftest.rs party_order"
+most = 167
+why = "a list: one entry for each order of a tour"
+
+[[allow]]
+rule = "global"
+place = "battle/watching.rs"
+most = 1
+why = "what the watcher of tests has seen; the game never reads it"
+
+[[allow]]
+rule = "global"
+place = "data/ways.rs"
+most = 1
+why = "the game that runs, one at a time; conditions have its numbers in every formula"
+
+[[allow]]
+rule = "global"
+place = "draw/gfx.rs"
+most = 1
+why = "the size of the letters now, a pen of the one picture being drawn; gfx::sized puts it back"
+
+[[allow]]
+rule = "global"
+place = "field/watching.rs"
+most = 1
+why = "what the watcher of tests has seen; the game never reads it"
+
+[[allow]]
+rule = "global"
+place = "fx/lean.rs"
+most = 1
+why = "how fast this machine paints, measured on its one painting thread"

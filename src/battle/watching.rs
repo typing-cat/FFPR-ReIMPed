@@ -1,6 +1,6 @@
-//! What is never right in a fight, looked for on every picture (`watch.rs`).
+//! What is never right in a fight, looked for on every picture (`base/watch.rs`).
 use super::*;
-use crate::watch::odd;
+use crate::base::watch::odd;
 
 /// How it stood when nobody was doing anything, and a picture ago.
 #[derive(Default)]
@@ -28,7 +28,11 @@ impl Battle {
     /// The side of its foe someone looks to: right, or left.
     fn looks_right(&self, i: usize) -> bool {
         let u = &self.units[i];
-        if u.hero.is_some() { u.flip != u.turn } else { u.flip == u.turn }
+        if u.hero.is_some() {
+            u.flip != u.turn
+        } else {
+            u.flip == u.turn
+        }
     }
     fn called(&self, i: usize) -> String {
         let u = &self.units[i];
@@ -37,7 +41,8 @@ impl Battle {
     /// Someone strikes or fires: is the other where they look, and did they
     /// not walk past?
     pub(super) fn watch_deed(&self, i: usize, t: usize, what: &str) {
-        if !crate::watch::on() || i == t || i >= self.units.len() || t >= self.units.len() || self.units[i].hero.is_some() == self.units[t].hero.is_some() {
+        if !crate::base::watch::on() || i == t || i >= self.units.len() || t >= self.units.len() || self.units[i].hero.is_some() == self.units[t].hero.is_some()
+        {
             return;
         }
         let (a, b) = (&self.units[i], &self.units[t]);
@@ -48,12 +53,23 @@ impl Battle {
             odd("passed", format!("{}{form} at {now}, {} at {} ({what}, opening {})", self.called(i), self.called(t), b.x, self.opening));
         }
         if (b.x - now).abs() > 12 && a.up() && self.looks_right(i) != (b.x > now) {
-            odd("away", format!("{}{form} at {}+{} looks away from {} at {} ({what}, opening {})", self.called(i), a.x, a.shift as i32, self.called(t), b.x, self.opening));
+            odd(
+                "away",
+                format!(
+                    "{}{form} at {}+{} looks away from {} at {} ({what}, opening {})",
+                    self.called(i),
+                    a.x,
+                    a.shift as i32,
+                    self.called(t),
+                    b.x,
+                    self.opening
+                ),
+            );
         }
     }
     /// The picture a hero is drawn with: does it say how they are?
     pub(super) fn watch_pose(&self, i: usize, pose: &str, there: bool) {
-        if !crate::watch::on() {
+        if !crate::base::watch::on() {
             return;
         }
         let u = &self.units[i];
@@ -68,7 +84,7 @@ impl Battle {
         }
     }
     pub(super) fn watch(&self, g: &Game) {
-        if !crate::watch::on() {
+        if !crate::base::watch::on() {
             return;
         }
         SEEN.with(|s| self.look(g, &mut s.borrow_mut()));
@@ -95,7 +111,19 @@ impl Battle {
         } else {
             s.show = (usize::MAX, 0.0);
         }
-        let still = self.show.is_none() && self.echoes.is_empty() && self.busy.is_empty() && self.pops.is_empty() && self.veil.is_none() && self.won.is_none() && !self.story.staged && !self.story.held && self.story.plays.is_empty() && self.light.is_none() && self.leaps.is_none() && self.drawn.0.is_none() && self.units.iter().all(|u| u.coming.is_none());
+        let still = self.show.is_none()
+            && self.echoes.is_empty()
+            && self.busy.is_empty()
+            && self.pops.is_empty()
+            && self.veil.is_none()
+            && self.won.is_none()
+            && !self.story.staged
+            && !self.story.held
+            && self.story.plays.is_empty()
+            && self.light.is_none()
+            && self.leaps.is_none()
+            && self.drawn.0.is_none()
+            && self.units.iter().all(|u| u.coming.is_none());
         let spots: Vec<_> = self.units.iter().map(|u| (u.x, u.shift as i32, u.y)).collect();
         let still = still && s.was == spots;
         s.was = spots;
@@ -126,7 +154,13 @@ impl Battle {
                 odd("off the screen", format!("{} at {},{}", self.called(i), u.x, u.y));
             }
             let picked: Vec<i32> = if u.hero.is_some() { self.foes_up() } else { self.heroes_up() }.iter().map(|&k| self.units[k].x).collect();
-            if self.six_game && u.hero.is_some() && !middle && !picked.is_empty() && picked.iter().all(|&x| (x > u.x) != self.looks_right(i)) && !six_states::looks_away(&g.d, u) {
+            if self.rules == Rules::Six
+                && u.hero.is_some()
+                && !middle
+                && !picked.is_empty()
+                && picked.iter().all(|&x| (x > u.x) != self.looks_right(i))
+                && !six_states::looks_away(&g.d, u)
+            {
                 odd("away", format!("{} rests with their back to every foe (opening {})", self.called(i), self.opening));
             }
         }
@@ -146,7 +180,7 @@ impl Battle {
     /// A foe of several parts: its part lies over the rest, and its name stands
     /// once in the list (`names`: monster, name, how many).
     pub(super) fn watch_parts(&self, d: &Data, order: &[usize]) {
-        if !crate::watch::on() || !self.six_game {
+        if !crate::base::watch::on() || self.rules != Rules::Six {
             return;
         }
         for (k, &i) in order.iter().enumerate().filter(|(_, i)| self.part_of(d, **i)) {
@@ -160,7 +194,7 @@ impl Battle {
         }
     }
     pub(super) fn watch_list(&self, d: &Data, names: &[(i32, String, i32)]) {
-        if !crate::watch::on() || !self.six_game {
+        if !crate::base::watch::on() || self.rules != Rules::Six {
             return;
         }
         for i in self.foes_up().into_iter().filter(|&i| self.part_of(d, i)) {
@@ -181,7 +215,13 @@ impl Battle {
     fn look_clocks(&self, g: &Game, s: &mut Seen) {
         let ran = self.atb.iter().zip(&s.gauges).any(|(a, b)| a > b);
         let now = (self.clock, self.script_clock);
-        let holds = if self.story.held { "a talk" } else if self.paused { "the pause" } else { "" };
+        let holds = if self.story.held {
+            "a talk"
+        } else if self.paused {
+            "the pause"
+        } else {
+            ""
+        };
         if !holds.is_empty() {
             for (is, what) in [(ran, "a gauge"), (now.0 > s.clocks.0, "the fight's clock"), (now.1 > s.clocks.1, "the scripts' clock")] {
                 if is {
@@ -189,7 +229,16 @@ impl Battle {
                 }
             }
         }
-        let waits = !self.atb.is_empty() && !ran && holds.is_empty() && self.screen == "battle" && self.show.is_none() && self.won.is_none() && self.pops.is_empty() && !self.foes_up().is_empty() && !self.heroes_up().is_empty() && !self.spoils;
+        let waits = !self.atb.is_empty()
+            && !ran
+            && holds.is_empty()
+            && self.screen == "battle"
+            && self.show.is_none()
+            && self.won.is_none()
+            && self.pops.is_empty()
+            && !self.foes_up().is_empty()
+            && !self.heroes_up().is_empty()
+            && !self.spoils;
         s.stuck = if waits { s.stuck + g.dt } else { 0.0 };
         if s.stuck > 12.0 {
             odd("stands still", format!("nobody's gauge moved for 12 s (formation {}, busy {:?})", self.formation, self.busy));

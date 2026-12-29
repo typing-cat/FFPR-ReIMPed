@@ -3,7 +3,7 @@
 //! the entry does above it, the hero and the command at the right.
 use super::orders::{usable, ORDER, THING};
 use super::*;
-use crate::gfx::{set_scale, text_w, CYAN, MEDIUM};
+use crate::draw::gfx::{small, text_w, CYAN};
 
 /// What the row of windows along the bottom shows.
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
@@ -79,89 +79,95 @@ impl Battle {
     /// The hero, the command and, for magic, the MP left, at the right.
     pub(super) fn six_side(&self, g: &mut Game) {
         let Some(k) = self.active.and_then(|i| self.units[i].hero) else { return };
-        set_scale(MEDIUM);
-        g.hi.window(SIDE_X, WIN_Y, 122, 108);
-        let mid = SIDE_X + 61;
-        g.hi.text_c(mid, WIN_Y + 13, &g.s.party[k].name.clone(), WHITE);
-        let word = if self.asked == 0 { g.own(135) } else { crate::data::strip(g.d.msg(g.d.s("command", self.asked, "mes_id_name"))) };
-        g.hi.text_c(mid, WIN_Y + 35, &word, WHITE);
-        if self.asked > 0 && g.d.i("command", self.asked, "consume_type") == 1 {
-            let t = g.d.sys(283).to_string();
-            g.hi.text_s(SIDE_X + 12, WIN_Y + 60, &t, CYAN, 1);
-            let c = &g.s.party[k];
-            g.hi.text_r(SIDE_X + 110, WIN_Y + 76, &format!("{}/{}", c.mp, c.mmp), WHITE);
-        }
-        set_scale(2);
+        small(|| {
+            g.hi.window(SIDE_X, WIN_Y, 122, 108);
+            let mid = SIDE_X + 61;
+            g.hi.text_c(mid, WIN_Y + 13, &g.s.party[k].name.clone(), WHITE);
+            let word = if self.asked == 0 { g.own(135) } else { crate::data::strip(g.d.msg(g.d.s("command", self.asked, "mes_id_name"))) };
+            g.hi.text_c(mid, WIN_Y + 35, &word, WHITE);
+            if self.asked > 0 && g.d.i("command", self.asked, "consume_type") == 1 {
+                let t = g.d.sys(283).to_string();
+                g.hi.text_s(SIDE_X + 12, WIN_Y + 60, &t, CYAN, 1);
+                let c = &g.s.party[k];
+                g.hi.text_r(SIDE_X + 110, WIN_Y + 76, &format!("{}/{}", c.mp, c.mmp), WHITE);
+            }
+        });
     }
     /// A key and what it does, over the windows at the left.
     pub(super) fn six_key(&self, g: &mut Game, key: Key, words: i32, y: i32) {
         let w = g.key_cap(key, 12, y);
         let t = g.own(words);
-        set_scale(MEDIUM);
-        g.hi.text(16 + w, y + 3, &t, WHITE);
-        set_scale(2);
+        small(|| {
+            g.hi.text(16 + w, y + 3, &t, WHITE);
+        });
     }
     fn draw_page(&self, g: &mut Game, p: &Page, sel: usize, top: usize) {
-        set_scale(MEDIUM);
-        // (dark while there is nothing to say)
-        let words = p.list.get(sel).is_some_and(|e| !e.about.is_empty());
-        g.hi.window_a(4, WIN_Y - WORDS_H - 2, 634, WORDS_H, if words { 255 } else { 110 });
-        if let Some(e) = p.list.get(sel) {
-            for (n, l) in crate::gfx::wrap(&e.about, 606).iter().take(2).enumerate() {
-                g.hi.text(18, WIN_Y - WORDS_H + 10 + n as i32 * 20, l, WHITE);
+        small(|| {
+            // (dark while there is nothing to say)
+            let words = p.list.get(sel).is_some_and(|e| !e.about.is_empty());
+            g.hi.window_a(4, WIN_Y - WORDS_H - 2, 634, WORDS_H, if words { 255 } else { 110 });
+            if let Some(e) = p.list.get(sel) {
+                for (n, l) in crate::draw::gfx::wrap(&e.about, 606).iter().take(2).enumerate() {
+                    g.hi.text(18, WIN_Y - WORDS_H + 10 + n as i32 * 20, l, WHITE);
+                }
             }
-        }
-        g.hi.window(4, WIN_Y, LIST_W, 108);
-        let wide = (LIST_W - 24) / p.cols as i32;
-        let place = |n: usize| (36 + (n % p.cols) as i32 * wide, WIN_Y + 13 + (n / p.cols - top + usize::from(!p.heads.is_empty())) as i32 * 22);
-        for (n, h) in p.heads.iter().enumerate() {
-            g.hi.text(36 + n as i32 * wide, WIN_Y + 13, h, CYAN);
-        }
-        for (n, e) in p.list.iter().enumerate().skip(top * p.cols).take(ROWS * p.cols) {
-            let (x, y) = place(n);
-            let c = if n == sel { YELLOW } else if !e.ok && !p.above_bag { GREY } else { WHITE };
-            let right = x + wide - 34;
-            let room = match e.side {
-                Side::Nothing => wide - 30,
-                Side::Cost(v) => {
-                    g.hi.text_r(right, y, &v.to_string(), c);
-                    let t = g.d.sys(283).to_string();
-                    let x = right - text_w("99") - 18;
-                    g.hi.text_s(x, y + 5, &t, CYAN, 1);
-                    x - 3 - place(n).0
-                }
-                Side::Count(v) => {
-                    g.hi.text(right - 34, y, ":", c);
-                    g.hi.text_r(right, y, &v.to_string(), c);
-                    wide - 74
-                }
-            };
-            let (tag, bare) = crate::data::icon_of(&e.name);
-            let short = g.fit(bare, room - if tag.is_some() { 15 } else { 0 });
-            let name = if short == bare { e.name.clone() } else { e.name.replace(bare, &short) };
-            g.label(x, y, &name, c);
-        }
-        let mid = 4 + LIST_W / 2;
-        if p.above || top > 0 {
-            g.hi.tri(mid, WIN_Y - 3, 7, 0, WHITE);
-        }
-        if p.below || p.list.len().div_ceil(p.cols) > top + ROWS {
-            g.hi.tri(mid, WIN_Y + 105, 7, 2, WHITE);
-        }
-        let rows = p.list.len().div_ceil(p.cols);
-        if rows > ROWS {
-            let (x, h) = (4 + LIST_W - 14, 88);
-            g.hi.fill(x, WIN_Y + 10, 5, h, 0xff101848);
-            g.hi.fill(x, WIN_Y + 10 + h * top as i32 / rows as i32, 5, h * ROWS as i32 / rows as i32, WHITE);
-        }
-        if p.list.is_empty() {
-            let t = g.own(157);
-            g.hi.text_c(mid, WIN_Y + 46, &t, WHITE);
-        } else {
-            let (x, y) = place(sel);
-            g.finger(x - 3, y);
-        }
-        set_scale(2);
+            g.hi.window(4, WIN_Y, LIST_W, 108);
+            let wide = (LIST_W - 24) / p.cols as i32;
+            let place = |n: usize| (36 + (n % p.cols) as i32 * wide, WIN_Y + 13 + (n / p.cols - top + usize::from(!p.heads.is_empty())) as i32 * 22);
+            for (n, h) in p.heads.iter().enumerate() {
+                g.hi.text(36 + n as i32 * wide, WIN_Y + 13, h, CYAN);
+            }
+            for (n, e) in p.list.iter().enumerate().skip(top * p.cols).take(ROWS * p.cols) {
+                let (x, y) = place(n);
+                let c = if n == sel {
+                    YELLOW
+                } else if !e.ok && !p.above_bag {
+                    GREY
+                } else {
+                    WHITE
+                };
+                let right = x + wide - 34;
+                let room = match e.side {
+                    Side::Nothing => wide - 30,
+                    Side::Cost(v) => {
+                        g.hi.text_r(right, y, &v.to_string(), c);
+                        let t = g.d.sys(283).to_string();
+                        let x = right - text_w("99") - 18;
+                        g.hi.text_s(x, y + 5, &t, CYAN, 1);
+                        x - 3 - place(n).0
+                    }
+                    Side::Count(v) => {
+                        g.hi.text(right - 34, y, ":", c);
+                        g.hi.text_r(right, y, &v.to_string(), c);
+                        wide - 74
+                    }
+                };
+                let (tag, bare) = crate::data::icon_of(&e.name);
+                let short = g.fit(bare, room - if tag.is_some() { 15 } else { 0 });
+                let name = if short == bare { e.name.clone() } else { e.name.replace(bare, &short) };
+                g.label(x, y, &name, c);
+            }
+            let mid = 4 + LIST_W / 2;
+            if p.above || top > 0 {
+                g.hi.tri(mid, WIN_Y - 3, 7, 0, WHITE);
+            }
+            if p.below || p.list.len().div_ceil(p.cols) > top + ROWS {
+                g.hi.tri(mid, WIN_Y + 105, 7, 2, WHITE);
+            }
+            let rows = p.list.len().div_ceil(p.cols);
+            if rows > ROWS {
+                let (x, h) = (4 + LIST_W - 14, 88);
+                g.hi.fill(x, WIN_Y + 10, 5, h, 0xff101848);
+                g.hi.fill(x, WIN_Y + 10 + h * top as i32 / rows as i32, 5, h * ROWS as i32 / rows as i32, WHITE);
+            }
+            if p.list.is_empty() {
+                let t = g.own(157);
+                g.hi.text_c(mid, WIN_Y + 46, &t, WHITE);
+            } else {
+                let (x, y) = place(sel);
+                g.finger(x - 3, y);
+            }
+        });
         if let Some(t) = p.key {
             self.six_key(g, Key::Menu, t, WIN_Y - WORDS_H - 26);
         }
@@ -251,7 +257,10 @@ impl Battle {
             let c = &g.s.party[k];
             let cost = if costs { c.mp_cost(&g.d, g.d.i("ability", a, "use_value")) } else { 0 };
             let content = g.d.content_of_ability(a);
-            let ok = c.mp >= cost && g.d.i("ability", a, "battle_function_group_id") > 0 && !(costs && b.units[me].has(SILENCE())) && (!magic || a == 75 || !b.units[me].has(IMP));
+            let ok = c.mp >= cost
+                && g.d.i("ability", a, "battle_function_group_id") > 0
+                && !(costs && b.units[me].has(SILENCE()))
+                && (!magic || a == 75 || !b.units[me].has(IMP));
             Entry { name: g.d.name(content).to_string(), side: if costs { Side::Cost(cost) } else { Side::Nothing }, ok, about: g.d.info(content).to_string() }
         };
         let kind = ORDER - self.asked;
@@ -298,7 +307,17 @@ impl Battle {
                             return Some(self.at_whom(g, me, ab));
                         }
                     } else if let Some(t) = self.aim(g, |b, g| b.pick_ability(g, ab, me)) {
-                        return Some(Act::Cast { ab, target: t, level: if tek { TEK_CAST } else if costs { MP_CAST } else { CMD_CAST } });
+                        return Some(Act::Cast {
+                            ab,
+                            target: t,
+                            level: if tek {
+                                TEK_CAST
+                            } else if costs {
+                                MP_CAST
+                            } else {
+                                CMD_CAST
+                            },
+                        });
                     }
                     if self.paused {
                         self.trail.push(place(ab));
@@ -481,7 +500,11 @@ impl Battle {
         loop {
             let list = self.in_hands(g, k, |_| true);
             let heads = [g.own(189), g.own(190)];
-            let left = if then.is_some() { Left::With(hand) } else { self.six_page(g, &Page { list: &list, cols: 2, above: false, below: false, heads: &heads, key: Some(ITEMS), above_bag: false }, &mut hand) };
+            let left = if then.is_some() {
+                Left::With(hand)
+            } else {
+                self.six_page(g, &Page { list: &list, cols: 2, above: false, below: false, heads: &heads, key: Some(ITEMS), above_bag: false }, &mut hand)
+            };
             match left {
                 Left::Aside => {
                     self.trail.push([hand, 0, 0, 0]);
@@ -493,7 +516,18 @@ impl Battle {
                     let mut bag: Vec<(i32, i32)> = g.s.items.iter().copied().filter(|&(x, _)| fits(&g.d, slot, x) && c.can_equip(&g.d, x)).collect();
                     bag.sort_by_key(|b| gear_order(&g.d, b.0));
                     bag.insert(0, (0, 0));
-                    let list: Vec<Entry> = bag.iter().map(|&(c, n)| if c == 0 { Entry { name: g.own(185), side: Side::Nothing, ok: true, about: String::new() } } else { Self::thing(g, c, n) }).collect();
+                    let list: Vec<Entry> = bag
+                        .iter()
+                        .map(
+                            |&(c, n)| {
+                                if c == 0 {
+                                    Entry { name: g.own(185), side: Side::Nothing, ok: true, about: String::new() }
+                                } else {
+                                    Self::thing(g, c, n)
+                                }
+                            },
+                        )
+                        .collect();
                     let mut sel = then.take().map_or(usize::from(bag.len() > 1), |s| found(&bag, s).0);
                     match self.six_page(g, &Page { list: &list, cols: 2, above: false, below: false, heads: &[], key: None, above_bag: false }, &mut sel) {
                         Left::Aside => {
@@ -537,7 +571,6 @@ impl Battle {
     /// three or six places of the formation further on, or else all of them
     /// or the next there is; towards the party the same way back, then over
     /// to the party if it may be aimed at.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn six_next(&self, list: &[usize], sel: usize, nav: u32, heroes: bool, out: bool, to_all: bool, over: bool) -> Option<usize> {
         let n = list.len();
         let to = if nav & pad::UP != 0 {

@@ -16,7 +16,7 @@ path = "src/main.rs"
 
 [features]
 # The public release: FFVI only. It neither looks for nor reads another game
-# (`src/games.rs`). Without it: the developer's program with all six games.
+# (`src/base/games.rs`). Without it: the developer's program with all six games.
 public = []
 
 [dependencies]
@@ -24,6 +24,15 @@ serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 png = "0.17"
 lewton = "0.10"
+
+# Checked by tools/discipline.py: no warning is left standing.
+[lints.clippy]
+# Turns are written as the original has them (6.28).
+approx_constant = "allow"
+# One index often goes through several lists at once, some of them behind `self`.
+needless_range_loop = "allow"
+# Conditions are written as they are said, not as short as they can be.
+nonminimal_bool = "allow"
 
 [profile.dev]
 opt-level = 2

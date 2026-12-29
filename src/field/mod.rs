@@ -5,6 +5,7 @@ mod cast;
 mod draw;
 mod ending;
 mod enter;
+mod figures;
 mod filmed;
 mod meet;
 mod people;
@@ -12,28 +13,29 @@ mod ride;
 pub mod shake;
 mod six;
 mod six_bird;
-pub mod wash;
+pub mod six_sky;
 mod touch;
 mod walk;
 mod watching;
 mod way;
 
-use crate::audio::{OTHER, PLACE};
 use crate::data::Kind;
+use crate::device::audio::{OTHER, PLACE};
+use crate::device::platform as pad;
+use crate::draw::gfx::{self, Opt, O};
 use crate::fx::{self, Effect, Scene, Show};
 use crate::game::Game;
-use crate::gfx::{self, Opt, O};
-use crate::map::{draw_frame, draw_frame_in_trees, read_objs, Map, Obj, Sheet};
-use crate::platform as pad;
 use crate::rules::{Place, POISON, STONE};
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
-use std::sync::Arc;
+use crate::world::map::{draw_frame, draw_frame_in_trees, read_objs, Map, Obj, Sheet};
+pub use crate::world::map::{Slide, DX, DY};
 pub use cast::*;
 pub use ending::*;
 pub use people::*;
 use ride::*;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use std::sync::Arc;
 pub use walk::*;
 
 /// Kinds of world-map ground that count as forest (MECHANICS.md, "Movement").
@@ -52,10 +54,6 @@ const RISE: f32 = 24.0;
 pub const FAST: f32 = WALK / 2.0;
 pub const SHIP: f32 = WALK / 2.0;
 pub const AIRSHIP: f32 = WALK / 4.0;
-
-/// Directions are numbered 0 up, 1 right, 2 down, 3 left.
-pub const DX: [i32; 4] = [0, 1, 0, -1];
-pub const DY: [i32; 4] = [-1, 0, 1, 0];
 
 pub fn dir_of_bits(b: i32) -> u8 {
     match b {
@@ -254,7 +252,15 @@ impl Ent {
     }
     /// One step of a way.
     fn step_to(&mut self, dx: i32, dy: i32) {
-        self.dir = if dx > 0 { 1 } else if dx < 0 { 3 } else if dy > 0 { 2 } else { 0 };
+        self.dir = if dx > 0 {
+            1
+        } else if dx < 0 {
+            3
+        } else if dy > 0 {
+            2
+        } else {
+            0
+        };
         self.forced = false;
         self.mv = Some(Mv { dx: dx as f32, dy: dy as f32, left: 1.0, secs: self.way_secs, keyed: false });
     }
@@ -330,7 +336,7 @@ impl Ent {
         self.cue = None;
     }
     /// The picture of an animation showing now.
-    pub fn pick<'a>(&self, a: &'a crate::map::Anim, t: f32) -> &'a crate::map::Frame {
+    pub fn pick<'a>(&self, a: &'a crate::world::map::Anim, t: f32) -> &'a crate::world::map::Frame {
         match self.cue {
             Some(part) if self.forced && !a.frames.is_empty() => &a.frames[((a.frames.len() as f32 * part) as usize).min(a.frames.len() - 1)],
             _ => a.frame(t, if self.forced { self.repeat } else { -1 }),
@@ -368,6 +374,12 @@ pub struct Blanks {
     pub num: i32,
 }
 
+pub type Searchlights = Rc<RefCell<Show>>;
+/// One page of the staff roll: its lines with their colours.
+pub type Card = Vec<(String, u32)>;
+/// The size now, the size wanted (across, down), and the change a second.
+pub type Zoom = ((f32, f32), (f32, f32), f32);
+
 /// The map now being walked and everything showing on it.
 #[derive(Default)]
 pub struct Field {
@@ -379,7 +391,7 @@ pub struct Field {
     /// Screen colour and strength, and where it is heading.
     pub fade: (u32, f32),
     pub fade_to: (f32, f32),
-    pub wash: wash::Wash,
+    pub wash: crate::draw::wash::Wash,
     pub flash: (u32, f32),
     pub open: HashSet<i32>,
     pub region_of: HashMap<(i32, i32), i32>,
@@ -413,7 +425,6 @@ pub struct Field {
     pub gimmicks: Vec<(&'static str, f32, f32)>,
     /// The floor switch the party stood on before its last step.
     pub on_switch: Option<i32>,
-    pub picked: i32,
     pub blanks: Blanks,
     pub title: Option<(String, f32)>,
     pub last_page: Option<(Option<String>, Vec<String>)>,
@@ -426,7 +437,6 @@ pub struct Field {
     /// Steps still to walk before the next fight.
     pub need: i32,
     pub walked: i32,
-    pub encounters_wait: bool,
     pub church: Option<usize>,
     pub jobs: Vec<crate::script::Job>,
     /// People walking the map's set routes (AssignMoveRoute), round and
@@ -447,15 +457,14 @@ pub struct Field {
     pub fresh: bool,
     /// Buttons pressed during a step, answered when it ends.
     pub asked: u32,
-    pub leaving: bool,
     pub pending_box: i32,
     /// Dark, quick waves, and sand blowing over the picture (opening scene).
     pub rough: bool,
     pub storm: f32,
     pub storm_to: f32,
-    pub chart: Option<crate::minimap::Chart>,
+    pub chart: Option<crate::world::minimap::Chart>,
     /// The whole of it for the 2nd display.
-    pub whole: Option<crate::minimap::Chart>,
+    pub whole: Option<crate::world::minimap::Chart>,
     /// The view from the air (ChangeView 1), with the map's sky.
     pub bird: bool,
     /// FFVI's chocobo seen from above, not from behind.
@@ -465,26 +474,26 @@ pub struct Field {
     pub tilt: f32,
     pub tilt_to: f32,
     /// FFVI's camera over the worlds, and its airship's flight.
-    pub fly: crate::flight::Flight,
+    pub fly: crate::world::flight::Flight,
     /// Changes a scene has lined up for the ship, begun together.
-    pub flights: crate::flight::Flight,
+    pub flights: crate::world::flight::Flight,
     /// A flight along a path of the original's, and seconds into it.
-    pub path: Option<(&'static crate::flight::Path, f32)>,
+    pub path: Option<(&'static crate::world::flight::Path, f32)>,
     /// At a fork of the Serpent Trench: whether right is chosen, seconds asked.
     pub fork: Option<(bool, f32)>,
     /// Its arrows: the row left alone, the chosen row, and the lit head.
     pub arrows: Vec<gfx::Img>,
     /// The flight towards the imperial capital: seconds since it began to
     /// rise (none before), and its searchlights.
-    pub capital: Option<(Option<f32>, Option<Rc<RefCell<Show>>>)>,
-    pub sky: Option<Rc<crate::bird::Sky>>,
+    pub capital: Option<(Option<f32>, Option<Searchlights>)>,
+    pub sky: Option<Rc<crate::world::bird::Sky>>,
     pub sky_dark: bool,
     /// FFVI's march on Narshe: the low camera over a snowfield that goes on,
     /// the skybox picture behind (SysCall スカイボックススクロール：OP).
     pub march: bool,
     /// The opening's staff names over the march: each card's lines with
     /// their colours, and when the scene's fade-in began.
-    pub staff: Option<(Vec<Vec<(String, u32)>>, f32)>,
+    pub staff: Option<(Vec<Card>, f32)>,
     /// The map drawn in sepia (ScreenEffect 1).
     pub sepia: bool,
     /// Everything in grey (FFVI's monochrome filter: memories and dreams).
@@ -531,7 +540,7 @@ pub struct Field {
     /// The map picture stretched (ChangeMapRenderArea [w, h, seconds]):
     /// the size now, the size it heads for, and how much it moves a second.
     /// Read as a scale about the point zoom_at (estimated).
-    pub zoom: Option<((f32, f32), (f32, f32), f32)>,
+    pub zoom: Option<Zoom>,
     pub zoom_at: (f32, f32),
     /// The ending's name over each hero's scene (ED名前*): what it does, whose
     /// it is, and for how long.
@@ -543,14 +552,6 @@ pub struct Field {
 }
 
 pub const LEADER: i32 = -1001;
-
-/// Where a layer of the map stands off its place and how fast it slides:
-/// to the left and downwards, in dots and dots a second.
-#[derive(Clone, Copy, Default)]
-pub struct Slide {
-    pub at: (f32, f32),
-    pub v: (f32, f32),
-}
 
 /// One step of a layer's move. Ease 0 even, 1 gathering speed, 2 slowing
 /// down (cubes).
@@ -572,7 +573,6 @@ impl Leg {
         (self.from.0 + (self.to.0 - self.from.0) * k, self.from.1 + (self.to.1 - self.from.1) * k)
     }
 }
-
 
 pub fn gw() -> i32 {
     crate::game::W
@@ -705,7 +705,7 @@ impl Game {
                 self.f.zoom = None;
             }
         }
-        let step = dt / crate::bird::TILT_SECS;
+        let step = dt / crate::world::bird::TILT_SECS;
         self.f.tilt += (self.f.tilt_to - self.f.tilt).clamp(-step, step);
         // Tilted all the way down the map is the flat one again.
         if self.f.bird && self.f.tilt_to >= 1.0 && self.f.tilt >= 1.0 {
@@ -733,7 +733,16 @@ impl Game {
         // Effects in rooms one can't see into stay below the roof.
         let below = self.f.men.first().is_some_and(|m| m.layer == 0);
         let hidden = |e: &Ent| e.layer == 0 && self.f.roof >= 1.0 && (self.d.ways.roofs || !below);
-        let v: Vec<(&Ent, bool)> = self.f.ents.iter().map(|e| (e, false)).chain(self.f.men.iter().rev().map(|e| (e, true))).filter(|(e, _)| e.alpha > 0.0 && !e.on_screen() && if e.over && !(e.film.is_some() && hidden(e)) { layer == 9 } else { e.layer == layer && layer != 9 }).collect();
+        let v: Vec<(&Ent, bool)> = self
+            .f
+            .ents
+            .iter()
+            .map(|e| (e, false))
+            .chain(self.f.men.iter().rev().map(|e| (e, true)))
+            .filter(|(e, _)| {
+                e.alpha > 0.0 && !e.on_screen() && if e.over && !(e.film.is_some() && hidden(e)) { layer == 9 } else { e.layer == layer && layer != 9 }
+            })
+            .collect();
         // On the same row, later pieces of one figure go below earlier ones
         // (FFV's wind drake: head over body over shadow).
         // Pieces of one figure (effects sharing a picture, side by side)
@@ -745,7 +754,11 @@ impl Game {
                 return e.y;
             }
             let id = e.obj.i("asset_id");
-            v.iter().filter(|(o, m)| !m && piece(o) && o.obj.i("asset_id") == id && (o.x - e.x).abs() < 1.0 && (o.y - e.y).abs() <= 2.0).map(|(o, _)| o.y).fold(e.y, f32::min) - 0.5
+            v.iter()
+                .filter(|(o, m)| !m && piece(o) && o.obj.i("asset_id") == id && (o.x - e.x).abs() < 1.0 && (o.y - e.y).abs() <= 2.0)
+                .map(|(o, _)| o.y)
+                .fold(e.y, f32::min)
+                - 0.5
         };
         let mut v: Vec<(usize, f32, (&Ent, bool))> = v.iter().enumerate().map(|(i, &(e, m))| (i, row(e, m), (e, m))).collect();
         v.sort_by(|(i, ya, a), (j, yb, b)| ya.total_cmp(yb).then(a.1.cmp(&b.1)).then(if a.1 { i.cmp(j) } else { j.cmp(i) }));
@@ -872,7 +885,7 @@ impl Game {
         }
         // Shortcuts used only when pictures of a screen are wanted.
         if let Some(n) = self.probe.remove("go_parties") {
-            self.form(crate::six_party::Forming::Parties(n as usize), &[]);
+            self.form(crate::screens::six_party::Forming::Parties(n as usize), &[]);
             self.rebuild_men();
             return Some(Flow::Go);
         }
@@ -971,7 +984,9 @@ impl Game {
     }
     pub fn field_music(&self) -> i32 {
         match self.s.ride {
-            r @ 3..=5 if self.d.is_world(self.s.at.map) && self.d.i("transportation", self.transport(r), "bgm_id") > 0 => self.d.i("transportation", self.transport(r), "bgm_id"),
+            r @ 3..=5 if self.d.is_world(self.s.at.map) && self.d.i("transportation", self.transport(r), "bgm_id") > 0 => {
+                self.d.i("transportation", self.transport(r), "bgm_id")
+            }
             _ => self.d.i("map", self.s.at.map, "bgm_id"),
         }
     }

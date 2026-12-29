@@ -1,81 +1,34 @@
 //! The six Final Fantasy Pixel Remaster games, rebuilt for small screens on one
 //! shared engine. No original files are part of the program: they are read
 //! from the player's own installed copies.
-#![allow(dead_code, non_snake_case, unused_assignments)]
-#[cfg(target_os = "android")]
-mod android;
-mod audio;
+mod base;
 mod battle;
-mod bird;
-mod coliseum;
-mod collection;
-mod compass;
-mod crew;
 mod data;
-mod defeat;
-mod extract;
-mod extract_fx;
-mod extract_opera;
+mod device;
+mod draw;
 mod field;
-mod flight;
-mod flight_paths;
 mod fx;
-mod fx_bend;
-mod fx_paint;
-mod fx_lean;
-mod fx_quick;
 mod game;
-mod games;
-mod gfx;
-mod glow;
-mod hca;
-mod install;
-mod jobs;
-mod map;
-mod last_look;
-mod layout;
-mod map_page;
-mod bestiary;
-mod buttons;
-mod pace;
-mod settings;
-mod menu;
-mod minimap;
-mod worldmap;
-mod platform;
-mod rng;
-mod robot;
-mod sead;
+mod import;
+mod opera;
 mod rules;
-mod save;
+mod screens;
 mod script;
-mod second;
-mod speed;
-mod selftest;
-mod title;
-mod trace;
-mod shop;
-mod six_items;
-mod six_light;
-mod six_menu;
-mod six_films;
-mod six_opera;
-mod six_pages;
-mod six_party;
-mod six_sky;
-mod ui;
-mod touch;
-mod unity;
-mod watch;
-mod water;
-mod ways;
-mod words;
+mod testing;
+mod world;
 
+use crate::base::switches;
+use base::{games, rng};
+#[cfg(target_os = "android")]
+use device::android;
+use device::platform;
 use game::{Dirs, Game, SpeedTest, Stop, ToTitle};
-use title::Start;
 use rules::State;
+use screens::title::Start;
+use screens::{collection, save};
 use script::Flow;
 use std::path::{Path, PathBuf};
+use testing::{robot, selftest, speed};
 
 struct Args {
     extract_only: bool,
@@ -91,7 +44,7 @@ struct Args {
     lang: String,
     /// Start this game (1-6) straight away, without the choosing screen.
     play: Option<u8>,
-    /// The speed test (`speed.rs`).
+    /// The speed test (`testing/speed.rs`).
     speed: bool,
 }
 
@@ -112,7 +65,8 @@ ffpr-reimped --speed 6   (visits the heaviest places by itself and writes speed-
 ";
 
 fn args(given: &[String]) -> Args {
-    let mut a = Args { extract_only: false, effects: false, game: None, shot: None, test: None, full: false, lang: "en".into(), play: None, at: None, speed: false };
+    let mut a =
+        Args { extract_only: false, effects: false, game: None, shot: None, test: None, full: false, lang: "en".into(), play: None, at: None, speed: false };
     let mut it = given.iter().skip(1).cloned();
     while let Some(s) = it.next() {
         match s.as_str() {
@@ -141,7 +95,7 @@ fn args(given: &[String]) -> Args {
 
 /// The folder that holds `gamedata/`, `saves/` and `music/`.
 fn home() -> PathBuf {
-    if let Some(h) = std::env::var_os("FFPR_HOME") {
+    if let Some(h) = &switches::get().home {
         return h.into();
     }
     let cwd = std::env::current_dir().unwrap_or_default();
@@ -166,7 +120,7 @@ fn extract(game: &Path, gamedata: &Path, effects: bool, p: Option<&mut platform:
     let mut last = -1;
     let mut shown = std::time::Instant::now();
     // A copy made before the battle effects were added gets only those.
-    let work = if effects && extract::is_ready(&games::own_dir(gamedata, n)) { extract::run_effects } else { extract::run };
+    let work = if effects && import::is_ready(&games::own_dir(gamedata, n)) { import::run_effects } else { import::run };
     work(game, gamedata, &mut |f, what| {
         let pc = (f * 100.0) as i32;
         if pc / 10 != last / 10 {
@@ -185,15 +139,15 @@ fn extract(game: &Path, gamedata: &Path, effects: bool, p: Option<&mut platform:
 }
 /// The page shown while files are copied.
 fn copying(p: &mut platform::Platform, name: &str, done: f32, what: &str) {
-    let mut img = gfx::Img::zoned(p.width(), 480, 640);
+    let mut img = draw::gfx::Img::zoned(p.width(), 480, 640);
     img.clear(0xff101830);
-    img.text_c(320, 170, name, gfx::WHITE);
-    img.text_c(320, 200, "Copying the game's pictures and sounds from your copy...", gfx::WHITE);
+    img.text_c(320, 170, name, draw::gfx::WHITE);
+    img.text_c(320, 200, "Copying the game's pictures and sounds from your copy...", draw::gfx::WHITE);
     img.fill(120, 240, 400, 20, 0xff303848);
     img.fill(120, 240, (400.0 * done) as i32, 20, 0xff80d8ff);
-    img.text_c(320, 280, what, gfx::GREY);
+    img.text_c(320, 280, what, draw::gfx::GREY);
     if platform::PHONE {
-        img.text_c(320, 320, "This can take several minutes. Keep the app open.", gfx::GREY);
+        img.text_c(320, 320, "This can take several minutes. Keep the app open.", draw::gfx::GREY);
     }
     p.present(&img.px, None);
 }
@@ -241,27 +195,17 @@ fn run_with(raw: Vec<String>) {
     let base = home();
     tidy_old_layout(&base);
     let gamedata = base.join("gamedata");
-    // Which installs to read: the one named, or every one found.
-    let mut found = games::installed();
-    if let Some(g) = &a.game {
-        match games::which(g) {
-            Some(n) => {
-                found.retain(|f| f.0 != n);
-                found.push((n, g.clone()));
-            }
-            None => eprintln!("{} doesn't look like an {}", g.display(), games::WANTED),
-        }
-    }
+    let found = installs(&a);
     if a.extract_only {
         copy_only(&a, &found, &gamedata);
         return;
     }
-    if let Some(p) = std::env::var_os("FFPR_CHOOSER_SHOT") {
-        collection::snapshot(&gamedata, Path::new(&p));
+    if let Some(p) = &switches::get().chooser_shot {
+        collection::snapshot(&gamedata, p);
         return;
     }
-    let mut tour = std::env::var_os("FFPR_TOUR").and_then(|f| std::fs::read_to_string(f).ok());
-    let story = std::env::var("FFPR_STORY").ok().and_then(|v| v.parse::<u64>().ok());
+    let mut tour = switches::get().tour.as_ref().and_then(|f| std::fs::read_to_string(f).ok());
+    let story = switches::get().story;
     // Played by the program itself, without a window.
     let alone = a.test.is_some() || tour.is_some() || story.is_some();
     let quiet = a.shot.is_some() || alone;
@@ -274,42 +218,7 @@ fn run_with(raw: Vec<String>) {
         speed::begin(base.join(format!("speed-ff{n}.txt")), n);
         (a.play, a.at, tour) = (Some(n), Some(at), Some(places));
     }
-    // The self-test plays without a window, so it never gets in the player's way.
-    // The screen settings are shared by every game; test runs use the plain
-    // 640x480 unless FFPR_SIZE (0-2) asks for a wider one.
-    let display_file = base.join("saves/display.json");
-    let (mut display, upright) = platform::Display::load(if quiet { Path::new("") } else { &display_file });
-    if let Some(k) = std::env::var("FFPR_SIZE").ok().and_then(|v| v.parse::<u8>().ok()) {
-        display.size = k.min(2);
-    }
-    if let Some(k) = std::env::var("FFPR_SECOND").ok().and_then(|v| v.parse::<u8>().ok()) {
-        display.second = k;
-    }
-    if std::env::var_os("FFPR_APART").is_some() {
-        platform::OTHER_SCREEN.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-    let opened = if alone { Err("self-test".to_string()) } else { platform::Platform::open(a.full, quiet, display) };
-    let mut p = match opened {
-        Ok(mut p) => {
-            p.other = upright;
-            p
-        }
-        Err(_) if alone => platform::Platform::headless(),
-        Err(e) if quiet => {
-            eprintln!("{e}; drawing off-screen");
-            platform::Platform::headless()
-        }
-        Err(e) => {
-            eprintln!("{e}");
-            std::process::exit(1);
-        }
-    };
-    p.display = display;
-    if !quiet {
-        fx_lean::free();
-        let _ = std::fs::create_dir_all(base.join("saves"));
-        p.display_file = Some(display_file);
-    }
+    let mut p = open_platform(&a, &base, alone, quiet);
     // Tests play the first game unless told otherwise, and copy only that one.
     let pick = a.play.or(quiet.then_some(games::FIRST));
     copy_missing(&found, pick, &gamedata, &mut p);
@@ -321,7 +230,7 @@ fn run_with(raw: Vec<String>) {
             android::copied(&mut p);
         }
     }
-    if games::ready(&gamedata).is_empty() {
+    if import::ready(&gamedata).is_empty() {
         p.give_up(&format!("No {} was found. Install it on Steam, or start with --game <folder of the installed game>.", games::WANTED));
     }
     let mut last = std::fs::read_to_string(base.join("saves/last_game.txt")).ok().and_then(|s| s.trim().parse().ok());
@@ -332,7 +241,7 @@ fn run_with(raw: Vec<String>) {
     // The speed test was chosen in the settings.
     let mut measure = false;
     loop {
-        let ready = games::ready(&gamedata);
+        let ready = import::ready(&gamedata);
         let n = match pick.or(again.take()) {
             Some(n) if ready.contains(&n) => n,
             Some(n) => {
@@ -355,11 +264,7 @@ fn run_with(raw: Vec<String>) {
             Ok(d) => d,
             Err(e) => p.give_up(&e),
         };
-        let mut dirs = Dirs { data: own, saves: base.join("saves").join(format!("ff{n}")), music: base.join("music").join(format!("ff{n}")) };
-        if n == 1 && !dirs.music.exists() {
-            // The single-game version kept the player's own music straight in music/.
-            dirs.music = base.join("music");
-        }
+        let mut dirs = dirs_of(&base, own, n);
         let places = std::mem::take(&mut measure).then(|| speed::places(n)).flatten();
         let loud = save::load_options(&dirs.saves);
         if quiet || a.at.is_some() || places.is_some() {
@@ -381,25 +286,9 @@ fn run_with(raw: Vec<String>) {
         } else if let Some((driver, dice)) = kept.take() {
             (g.driver, g.rng) = (driver, dice);
         } else {
-            g.begin = a.at;
-            if let Some(s) = &a.shot {
-                g.driver = Some(Box::new(selftest::Shot { path: s.clone(), frames: 0 }));
-            }
-            if let Some(t) = &tour {
-                // The same tour plays the same way every time (`FFPR_SEED`: another).
-                let dice = std::env::var("FFPR_SEED").ok().and_then(|v| v.parse::<u64>().ok()).map_or(0, |v| v << 32);
-                g.rng = rng::Rng::new(20_261_225 ^ dice);
-                g.driver = Some(Box::new(selftest::Tour::new(t)));
-            }
-            if let Some(n) = story {
-                g.rng = rng::Rng::new(20_261_225);
-                g.driver = Some(Box::new(robot::Robot::new(n)));
-            }
-            if let Some(t) = &a.test {
-                g.rng = rng::Rng::new(20_261_220);
-                g.driver = Some(Box::new(selftest::Test::new(t.clone())));
-            }
+            set_driver(&mut g, &a, tour.as_deref());
         }
+        g.can_measure = speed::places(n).is_some();
         g.other_games = pick.is_none() && ready.len() > 1;
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| play(&mut g)));
         if quiet || a.speed || places.is_some() {
@@ -410,8 +299,7 @@ fn run_with(raw: Vec<String>) {
         }
         match r {
             Err(e) if places.is_some() && (e.is::<Stop>() || e.is::<ToTitle>()) => {
-                g.mixer().lock().unwrap().leave(0.3);
-                p = g.into_platform();
+                p = put_away(g);
                 if !p.quit {
                     speed::show(&mut p, &measured);
                 }
@@ -422,20 +310,17 @@ fn run_with(raw: Vec<String>) {
             }
             Err(e) if e.is::<SpeedTest>() => {
                 (again, measure) = (Some(n), true);
-                g.mixer().lock().unwrap().leave(0.3);
-                p = g.into_platform();
+                p = put_away(g);
             }
             // Back to the choosing screen.
             Ok(()) => {
-                g.mixer().lock().unwrap().leave(0.3);
-                p = g.into_platform();
+                p = put_away(g);
             }
             Err(e) if e.is::<ToTitle>() => {
                 again = Some(n);
                 save::save_options(&g.dirs.saves, &g.settings);
                 kept = Some((g.driver.take(), std::mem::replace(&mut g.rng, rng::Rng::new(1))));
-                g.mixer().lock().unwrap().leave(0.3);
-                p = g.into_platform();
+                p = put_away(g);
             }
             Err(e) => {
                 if e.downcast_ref::<Stop>().is_none() {
@@ -448,10 +333,100 @@ fn run_with(raw: Vec<String>) {
     }
 }
 
+/// The installs to read: the one named, or every one found.
+fn installs(a: &Args) -> Vec<(u8, PathBuf)> {
+    let mut found = games::installed();
+    if let Some(g) = &a.game {
+        match games::which(g) {
+            Some(n) => {
+                found.retain(|f| f.0 != n);
+                found.push((n, g.clone()));
+            }
+            None => eprintln!("{} doesn't look like an {}", g.display(), games::WANTED),
+        }
+    }
+    found
+}
+/// The window and speaker, with the screen settings; tests go without.
+fn open_platform(a: &Args, base: &Path, alone: bool, quiet: bool) -> platform::Platform {
+    // The self-test plays without a window, so it never gets in the player's way.
+    // The screen settings are shared by every game; test runs use the plain
+    // 640x480 unless FFPR_SIZE (0-2) asks for a wider one.
+    let display_file = base.join("saves/display.json");
+    let (mut display, upright) = platform::Display::load(if quiet { Path::new("") } else { &display_file });
+    if let Some(k) = switches::get().size {
+        display.size = k.min(2) as u8;
+    }
+    if let Some(k) = switches::get().second {
+        display.second = k;
+    }
+    if switches::get().apart {
+        platform::OTHER_SCREEN.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    let opened = if alone { Err("self-test".to_string()) } else { platform::Platform::open(a.full, quiet, display) };
+    let mut p = match opened {
+        Ok(mut p) => {
+            p.other = upright;
+            p
+        }
+        Err(_) if alone => platform::Platform::headless(),
+        Err(e) if quiet => {
+            eprintln!("{e}; drawing off-screen");
+            platform::Platform::headless()
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+    };
+    p.display = display;
+    if !quiet {
+        crate::fx::lean::free();
+        let _ = std::fs::create_dir_all(base.join("saves"));
+        p.display_file = Some(display_file);
+    }
+    p
+}
+/// Where a game's files, saves and own music are.
+fn dirs_of(base: &Path, own: PathBuf, n: u8) -> Dirs {
+    let mut dirs = Dirs { data: own, saves: base.join("saves").join(format!("ff{n}")), music: base.join("music").join(format!("ff{n}")) };
+    if n == 1 && !dirs.music.exists() {
+        // The single-game version kept the player's own music straight in music/.
+        dirs.music = base.join("music");
+    }
+    dirs
+}
+/// Who plays, if the program was asked to play by itself.
+fn set_driver(g: &mut Game, a: &Args, tour: Option<&str>) {
+    g.begin = a.at;
+    if let Some(s) = &a.shot {
+        g.driver = Some(Box::new(selftest::Shot { path: s.clone(), frames: 0 }));
+    }
+    if let Some(t) = tour {
+        // The same tour plays the same way every time (`FFPR_SEED`: another).
+        let dice = switches::get().seed.map_or(0, |v| v << 32);
+        g.rng = rng::Rng::new(20_261_225 ^ dice);
+        g.driver = Some(Box::new(selftest::Tour::new(t)));
+    }
+    if let Some(n) = switches::get().story {
+        g.rng = rng::Rng::new(20_261_225);
+        g.driver = Some(Box::new(robot::Robot::new(n)));
+    }
+    if let Some(t) = &a.test {
+        g.rng = rng::Rng::new(20_261_220);
+        g.driver = Some(Box::new(selftest::Test::new(t.clone())));
+    }
+}
+/// The game ends, its sounds fade; the window goes on.
+fn put_away(g: Game) -> platform::Platform {
+    g.mixer().lock().unwrap().leave(0.3);
+    g.into_platform()
+}
+
 /// `--list <bundle>`: what is inside one bundle file.
 fn list_bundle(raw: &[String]) {
     if let Some(p) = raw.get(2) {
-        match unity::Bundle::open(Path::new(p)) {
+        match import::unity::Bundle::open(Path::new(p)) {
             Ok(b) => {
                 // `records`: everything in it, as it is laid out.
                 if raw.get(3).is_some_and(|w| w == "records") {
@@ -506,7 +481,7 @@ fn copy_only(a: &Args, found: &[(u8, PathBuf)], gamedata: &Path) {
 /// Everything of a game is there, so the original isn't needed.
 #[cfg(target_os = "android")]
 fn whole(gamedata: &Path, n: u8) -> bool {
-    use extract::*;
+    use import::*;
     let own = games::own_dir(gamedata, n);
     [is_ready, effects_ready, faces_ready, roll_ready, extras_ready, music_ready, arrows_ready].iter().all(|there| there(&own))
         && (n != 6 || opera_ready(&own))
@@ -520,8 +495,8 @@ fn copy_missing(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, p: &
             continue;
         }
         let own = games::own_dir(gamedata, *n);
-        if !extract::is_ready(&own) || !extract::effects_ready(&own) {
-            let fresh = !extract::is_ready(&own);
+        if !import::is_ready(&own) || !import::effects_ready(&own) {
+            let fresh = !import::is_ready(&own);
             if let Err(e) = extract(g, gamedata, !fresh, Some(&mut *p)) {
                 p.tell(&e);
             }
@@ -537,18 +512,18 @@ fn copy_later(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, mut p:
     // music versions, the arrows at the Serpent Trench's forks.
     type Later = (fn(&Path) -> bool, fn(&Path, &Path) -> Result<(), String>);
     let later: [Later; 6] = [
-        (extract::faces_ready, extract::run_faces),
-        (extract::roll_ready, extract::run_roll),
-        (extract::extras_ready, extract::run_extras),
-        (extract::opera_ready, extract::run_opera),
-        (extract::music_ready, extract::run_music),
-        (extract::arrows_ready, extract::run_arrows),
+        (import::faces_ready, import::run_faces),
+        (import::roll_ready, import::run_roll),
+        (import::extras_ready, import::run_extras),
+        (import::opera_ready, import::run_opera),
+        (import::music_ready, import::run_music),
+        (import::arrows_ready, import::run_arrows),
     ];
     let steps = later.len() as f32;
     for (k, (there, take)) in later.into_iter().enumerate() {
         for (n, g) in found.iter().filter(|f| k != 3 || f.0 == 6) {
             let own = games::own_dir(gamedata, *n);
-            if pick.is_none_or(|k| k == *n) && extract::is_ready(&own) && !there(&own) {
+            if pick.is_none_or(|k| k == *n) && import::is_ready(&own) && !there(&own) {
                 if let Some(p) = p.as_deref_mut() {
                     copying(p, games::edition(*n).name, k as f32 / steps, "The last pieces");
                 }
@@ -562,11 +537,12 @@ fn copy_later(found: &[(u8, PathBuf)], pick: Option<u8>, gamedata: &Path, mut p:
         }
     }
     // Where sounds loop and how loud they are.
-    let own: Vec<u8> = found.iter().map(|f| f.0).filter(|&n| extract::is_ready(&games::own_dir(gamedata, n))).collect();
-    if !own.is_empty() && !extract::se_extras_ready(gamedata, &own) {
-        if let Err(e) = extract::se_extras(found, gamedata) {
+    let own: Vec<u8> = found.iter().map(|f| f.0).filter(|&n| import::is_ready(&games::own_dir(gamedata, n))).collect();
+    if !own.is_empty() && !import::se_extras_ready(gamedata, &own) {
+        if let Err(e) = import::se_extras(found, gamedata) {
             eprintln!("{e}");
         }
+        device::audio::extras_changed();
     }
 }
 
@@ -586,7 +562,7 @@ fn play(g: &mut Game) {
                 g.new_game()
             }
             Start::Load(s) => {
-                g.s = s;
+                g.s = *s;
                 g.resume()
             }
         };
@@ -614,12 +590,14 @@ impl Game {
         if who.is_empty() {
             who = (1..=4).collect();
         }
-        let name = |c: i32| Some(rules::Char::default_name(&self.d, c)).filter(|n| !n.is_empty() && n != "None" && !n.starts_with("MSG_")).unwrap_or_else(|| format!("Hero{c}"));
+        let name = |c: i32| {
+            Some(rules::Char::default_name(&self.d, c)).filter(|n| !n.is_empty() && n != "None" && !n.starts_with("MSG_")).unwrap_or_else(|| format!("Hero{c}"))
+        };
         let party = who.into_iter().map(|c| rules::Char::from_status(&self.d, c, &name(c))).collect();
         self.s = State::new(&self.d, party);
         self.s.gil = self.d.init("INIT_GIL").0;
         for (c, n) in self.d.init_items() {
-            self.s.give(c, n);
+            self.s.give(&self.d, c, n);
         }
         self.arrive(map, point)
     }
@@ -633,7 +611,7 @@ impl Game {
         let gil = self.d.init("INIT_GIL").0;
         self.s.gil = gil;
         for (c, n) in self.d.init_items() {
-            self.s.give(c, n);
+            self.s.give(&self.d, c, n);
         }
         let name = self.d.s("script", script, "script_name").to_string();
         let name = if name.is_empty() { "sc_e_0001".to_string() } else { name };
@@ -648,7 +626,7 @@ impl Game {
     fn resume(&mut self) -> Flow {
         self.shake = Default::default();
         let at = self.s.at;
-        let m = std::rc::Rc::new(map::Map::load(&self.d, at.map).unwrap_or_else(|e| panic!("{e}")));
+        let m = std::rc::Rc::new(world::map::Map::load(&self.d, at.map).unwrap_or_else(|e| panic!("{e}")));
         self.f.fade = (0xff000000, 1.0);
         // The map's own script says which sets of people stand here.
         self.s.events.clear();

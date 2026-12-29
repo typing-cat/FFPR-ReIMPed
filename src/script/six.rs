@@ -8,21 +8,44 @@ const FORKS: [&str; 3] = ["sc_e_0246_3", "sc_e_0246_6", "sc_e_1501_1"];
 const FORK_SECS: f32 = 3.0;
 
 impl Game {
+    /// Scenes that may be skipped here though the original has no skip mark in
+    /// them: Terra's memory of Kefka and the crown, on to the cave. Whatever
+    /// the skipped part would have left behind is done here.
+    pub(super) fn six_skips(&mut self, n: &str) {
+        match n {
+            "sc_e_0017_2" => self.skip_to = Some((318, 1, "sc_e_0017_4".to_string())),
+            "sc_e_0017_4" => {
+                self.skip_to = None;
+                if let Some(k) = self.d.cond_of_type(crate::battle::IN_ARMOR) {
+                    self.s.party.iter_mut().for_each(|c| c.cond.retain(|&c| c != k));
+                }
+            }
+            _ => {}
+        }
+    }
+    /// A scene was skipped, on to this one.
+    pub(super) fn six_skipped(&mut self, script: &str) {
+        // (what `sc_e_0017_3` does at its end)
+        if self.d.game == 6 && script == "sc_e_0017_4" {
+            self.end_tune(PLACE, 0.7);
+        }
+    }
     /// A stretch of the Serpent Trench; the script waits for its end. Before a
     /// fork its last seconds ask for a direction (left if nothing is pressed),
     /// and the map's first variable tells the script which way to go on.
     pub(super) fn ride_trench(&mut self, n: &str) {
-        let Some(way) = crate::flight_paths::path(n).filter(|_| FORKS.contains(&n)) else {
+        let Some(way) = crate::world::flight_paths::path(n).filter(|_| FORKS.contains(&n)) else {
             return self.fly_to(n);
         };
         let ui = self.d.root.join("ui");
-        self.f.arrows = ["unselected", "selected02", "selected01"].iter().filter_map(|n| crate::gfx::Img::load(&ui.join(format!("ui_ff6_arrow_{n}.png")))).collect();
+        self.f.arrows =
+            ["unselected", "selected02", "selected01"].iter().filter_map(|n| crate::draw::gfx::Img::load(&ui.join(format!("ui_ff6_arrow_{n}.png")))).collect();
         self.f.path = Some((way, 0.0));
         while let Some((_, t)) = self.f.path {
             let asked = t - (way.secs() - FORK_SECS);
             if asked >= 0.0 {
                 let now = self.f.fork.is_some_and(|f| f.0);
-                let to = if self.hit(crate::platform::LEFT) { false } else { now || self.hit(crate::platform::RIGHT) };
+                let to = if self.hit(crate::device::platform::LEFT) { false } else { now || self.hit(crate::device::platform::RIGHT) };
                 if to != now {
                     self.move_sound();
                 }
@@ -72,7 +95,10 @@ impl Game {
         self.f.face = n.strip_prefix("顔グラ表示：").and_then(|w| self.d.ja_names.iter().find(|(_, j)| w.contains(j.as_str())).map(|p| p.0));
     }
     pub(super) fn ending_roll(&mut self, n: &str) {
-        let k: usize = n["スタッフロール再生：".len()..].chars().filter_map(|c| c.to_digit(10).or_else(|| "０１２３４５６７８９".chars().position(|d| d == c).map(|d| d as u32))).fold(0, |a, d| a * 10 + d as usize);
+        let k: usize = n["スタッフロール再生：".len()..]
+            .chars()
+            .filter_map(|c| c.to_digit(10).or_else(|| "０１２３４５６７８９".chars().position(|d| d == c).map(|d| d as u32)))
+            .fold(0, |a, d| a * 10 + d as usize);
         let parts = read_roll(&self.d.root.join("message").join("roll"), 7);
         if let Some(lines) = parts.get(k.max(1) - 1).filter(|l| !l.is_empty()) {
             self.f.roll = Some((lines.clone(), self.time));
@@ -136,7 +162,13 @@ impl Game {
         let leads = n.contains("先頭") && !n.contains("以外");
         let picks: Vec<(usize, usize, usize)> = if n.contains("２・３") {
             vec![(1, 2, 0), (2, 3, 0)]
-        } else if let Some(p) = if n.contains("スロット２") { Some(2) } else if n.contains("スロット３") { Some(3) } else { None } {
+        } else if let Some(p) = if n.contains("スロット２") {
+            Some(2)
+        } else if n.contains("スロット３") {
+            Some(3)
+        } else {
+            None
+        } {
             (if n.contains("以外") { 1 } else { 0 }..if leads { 1 } else { 4 }).map(|k| (k, p, k)).collect()
         } else {
             vec![]

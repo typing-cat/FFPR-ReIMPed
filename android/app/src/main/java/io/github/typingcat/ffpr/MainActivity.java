@@ -18,9 +18,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import org.libsdl.app.SDLActivity;
 
-/** Starts the program (src/android.rs) through SDL's own activity. */
+/** Starts the program (src/device/android.rs) through SDL's own activity. */
 public class MainActivity extends SDLActivity {
-    /** What the program asks for (src/android.rs), counted from SDL's first free number. */
+    /** What the program asks for (src/device/android.rs), counted from SDL's first free number. */
     private static final int CHOOSE = 1, OPEN = 2, COPIED = 3, SAVES_OUT = 4, SAVES_IN = 5, SHAKE = 6, SHARE = 7;
     /** What it is told. */
     static final int PICKED = 1, OPENED = 2, DONE = 3, KEEP_FREE = 4, OTHER = 5, TAP = 6;
@@ -47,7 +47,7 @@ public class MainActivity extends SDLActivity {
         }
     }
 
-    /** The speed test's result (src/speed.rs) as plain text, to an app the player picks. */
+    /** The speed test's result (src/testing/speed.rs) as plain text, to an app the player picks. */
     private void share() {
         try {
             String all = new String(Files.readAllBytes(new File(getFilesDir(), "speed-ff6.txt").toPath()), StandardCharsets.UTF_8);

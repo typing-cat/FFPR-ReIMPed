@@ -24,7 +24,7 @@ impl Game {
         let i = &op.i;
         self.mark_box();
         let n = i[1].max(1);
-        self.s.give(i[0], n);
+        self.s.give(&self.d, i[0], n);
         self.f.blanks.item = self.d.plain_name(i[0]);
         self.f.blanks.num = n;
         if i[2] == 0 {
@@ -40,7 +40,7 @@ impl Game {
         if let crate::data::Kind::Esper(n) = self.d.kind(i[0]) {
             self.s.espers.insert(n);
         } else {
-            self.s.give(i[0], i[1].max(1));
+            self.s.give(&self.d, i[0], i[1].max(1));
         }
         self.f.blanks.item = self.d.plain_name(i[0]);
     }
@@ -123,7 +123,13 @@ fn six_shop(place: &str) -> Option<i32> {
     let edgar = place.contains("エドガー先頭");
     if place.starts_with("フィガロ城") {
         let left = place.ends_with("_左");
-        let stage = if place.contains("崩壊後") { 2 } else if place.contains("城移動可能後") { 1 } else { 0 };
+        let stage = if place.contains("崩壊後") {
+            2
+        } else if place.contains("城移動可能後") {
+            1
+        } else {
+            0
+        };
         let groups = [[(1, 2), (83, 84)], [(22, 23), (85, 86)], [(68, 69), (87, 88)]];
         let (l, r) = groups[stage][edgar as usize];
         return Some(if left { l } else { r });

@@ -20,7 +20,11 @@ impl Game {
             _ => Rc::new(Map::load(&self.d, map).unwrap_or_else(|e| panic!("{e}"))),
         };
         let (mut x, mut y, mut dir, mut layer) = (m.w / 2, m.h / 2, 2, 2);
-        let found = m.objs.iter().find(|o| o.kind() == 0 && o.name.starts_with("PointIn") && o.i("object_id") == point).or_else(|| m.objs.iter().find(|o| o.kind() == 0 && o.i("object_id") == point && point != 0));
+        let found = m
+            .objs
+            .iter()
+            .find(|o| o.kind() == 0 && o.name.starts_with("PointIn") && o.i("object_id") == point)
+            .or_else(|| m.objs.iter().find(|o| o.kind() == 0 && o.i("object_id") == point && point != 0));
         self.f.title = None;
         if let Some(o) = found {
             (x, y, layer) = (o.x, o.y, o.layer);

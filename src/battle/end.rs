@@ -26,13 +26,19 @@ impl Battle {
             1 => (n + 1) / 2,
             k => n * (1 << (k - 2)),
         };
-        let exp: i32 = if self.flags.contains(&NO_EXP) { 0 } else {
+        let exp: i32 = if self.flags.contains(&NO_EXP) {
+            0
+        } else {
             let paid = |(k, &m): (usize, &i32)| beaten[..k].iter().filter(|&&o| o == m).count() < six_states::paid_for(&g.d, self.formation, m);
             beaten.iter().enumerate().filter(|&(k, m)| paid((k, m))).map(|(_, &m)| g.d.i("monster", m, "exp")).sum()
         };
         let exp = boost(exp, g.settings.exp);
         let doubled = g.s.party.iter().any(|c| c.has_on(&g.d, crate::rules::relic::CAT_EAR_HOOD));
-        let gil = if self.flags.contains(&NO_GIL) { 0 } else { boost(beaten.iter().map(|&m| g.d.i("monster", m, "gill")).sum::<i32>() * if doubled { 2 } else { 1 }, g.settings.gil) };
+        let gil = if self.flags.contains(&NO_GIL) {
+            0
+        } else {
+            boost(beaten.iter().map(|&m| g.d.i("monster", m, "gill")).sum::<i32>() * if doubled { 2 } else { 1 }, g.settings.gil)
+        };
         for (k, &m) in beaten.iter().enumerate() {
             if six_states::counts_once(&g.d, m) && beaten[..k].contains(&m) {
                 continue;
@@ -42,7 +48,7 @@ impl Battle {
         // The spoils are shared by those still standing.
         let up: Vec<usize> = self.heroes_up().iter().map(|&i| self.units[i].hero.unwrap()).collect();
         let each = exp / up.len().max(1) as i32;
-        g.s.give(1, gil);
+        g.s.give(&g.d, 1, gil);
         let found = self.finds(g, &beaten);
         // Everyone's share, before and after.
         let mut grown: Vec<(usize, Char, Char, i32)> = Vec::new();
@@ -60,12 +66,20 @@ impl Battle {
         // FFVI: Magic AP for the formation (`get_value`; `get_ap` is 0 in
         // every row); each hero learns from the
         // magicite they hold ("(CHA_N) learned (MAGC_N)!").
-        let ap = if g.d.ways.battle == Rules::Six && !self.flags.contains(&NO_EXP) { boost(g.d.i("monster_party", self.formation, "get_value"), g.settings.ap) } else { 0 };
+        let ap = if g.d.ways.battle == Rules::Six && !self.flags.contains(&NO_EXP) {
+            boost(g.d.i("monster_party", self.formation, "get_value"), g.settings.ap)
+        } else {
+            0
+        };
         if g.s.trance && !g.alone && up.iter().any(|&h| g.s.party[h].cid == 1) {
             g.s.trance_ap = (g.s.trance_ap + ap).min(128);
         }
         // FFV: ABP for the job each standing member holds.
-        let abp = if g.d.ways.battle == Rules::Five && !self.flags.contains(&NO_EXP) { boost(g.d.i("monster_party", self.formation, "get_ap"), g.settings.ap) } else { 0 };
+        let abp = if g.d.ways.battle == Rules::Five && !self.flags.contains(&NO_EXP) {
+            boost(g.d.i("monster_party", self.formation, "get_ap"), g.settings.ap)
+        } else {
+            0
+        };
         let learnt = self.learnt(g, &up, ap);
         let abp_lines = if abp > 0 { Self::job_lines(g, &up, abp) } else { vec![] };
         self.pause(g, 0.9);
@@ -110,7 +124,7 @@ impl Battle {
         }
         for (c, n) in finds {
             {
-                if g.s.give(c, n) {
+                if g.s.give(&g.d, c, n) {
                     // FFVI lists each find with its count, alike ones once.
                     let name = g.d.name(c).to_string();
                     if g.d.ways.battle == Rules::Six {
@@ -187,7 +201,14 @@ impl Battle {
             g.se(911);
             let head = format!("{}  {}", c.name, g.d.sys(28));
             let mut l = vec![format!("{} {} > {}", g.d.sys(52), before.lv, c.lv)];
-            for (t, a, b) in [(53, before.mhp, c.mhp), (79, before.str_, c.str_), (80, before.agi, c.agi), (81, before.int, c.int), (82, before.vit, c.vit), (83, before.luck, c.luck)] {
+            for (t, a, b) in [
+                (53, before.mhp, c.mhp),
+                (79, before.str_, c.str_),
+                (80, before.agi, c.agi),
+                (81, before.int, c.int),
+                (82, before.vit, c.vit),
+                (83, before.luck, c.luck),
+            ] {
                 if b > a {
                     l.push(format!("{} {} > {}", g.d.sys(t), a, b));
                 }

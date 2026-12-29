@@ -21,18 +21,18 @@ The same Rust engine runs all six games (`src/`). The FFVI parts are:
 
 | Original | Ours |
 |---|---|
-| Master tables | `data.rs` reads the copied CSVs as they are |
-| Maps (tile layers, collision, objects) | `map.rs`, `field/` |
+| Master tables | `data/mod.rs` reads the copied CSVs as they are |
+| Maps (tile layers, collision, objects) | `world/map.rs`, `field/` |
 | Scene script machine | `script/` (`run`, `sys_call`, puppets/`Job`, `route_code` for routes) |
 | `BattleProgressATBFF6` | `battle/turns.rs` `run_atb` (FFVI only); the other games keep their own order |
 | FFVI damage and magic | `battle/six_sums.rs` `six_physical`, `six_magic` |
 | Monster AI scripts | `battle/foes.rs` `foe_choice`, and `six_turn` for FFVI's turn tables |
-| Effects | `fx.rs` and `fx_paint.rs` (the effect timelines), `extract_fx.rs` |
-| Bird view (march on Narshe, airship views) | `bird.rs` |
-| Screen filters (sepia, mono, wash) | `gfx.rs` `sepia`, `grey`, `Img::fade` |
-| Music (HCA) and sounds | `hca.rs`, `sead.rs`, `audio.rs` |
-| Shops | `shop.rs` |
-| Menus | `menu.rs`, `ui.rs` |
-| Naming | `title.rs` `name_entry`, `script/party.rs` `rename` |
+| Effects | `fx/mod.rs` and `fx/paint.rs` (the effect timelines), `import/effects.rs` |
+| Bird view (march on Narshe, airship views) | `world/bird.rs` |
+| Screen filters (sepia, mono, wash) | `draw/gfx.rs` `sepia`, `grey`, `Img::fade` |
+| Music (HCA) and sounds | `import/hca.rs`, `import/sead.rs`, `device/audio.rs` |
+| Shops | `screens/shop.rs` |
+| Menus | `screens/menu.rs`, `game/ui.rs` |
+| Naming | `screens/title.rs` `name_entry`, `script/party.rs` `rename` |
 
 Ours draws at 640×480 (each field dot doubled) with a 320×240 field view. The 60 extra rows over the original's 180 are handled where it matters: people the original keeps out of sight stay out of sight (see MECHANICS.md, "Out of view").

@@ -15,7 +15,12 @@ impl Game {
             return flow;
         }
         let (x, y, layer) = (self.s.at.x, self.s.at.y, self.man().layer);
-        let foot = self.f.ents.iter().find(|e| e.obj.kind() == 2 && e.alpha_to > 0.0 && e.layer == layer && !self.s.spent.contains(&(map, e.id)) && e.covers(x, y)).map(|e| e.obj.i("script_id"));
+        let foot = self
+            .f
+            .ents
+            .iter()
+            .find(|e| e.obj.kind() == 2 && e.alpha_to > 0.0 && e.layer == layer && !self.s.spent.contains(&(map, e.id)) && e.covers(x, y))
+            .map(|e| e.obj.i("script_id"));
         match foot {
             Some(s) => {
                 let name = self.d.s("script", s, "script_name").to_string();
@@ -80,7 +85,14 @@ impl Game {
             // Events a scene has hidden don't fire (one-time triggers).
             let map_id = self.s.at.map;
             let spent = &self.s.spent;
-            let here: Vec<Obj> = self.f.ents.iter().filter(|e| e.alpha_to > 0.0 && (e.obj.kind() != 2 || !spent.contains(&(map_id, e.id)))).filter(|e| matches!(e.obj.kind(), 2 | 3 | 4 | 8) && e.covers(x, y)).map(|e| e.obj.on(e.layer)).collect();
+            let here: Vec<Obj> = self
+                .f
+                .ents
+                .iter()
+                .filter(|e| e.alpha_to > 0.0 && (e.obj.kind() != 2 || !spent.contains(&(map_id, e.id))))
+                .filter(|e| matches!(e.obj.kind(), 2 | 3 | 4 | 8) && e.covers(x, y))
+                .map(|e| e.obj.on(e.layer))
+                .collect();
             // Doors of one-way regions fall shut behind the party.
             let mut go: Option<(i32, i32, i32)> = None;
             let many = self.map().walls.iter().filter(|w| !w.is_empty()).count() > 1;
@@ -116,7 +128,14 @@ impl Game {
                 let ids = o.s("target_transportation_ids");
                 let ids = ids.trim();
                 let has = |n: i32| ids.split(',').any(|s| s.trim().parse() == Ok(n));
-                ids.is_empty() || if ride == 5 { has(mount) } else if ride == 1 { has(1) } else { true }
+                ids.is_empty()
+                    || if ride == 5 {
+                        has(mount)
+                    } else if ride == 1 {
+                        has(1)
+                    } else {
+                        true
+                    }
             };
             if let Some(o) = here.iter().find(|o| o.kind() == 2 && (o.layer == layer || !many) && fits(o)) {
                 let name = self.d.s("script", o.i("script_id"), "script_name").to_string();
@@ -150,8 +169,16 @@ impl Game {
         // area, or facing one, the words reach past what is in between
         // (FFIV's Baron jail: the relay covers the corridor, the prisoners
         // stand a row beyond the bars).
-        let relay = |x: i32, y: i32| self.f.ents.iter().any(|e| e.obj.kind() == 16 && e.covers(x, y)) || self.map().objs.iter().any(|o| o.kind() == 16 && o.covers(x, y));
-        let someone = |x: i32, y: i32| self.f.ents.iter().any(|e| (e.obj.i("action_id") > 3 && e.obj.kind() != 16 || e.obj.i("action_id") >= 2 && matches!(e.obj.kind(), 6 | 17)) && e.alpha_to > 0.0 && e.at(x, y));
+        let relay = |x: i32, y: i32| {
+            self.f.ents.iter().any(|e| e.obj.kind() == 16 && e.covers(x, y)) || self.map().objs.iter().any(|o| o.kind() == 16 && o.covers(x, y))
+        };
+        let someone = |x: i32, y: i32| {
+            self.f.ents.iter().any(|e| {
+                e.at(x, y)
+                    && e.alpha_to > 0.0
+                    && (e.obj.i("action_id") > 3 && e.obj.kind() != 16 || e.obj.i("action_id") >= 2 && matches!(e.obj.kind(), 6 | 17))
+            })
+        };
         let from_relay = relay(self.s.at.x, self.s.at.y);
         for k in 0..2 {
             if (relay(x, y) || from_relay && k == 0) && !someone(x, y) {
@@ -161,8 +188,19 @@ impl Game {
         }
         let many = self.map().walls.iter().filter(|w| !w.is_empty()).count() > 1;
         let bit = [4, 8, 1, 2][dir];
-        let hit = |e: &Ent, x: i32, y: i32| matches!(e.obj.kind(), 5 | 6 | 7 | 10 | 11 | 17) && e.obj.i("action_id") >= 2 && e.alpha_to > 0.0 && e.at(x, y) && (e.layer == layer || !many || e.obj.i("all_layers") != 0);
-        let i = self.f.ents.iter().position(|e| hit(e, x, y)).or_else(|| self.f.ents.iter().position(|e| (!e.solid || e.obj.kind() == 5) && hit(e, self.s.at.x, self.s.at.y)));
+        let hit = |e: &Ent, x: i32, y: i32| {
+            matches!(e.obj.kind(), 5 | 6 | 7 | 10 | 11 | 17)
+                && e.at(x, y)
+                && e.alpha_to > 0.0
+                && e.obj.i("action_id") >= 2
+                && (e.layer == layer || !many || e.obj.i("all_layers") != 0)
+        };
+        let i = self
+            .f
+            .ents
+            .iter()
+            .position(|e| hit(e, x, y))
+            .or_else(|| self.f.ents.iter().position(|e| (!e.solid || e.obj.kind() == 5) && hit(e, self.s.at.x, self.s.at.y)));
         let e = &self.f.ents[i?];
         let want = e.obj.i("accept_action_direction");
         if want != 0 && want != 15 && e.solid && want & bit == 0 && want & (1 << dir) == 0 {
@@ -191,7 +229,10 @@ impl Game {
                     self.field_sounds();
                     return Flow::Go;
                 }
-                _ if self.s.airship == Some((self.s.at.x, self.s.at.y)) && !self.s.airship_hidden && (self.s.airship_map == 0 || self.s.airship_map == self.s.at.map) => {
+                _ if self.s.airship == Some((self.s.at.x, self.s.at.y))
+                    && !self.s.airship_hidden
+                    && (self.s.airship_map == 0 || self.s.airship_map == self.s.at.map) =>
+                {
                     if self.six_view() {
                         self.take_off();
                         return Flow::Go;
@@ -263,7 +304,7 @@ impl Game {
             return r;
         }
         let (c, n) = (o.i("content_id"), o.i("content_num").max(1));
-        if !self.s.give(c, n) {
+        if !self.s.give(&self.d, c, n) {
             self.say_key("MSG_OTHER_13");
             return Flow::Go;
         }

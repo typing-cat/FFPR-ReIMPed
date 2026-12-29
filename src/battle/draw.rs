@@ -1,5 +1,6 @@
 //! What a fight looks like: figures, shadows, numbers, effects and windows.
 use super::*;
+use crate::draw::dye;
 
 /// `monster_flag_id` of what belongs to another foe.
 const PART: i32 = 3;
@@ -71,7 +72,7 @@ impl Digits {
         for (k, b) in n.bytes().enumerate() {
             let im = &set[(b - b'0') as usize];
             let (w, h) = (Self::size(im.w), Self::size(im.h));
-            hi.stretch(im, 0, 0, im.w, im.h, at, y - lift(k), w, h, O);
+            hi.stretch(im, (0, 0, im.w, im.h), (at, y - lift(k), w, h), O);
             at += w;
         }
     }
@@ -107,7 +108,11 @@ pub(super) fn ground_shadow(p: &Img) -> (Img, i32) {
 fn hop(t: f32) -> f32 {
     let arc = |c: f32, w: f32, h: f32| {
         let u = (t - c) / w;
-        if u.abs() < 1.0 { h * (1.0 - u * u) } else { 0.0 }
+        if u.abs() < 1.0 {
+            h * (1.0 - u * u)
+        } else {
+            0.0
+        }
     };
     arc(0.075, 0.09, 13.3).max(arc(0.213, 0.06, 3.2))
 }
@@ -121,10 +126,10 @@ pub fn ground(lo: &mut Img, b: &Img) {
     let w = lo.w.min(b.w - 40);
     let h = 232.min(b.h - 24);
     let x = (lo.w - w) / 2;
-    lo.part(b, (b.w - w) / 2, 12, w, h, x, 0, O);
+    lo.part(b, ((b.w - w) / 2, 12, w, h), x, 0, O);
     // The last rows are mirrored to reach the edge of a 4:3 screen.
     for k in 0..lo.h - h {
-        lo.part(b, (b.w - w) / 2, 12 + h - 1 - k, w, 1, x, h + k, O);
+        lo.part(b, ((b.w - w) / 2, 12 + h - 1 - k, w, 1), x, h + k, O);
     }
 }
 /// A picture by its row of monster_asset.csv.
@@ -132,110 +137,21 @@ pub fn monster_asset(d: &crate::data::Data, a: i32) -> Option<Img> {
     Img::load(&d.root.join("monster").join(format!("{}_{}.png", d.s("monster_asset", a, "group_name"), d.s("monster_asset", a, "asset_name"))))
 }
 
-/// The party window's word for a condition (`Data::sys`).
-pub(super) fn ail_word(c: i32) -> Option<i32> {
-    Some(match cond_kind(c)? {
-        Cond::Ko => 39,
-        Cond::Stone => 33,
-        Cond::Poison => 34,
-        Cond::Dark => 35,
-        Cond::Paralysis => 36,
-        Cond::Sleep => 37,
-        Cond::Silence => 38,
-        Cond::Confuse => 336,
-    })
-}
-/// Where line `k` of a battle window's `n` stands: four as in the original,
-/// five (FFIV's party) closer together.
-pub(super) fn line_at(k: usize, n: usize) -> i32 {
-    WIN_Y + if n > 4 { 9 + k as i32 * 18 } else { 13 + k as i32 * 22 }
-}
-/// Draws with the menus' small letters: all of the battle menu, by the
-/// owner's wish (the original's are large).
-pub(super) fn small(f: impl FnOnce()) {
-    gfx::set_scale(gfx::MEDIUM);
-    f();
-    gfx::set_scale(2);
-}
-/// "Now / most", its right edge at `right`, with room for `n` figures each.
-fn points(g: &mut Game, (right, y): (i32, i32), n: usize, (now, most): (i32, i32), (c, whole): (u32, u32)) {
-    let slash = right - gfx::text_w(&"9".repeat(n)) - gfx::text_w("/") - 1;
-    g.hi.text_r(slash - 2, y, &now.to_string(), c);
-    g.hi.text(slash, y, "/", whole);
-    g.hi.text_r(right, y, &most.to_string(), whole);
-}
-/// Whether the party's window shows someone's MP: in FFI and FFIII nobody's
-/// (they have charges), in FFII and FFIV everyone's, in FFV of those with
-/// Magic among their commands, in FFVI by a rule of its own.
-fn shows_mp(g: &Game, ch: &crate::rules::Char) -> bool {
-    match g.d.game {
-        1 | 3 => false,
-        2 | 4 => true,
-        6 => ch.mmp > 0 && g.six_shows_mp(ch),
-        _ => ch.mmp > 0 && (1..=6).any(|n| matches!(g.d.i("character_status", ch.cid, &format!("command_id{n}")), 7 | 31)),
-    }
-}
-/// One member's HP and MP in the party's window. The originals show the MP
-/// left only (`BattlePlayerInfomationContentView` has no field for the most);
-/// "/ most" is ours, by the owner's wish.
-pub(super) fn health(g: &mut Game, k: usize, (px, yy): (i32, i32), (hp, mhp, c): (i32, i32, u32)) {
-    // (all grey for who has fallen: case `results`)
-    let whole = if c == GREY { GREY } else { WHITE };
-    points(g, (px + 174, yy), 4, (hp, mhp), (c, whole));
-    if let Some(mp) = g.s.party.get(k).filter(|ch| shows_mp(g, ch)).map(|ch| (ch.mp, ch.mmp)) {
-        points(g, (px + 254, yy), 3, mp, (whole, whole));
-    }
-}
-/// The same with the time gauge, silver while filling and gold when full.
-pub(super) fn atb_row(g: &mut Game, k: usize, (px, yy): (i32, i32), hp: (i32, i32, u32), full: f32, trance: bool) {
-    health(g, k, (px, yy), hp);
-    let (gx, gy, gw, gh) = (px + 262, yy + 1, 72, 14);
-    if let Some(f) = g.art("ui_common_atbgauge01", gw, gh) {
-        g.hi.blit(&f, gx, gy);
-    }
-    let (fw, fh) = (gw - 8, gh - 8);
-    // (green, what is left of a Trance: tests/cases/ff6/trance-gauge)
-    let pic = if trance { "ui_common_atbgauge04" } else if full >= 1.0 { "ui_common_atbgauge03" } else { "ui_common_atbgauge02" };
-    if let Some(p) = g.art(pic, fw, fh) {
-        let w = (fw as f32 * full.clamp(0.0, 1.0)).round() as i32;
-        if w > 0 {
-            g.hi.part(&p, 0, 0, w, fh, gx + 4, gy + 4, O);
-        }
-    }
-}
-
-/// The battle windows over a scene of the field: FFVI's frozen esper, which
-/// strikes the three soldiers there (`BattleDummyUIManager`: monster 277 and
-/// the party as it stands; the empty gauges are estimated).
-pub fn windows_only(g: &mut Game) {
-    g.hi.window(FOES_X, WIN_Y, 162, 108);
-    g.hi.window(PARTY_X, WIN_Y, 346, 108);
-    let n = crate::data::strip(g.d.msg(g.d.s("monster", 277, "mes_id_name")));
-    small(|| {
-        let n = g.fit(&n, 128);
-        g.hi.text(FOES_X + 12, line_at(0, 1), &n, WHITE);
-        for k in 0..g.s.party.len().min(4) {
-            let yy = line_at(k, 4);
-            let (name, hp, mhp) = (g.s.party[k].name.clone(), g.s.party[k].hp, g.s.party[k].mhp);
-            g.hi.text(PARTY_X + 14, yy, &name, WHITE);
-            atb_row(g, k, (PARTY_X, yy), (hp, mhp, WHITE), 0.0, false);
-        }
-    });
-}
-
 /// How the effects playing change the look of a fighter.
 struct Looks {
-    dye: Option<fx::Dye>,
-    melt: Option<(std::sync::Arc<fx_paint::Tex>, f32)>,
+    dye: Option<dye::Dye>,
+    melt: Option<(std::sync::Arc<crate::fx::paint::Tex>, f32)>,
     sway: (f32, f32),
-    bend: crate::fx_bend::Bend,
+    bend: crate::fx::bend::Bend,
 }
 
 impl Battle {
     /// A part of another foe (FFVI: Ymir's head, the Blades, Rahu and Ketu).
     fn is_part(&self, d: &crate::data::Data, i: usize) -> bool {
         let u = &self.units[i];
-        self.six_game && u.hero.is_none() && d.group("monster_flag_group", d.i("monster", u.monster, "monster_flag_group_id"), "monster_flag_id").contains(&PART)
+        self.rules == Rules::Six
+            && u.hero.is_none()
+            && d.group("monster_flag_group", d.i("monster", u.monster, "monster_flag_group_id"), "monster_flag_id").contains(&PART)
     }
     // ---- picture --------------------------------------------------------
     pub fn draw(&mut self, g: &mut Game) {
@@ -256,7 +172,7 @@ impl Battle {
         let cheer = self.six_cheer(g);
         let lo = &mut g.lo;
         for d in self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).map(|s| s.backdrop()).chain(self.story.dim) {
-            fx_paint::dye(&mut lo.px, &d);
+            crate::draw::dye::dye(&mut lo.px, &d);
         }
         for b in self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).map(|s| s.bend(None)).filter(|b| !b.still()) {
             let to = b.of(lo, true).0;
@@ -298,7 +214,7 @@ impl Battle {
         let mut bare = false;
         if let Some((s, figure)) = &self.veil {
             s.scene(0, &mut self.scene);
-            fx_paint::paint(&self.scene, &mut g.lo, None);
+            crate::fx::paint::paint(&self.scene, &mut g.lo, None);
             if *figure && s.figure() {
                 let mut lo = std::mem::take(&mut g.lo);
                 g.draw_leader(&mut lo);
@@ -351,7 +267,9 @@ impl Battle {
     /// fight opens.
     fn draw_backdrop(&mut self, g: &mut Game) {
         // (Chadarnook's field has two more pictures, put up by its effects)
-        if let Some(n) = self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).find_map(|s| s.ground()).filter(|n| *n != self.painted.1) {
+        if let Some(n) =
+            self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref())).find_map(|s| s.ground()).filter(|n| *n != self.painted.1)
+        {
             let more = if n > 0 { format!("_{}", n + 1) } else { String::new() };
             if let Some(b) = Img::load(&g.d.root.join("monster").join(format!("{}{more}.png", self.painted.0))) {
                 self.backdrop = Some(b);
@@ -378,9 +296,9 @@ impl Battle {
                 let top = *self.story.view.get_or_insert((b.h - 216) as f32) as i32 - 8;
                 let jolt = if self.story.trembles { ((g.time * 30.0) as i32 * 7919 % 5) - 2 } else { 0 };
                 let rows = lo.h.min(b.h - top);
-                lo.part(b, (b.w - w) / 2, top, w, rows, x + jolt, 0, O);
+                lo.part(b, ((b.w - w) / 2, top, w, rows), x + jolt, 0, O);
                 for k in rows..lo.h {
-                    lo.part(b, (b.w - w) / 2, 2 * b.h - 1 - top - k, w, 1, x + jolt, k, O);
+                    lo.part(b, ((b.w - w) / 2, 2 * b.h - 1 - top - k, w, 1), x + jolt, k, O);
                 }
             } else {
                 ground(lo, b);
@@ -395,16 +313,22 @@ impl Battle {
             let (w, h) = ((all.w as f32 / size) as i32, (all.h as f32 / size) as i32);
             lo.clear(behind);
             if clear > 0.0 {
-                lo.stretch(&all, (all.w - w) / 2, (all.h - h) / 2, w, h, 0, 0, all.w, all.h, Opt { alpha: (clear.min(1.0) * 256.0) as u32, ..O });
+                lo.stretch(&all, ((all.w - w) / 2, (all.h - h) / 2, w, h), (0, 0, all.w, all.h), Opt { alpha: (clear.min(1.0) * 256.0) as u32, ..O });
             }
         }
     }
     /// One fighter, as the effects playing colour, move and dissolve them.
     fn draw_unit(&mut self, g: &mut Game, i: usize, rest: &'static str, cheer: Option<&'static str>) {
-        let dye = self.show.as_ref().map(|s| s.dye(i)).into_iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()).map(|s| s.dye(i))).chain(self.marks.iter().filter(|m| m.0 == i).map(|m| m.2.dye(i)))
+        let dye = self
+            .show
+            .as_ref()
+            .map(|s| s.dye(i))
+            .into_iter()
+            .chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()).map(|s| s.dye(i)))
+            .chain(self.marks.iter().filter(|m| m.0 == i).map(|m| m.2.dye(i)))
             // What a scene's effect left on them.
-            .chain(self.story.worn.iter().filter(|w| w.0 == i).map(|w| fx::Dye { mul: w.1, ..fx::PLAIN }))
-            .find(|d| *d != fx::PLAIN);
+            .chain(self.story.worn.iter().filter(|w| w.0 == i).map(|w| dye::Dye { mul: w.1, ..dye::PLAIN }))
+            .find(|d| *d != dye::PLAIN);
         let shows = || self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()));
         let melt = shows().find_map(|s| s.melt(i));
         let sway = shows().map(|s| s.sway(i)).find(|w| *w != (0.0, 0.0)).unwrap_or_default();
@@ -414,7 +338,7 @@ impl Battle {
         let aside = shows().map(|s| s.aside(i)).find(|a| *a != (0.0, 0.0)).unwrap_or_default();
         self.leave_copies(g, i, trail);
         let white = if self.units[i].hero.is_some() { self.room.white } else { 0.0 };
-        let dye = if white > 0.0 { Some(fx::Dye { run: ([1.0; 3], [1.0; 3], 0.0, white), ..dye.unwrap_or(fx::PLAIN) }) } else { dye };
+        let dye = if white > 0.0 { Some(dye::Dye { run: ([1.0; 3], [1.0; 3], 0.0, white), ..dye.unwrap_or(dye::PLAIN) }) } else { dye };
         let looks = Looks { dye, melt, sway, bend };
         let aloft = self.aloft(i);
         let gone = g.time < self.vanished.1 && self.vanished.0.contains(&i);
@@ -422,7 +346,7 @@ impl Battle {
         if u.away || u.lost || aloft || gone || u.hero.is_some() && (clear <= 0.0 || self.room.away) {
             return;
         }
-        if self.six_game && (self.mech.is_none() || u.hero.is_none()) {
+        if self.rules == Rules::Six && (self.mech.is_none() || u.hero.is_none()) {
             // (its fighters don't flicker when they are hit)
             u.blink = 0.0;
         }
@@ -468,7 +392,7 @@ impl Battle {
         // Nothing under one that hangs in the air (Kefka at the last).
         let grows = u.coming.filter(|c| c.0.grows());
         let above = above + u.coming.map_or(0, |(way, t)| way.away(t).1 as i32);
-        if grows.is_none_or(|c| c.0 != come::Way::Boss) && !u.ends && !story::last_kefka(g.d.game, u) {
+        if grows.is_none_or(|c| c.0 != come::Way::Boss) && !u.ends && !story::last_kefka(g.d.ways.battle, u) {
             let (sh, foot) = &self.shadows[sprite];
             let thin = match (grows, going.as_ref()) {
                 (Some((way, t)), _) => Some(self.growth.show(sh, way, t, &self.dots)),
@@ -479,14 +403,20 @@ impl Battle {
                 }
                 _ => None,
             };
-            lo.part(thin.as_ref().unwrap_or(sh), 0, 0, sh.w, sh.h, x + SHADOW_SHIFT, u.y - p.h + foot - u.coming.map_or(0, |(way, t)| way.away(t).1 as i32), Opt { flip: turned, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O });
+            lo.part(
+                thin.as_ref().unwrap_or(sh),
+                (0, 0, sh.w, sh.h),
+                x + SHADOW_SHIFT,
+                u.y - p.h + foot - u.coming.map_or(0, |(way, t)| way.away(t).1 as i32),
+                Opt { flip: turned, alpha: (u.fade.clamp(0.0, 1.0) * 256.0) as u32, ..O },
+            );
         }
         if u.glow > 0.0 {
             u.glow -= g.dt * self.speed / 1.5;
         }
         // Lit for the first half of every flash.
         let dye = if u.glow > 0.0 && (u.glow / FLASH_SECS).fract() > 0.5 {
-            Some(fx::ACTING)
+            Some(dye::ACTING)
         } else if let Some(d) = going.as_ref().and_then(|k| k.dye) {
             Some(d)
         } else if u.fade < 1.0 && !u.ends {
@@ -495,25 +425,32 @@ impl Battle {
             dye
         };
         if let Some((way, t)) = grows {
-            lo.part(&self.growth.show(p, way, t, &self.dots), 0, 0, p.w, p.h, x, u.y - p.h, Opt { flip: turned, ..O });
-            crate::trace::body("foe", i, if u.guises.is_empty() { &u.name } else { u.pose }, (x, u.y - p.h, p.w, p.h), t.min(1.0), false);
+            lo.part(&self.growth.show(p, way, t, &self.dots), (0, 0, p.w, p.h), x, u.y - p.h, Opt { flip: turned, ..O });
+            crate::base::trace::body("foe", i, if u.guises.is_empty() { &u.name } else { u.pose }, (x, u.y - p.h, p.w, p.h), t.min(1.0), false);
             return;
         }
-        let mut dyed = dye.or(melt.as_ref().map(|_| fx::PLAIN)).map(|d| p.dyed(0, 0, p.w, p.h, &d));
+        let mut dyed = dye.or(melt.as_ref().map(|_| dye::PLAIN)).map(|d| p.dyed(0, 0, p.w, p.h, &d));
         if let (Some(im), Some((by, left))) = (dyed.as_mut(), &melt) {
-            fx_paint::melt(im, by, *left);
+            crate::fx::paint::melt(im, by, *left);
         } else if let Some(im) = dyed.as_mut() {
             fall::crumble(im, &self.dots, going.as_ref().map_or(u.fade, |k| k.left));
         }
         let hollow = u.ghost.then(|| six_states::outline(dyed.as_ref().unwrap_or(p)));
         let (im, at) = (hollow.as_ref().or(dyed.as_ref()).unwrap_or(p), (x + sway.0.round() as i32, u.y - p.h + down - above - sway.1.round() as i32));
         if bend.still() {
-            lo.part(im, 0, 0, p.w, p.h, at.0, at.1, Opt { flip: turned, ..O });
+            lo.part(im, (0, 0, p.w, p.h), at.0, at.1, Opt { flip: turned, ..O });
         } else {
             let (im, px, py) = bend.of(im, false);
-            lo.part(&im, 0, 0, im.w, im.h, at.0 - px, at.1 - py, Opt { flip: turned, ..O });
+            lo.part(&im, (0, 0, im.w, im.h), at.0 - px, at.1 - py, Opt { flip: turned, ..O });
         }
-        crate::trace::body("foe", i, if u.guises.is_empty() { &u.name } else { u.pose }, (x, u.y - p.h + down, p.w, p.h), going.map_or(u.fade, |k| k.left), false);
+        crate::base::trace::body(
+            "foe",
+            i,
+            if u.guises.is_empty() { &u.name } else { u.pose },
+            (x, u.y - p.h + down, p.w, p.h),
+            going.map_or(u.fade, |k| k.left),
+            false,
+        );
     }
     /// The picture that shows how a hero is, and whether it is a walk.
     fn hero_pose(&self, g: &Game, u: &Unit, s: &Sheet, rest: &'static str, cheer: Option<&'static str>) -> (&'static str, bool) {
@@ -535,7 +472,7 @@ impl Battle {
         } else if self.story.runs {
             // Running from the Phantom Train all the while.
             ["WalkL_00", "WalkL_01", "WalkL_00", "WalkL_02"][(g.frame / 8 % 4) as usize]
-        } else if self.six_game && mech.is_none() {
+        } else if self.rules == Rules::Six && mech.is_none() {
             rest
         } else {
             "Default_00"
@@ -567,48 +504,58 @@ impl Battle {
             if let Some(l) = self.light.as_ref().filter(|l| l.who == i) {
                 let (x, y) = (x + l.off.0, u.y + l.off.1);
                 lo.fill(x + 8, y - 3, 16, 3, 0x50000000);
-                lo.part(&l.of(s.img.dyed(sx, sy, w, h, &fx::PLAIN)), 0, 0, w, h, x, y - h, Opt { add: true, ..O });
-                crate::trace::body("hero", i, pose, (x, y - h, w, h), 1.0, false);
+                lo.part(&l.of(s.img.dyed(sx, sy, w, h, &dye::PLAIN)), (0, 0, w, h), x, y - h, Opt { add: true, ..O });
+                crate::base::trace::body("hero", i, pose, (x, y - h, w, h), 1.0, false);
                 return;
             }
-            let o = Opt { flip: self.story.turned && matches!(pose, "Default_00" | "Idle_00") || u.flip != u.turn, alpha: (clear * if u.ghost { 90.0 } else { 256.0 }) as u32, ..O };
+            let o = Opt {
+                flip: self.story.turned && matches!(pose, "Default_00" | "Idle_00") || u.flip != u.turn,
+                alpha: (clear * if u.ghost { 90.0 } else { 256.0 }) as u32,
+                ..O
+            };
             // (behind the one who paints it)
             if let Some((by, left, clear)) = self.show.as_ref().and_then(|s| s.paints()).filter(|_| self.drawn.0 == Some(i)) {
                 let mut im = self.pics[self.drawn.1].clone();
-                fx_paint::melt(&mut im, &by, left);
-                lo.part(&im, 0, 0, im.w, im.h, u.x + u.shift as i32 + six_moves::PAINTED.0 - im.w / 2, u.y + six_moves::PAINTED.1 - im.h, Opt { flip: true, alpha: (clear.clamp(0.0, 1.0) * 256.0) as u32, ..O });
+                crate::fx::paint::melt(&mut im, &by, left);
+                lo.part(
+                    &im,
+                    (0, 0, im.w, im.h),
+                    u.x + u.shift as i32 + six_moves::PAINTED.0 - im.w / 2,
+                    u.y + six_moves::PAINTED.1 - im.h,
+                    Opt { flip: true, alpha: (clear.clamp(0.0, 1.0) * 256.0) as u32, ..O },
+                );
             }
             if let Some(m) = self.mech.as_ref().filter(|_| self.clad(i)) {
                 let k = if walking && m.rects.contains_key(pose) { pose } else { "WalkL_01" };
                 if let Some(&(mx, my, mw, mh)) = m.rects.get(k) {
                     let x = u.x - mw / 2 + u.shift as i32;
                     match dye {
-                        Some(d) => lo.part(&m.img.dyed(mx, my, mw, mh, &d), 0, 0, mw, mh, x, u.y - mh, o),
-                        None => lo.part(&m.img, mx, my, mw, mh, x, u.y - mh, o),
+                        Some(d) => lo.part(&m.img.dyed(mx, my, mw, mh, &d), (0, 0, mw, mh), x, u.y - mh, o),
+                        None => lo.part(&m.img, (mx, my, mw, mh), x, u.y - mh, o),
                     }
-                    crate::trace::body("armor", i, k, (x, u.y - mh, mw, mh), 1.0, false);
+                    crate::base::trace::body("armor", i, k, (x, u.y - mh, mw, mh), 1.0, false);
                 }
                 // (who lies is seen whole, 4 dots lower)
                 let (rows, up) = if pose == "Down_00" { (h, 20) } else { ((h - 8).max(0), 24) };
                 let top = u.y - up - rows;
                 match dye {
-                    Some(d) => lo.part(&s.img.dyed(sx, sy, w, rows, &d), 0, 0, w, rows, x, top, o),
-                    None => lo.part(&s.img, sx, sy, w, rows, x, top, o),
+                    Some(d) => lo.part(&s.img.dyed(sx, sy, w, rows, &d), (0, 0, w, rows), x, top, o),
+                    None => lo.part(&s.img, (sx, sy, w, rows), x, top, o),
                 }
-                crate::trace::body("rider", i, pose, (x, top, w, rows), 1.0, false);
+                crate::base::trace::body("rider", i, pose, (x, top, w, rows), 1.0, false);
             } else {
                 if clear >= 1.0 {
                     lo.fill(x + 8, u.y - 3, 16, 3, 0x50000000);
                 }
                 match dye {
                     _ if !looks.bend.still() => {
-                        let (im, px, py) = looks.bend.of(&s.img.dyed(sx, sy, w, h, &dye.unwrap_or(fx::PLAIN)), false);
-                        lo.part(&im, 0, 0, im.w, im.h, x - px, u.y - h - py, o);
+                        let (im, px, py) = looks.bend.of(&s.img.dyed(sx, sy, w, h, &dye.unwrap_or(dye::PLAIN)), false);
+                        lo.part(&im, (0, 0, im.w, im.h), x - px, u.y - h - py, o);
                     }
-                    Some(d) => lo.part(&s.img.dyed(sx, sy, w, h, &d), 0, 0, w, h, x, u.y - h, o),
-                    None => lo.part(&s.img, sx, sy, w, h, x, u.y - h, o),
+                    Some(d) => lo.part(&s.img.dyed(sx, sy, w, h, &d), (0, 0, w, h), x, u.y - h, o),
+                    None => lo.part(&s.img, (sx, sy, w, h), x, u.y - h, o),
                 }
-                crate::trace::body("hero", i, pose, (x, u.y - h, w, h), 1.0, false);
+                crate::base::trace::body("hero", i, pose, (x, u.y - h, w, h), 1.0, false);
             }
             self.draw_blade(lo, i);
         }
@@ -627,7 +574,7 @@ impl Battle {
                     let grip = (0..ww).find(|&px| solid(px, foot)).unwrap_or(0);
                     let (hand, y) = (u.x + u.shift as i32 - 8 * u.way() as i32, u.y - 11 - foot);
                     let x = if u.turn { hand - (ww - 1 - grip) } else { hand - grip };
-                    lo.part(&ws.img, wx, wy, ww, wh, x, y, Opt { flip: u.turn, ..O });
+                    lo.part(&ws.img, (wx, wy, ww, wh), x, y, Opt { flip: u.turn, ..O });
                 }
             }
         }
@@ -646,7 +593,7 @@ impl Battle {
                 digits.draw(&mut g.hi, &p.text, p.x * 2 - w / 2, p.y * 2 - 8, p.color == GREEN, &|k| (hop(t - DIGIT_LAG * k as f32) * 2.0).round() as i32);
             } else if let (true, Some(im)) = (p.miss, &digits.miss) {
                 let (w, h) = (Digits::size(im.w), Digits::size(im.h));
-                g.hi.stretch(im, 0, 0, im.w, im.h, p.x * 2 - w / 2, p.y * 2 - 8 - (hop(p.t) * 2.0).round() as i32, w, h, O);
+                g.hi.stretch(im, (0, 0, im.w, im.h), (p.x * 2 - w / 2, p.y * 2 - 8 - (hop(p.t) * 2.0).round() as i32, w, h), O);
             } else {
                 let up = ((p.t * 7.5).min(1.0) * std::f32::consts::PI).sin() * 16.0;
                 g.hi.text_c(p.x * 2, p.y * 2 - 7 - up as i32, &p.text, p.color);
@@ -669,7 +616,7 @@ impl Battle {
                 let nw = digits.width(&n);
                 let left = x - (nw + 2 + ww) / 2;
                 digits.draw(&mut g.hi, &n, left, y, false, &|_| 0);
-                g.hi.stretch(word, 0, 0, word.w, word.h, left + nw + 2, y + Digits::size(10) - wh - 2, ww, wh, O);
+                g.hi.stretch(word, (0, 0, word.w, word.h), (left + nw + 2, y + Digits::size(10) - wh - 2, ww, wh), O);
             } else {
                 let t = g.d.sys(if n == "1" { 41 } else { 288 }).to_string();
                 let w = gfx::text_w(&n);
@@ -683,7 +630,7 @@ impl Battle {
         s.scene(layer, scene);
         // (4 and 5 are among the fighters, straight onto the picture: Tiger's
         // sphere turns the fight itself into its negative, tests/cases/ff6/tiger)
-        fx_paint::paint(scene, lo, (1..=3).contains(&layer).then_some(sheet));
+        crate::fx::paint::paint(scene, lo, (1..=3).contains(&layer).then_some(sheet));
     }
     /// Moves the effects on and keeps the signs of lasting conditions in step
     /// with who has them.
@@ -818,89 +765,6 @@ impl Battle {
         // the beam itself 5 further right and 10 down; its Slime at Ymir).
         let (up, w) = if u.hero.is_some() && self.mech.is_some() { (RIDER_UP, 32.0) } else { (0.0, u.w as f32) };
         fx::Spot { x: u.x as f32 + u.shift - fx::MIDDLE.0, y: fx::MIDDLE.1 - u.y as f32 + up, w, h: u.h as f32, face, mouth }
-    }
-    /// Names and health along the bottom.
-    fn panel(&mut self, g: &mut Game) {
-        if self.spoils || self.hide_ui {
-            return;
-        }
-        if self.low == Low::List {
-            return;
-        }
-        // (after a list the two windows stand to the left of the hero's own)
-        let aim = self.low == Low::Aim;
-        let (foes_x, party_x) = if aim { (4, 168) } else { (FOES_X, PARTY_X) };
-        if aim {
-            self.six_side(g);
-        } else if !self.offered.0.is_empty() {
-            orders::commands_window(g, &self.offered.0, self.offered.1, 0, true);
-        }
-        g.hi.window(foes_x, WIN_Y, 162, 108);
-        g.hi.window(party_x, WIN_Y, 346, 108);
-        const MARK: u32 = 0xff5070f0;
-        let at: &[usize] = if aim || !self.offered.0.is_empty() { &self.aimed } else { &[] };
-        // (by kind: the four Tentacles have a line each, tests/cases/ff6/open-pincer)
-        let whole = |m: i32| g.d.ways.one_foe.iter().find(|w| w.0.contains(&m));
-        let line = |m: i32| whole(m).map_or(m, |w| w.0[0]);
-        let mut names: Vec<(i32, String, i32)> = Vec::new();
-        for i in self.foes_up() {
-            let m = line(self.units[i].monster);
-            match names.iter_mut().find(|n| n.0 == m) {
-                Some(n) => n.2 += 1,
-                None => names.push((m, self.units[i].name.clone(), 1)),
-            }
-        }
-        self.watch_list(&g.d, &names);
-        small(|| {
-            for (k, (m, n, c)) in names.iter().take(4).enumerate() {
-                if at.iter().any(|&i| self.units[i].hero.is_none() && line(self.units[i].monster) == *m) {
-                    g.hi.fill(foes_x + 8, line_at(k, 4) - 3, 146, 20, MARK);
-                }
-                let n = g.fit(n, 128);
-                g.hi.text(foes_x + 12, line_at(k, 4), &n, WHITE);
-                if *c > 1 && whole(*m).is_none_or(|w| w.1) {
-                    g.hi.text_r(foes_x + 152, line_at(k, 4), &c.to_string(), WHITE);
-                }
-            }
-        });
-        let many = self.heroes().count();
-        gfx::set_scale(gfx::MEDIUM);
-        for i in self.heroes().filter(|_| !self.story.memory) {
-            let u = &self.units[i];
-            let k = u.hero.unwrap();
-            let yy = line_at(k, many);
-            let six = g.d.ways.battle == Rules::Six;
-            let c = if six && u.hp == 0 {
-                GREY
-            } else if u.hp == 0 || u.has(STONE()) {
-                RED
-            } else if g.d.near_death(u.hp, u.mhp) {
-                // (FFVI's is red: tests/cases/ff6/armor-fallen)
-                if six { RED } else { YELLOW }
-            } else {
-                WHITE
-            };
-            if at.contains(&i) {
-                g.hi.fill(party_x + 8, yy - if many > 4 { 1 } else { 3 }, 330, if many > 4 { 17 } else { 20 }, MARK);
-            }
-            g.hi.text(party_x + 14, yy, &u.name, if self.active == Some(i) { YELLOW } else if u.hp == 0 && !six { RED } else { WHITE });
-            if !self.atb.is_empty() {
-                let trance = six && u.has(TRANCE) && self.trance > 0.0 && u.hp > 0;
-                let full = if trance { self.trance / self.tranced.max(0.1) } else if six && u.hp == 0 { 0.0 } else { self.atb.get(i).copied().unwrap_or(0.0) };
-                atb_row(g, k, (party_x, yy), (u.hp, u.mhp, c), full, trance);
-                continue;
-            }
-            health(g, k, (party_x, yy), (u.hp, u.mhp, c));
-            let mark = u.cond.iter().find_map(|&(c, _)| ail_word(c));
-            let (t, c) = match mark {
-                Some(m) => (g.d.sys(m).to_string(), YELLOW),
-                None => (self.said[k].clone(), WHITE),
-            };
-            let t = g.fit(&t, 74);
-            g.hi.text(party_x + 264, yy, &t, c);
-        }
-        gfx::set_scale(2);
-        self.captions(g);
     }
 }
 

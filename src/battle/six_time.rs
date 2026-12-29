@@ -3,6 +3,7 @@
 //! (`BattleProgressATBFF6`, 2026-12-25); MECHANICS.md, "Time in FFVI's fights".
 //! Conditions are told by their type (`condition.condition_type`).
 use super::*;
+use crate::note;
 
 pub(super) const SLEEP_T: i32 = 7;
 const POISON_T: i32 = 10;
@@ -73,11 +74,14 @@ impl Battle {
         }
         let u = &self.units[i];
         let load: i32 = u.hero.and_then(|h| g.s.party.get(h)).map_or(0, |c| {
-            c.gear.iter().map(|&k| match g.d.kind(k) {
-                Kind::Weapon(w) => g.d.i("weapon", w, "weight"),
-                Kind::Armor(a) => g.d.i("armor", a, "weight"),
-                _ => 0,
-            }).sum()
+            c.gear
+                .iter()
+                .map(|&k| match g.d.kind(k) {
+                    Kind::Weapon(w) => g.d.i("weapon", w, "weight"),
+                    Kind::Armor(a) => g.d.i("armor", a, "weight"),
+                    _ => 0,
+                })
+                .sum()
         });
         let foe = if u.hero.is_none() { 1.2 } else { 1.0 };
         0.054545 * ((u.agi - load).max(0) as f32 / 21.0 + 1.0) * self.haste(&g.d, i) / 100.0 / foe
@@ -87,8 +91,20 @@ impl Battle {
     pub(super) fn six_start(&self, g: &mut Game, hero: bool, first: bool, ambushed: bool) -> f32 {
         match (first, ambushed) {
             _ if self.opening == 3 => g.rng.range(if hero { 20 } else { 50 }, if hero { 50 } else { 80 }) as f32 / 100.0,
-            (true, _) => if hero { 1.0 } else { 0.0 },
-            (_, true) => if hero { 0.0 } else { 1.0 },
+            (true, _) => {
+                if hero {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
+            (_, true) => {
+                if hero {
+                    0.0
+                } else {
+                    1.0
+                }
+            }
             _ => g.rng.range(50, 80) as f32 / 100.0,
         }
     }
@@ -110,7 +126,11 @@ impl Battle {
             if open(4) && (self.heroes().count() > 1 || self.formation == ALONE) { 3 } else { 0 },
             if open(5) { 13 + hairpin } else { 0 },
         ];
-        if w.iter().sum::<i32>() == 0 { 1 } else { g.rng.weighted(&w) + 1 }
+        if w.iter().sum::<i32>() == 0 {
+            1
+        } else {
+            g.rng.weighted(&w) + 1
+        }
     }
     /// Whether someone's gauge is full who may act.
     pub(super) fn six_full(&self, i: usize) -> bool {
@@ -120,7 +140,7 @@ impl Battle {
     /// The order list is left for a moment: a foe acts, an order given
     /// earlier is due, or time does its work.
     pub(super) fn six_breaks_in(&self, d: &Data) -> bool {
-        self.six_game
+        self.rules == Rules::Six
             && (self.clock >= self.due_at
                 || self.passed > 0.5
                 || self.foes_up().iter().any(|&k| self.six_full(k) && !self.busy.contains(&k))
@@ -135,7 +155,7 @@ impl Battle {
     /// turn. It leaves its place in `trail`, as does each list below it, and
     /// is opened again there, so nobody sees it go.
     pub(super) fn steps_aside(&mut self, g: &Game) -> bool {
-        if !self.six_game {
+        if self.rules != Rules::Six {
             return false;
         }
         if self.flowing {
@@ -152,7 +172,7 @@ impl Battle {
     /// setting says so (`BattleProgressATBFF6.Update`), nor in a script's
     /// `BattlePause` (the talk before Ymir: tests/cases/ff6/ymir-talk).
     pub(super) fn six_fill(&mut self, g: &Game) {
-        if !self.six_game || self.active.is_some() && !self.flowing || self.atb.len() < self.units.len() || self.story.forced > 0 || self.story.held {
+        if self.rules != Rules::Six || self.active.is_some() && !self.flowing || self.atb.len() < self.units.len() || self.story.forced > 0 || self.story.held {
             return;
         }
         let dt = g.dt * gauge_pace(g);
@@ -180,7 +200,7 @@ impl Battle {
     /// What the time gone by does: conditions end, poison and Sap harm,
     /// Regen heals, Doom counts down. True if anyone was harmed or healed.
     pub(super) fn six_pass(&mut self, g: &mut Game) -> bool {
-        if !self.six_game {
+        if self.rules != Rules::Six {
             return false;
         }
         let dt = std::mem::take(&mut self.passed);
@@ -206,7 +226,12 @@ impl Battle {
                     None => k.held.push((c, 0.0)),
                 }
             }
-            let over: Vec<i32> = k.held.iter().filter(|h| matches!(g.d.i("condition", h.0, "until_type"), 7 | 9 | 15) && h.1 >= g.d.i("condition", h.0, "until_value") as f32).map(|h| h.0).collect();
+            let over: Vec<i32> = k
+                .held
+                .iter()
+                .filter(|h| matches!(g.d.i("condition", h.0, "until_type"), 7 | 9 | 15) && h.1 >= g.d.i("condition", h.0, "until_value") as f32)
+                .map(|h| h.0)
+                .collect();
             for c in over {
                 self.six_lift(&g.d, i, c);
             }
@@ -230,7 +255,17 @@ impl Battle {
                     let el = |l: &[i32]| l.contains(&POISON_ELEMENT);
                     let u = &self.units[i];
                     let n = (mhp / 16).max(1);
-                    harm += if el(&u.absorb) { -n } else if el(&u.null) { 0 } else if el(&u.weak) { n * 2 } else if el(&u.resist) { n / 2 } else { n };
+                    harm += if el(&u.absorb) {
+                        -n
+                    } else if el(&u.null) {
+                        0
+                    } else if el(&u.weak) {
+                        n * 2
+                    } else if el(&u.resist) {
+                        n / 2
+                    } else {
+                        n
+                    };
                 }
             } else {
                 k.poison = 0.0;
@@ -257,9 +292,7 @@ impl Battle {
                 k.vital = 0.0;
             }
             if harm != 0 {
-                if std::env::var_os("FFPR_TRACE").is_some() {
-                    eprintln!("  time {:.1} {} {harm}", self.clock, self.units[i].name);
-                }
+                note!(trace: "  time {:.1} {} {harm}", self.clock, self.units[i].name);
                 self.hurt(i, harm);
                 self.pop(i, harm.abs().to_string(), if harm < 0 { GREEN } else { WHITE });
                 told = true;
@@ -267,10 +300,11 @@ impl Battle {
             // Doom counts down from its number, one every two seconds.
             if let Some(c) = self.cond_like(&g.d, i, DOOM_T).filter(|_| self.units[i].up()) {
                 let left = k.doom.get_or_insert(g.d.i("condition", c, "until_value"));
-                k.count += dt * match quick {
-                    q if q > 1.0 => 1.5,
-                    q => q,
-                };
+                k.count += dt
+                    * match quick {
+                        q if q > 1.0 => 1.5,
+                        q => q,
+                    };
                 while k.count >= 2.0 && *left > 0 {
                     k.count -= 2.0;
                     *left -= 1;

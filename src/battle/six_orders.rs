@@ -5,6 +5,7 @@
 //! `ActSelectDance`, `DanceActFunction`, `BattleFunction46`,
 //! `ActSelectColosseum`); MECHANICS.md, "FFVI's orders".
 use super::*;
+use crate::note;
 
 /// The failed Blitz, and what it says.
 pub(super) const BLITZ_FAILED: i32 = 255;
@@ -106,7 +107,8 @@ pub(crate) fn button(g: &mut Game, b: u32, x: i32, y: i32, c: u32) {
     let tip = (x + 11 + dx * 8, y + 11 + dy * 8);
     for t in 0..7 {
         // The two barbs run back from the tip, 45 degrees to either side.
-        let barbs = if dx != 0 && dy != 0 { [(-dx * t, 0), (0, -dy * t)] } else { [(-dx * t + dy * t, -dy * t + dx * t), (-dx * t - dy * t, -dy * t - dx * t)] };
+        let barbs =
+            if dx != 0 && dy != 0 { [(-dx * t, 0), (0, -dy * t)] } else { [(-dx * t + dy * t, -dy * t + dx * t), (-dx * t - dy * t, -dy * t - dx * t)] };
         for (p, q) in barbs {
             g.hi.fill(tip.0 + p, tip.1 + q, 3, 3, c);
         }
@@ -154,7 +156,7 @@ impl Battle {
             for (k, &b) in todo.iter().enumerate() {
                 button(g, b, left + k as i32 * 32, 14, if k == 0 { WHITE } else { GREY });
             }
-            g.key_cap(crate::ui::Key::Ok, left + todo.len() as i32 * 32 + 4, 16);
+            g.key_cap(crate::game::ui::Key::Ok, left + todo.len() as i32 * 32 + 4, 16);
             g.end_frame();
             since += g.dt;
             if g.hit(pad::BACK) {
@@ -267,7 +269,7 @@ impl Battle {
                 let top = H1 / 2 - SH / 2 + ((part[r] - k as f32) * SH as f32) as i32;
                 let (from, to) = ((-top).max(0), (H1 - top).min(SH));
                 if from < to {
-                    g.hi.part(&im, (SW - W1) / 2, from, W1, to - from, x, y + top + from, crate::gfx::O);
+                    g.hi.part(&im, ((SW - W1) / 2, from, W1, to - from), x, y + top + from, crate::draw::gfx::O);
                 }
             }
             g.put_art("ui_common_battleslotline", x - 9, y + H1 / 2 - 4, W1 + 18, 8);
@@ -283,10 +285,12 @@ impl Battle {
         }
         match act {
             // A dance that has ended is begun again (estimated).
-            Act::Cast { ab, level: CMD_CAST, .. } if ab == STUMBLE || g.d.i("ability", ab, "type_id") == g.d.i("ability", STEP, "type_id") => match self.danced.iter().find(|d| d.0 == me).map(|d| d.1) {
-                Some(grp) => self.dance(g, me, FIRST_DANCE + grp - 1),
-                None => Act::Attack(self.foes_up().first().copied().unwrap_or(0)),
-            },
+            Act::Cast { ab, level: CMD_CAST, .. } if ab == STUMBLE || g.d.i("ability", ab, "type_id") == g.d.i("ability", STEP, "type_id") => {
+                match self.danced.iter().find(|d| d.0 == me).map(|d| d.1) {
+                    Some(grp) => self.dance(g, me, FIRST_DANCE + grp - 1),
+                    None => Act::Attack(self.foes_up().first().copied().unwrap_or(0)),
+                }
+            }
             Act::Cast { ab: BLITZ_FAILED, level: CMD_CAST, .. } => Act::Attack(self.foes_up().first().copied().unwrap_or(0)),
             Act::Cast { ab, level: CMD_CAST, .. } if ab == BAHAMUT || g.d.i("ability", ab, "type_id") == SLOT_WIN => {
                 let w: Vec<i32> = DRAWN.iter().map(|d| d.1).collect();
@@ -408,9 +412,7 @@ impl Battle {
         } else {
             aimed | wide
         };
-        if std::env::var_os("FFPR_TRACE").is_some() {
-            eprintln!("  move {ab} draws {pick}");
-        }
+        note!(trace: "  move {ab} draws {pick}");
         match pick {
             1 if hero => self.attack(g, i, t & !ALL),
             1 => {
@@ -430,16 +432,14 @@ impl Battle {
     /// (`change_ability_for_mp_shortage_list`) or nothing at all.
     pub(super) fn foe_pays(&mut self, g: &Game, i: usize, ab: i32) -> Option<i32> {
         let cost = g.d.i("ability", ab, "use_value");
-        if !self.six_game || self.units[i].hero.is_some() || cost <= 0 {
+        if self.rules != Rules::Six || self.units[i].hero.is_some() || cost <= 0 {
             return Some(ab);
         }
         if self.units[i].mp >= cost {
             self.units[i].mp -= cost;
             return Some(ab);
         }
-        if std::env::var_os("FFPR_TRACE").is_some() {
-            eprintln!("  {} has {} MP, not the {cost} for {ab}", self.units[i].name, self.units[i].mp);
-        }
+        note!(trace: "  {} has {} MP, not the {cost} for {ab}", self.units[i].name, self.units[i].mp);
         let row = g.d.extra_rows("change_ability_for_mp_shortage_list").find(|r| r["before_ability_id"].as_i64() == Some(ab as i64))?;
         row["after_ability_id"].as_i64().map(|a| a as i32)
     }
@@ -462,7 +462,11 @@ impl Battle {
         let c = &g.s.party[k];
         let fits = |a: i32| {
             let costs = magic || g.d.i("command", cmd, "consume_type") == 1;
-            group > 0 && g.d.i("ability", a, "ability_group_id") == group && !NEVER.contains(&a) && (!magic || matches!(g.d.i("ability", a, "type_id"), 1 | 2)) && (!costs || c.mp >= c.mp_cost(&g.d, g.d.i("ability", a, "use_value")))
+            group > 0
+                && g.d.i("ability", a, "ability_group_id") == group
+                && !NEVER.contains(&a)
+                && (!magic || matches!(g.d.i("ability", a, "type_id"), 1 | 2))
+                && (!costs || c.mp >= c.mp_cost(&g.d, g.d.i("ability", a, "use_value")))
         };
         let known: Vec<i32> = c.known.iter().copied().filter(|&a| fits(a)).collect();
         let cast = |s: &Battle, g: &Game, ab: i32, level: i32| match s.at_whom(g, me, ab) {
@@ -482,7 +486,8 @@ impl Battle {
                 }
             }
             23 => {
-                let list: Vec<i32> = g.s.party[k].known.iter().filter(|&&a| g.d.i("ability", a, "type_id") == 625).map(|&a| g.d.i("ability", a, "data_a")).collect();
+                let list: Vec<i32> =
+                    g.s.party[k].known.iter().filter(|&&a| g.d.i("ability", a, "type_id") == 625).map(|&a| g.d.i("ability", a, "data_a")).collect();
                 if list.is_empty() {
                     return Act::Attack(foe);
                 }

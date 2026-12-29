@@ -6,7 +6,7 @@ const BERSERK: i32 = 18;
 
 impl Battle {
     /// FFV: the job's commands and the abilities set in its free places
-    /// (jobs.rs); magic commands are greyed when no spell they cover is
+    /// (screens/jobs.rs); magic commands are greyed when no spell they cover is
     /// known, Steal-like ones never.
     pub(super) fn five_commands(&self, g: &Game, k: usize) -> Vec<(i32, String, bool)> {
         let c = &g.s.party[k];
@@ -35,8 +35,13 @@ impl Battle {
     fn five_spells(&self, g: &Game, k: usize, cmd: i32) -> Vec<i32> {
         let d = &g.d;
         let lv = d.i("command", cmd, "command_lv");
-        let groups = crate::jobs::command_groups(d, cmd);
-        let mut v: Vec<i32> = g.s.party[k].known.iter().copied().filter(|&a| groups.contains(&d.i("ability", a, "ability_group_id")) && (lv == 0 || d.i("ability", a, "ability_lv") <= lv)).collect();
+        let groups = crate::screens::jobs::command_groups(d, cmd);
+        let mut v: Vec<i32> = g.s.party[k]
+            .known
+            .iter()
+            .copied()
+            .filter(|&a| groups.contains(&d.i("ability", a, "ability_group_id")) && (lv == 0 || d.i("ability", a, "ability_lv") <= lv))
+            .collect();
         v.sort_by_key(|&a| (d.i("ability", a, "ability_lv"), d.i("ability", a, "sort_id")));
         v.dedup();
         v
@@ -105,7 +110,9 @@ impl Battle {
         }
         let wide_hit = g.d.i("ability", ab, "battle_renge_id");
         let reached: Vec<usize> = if matches!(wide_hit, 4 | 6 | 8) { self.heroes().collect() } else { vec![target] };
-        let learner = reached.into_iter().find(|&k| self.units[k].up() && self.units[k].hero.is_some_and(|h| g.s.party[h].has_support(&g.d, crate::jobs::sup::LEARN)));
+        let learner = reached
+            .into_iter()
+            .find(|&k| self.units[k].up() && self.units[k].hero.is_some_and(|h| g.s.party[h].has_support(&g.d, crate::screens::jobs::sup::LEARN)));
         if learner.is_some() {
             g.s.learn_magic(ab);
             let name = g.d.plain_name(g.d.content_of_ability(ab));
@@ -137,7 +144,8 @@ impl Battle {
         let m = std::mem::take(&mut g.s.caught);
         let grp = g.d.i("monster", m, "release_ability_random_group_id");
         let t = g.d.t("ability_random_group");
-        let rows: Vec<(i32, i32)> = t.ids.iter().copied().filter(|&r| t.i(r, "group_id") == grp).map(|r| (t.i(r, "ability_id"), t.i(r, "invocation_rate").max(1))).collect();
+        let rows: Vec<(i32, i32)> =
+            t.ids.iter().copied().filter(|&r| t.i(r, "group_id") == grp).map(|r| (t.i(r, "ability_id"), t.i(r, "invocation_rate").max(1))).collect();
         self.banner = crate::data::strip(g.d.msg(g.d.s("monster", m, "mes_id_name")));
         self.pause(g, 0.6);
         self.banner.clear();
@@ -157,7 +165,7 @@ impl Battle {
 /// FFV: the weapon's attack and hit rate, strength, magic, and the
 /// armour's defences (docs/ff5/BATTLE.md, formulas).
 pub(super) fn gear(d: &Data, c: &Char, u: &mut Unit) {
-    use crate::jobs::sup;
+    use crate::screens::jobs::sup;
     let mut six = Six { vig: c.str_, mag: c.magic, eva: c.eva, bp: 0, hit: 100, mdef: 0, back: c.back, ..Six::default() };
     let (mut def, mut weapons, mut shield) = (0, 0, false);
     for g in c.gear {

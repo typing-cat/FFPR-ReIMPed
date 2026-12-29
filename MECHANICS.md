@@ -408,7 +408,7 @@ field's music fades in 0.2 s.
 ## Spell and combat effects
 - Every effect is the original's own: the extractor reads all of the game's
   battle effect bundles (particles, animation, shapes, pictures, colour
-  changes) into `gamedata/effect/`, and `src/fx.rs` plays them. Which one
+  changes) into `gamedata/effect/`, and `src/fx/mod.rs` plays them. Which one
   belongs to a spell, weapon or monster is in the game's own tables
   (`ability.csv`, `weapon.csv`, `monster.csv`, `condition.csv`:
   `battle_effect_asset_id`).
@@ -424,7 +424,7 @@ field's music fades in 0.2 s.
   screen.
 
 ## Water, fire and other effects on the maps
-All pictures and settings here are the original's; `src/water.rs` and
+All pictures and settings here are the original's; `src/draw/water.rs` and
 `src/field/` puts them together the way its water shaders do.
 - Sea: the wave pattern (`bg_far_sea_tex`) sways up to 16 dots each way, a
   noise picture nudges single dots by up to 2, and slow bands of light and a
@@ -542,7 +542,7 @@ Defend, Flee).
 
 Read from the original's code (`AudioManager`, `StaticChannelController`, `FieldController`)
 and measured in recordings of FFVI, some in FFI and FFIII (2026-12-28; case
-`ff6/place-sounds`). Ours: `src/audio.rs`, `Game::field_sounds`.
+`ff6/place-sounds`). Ours: `src/device/audio.rs`, `Game::field_sounds`.
 
 - **Two channels for tunes, two for places' sounds**, first and second (Primary, Secondary).
   Asking for what a channel already has does nothing, unless it is asked for from some
@@ -616,7 +616,7 @@ Compared with the reference screenshots of the original (`reference/`).
 - The world's page lists "Current Location", the vehicles that wait, then every place whose `gps_point` row has
   an `area_id` and whose `map_flag` is set. It opens on the place the party is in, goes round at both ends, and
   a hand points at the place on the map. Below the list: its shops (`shop_sign.csv`, from `display_start` on and
-  up to `display_end`; the pictures by `sign_type` in each game's `GpsIconList`, `src/ways.rs`), and chests and
+  up to `display_end`; the pictures by `sign_type` in each game's `GpsIconList`, `src/data/ways.rs`), and chests and
   items found of those there are (`treasure_box.csv`: `treasure_type` 1 and 2, `flag` in the treasure flags).
   A scene names a chest's flag by list and number (`TreasureFlag2` 161): the second list goes on
   where the first ends, so that is the chest with flag 256 + 161.
@@ -813,12 +813,12 @@ PipeWire. Our build was then toured to the same point.
     every page. Then a page for each hero with a new level (Lv, HP and MP before and after, the magicite's bonus), then the
     things found with their counts. The key says "Next", on the last page "Close". The windows are at the right when the party
     stands at the left.
-  - FFVI, Items (`ItemListController`, `ItemEquipmentController`; `six_items.rs`; cases `items-sort`, `gear-pages`): the list changes
+  - FFVI, Items (`ItemListController`, `ItemEquipmentController`; `screens/six_items.rs`; cases `items-sort`, `gear-pages`): the list changes
     to Key Items only once that is pressed; key items are grey. Sort offers Custom (OK picks up, OK elsewhere swaps), Items (things,
     weapons, armour), Weapons (weapons, armour, things) and Armor (armour, weapons, things): things by `sort_id`, gear by the highest first.
     OK on gear opens its pages: the figures, whether Bushido, Runic and both hands work with it, what it teaches, the elements;
     then everyone who has joined so far and can wear it, in the party or not. Spells are sorted by hand the same way (`spells-sort`).
-  - FFVI, forming one, two or three parties (`PartySettingMenuController`; `six_party.rs`; cases `party-page`, `party-done`,
+  - FFVI, forming one, two or three parties (`PartySettingMenuController`; `screens/six_party.rs`; cases `party-page`, `party-done`,
     `party-three`, `party-opera`): everyone in two rows of seven above, the parties' four places each below, the unused parties
     dark. OK picks up what is at the hand, an empty place too, and swaps it with the next place OK is pressed at. The right
     trigger ("Remove") sends a placed hero back, X shows their status. The hand goes round in its row, and up and down to the
@@ -1077,11 +1077,11 @@ stands for 3 s of the fight's time from the first orders on (`estimated`: from w
 shows "Pause Menu" there for 3 s. Auto-battle's sign grows lighter over 2.4 s and starts anew. Start puts the fight on hold; ours takes
 Select and the small map's key too.
 
-**Buttons** (`ConfigKeysSettingController`, `KeyConfigSetting`; case `button-pages`; ours: `src/buttons.rs`). The pad's A, B, X and Y and
+**Buttons** (`ConfigKeysSettingController`, `KeyConfigSetting`; case `button-pages`; ours: `src/screens/buttons.rs`). The pad's A, B, X and Y and
 every key can be given another task; whatever had the button takes the old one, and it is kept at once. Restoring asks with the hand on Yes.
 Ours: Escape, or a button of the other device, stops the waiting.
 
-**Settings that change the picture** (`PostProcessLite`; case `picture-look`; ours: `src/last_look.rs`). Brightness b (0 to 100)
+**Settings that change the picture** (`PostProcessLite`; case `picture-look`; ours: `src/game/last_look.rs`). Brightness b (0 to 100)
 multiplies the finished colours by 0.25 + 0.75 b/50 up to 50 and by 1 + 1.5 (b - 50)/50 above. "Classic": the field is smoothed, red is
 0.3 its own and 0.7 that of the dot to the left, blue the same to the right, and every second line of 240 has 0.85 of its light. In the
 menus the original also moves the colours by half a dot; ours leaves the letters sharp there.
@@ -1131,7 +1131,7 @@ Wins: DDD 213, CCC 211, BBB 214, AAA 212, HHH 112, 777 216 (the foes die), 77B 2
 
 ## The Coliseum (FFVI)
 
-- What can be bet, whom it brings and what is won are in `src/coliseum.rs`, read
+- What can be bet, whom it brings and what is won are in `src/screens/six_coliseum.rs`, read
   from the original's code (driver order `colosseum`). 105 bets have their own
   fight; all others bring Typhon and an Elixir. The Ichigeki's prize is secret.
 - One hero of the party fights alone and chooses their own orders ("FFVI's
@@ -1176,7 +1176,7 @@ Wins: DDD 213, CCC 211, BBB 214, AAA 212, HHH 112, 777 216 (the foes die), 77B 2
   Its pictures: `LookLeft`/`LookRight` from 0.4° of turn a frame, else `Forward` or `RunDefault`; the rider shows the back. Page up snaps it to
   its tile, facing north.
 - **The ruined world's haze** is `fogtex_twilight`, not its own `fogtex` (by picture).
-- **Flights to a named place** follow `src/flight_paths.rs`, made by
+- **Flights to a named place** follow `src/world/flight_paths.rs`, made by
   `tools/flightpaths.py` from logs of the original.
 - **The Serpent Trench's rides** (`蛇の道移動：NAME`, class `BirdViewSmoothTrail`) follow recorded
   paths in the same file: place, heading, lens and tilt (22° to 40° down); no banking. Nothing but
@@ -1761,7 +1761,7 @@ and the same rules (`estimated`: their own code isn't read).
 
 ## Defeat, and the ending's cast (FFVI), read and watched in the original (2026-12-25)
 
-`defeat.rs`, `Game::draw_ed_name`.
+`screens/defeat.rs`, `Game::draw_ed_name`.
 
 - "The party was defeated." stays until a key is pressed; the picture fades to
   black in 1 s. FFVI then goes to map 584 and runs `sc_e_0258_1`: the leader
@@ -1781,7 +1781,7 @@ and the same rules (`estimated`: their own code isn't read).
 ## Tiles whose colours take turns (V, VI), read (2026-12-27)
 
 Source: `PaletteAnimation.Setup`, `MapOpaqueTileShader`, `MapTransparentTileShader`,
-`MapWaterOpaqueTileShader`; ours `src/glow.rs`.
+`MapWaterOpaqueTileShader`; ours `src/draw/glow.rs`.
 
 - A tile sheet with a second picture `NAME_pal_anim.png` (128×128) has keys: dots that are wholly clear
   but still have a colour. 25 sheets, 8 in V and 17 in VI.
@@ -1794,7 +1794,7 @@ Source: `PaletteAnimation.Setup`, `MapOpaqueTileShader`, `MapTransparentTileShad
 - Used for the surf of VI's worlds, the lava of Kefka's Tower, the dream's maze, rivers and shores.
 
 ## Layers over and under the map (all games)
-Measured against the originals on FFVI maps 22-609, FFV 129-629, FFIII 15-60; code in `map.rs` (`Pane`) and `field/draw.rs`.
+Measured against the originals on FFVI maps 22-609, FFV 129-629, FFIII 15-60; code in `world/map.rs` (`Pane`) and `field/draw.rs`.
 - FFVI maps have a part of their own (object kind 27, MapRange): nothing outside it shows and the camera stops at it.
 - FFVI's camera looks 16 dots above whom it follows. People stand 3, 4, 4, 2, 2, 8 dots above their tile's lower edge (FFI to FFVI).
 - Far and near layers are one kind: measured from the corner of the map's part on the 320x180 view, times the layer's follow speed; positive speeds move right and up. A repeating picture hangs from its sheet's lower edge.
@@ -1871,15 +1871,15 @@ walk says. That a set asked for again makes its own trigger tiles work again is 
   Then the event that now lies under the party plays, once they stand still (`ExecFootScriptFromGimmmick`:
   the floor is gone, they fall). Missing slabs block the way (invisible things of type 5).
 
-## The opera (FFVI), read and measured (2026-12-25; `six_opera.rs`)
+## The opera (FFVI), read and measured (2026-12-25; `opera/mod.rs`)
 
 - Fourteen parts (100 to 103, 200 to 206, 300 to 302), each a stage of its own with a camera and cast moved by
   animation curves. Queue up to 2500 is drawn first, nearest first within a layer; stage pictures keep out
   whatever lies behind them, in any layer.
-- Light (`six_light.rs`, from the shaders): stage fronts are lit by up to two lamps (the brighter counts), with slopes and
+- Light (`opera/light.rs`, from the shaders): stage fronts are lit by up to two lamps (the brighter counts), with slopes and
   shade from two more pictures; backs flicker with their shade; figures take one lamp. The sprite's own colour doesn't count
   for them. Dots of colour 251, 41, 255 in the audience are lit from behind (`_RimLightRate`).
-- Flames, beams, dust and the shooting star (`six_films.rs`) are effects like a battle's, each filmed by a camera
+- Flames, beams, dust and the shooting star (`opera/films.rs`) are effects like a battle's, each filmed by a camera
   of its own that sees 16, 28, 32 or 256 units each way onto a sheet of 32, 64 or 512 dots. Plates in the stage show
   the sheet, sometimes several times (one flame hangs in four places), laid on with one minus its cover
   (queue 2001 the flames, before the figures; 3002 the rest). A beam is a cone hung on two bones, the lamp and

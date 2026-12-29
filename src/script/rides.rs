@@ -125,7 +125,7 @@ impl Game {
     /// The airship's flights to a destination, along the original's paths.
     pub(super) fn fly_to(&mut self, n: &str) {
         let to = n.trim_start_matches("飛空艇目的地移動：");
-        if let Some(p) = crate::flight_paths::path(to) {
+        if let Some(p) = crate::world::flight_paths::path(to) {
             self.f.path = Some((p, 0.0));
             while self.f.path.is_some() {
                 self.field_frame();
@@ -136,7 +136,7 @@ impl Game {
     /// A stretch of the mine cart's way, which rides on until the script asks
     /// for its end.
     pub(super) fn ride_cart(&mut self, n: &str) {
-        self.f.path = crate::flight_paths::path(n).map(|p| (p, 0.0));
+        self.f.path = crate::world::flight_paths::path(n).map(|p| (p, 0.0));
     }
     /// Calls that seat the party on something or let it off; true if this was one.
     pub(super) fn ride_call(&mut self, name: &str) -> bool {
@@ -173,9 +173,18 @@ impl Game {
         }
         // FFVI's airships: on board in the view from the air, and off again
         // where it then waits.
-        if self.d.ways.two_airships && name.starts_with("乗り物に乗る") && ["ブラックジャック", "ファルコン", "トランスティナ", "鳥"].iter().any(|n| name.contains(n)) {
+        if self.d.ways.two_airships
+            && name.starts_with("乗り物に乗る")
+            && ["ブラックジャック", "ファルコン", "トランスティナ", "鳥"].iter().any(|n| name.contains(n))
+        {
             // Esper Terra and the bird that carries the letter fly likewise.
-            self.s.flown = if name.contains("ティナ") { 7 } else if name.contains("鳥") { 8 } else { 0 };
+            self.s.flown = if name.contains("ティナ") {
+                7
+            } else if name.contains("鳥") {
+                8
+            } else {
+                0
+            };
             if self.s.flown == 0 {
                 self.s.airship_kind = if name.contains("ファルコン") { 5 } else { 4 };
                 // Flown once: from now on the wheel leaves the ship where it

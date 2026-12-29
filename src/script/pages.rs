@@ -8,7 +8,7 @@ impl Game {
     }
     /// The same, left up for `show` seconds in all.
     pub fn caption_for(&mut self, text: &str, show: f32) {
-        let lines = crate::gfx::wrap(text, 560);
+        let lines = crate::draw::gfx::wrap(text, 560);
         let mut t = 0.0f32;
         while t < show {
             self.field_frame();
@@ -18,7 +18,7 @@ impl Game {
             let ink = ((a * 255.0) as u32) << 24;
             if a > 0.0 {
                 for (n, l) in lines.iter().enumerate() {
-                    let (x, y) = (320 - crate::gfx::text_w(l) / 2, y0 + n as i32 * 26);
+                    let (x, y) = (320 - crate::draw::gfx::text_w(l) / 2, y0 + n as i32 * 26);
                     for (dx, dy) in [(-1, 0), (0, -1), (1, 1), (2, 2)] {
                         self.hi.text_on(x + dx, y + dy, l, ink | 0x181820, 2, 0x01000000);
                     }
@@ -27,7 +27,7 @@ impl Game {
             }
             self.end_frame();
             t += self.dt;
-            if self.hit(crate::platform::OK) && t > 0.4 {
+            if self.hit(crate::device::platform::OK) && t > 0.4 {
                 t = t.max(show - 0.4);
             }
         }
@@ -42,13 +42,13 @@ impl Game {
     }
     pub(super) fn prologue(&mut self) {
         // The chapter card after the bridge: the game's name over the valley.
-        let logo = crate::gfx::Img::load(&self.dirs.data.join("ui").join("titlelogoimage_en.png")).map(|l| l.scaled(520, 520 * l.h / l.w));
+        let logo = crate::draw::gfx::Img::load(&self.dirs.data.join("ui").join("titlelogoimage_en.png")).map(|l| l.scaled(520, 520 * l.h / l.w));
         let mut t = 0.0;
         while t < 4.5 {
             self.field_frame();
             if let Some(l) = &logo {
                 let a = ((t - 0.5f32) / 1.0).min(4.5 - t).clamp(0.0, 1.0);
-                self.hi.part(l, 0, 0, l.w, l.h, 320 - l.w / 2, 200 - l.h / 2, crate::gfx::Opt { alpha: (a * 256.0) as u32, ..crate::gfx::O });
+                self.hi.part(l, (0, 0, l.w, l.h), 320 - l.w / 2, 200 - l.h / 2, crate::draw::gfx::Opt { alpha: (a * 256.0) as u32, ..crate::draw::gfx::O });
             }
             self.end_frame();
             t += self.dt;
@@ -56,7 +56,7 @@ impl Game {
     }
     pub(super) fn look_out(&mut self) {
         let mut t = 0.0;
-        while t < 12.0 && !self.hit(crate::platform::OK) {
+        while t < 12.0 && !self.hit(crate::device::platform::OK) {
             self.field_frame();
             self.end_frame();
             t += self.dt;
@@ -114,7 +114,12 @@ pub fn read_roll(dir: &std::path::Path, parts: usize) -> Vec<Vec<(String, u32)>>
     let Ok(names) = std::fs::read_to_string(dir.join("stuff_ja.txt")) else { return vec![] };
     let names: std::collections::HashMap<&str, &str> = names.lines().filter_map(|l| l.split_once('\t')).collect();
     let mut pages: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
-        .map(|r| r.flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.as_bytes().first().is_some_and(u8::is_ascii_digit))).collect())
+        .map(|r| {
+            r.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.as_bytes().first().is_some_and(u8::is_ascii_digit)))
+                .collect()
+        })
         .unwrap_or_default();
     pages.sort();
     let mut out = vec![vec![]; parts.max(1)];

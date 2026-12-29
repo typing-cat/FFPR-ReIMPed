@@ -2,6 +2,7 @@
 //! (`BattleController.InitBattleFormation`; MECHANICS, "How FFVI's fights
 //! open").  Places are measured from the middle of the screen.
 use super::*;
+use crate::note;
 
 /// `battle_pattern1-6`: the kinds of opening.
 pub(super) const BACK: u8 = 2;
@@ -15,7 +16,11 @@ const ROW: i32 = 11;
 impl Battle {
     /// The kind of opening whose places are in use (FFV keeps the usual ones).
     fn six_kind(&self) -> u8 {
-        if self.six_game { self.opening } else { 1 }
+        if self.rules == Rules::Six {
+            self.opening
+        } else {
+            1
+        }
     }
     /// Draws how the fight opens and puts everyone in place, before anyone is seen.
     pub(super) fn six_line_up(&mut self, g: &mut Game, scripted: bool) {
@@ -26,9 +31,7 @@ impl Battle {
         if let Some(&k) = g.probe.get("opening").filter(|&&k| (1..=5).contains(&k)) {
             self.opening = k as u8;
         }
-        if std::env::var_os("FFPR_TOUR").is_some() {
-            eprintln!("tour: opening {} (allowed {allowed:?})", self.opening);
-        }
+        note!(tour: "tour: opening {} (allowed {allowed:?})", self.opening);
         for u in self.units.iter_mut().filter(|u| u.hero.is_some()) {
             // A back attack turns the rows about; surrounded, all stand in front.
             match self.opening {
@@ -69,7 +72,7 @@ impl Battle {
     }
     /// Puts a foe in the place the formation gives it.
     pub(super) fn six_foe_stands(&mut self, d: &Data, i: usize) {
-        let slot = self.units[i].place as i32 + 1;
+        let slot = self.units[i].place + 1;
         let (mut x, mut y) = foe_spot(d, self.formation, slot);
         let mid = fx::MIDDLE.0 as i32;
         let first = d.i("monster_party", self.formation, &format!("monster{slot}_group")) != 2;
@@ -139,7 +142,7 @@ impl Battle {
     /// Whether these stand on both sides of the others: FFVI's foes in a pincer,
     /// its heroes in a side attack.
     pub(super) fn parted(&self, heroes: bool) -> bool {
-        self.six_game && self.opening == if heroes { SIDE } else { PINCER }
+        self.rules == Rules::Six && self.opening == if heroes { SIDE } else { PINCER }
     }
     /// The right one of the two sides.
     pub(super) fn on_right(&self, i: usize) -> bool {
@@ -157,7 +160,11 @@ impl Battle {
         }
         let t = if t < self.units.len() && self.units[t].hero.is_some() == heroes { t } else { first };
         let (same, other): (Vec<usize>, Vec<usize>) = of.into_iter().partition(|&k| self.on_right(k) == self.on_right(t));
-        if same.is_empty() { other } else { same }
+        if same.is_empty() {
+            other
+        } else {
+            same
+        }
     }
     pub(super) fn six_turn_to(&mut self, i: usize, act: Act) {
         let middle = match self.opening {
@@ -182,6 +189,10 @@ impl Unit {
     /// Which way the unit steps back from its foes: 1 to the right for a hero
     /// as usual, -1 for one who is turned.
     pub(super) fn way(&self) -> f32 {
-        if self.turn { -1.0 } else { 1.0 }
+        if self.turn {
+            -1.0
+        } else {
+            1.0
+        }
     }
 }

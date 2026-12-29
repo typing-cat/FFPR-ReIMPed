@@ -10,7 +10,7 @@ impl Game {
     pub(super) fn message(&mut self, run: &mut Run, op: &Op) {
         let (i, r) = (&op.i, &op.r);
         self.trace_msg = op.s[0].clone();
-        crate::trace::event("msg", &op.s[0]);
+        crate::base::trace::event("msg", &op.s[0]);
         if op.name == "MsgFunfare" {
             let m = self.mixer();
             m.lock().unwrap().hold_tune(PLACE, 0.0);
@@ -89,13 +89,13 @@ impl Game {
     }
     pub(super) fn wait_for_key_or_tune(&mut self) {
         let until = self.time + 30.0;
-        while !self.skipping && self.time < until && !self.hit(crate::platform::OK) {
+        while !self.skipping && self.time < until && !self.hit(crate::device::platform::OK) {
             self.field_frame();
             self.end_frame();
         }
     }
     pub(super) fn wait_for_key(&mut self) {
-        while !self.hit(crate::platform::OK) {
+        while !self.hit(crate::device::platform::OK) {
             self.field_frame();
             self.end_frame();
         }

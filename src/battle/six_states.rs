@@ -4,6 +4,7 @@
 //! conditions". Conditions are told by their type (`condition_type`).
 use super::six_time::{FREEZE_T, SLEEP_T, STOP_T};
 use super::*;
+use crate::note;
 
 const PETRIFY_T: i32 = 11;
 const CONTROLLED_T: i32 = 515;
@@ -108,7 +109,8 @@ pub(super) fn silenced(d: &Data, u: &Unit, ab: i32) -> bool {
 /// (`BattleAddExpPlug.GetExp`): some call others without end.
 pub(super) fn paid_for(d: &Data, formation: i32, monster: i32) -> usize {
     let row = d.misc["monster_party_max_exp"].as_array().into_iter().flatten().find(|v| v["monster_party_id"] == formation);
-    row.and_then(|r| r["monster_max_exp_value"].as_array()?.iter().find(|v| v["monster_id"] == monster)?["max_value"].as_u64()).map_or(usize::MAX, |n| n as usize)
+    row.and_then(|r| r["monster_max_exp_value"].as_array()?.iter().find(|v| v["monster_id"] == monster)?["max_value"].as_u64())
+        .map_or(usize::MAX, |n| n as usize)
 }
 /// Monsters that count as one beaten, however many there were.
 pub(super) fn counts_once(d: &Data, monster: i32) -> bool {
@@ -127,12 +129,10 @@ impl Battle {
     /// what a script does by itself (kinds 34 and 35); while it is controlled
     /// it strikes its own side, the one it was sent at if it was one.
     pub(super) fn six_barred(&mut self, g: &mut Game, i: usize, ab: i32, aimed: usize) -> bool {
-        if !self.six_game || !barred(&g.d, &self.units[i], ab) {
+        if self.rules != Rules::Six || !barred(&g.d, &self.units[i], ab) {
             return false;
         }
-        if std::env::var_os("FFPR_TRACE").is_some() {
-            eprintln!("  {} can't do {ab} now", self.units[i].name);
-        }
+        note!(trace: "  {} can't do {ab} now", self.units[i].name);
         let of_scripts = matches!(g.d.i("ability", ab, "type_id"), 34 | 35);
         let sent = has_any(&g.d, &self.units[i], &[CONTROLLED_T]);
         let at = if sent { self.foes_open() } else { self.heroes_open() };
@@ -221,7 +221,7 @@ impl Battle {
     /// Monsters that are all zombies have lost (`condition.game_over_target`).
     pub(super) fn six_dead(&mut self, g: &Game) {
         let up = self.foes_up();
-        if !self.six_game || up.is_empty() || !up.iter().all(|&k| self.units[k].zombie) {
+        if self.rules != Rules::Six || up.is_empty() || !up.iter().all(|&k| self.units[k].zombie) {
             return;
         }
         for k in up {
@@ -233,7 +233,7 @@ impl Battle {
     /// Whoever falls with Reraise on gets up again, once
     /// (`ReraiseConditionFunction.ExecuteReraise`).
     pub(super) fn six_reraise(&mut self, g: &mut Game) {
-        if !self.six_game {
+        if self.rules != Rules::Six {
             return;
         }
         while let Some(i) = (0..self.units.len()).find(|&i| self.units[i].has(KO()) && !self.units[i].away && has_any(&g.d, &self.units[i], &[RERAISE_T])) {
@@ -252,7 +252,7 @@ impl Battle {
     }
     /// The same, for the conditions there before the move.
     pub(super) fn six_struck_of(&mut self, g: &mut Game, t: usize, (landed, fire): (bool, bool), held: &[i32]) {
-        if !self.six_game {
+        if self.rules != Rules::Six {
             return;
         }
         for &c in held {
@@ -287,28 +287,35 @@ impl Battle {
     /// the other side to its caster, from one's own to any of the other side.
     /// It isn't thrown back twice.
     pub(super) fn six_reflect(&self, g: &mut Game, i: usize, ab: i32, targets: Vec<usize>) -> Vec<usize> {
-        if !self.six_game || g.d.i("ability", ab, "invalid_reflection") != 0 {
+        if self.rules != Rules::Six || g.d.i("ability", ab, "invalid_reflection") != 0 {
             return targets;
         }
         let mine = self.units[i].hero.is_some();
-        targets.into_iter().filter_map(|t| {
-            let u = &self.units[t];
-            if !has_any(&g.d, u, &[REFLECT_T]) || unseen(&g.d, u) {
-                return Some(t);
-            }
-            if u.hero.is_some() != mine {
-                return Some(i);
-            }
-            let others = if mine { self.foes_open() } else { self.heroes_open() };
-            (!others.is_empty()).then(|| others[g.rng.range(0, others.len() as i32 - 1) as usize])
-        }).collect()
+        targets
+            .into_iter()
+            .filter_map(|t| {
+                let u = &self.units[t];
+                if !has_any(&g.d, u, &[REFLECT_T]) || unseen(&g.d, u) {
+                    return Some(t);
+                }
+                if u.hero.is_some() != mine {
+                    return Some(i);
+                }
+                let others = if mine { self.foes_open() } else { self.heroes_open() };
+                (!others.is_empty()).then(|| others[g.rng.range(0, others.len() as i32 - 1) as usize])
+            })
+            .collect()
     }
     /// Whom a confused monster's move is for: the sides are changed over. One
     /// standing monster of all, itself among them, where a hero would be; a hero
     /// for what it would do for itself (`ActSelect.GetAttackTargetDecisionConfusion`).
     pub(super) fn six_muddled(&self, g: &mut Game, ab: i32) -> usize {
         let of = if matches!(g.d.i("ability", ab, "battle_renge_id"), 1 | 2 | 5) { self.heroes_open() } else { self.foes_open() };
-        if of.is_empty() { 0 } else { of[g.rng.range(0, of.len() as i32 - 1) as usize] }
+        if of.is_empty() {
+            0
+        } else {
+            of[g.rng.range(0, of.len() as i32 - 1) as usize]
+        }
     }
     /// Whether `six_will` decides for someone.
     pub(super) fn willful(&self, d: &Data, i: usize) -> bool {

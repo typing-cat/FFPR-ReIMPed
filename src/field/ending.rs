@@ -78,7 +78,7 @@ impl Game {
             let top = y(up - sink) - 22;
             let h = (floor - top).clamp(0, 44);
             if h > 0 {
-                g.hi.part(&p, 0, 0, 310, h, (w - 310) / 2, top, gfx::Opt { alpha: (light * 256.0) as u32, ..gfx::O });
+                g.hi.part(&p, (0, 0, 310, h), (w - 310) / 2, top, gfx::Opt { alpha: (light * 256.0) as u32, ..gfx::O });
             }
             true
         };

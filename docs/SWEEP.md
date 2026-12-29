@@ -249,7 +249,7 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 
 ### Scene scripts' SysCalls
 
-54 of 119 kinds handled; 65 not named in the code.
+55 of 119 kinds handled; 64 not named in the code.
 
 | not handled | uses | files | e.g. |
 |---|---|---|---|
@@ -293,7 +293,7 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 | ファイアを習得 | 1 | 1 | sc_e_0019.json |
 | フィールドキャラ変更:パラディンセシル | 1 | 1 | sc_e_0029_3.json |
 | ホバー船に乗る | 1 | 1 | sc_e_0016_1.json |
-| … 25 more | | | |
+| … 24 more | | | |
 
 ### Battle scripts (14 files)
 
@@ -308,15 +308,11 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 
 ### Battle scripts' SysCalls
 
-0 of 5 kinds handled; 5 not named in the code.
+4 of 5 kinds handled; 1 not named in the code.
 
 | not handled | uses | files | e.g. |
 |---|---|---|---|
 | ゼロムスを倒したか | 1 | 1 | sc_b_0074_4.json |
-| ラストバトル回復：ギルバート・テラ | 1 | 1 | sc_b_0074_4.json |
-| ラストバトル回復：ゴルベーザ・フースーヤ | 1 | 1 | sc_b_0074_4.json |
-| ラストバトル回復：パロム・ポロム | 1 | 1 | sc_b_0074_4.json |
-| ラストバトル回復：ヤン・シド | 1 | 1 | sc_b_0074_4.json |
 
 ### Monster AI (257 files)
 
@@ -398,7 +394,7 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 
 ### Battle scripts' SysCalls
 
-5 of 38 kinds handled; 33 not named in the code.
+9 of 38 kinds handled; 29 not named in the code.
 
 | not handled | uses | files | e.g. |
 |---|---|---|---|
@@ -427,10 +423,6 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 | ネオエクスデス移動 | 1 | 1 | sc_b_30601.json |
 | ネクロフォビアのHP管理 | 1 | 1 | sc_b_0352.json |
 | パンテーラ事前準備 | 1 | 1 | sc_b_30471_2.json |
-| ラストバトル回復：ギルバート・テラ | 1 | 1 | sc_b_0074_4.json |
-| ラストバトル回復：ゴルベーザ・フースーヤ | 1 | 1 | sc_b_0074_4.json |
-| ラストバトル回復：パロム・ポロム | 1 | 1 | sc_b_0074_4.json |
-| ラストバトル回復：ヤン・シド | 1 | 1 | sc_b_0074_4.json |
 | 戦績表示：クルル | 1 | 1 | sc_b_0162_3.json |
 | 戦績表示：バッツ | 1 | 1 | sc_b_0162_0.json |
 | 戦績表示：ファリス | 1 | 1 | sc_b_0162_2.json |
@@ -507,6 +499,6 @@ Made by `python3 -I tools/sweep.py`. A name counts as handled when the code has 
 - FF1: scene 0 (+11 SysCalls), battle scripts 1 (+3 SysCalls), AI 0, functions 1 not handled
 - FF2: scene 0 (+37 SysCalls), battle scripts 3 (+15 SysCalls), AI 0, functions 2 not handled
 - FF3: scene 1 (+26 SysCalls), battle scripts 2 (+4 SysCalls), AI 0, functions 6 not handled
-- FF4: scene 2 (+65 SysCalls), battle scripts 4 (+5 SysCalls), AI 6, functions 14 not handled
-- FF5: scene 1 (+11 SysCalls), battle scripts 9 (+33 SysCalls), AI 6, functions 14 not handled
+- FF4: scene 2 (+64 SysCalls), battle scripts 4 (+1 SysCalls), AI 6, functions 14 not handled
+- FF5: scene 1 (+11 SysCalls), battle scripts 9 (+29 SysCalls), AI 6, functions 14 not handled
 - FF6: scene 0 (+0 SysCalls), battle scripts 0 (+0 SysCalls), AI 0, functions 0 not handled
