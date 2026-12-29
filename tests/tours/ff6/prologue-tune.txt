@@ -1,0 +1,5 @@
+# From New Game through the prologue's three places: one tune, and no `odd no tune` (FFPR_WATCH=1).
+wait 90
+ok
+wait 4500
+say end

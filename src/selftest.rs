@@ -304,6 +304,10 @@ impl Driver for Tour {
         std::env::var_os("FFPR_SAVES_OK").is_none()
     }
     fn frame(&mut self, g: &mut Game) -> bool {
+        if crate::trace::on() {
+            let map = g.f.map.as_ref().map_or(0, |m| m.id);
+            crate::trace::frame(g.frame, g.time, g.screen, map, &g.trace_script, &g.trace_msg, g.f.fade, g.f.wash.pair());
+        }
         if let Some(r) = &mut self.robot {
             return r.frame(g);
         }
@@ -312,10 +316,6 @@ impl Driver for Tour {
             return false;
         }
         (g.p.hit, g.p.held) = (0, 0);
-        if crate::trace::on() {
-            let map = g.f.map.as_ref().map_or(0, |m| m.id);
-            crate::trace::frame(g.frame, g.time, g.screen, map, &g.trace_script, &g.trace_msg, g.f.fade, g.f.wash.pair());
-        }
         self.left -= 1;
         if self.left == 0 {
             eprintln!("tour: out of time on screen {} at {:?}", g.screen, self.orders.front());
@@ -817,6 +817,8 @@ impl Tour {
             "scene" => g.jump = Some((n(1), n(2), n(3) == 1, a(4).to_string())),
             // The same on the map the party stands on: `script NAME`.
             "script" => g.jump = Some((0, 0, false, a(1).to_string())),
+            // (`goto MAP POINT SCRIPT`: with the scene, as `ChangeMap` does)
+            "goto" if !a(3).is_empty() => g.jump = Some((n(1), n(2), false, a(3).to_string())),
             "goto" => {
                 g.probe.insert("go_map", n(1) * 1000 + n(2));
             }

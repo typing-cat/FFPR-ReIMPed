@@ -128,10 +128,10 @@ impl Game {
         // toned. A wash leaves them as they are (FFII).
         let tone = gfx::Tone { wash: None, ..self.tone() };
         if tone.brown == 0 || !e.obj.affected() {
-            return f.lay(lo, x, y, e.alpha);
+            return f.lay(lo, x, y, e.alpha * (1.0 - e.dark.0));
         }
         let bare = lo.px.clone();
-        f.lay(lo, x, y, e.alpha);
+        f.lay(lo, x, y, e.alpha * (1.0 - e.dark.0));
         lo.px.iter_mut().zip(bare).filter(|(p, b)| **p != *b).for_each(|(p, b)| *p = gfx::shift(b, tone.of(b), tone.of(*p)));
     }
 }

@@ -1,0 +1,24 @@
+system = "scene scripts"
+about  = "The old man lets Locke in: who stands and who steps (the picture is taken at different lines of the talk: not comparable)"
+at     = [21, 1]
+party  = "1:5"
+setup  = "strong"
+checks = []
+open   = ["people", "picture"]
+steps  = """
+flag S1:11 1
+flag S1:12 1
+log on
+goto 17 1 sc_e_0017_5
+wait 6
+press action
+wait 0.3
+press action
+wait 5
+shot dark
+press action
+wait 0.3
+press action
+wait 3
+log off
+"""

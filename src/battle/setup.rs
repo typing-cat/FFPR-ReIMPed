@@ -138,7 +138,8 @@ impl Game {
         }
         crate::trace::sound("Suspend", &[&"Primary", &0.2]);
         m.lock().unwrap().hold_all(!b.keep_music, 0.2);
-        self.se(13);
+        let opens = std::mem::take(&mut self.fight_opens);
+        self.se(if opens > 0 { self.d.i("encount_effect", opens, "se_asset_id") } else { 13 });
         if self.d.ways.battle == Rules::Six {
             b.side_start(self);
         }
@@ -149,7 +150,7 @@ impl Game {
         for u in b.units.iter_mut().filter(|u| u.hero.is_none()) {
             u.born = (u.monster, u.cond.iter().map(|c| c.0).collect());
         }
-        b.open(self, bgm, boss);
+        b.open(self, bgm, boss, opens);
         let no_escape = self.d.i("monster_party", party, "not_escape") != 0;
         // A fight that plays itself has no switch: the player's own waits.
         let own_auto = b.flags.contains(&AUTO) && std::mem::take(&mut self.auto_battle);
@@ -286,7 +287,7 @@ impl Battle {
             sheets,
             // The machine's battle picture: the original names none in its
             // tables (bc_ff6_p022 is the only armour among the battle sheets).
-            mech: if g.d.ways.battle == Rules::Six && g.s.armor > 0 { g.sheets.get("bc_ff6_p022") } else { None },
+            mech: if g.d.ways.battle == Rules::Six && (g.s.armor > 0 || g.s.party.iter().any(|c| g.d.cond_of_type(super::IN_ARMOR).is_some_and(|k| c.cond.contains(&k)))) { g.sheets.get("bc_ff6_p022") } else { None },
             aim: None,
             walked: Vec::new(),
             pops: vec![],
@@ -297,6 +298,7 @@ impl Battle {
             sketches: false,
             coming: vec![],
             come: false,
+            vanished: (vec![], 0.0),
             scene: fx::Scene::default(),
             sheet: vec![],
             banner: String::new(),
@@ -476,10 +478,36 @@ impl Battle {
         sheets
     }
     // ---- the opening --------------------------------------------------------
+    /// `encount_black`: the field darkens evenly, then the battlefield comes
+    /// out of the dark, nobody on it yet (log of tests/cases/ff6/scene-flashback).
+    fn open_black(&mut self, g: &mut Game) {
+        const DARKENS: f32 = 1.25;
+        const CLEARS: (f32, f32) = (1.67, 0.64);
+        const OVER: f32 = 3.05;
+        let soft = |k: f32| {
+            let k = k.clamp(0.0, 1.0);
+            k * k * (3.0 - 2.0 * k)
+        };
+        let field = g.field_shot(g.lo.w, 240, true);
+        let mut t = 0.0;
+        while t < OVER {
+            if t < CLEARS.0 {
+                g.lo.blit(&field, 0, 0);
+                g.hi.clear(0);
+                g.hi.fade(0xff000000, soft(t / DARKENS));
+            } else {
+                self.story.shade.1 = 1.0 - soft((t - CLEARS.0) / CLEARS.1);
+                self.draw(g);
+            }
+            g.end_frame();
+            t += g.dt;
+        }
+        self.story.shade.1 = 0.0;
+    }
     /// The field gives way to the battle, then the foes come in from the left
     /// and the party from the right. Numbers from the original: MECHANICS.md,
     /// "How a fight begins".
-    fn open(&mut self, g: &mut Game, bgm: i32, boss: bool) {
+    fn open(&mut self, g: &mut Game, bgm: i32, boss: bool, opens: i32) {
         for u in &mut self.units {
             u.away = true;
         }
@@ -487,7 +515,17 @@ impl Battle {
         let world = g.d.is_world(g.s.at.map);
         // When the music starts and when a boss begins to show.
         let (name, starts, shows) = if boss { ("encount_bossec", 1.1333, 1.5667) } else if world { ("encount_screenscale", 0.8167, 9.0) } else { ("encount_dungeon", 0.7333, 9.0) };
-        let film = g.fx.lock().unwrap().get(name);
+        // (a script may ask for another: MECHANICS.md, "How a fight begins")
+        let asked = g.d.s("encount_effect", opens, "asset_name").to_string();
+        let film = match asked.as_str() {
+            "encount_noeffect" => None,
+            "encount_black" | "encount_edblack" => {
+                self.open_black(g);
+                None
+            }
+            "encount_dungeon" => g.fx.lock().unwrap().get(&asked),
+            _ => g.fx.lock().unwrap().get(name),
+        };
         let mut played = false;
         // How long a boss has already been showing.
         let mut risen = 0.0;
