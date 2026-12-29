@@ -98,7 +98,7 @@ words of a case mean the same in both games:
 | `trance` | FFVI: Terra has learnt Trance |
 | `join CID` · `leave CID` | ours only: someone joins or leaves the party |
 | `flag S1:41 1` | a story flag (S1–S4) or treasure (T1) |
-| `goto MAP POINT` · `gotocell MAP X Y [DIR]` | the game's own map change |
+| `goto MAP POINT [SCRIPT]` · `gotocell MAP X Y [DIR]` | the game's own map change; SCRIPT comes with the map, and only then does its camera move in the original |
 | `ents` | print the camera and everyone and everything standing on the map |
 | `entities EVENTFILE` | the people of that list of the map (`ev_…`) take their places |
 | `script NAME` · `battle PARTY [BG]` | plays a scene; starts a fight |

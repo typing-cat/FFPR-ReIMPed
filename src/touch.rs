@@ -56,7 +56,7 @@ const SIZES: [f32; 3] = [0.85, 1.0, 1.1];
 /// The buttons in their room: below the displays of a phone held upright,
 /// otherwise at both sides of the whole screen. (All shares `estimated`: a
 /// thumb's reach on a phone.)
-pub fn buttons(room: Rect, upright: bool, size: u8) -> Vec<Button> {
+pub fn buttons(room: Rect, upright: bool, size: u8, xbox: bool) -> Vec<Button> {
     let (w, h) = (room.w as f32, room.h as f32);
     let s = SIZES[size.min(2) as usize];
     let at = |x: f32, y: f32, w: f32, h: f32| Rect::new(room.x + x as i32, room.y + y as i32, w as i32, h as i32);
@@ -90,7 +90,9 @@ pub fn buttons(room: Rect, upright: bool, size: u8) -> Vec<Button> {
     let d = if upright { 0.37 } else { 0.44 } * u;
     v.push(Button { key: CROSS, at: one(cross, d) });
     let far = d * 0.315;
-    for (key, dx, dy) in [(A, 0.0, 1.0), (B, 1.0, 0.0), (X, -1.0, 0.0), (Y, 0.0, -1.0)] {
+    // Bottom, right, left, top.
+    let round = if xbox { [A, B, X, Y] } else { [B, A, Y, X] };
+    for (key, (dx, dy)) in round.into_iter().zip([(0.0, 1.0), (1.0, 0.0), (-1.0, 0.0), (0.0, -1.0)]) {
         v.push(Button { key, at: one((letters.0 + dx * far, letters.1 + dy * far), d * 0.42) });
     }
     v
@@ -126,18 +128,18 @@ struct Finger {
 #[derive(Default)]
 pub struct Touch {
     pub buttons: Vec<Button>,
-    placed: Option<(Rect, bool, u8)>,
+    placed: Option<(Rect, bool, u8, bool)>,
     fingers: Vec<Finger>,
 }
 impl Touch {
     /// Places the buttons; true if they have moved.
-    pub fn place(&mut self, room: Option<Rect>, upright: bool, size: u8) -> bool {
-        let now = room.map(|r| (r, upright, size));
+    pub fn place(&mut self, room: Option<Rect>, upright: bool, size: u8, xbox: bool) -> bool {
+        let now = room.map(|r| (r, upright, size, xbox));
         if now == self.placed {
             return false;
         }
         self.placed = now;
-        self.buttons = room.map_or(vec![], |r| buttons(r, upright, size));
+        self.buttons = room.map_or(vec![], |r| buttons(r, upright, size, xbox));
         true
     }
     /// The button at this point: a little beside one still counts.
@@ -255,12 +257,12 @@ mod tests {
             (Rect::new(0, 0, 1240, 1080), false),
         ] {
             for size in 0..3 {
-                let v = buttons(room, upright, size);
+                let v = buttons(room, upright, size, size == 0);
                 assert_eq!(v.len(), 9);
                 for (i, a) in v.iter().enumerate() {
                     assert!(a.at.x >= room.x && a.at.y >= room.y && a.at.right() <= room.right() && a.at.bottom() <= room.bottom(), "{a:?} leaves {room:?}, size {size}");
                     let mut t = Touch::default();
-                    t.place(Some(room), upright, size);
+                    t.place(Some(room), upright, size, size == 0);
                     assert_eq!(t.button(middle(a)).unwrap().key, a.key);
                     for b in &v[i + 1..] {
                         let (p, q) = (middle(a), middle(b));
@@ -273,9 +275,17 @@ mod tests {
         }
     }
     #[test]
+    fn the_letters_lie_as_chosen() {
+        for (xbox, [bottom, right, left, top]) in [(false, [B, A, Y, X]), (true, [A, B, X, Y])] {
+            let v = buttons(Rect::new(0, 1730, 1080, 630), true, 1, xbox);
+            let at = |k: u8| middle(v.iter().find(|b| b.key == k).unwrap());
+            assert!(at(bottom).1 > at(top).1 && at(right).0 > at(left).0 && at(bottom).0 == at(top).0);
+        }
+    }
+    #[test]
     fn fingers_steer_and_press_at_once() {
         let mut t = Touch::default();
-        t.place(Some(Rect::new(0, 1730, 1080, 630)), true, 1);
+        t.place(Some(Rect::new(0, 1730, 1080, 630)), true, 1, false);
         let at = |t: &Touch, k: u8| middle(t.buttons.iter().find(|b| b.key == k).unwrap());
         let (c, b) = (at(&t, CROSS), at(&t, B));
         assert!(t.down(1, (c.0 + 100, c.1)) && t.down(2, b));

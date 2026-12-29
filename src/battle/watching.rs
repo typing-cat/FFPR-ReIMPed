@@ -43,7 +43,7 @@ impl Battle {
         let (a, b) = (&self.units[i], &self.units[t]);
         let now = a.x + a.shift as i32;
         let way = |from: i32| (b.x - from).signum();
-        let form = if self.mech.is_some() && a.hero.is_some() { " in armor" } else { "" };
+        let form = if self.clad(i) { " in armor" } else { "" };
         if (b.x - a.x).abs() > 12 && way(now) != way(a.x) {
             odd("passed", format!("{}{form} at {now}, {} at {} ({what}, opening {})", self.called(i), self.called(t), b.x, self.opening));
         }
@@ -57,7 +57,7 @@ impl Battle {
             return;
         }
         let u = &self.units[i];
-        let form = if self.mech.is_some() { " in armor" } else { "" };
+        let form = if self.clad(i) { " in armor" } else { "" };
         // (asked for by some effects, and on no sheet of FFVI's: they rest)
         if !there && pose != "SkillActivate_00" {
             odd("no picture", format!("{pose} of {}{form}", u.name));

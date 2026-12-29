@@ -79,6 +79,8 @@ pub struct Line {
     s: Vec<String>,
 }
 
+/// The condition of whoever rides in Magitek armor (`condition_type`).
+pub(crate) const IN_ARMOR: i32 = 607;
 /// Anyone in the fight.
 #[derive(Clone, Default)]
 pub struct Unit {
@@ -525,6 +527,9 @@ pub struct Battle {
     /// had is kept here).
     coming: Vec<(usize, Vec<(i32, i32)>)>,
     come: bool,
+    /// Whom an effect has made vanish, until when: they don't come back into
+    /// view before the move has done its work (Banisher).
+    vanished: (Vec<usize>, f32),
     scene: fx::Scene,
     /// The sheet that some layers of an effect are gathered on.
     sheet: Vec<u32>,

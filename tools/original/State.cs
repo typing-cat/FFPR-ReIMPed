@@ -130,7 +130,9 @@ namespace AnimLogger
                 case "command": return Command(num(1, 0), num(2, 0), num(3, 0));
                 case "learn": return Learn(num(1, 0), num(2, 0));
                 case "equip": return Equip(num(1, 0), num(2, 1), num(3, 0));
-                case "goto": return Goto(num(1, 0), num(2, 1), null, 0);
+                // (goto MAP POINT SCRIPT: the scene comes with the map, as a script's
+                // ChangeMap brings it; only then does its camera move)
+                case "goto": return Goto(num(1, 0), num(2, 1), null, 0, w.Length > 3 ? w[3] : null);
                 // gotocell MAP X Y [DIR] [Z]: cells count from the corner of
                 // the map's own range (as `where` tells them); Z is the depth,
                 // 249 = on the ground layer, 149 = on the upper one. Without
@@ -829,13 +831,14 @@ namespace AnimLogger
             return fm != null ? fm.fieldController : null;
         }
 
-        static string Goto(int map, int point, Vector3? cell, int dir)
+        static string Goto(int map, int point, Vector3? cell, int dir, string script = null)
         {
             var fc = Field(out _);
             if (fc == null || fc.eventHandle == null) return "goto: no field map (`newgame` first)";
             var d = new Last.Map.LoadData();
             if (cell.HasValue) d.NextMapData(map, cell.Value, 1, dir);
             else d.NextMapData(map, point);
+            if (script != null) Last.Interpreter.Integrator.Instance.reservedScript = script;
             fc.eventHandle.EventGotoMap(d, false, false);
             return "goto map " + map + (cell.HasValue ? " cell " + cell.Value.x + "," + cell.Value.y : " point " + point);
         }

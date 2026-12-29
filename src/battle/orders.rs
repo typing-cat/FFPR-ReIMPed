@@ -12,13 +12,13 @@ pub(super) const ORDER: i32 = -100;
 /// something else is being chosen.
 pub(super) fn commands_window(g: &mut Game, names: &[(String, bool)], sel: usize, dx: i32, parked: bool) {
     g.hi.window(4 + dx, WIN_Y, 120, 108);
-    small_if(names.iter().any(|n| gfx::text_w(&n.0) > 86), || {
+    small(|| {
         for (n, (t, ok)) in names.iter().enumerate() {
             let t = g.fit(t, 86);
             g.hi.text(34 + dx, WIN_Y + 13 + n as i32 * 22, &t, if n == sel { YELLOW } else if *ok { WHITE } else { GREY });
         }
+        g.hand(31 + dx, WIN_Y + 13 + sel as i32 * 22, parked);
     });
-    g.hand(31 + dx, WIN_Y + 13 + sel as i32 * 22, parked);
 }
 
 /// What a fight's Items list offers: not what Throw and Tools are for in
@@ -55,6 +55,7 @@ impl Battle {
         loop {
             self.draw(g);
             g.hi.window(20, 60, 600, 272);
+            gfx::set_scale(gfx::MEDIUM);
             let top = (sel / 2).saturating_sub(7);
             for (n, it) in list.iter().enumerate().skip(top * 2).take(16) {
                 let (x, y) = (70 + (n % 2) as i32 * 285, 78 + ((n / 2) - top) as i32 * 27);
@@ -65,6 +66,7 @@ impl Battle {
             g.finger(66 + (sel % 2) as i32 * 285, 78 + ((sel / 2) - top) as i32 * 27);
             let t = g.d.info(list[sel].0).to_string();
             about(&mut g.hi, &t);
+            gfx::set_scale(2);
             g.end_frame();
             let nav = g.nav();
             let was = sel;
@@ -325,11 +327,11 @@ impl Battle {
             // FFVI names no pages, only "More Commands" by the arrows' key.
             if g.d.ways.battle != Rules::Six {
                 g.hi.tri(12 + dx, WIN_Y - 14, 8, 3, WHITE);
-                g.hi.text(20 + dx, WIN_Y - 21, &format!("{}/2", page + 1), WHITE);
+                small(|| _ = g.hi.text(20 + dx, WIN_Y - 21, &format!("{}/2", page + 1), WHITE));
                 g.hi.tri(64 + dx, WIN_Y - 14, 8, 1, WHITE);
             }
             let more = g.t(100);
-            g.hi.text_on(100 + dx, WIN_Y - 21, &more, WHITE, 2, 0);
+            small(|| _ = g.hi.text(100 + dx, WIN_Y - 21, &more, WHITE));
             g.key_cap(Key::Sides, 76 + dx, WIN_Y - 25);
             g.end_frame();
             let nav = g.nav();
@@ -623,9 +625,11 @@ impl Battle {
             [i] => self.units[*i].name.clone(),
             _ => g.d.sys(if t.iter().all(|&i| self.units[i].hero.is_some()) { 94 } else { 96 }).to_string(),
         };
-        let w = gfx::text_w(&name) + 50;
-        g.hi.window((W - w) / 2, 8, w, 40);
-        g.hi.text_c(W / 2, 21, &name, WHITE);
+        small(|| {
+            let w = gfx::text_w(&name) + 50;
+            g.hi.window((W - w) / 2, 8, w, 40);
+            g.hi.text_c(W / 2, 21, &name, WHITE);
+        });
     }
     /// Pointing where there is nothing to choose: OK or back.
     fn point(&mut self, g: &mut Game, t: Vec<usize>) -> Option<()> {
@@ -742,6 +746,7 @@ impl Battle {
             let ch = g.s.party[k].clone();
             let list = own.as_ref().map_or(&ch.known, |o| &o.0);
             g.hi.window(20, 60, 600, 272);
+            gfx::set_scale(gfx::MEDIUM);
             if !tek {
                 g.hi.text(40, 70, &format!("{} {}/{}", g.d.sys(283), ch.mp, ch.mmp), CYAN);
             }
@@ -770,6 +775,7 @@ impl Battle {
                 // (a long one takes two lines)
                 about(&mut g.hi, &t);
             }
+            gfx::set_scale(2);
             g.end_frame();
             let nav = g.nav();
             let n = list.len().max(1);
@@ -826,6 +832,7 @@ impl Battle {
             self.draw(g);
             let ch = g.s.party[k].clone();
             g.hi.window(20, 60, 600, 272);
+            gfx::set_scale(gfx::MEDIUM);
             for a in 0..8 {
                 let y = 78 + a as i32 * 27;
                 g.hi.text(40, y, &format!("{}{}", g.d.sys(52), a + 1), CYAN);
@@ -845,6 +852,7 @@ impl Battle {
                 let t = g.d.info(g.d.content_of_ability(s)).to_string();
                 about(&mut g.hi, &t);
             }
+            gfx::set_scale(2);
             g.end_frame();
             let nav = g.nav();
             if nav & pad::DIRS != 0 {
@@ -910,6 +918,7 @@ impl Battle {
         loop {
             self.draw(g);
             g.hi.window(20, 60, 600, 272);
+            gfx::set_scale(gfx::MEDIUM);
             let top = (sel / 2).saturating_sub(7);
             for (n, it) in list.iter().enumerate().skip(top * 2).take(16) {
                 let (x, y) = (70 + (n % 2) as i32 * 285, 78 + ((n / 2) - top) as i32 * 27);
@@ -920,6 +929,7 @@ impl Battle {
             g.finger(66 + (sel % 2) as i32 * 285, 78 + ((sel / 2) - top) as i32 * 27);
             let t = g.d.info(list[sel].0).to_string();
             about(&mut g.hi, &t);
+            gfx::set_scale(2);
             g.end_frame();
             let nav = g.nav();
             let was = sel;

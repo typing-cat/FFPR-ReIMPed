@@ -34,7 +34,8 @@ If the game isn't found: `--game "/path/to/FINAL FANTASY VI PR"`. Other options:
 
 Held upright, the game is at the top, the 2nd display below it and the touch buttons at the bottom. Held sideways the
 buttons lie see-through on the picture. Both ways have their own settings (Configuration: screen, 2nd display, size of
-the touch buttons, vibration). A gamepad or keyboard can be connected at any time; the touch buttons hide until you touch the
+the touch buttons, vibration). A, B, X and Y lie as on Nintendo's pads, with A at the right; *Button Layout* changes them to
+Xbox's (A at the bottom). A gamepad or keyboard can be connected at any time; the touch buttons hide until you touch the
 screen again. On a device with two screens the 2nd display goes to the other one; **this hasn't been tried on a real device yet**.
 
 **Uninstalling the app deletes its saves.** Options, Configuration, *Export Saves* writes them to a file, *Import Saves*
