@@ -10,7 +10,7 @@ checkboxes here and the "Now:" line in `STATUS.md`.
 - [x] 5 Vertical and horizontal, touch (2026-12-29: in the emulator; 984 pieces of all six games played while the phone turned every 97 pictures. Still to try on a real phone: several fingers at once, the vibration, a 120 Hz screen)
 - [x] 6 Gamepads (2026-12-29: in the emulator with simulated pads: Xbox, Switch, 8BitDo, an unknown one, a keyboard, two at once. Real ones still to try)
 - [x] 7 Dual-screen handhelds (2026-12-29: with Android's simulated second screen; **untested on a real device**)
-- [ ] 8 Release
+- [ ] 8 Release: built and signed, checked in the emulator, documented (2026-12-29). Wanted from the owner: a try on the phone, a copy of the signing key, the word to publish
 
 **Building:** `tools/cross/android.sh ffvi|dev [debug]`; what it needs is written at its top. The apps are in `android/`,
 the program's way in is `src/android.rs`. A debug app takes the program's options and switches:
@@ -20,6 +20,16 @@ the program's way in is `src/android.rs`. A debug app takes the program's option
 
 SDL's own Java part comes from SDL2's source, outside the project. SDL takes the phone's tilt sensor for a joystick
 unless told not to (`SDL_ACCELEROMETER_AS_JOYSTICK`): the party walked by itself.
+
+**Signing:** released apps are signed with `~/Android/keys/release.jks`; its password is in `release.properties` beside it. Both
+stay out of git. If they are lost, players can't update: they must uninstall, which deletes their saves. Debug apps (the tests
+so far) have another signature, so the released one doesn't install over them (Export Saves first).
+
+**Google's developer verification** (developer.android.com/developer-verification, read 2026-12-29): so far only for stores in four
+countries; worldwide "in 2027". Then an app of an unregistered developer installs only by `adb`, or after a one-time setup on the phone (developer
+mode, a restart, a wait of one day). Registering: free for up to 50 devices (legal name and address, no ID), or $25 without a limit
+(ID and proof of address). It isn't stated what of this users see.
+**We don't register** (the owner's decision, 2026-12-29).
 
 **The owner's decisions**
 - The main menu opens **on the 2nd display** when that is on; the paused field stays visible above.

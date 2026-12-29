@@ -5,8 +5,10 @@
 #       target/aarch64-unknown-linux-gnu/release/ffpr-reimped   (glibc 2.17 or newer)
 #       target/x86_64-pc-windows-gnu/release/ffpr-reimped.exe
 #     public: the version for others, with FFVI alone (in target/public/ instead of target/)
+#   tools/cross/build.sh android [public]
+#       the app, into dist/ (android.sh; needs more, see there)
 #   tools/cross/build.sh release
-#       both sets for all three systems, into dist/: ffpr-reimped-ffvi-* (public), ffpr-reimped-dev-* (ours)
+#       both sets for all four systems, into dist/: ffpr-reimped-ffvi-* (public), ffpr-reimped-dev-* (ours)
 # The first time it fetches zig into ~/.cache/ffpr-cross (python's ziglang package).
 # Needs `rustup target add` for the target. SDL2 is loaded when the game
 # starts, so there is nothing else to link; the Windows zips carry SDL2.dll
@@ -34,12 +36,14 @@ if [ "$1" = release ]; then
     rm -f dist/$win.zip
     python3 -I -m zipfile -c dist/$win.zip "$tmp/$win"
     rm -r "$tmp"
+    "$here/android.sh" $name
   done
   ls -l dist
   exit
 fi
 
 [ "$2" = public ] && more="--features public --target-dir target/public" || more=
+if [ "$1" = android ]; then exec "$here/android.sh" "$([ "$2" = public ] && echo ffvi || echo dev)"; fi
 if [ "$1" = linux ]; then exec cargo build --release --target x86_64-unknown-linux-gnu $more; fi
 [ -x "$env/bin/python3" ] || python3 -m venv "$env"
 zig() { "$env/bin/python3" -c 'import ziglang, os; print(os.path.join(os.path.dirname(ziglang.__file__), "zig"))' 2>/dev/null; }
@@ -50,5 +54,5 @@ case "$1" in
        cargo build --release --target aarch64-unknown-linux-gnu $more ;;
   windows) export ZTARGET=x86_64-windows-gnu CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="$here/zcc.py"
        cargo build --release --target x86_64-pc-windows-gnu $more ;;
-  *) sed -n '2,13p' "$0"; exit 2 ;;
+  *) sed -n '2,15p' "$0"; exit 2 ;;
 esac

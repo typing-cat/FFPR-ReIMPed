@@ -27,5 +27,14 @@ android {
         dev { jniLibs.directories.add("../libs/dev") }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    // The key is the owner's and stays outside the project (tools/cross/android.sh says where).
+    def key = new Properties()
+    if (project.hasProperty("key")) { file(project.property("key")).withInputStream { key.load(it) } }
+    signingConfigs {
+        if (project.hasProperty("key")) {
+            ours { storeFile = file(key.file); storePassword = key.password; keyAlias = key.alias; keyPassword = key.password }
+        }
+    }
+    buildTypes { release { signingConfig = signingConfigs.findByName("ours") } }
     lint { checkReleaseBuilds = false; abortOnError = false }
 }

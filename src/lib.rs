@@ -71,7 +71,7 @@ mod water;
 mod ways;
 mod words;
 
-use game::{Dirs, Game, Stop, ToTitle};
+use game::{Dirs, Game, SpeedTest, Stop, ToTitle};
 use title::Start;
 use rules::State;
 use script::Flow;
@@ -329,6 +329,8 @@ fn run_with(raw: Vec<String>) {
     let mut again: Option<u8> = None;
     // Whoever plays by itself plays on there.
     let mut kept = None;
+    // The speed test was chosen in the settings.
+    let mut measure = false;
     loop {
         let ready = games::ready(&gamedata);
         let n = match pick.or(again.take()) {
@@ -358,13 +360,25 @@ fn run_with(raw: Vec<String>) {
             // The single-game version kept the player's own music straight in music/.
             dirs.music = base.join("music");
         }
-        if quiet || a.at.is_some() {
+        let places = std::mem::take(&mut measure).then(|| speed::places(n)).flatten();
+        let loud = save::load_options(&dirs.saves);
+        if quiet || a.at.is_some() || places.is_some() {
             // Test runs never touch the player's own saves.
             dirs.saves = std::env::temp_dir().join(format!("ffpr-test-{}", std::process::id()));
             p.unthrottled = alone;
         }
         let mut g = Game::new(d, p, dirs);
-        if let Some((driver, dice)) = kept.take() {
+        let measured = base.join(format!("speed-ff{n}.txt"));
+        if let Some((at, places)) = &places {
+            speed::begin(measured.clone(), n);
+            (g.settings.master, g.settings.bgm, g.settings.se) = (loud.master, loud.bgm, loud.se);
+            g.volumes();
+            g.begin = Some(*at);
+            g.rng = rng::Rng::new(20_261_225);
+            let mut t = selftest::Tour::new(places);
+            t.stoppable = true;
+            g.driver = Some(Box::new(t));
+        } else if let Some((driver, dice)) = kept.take() {
             (g.driver, g.rng) = (driver, dice);
         } else {
             g.begin = a.at;
@@ -388,13 +402,29 @@ fn run_with(raw: Vec<String>) {
         }
         g.other_games = pick.is_none() && ready.len() > 1;
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| play(&mut g)));
-        if quiet || a.speed {
+        if quiet || a.speed || places.is_some() {
             let _ = std::fs::remove_dir_all(&g.dirs.saves);
         }
-        if a.speed {
+        if a.speed || places.is_some() {
             speed::end();
         }
         match r {
+            Err(e) if places.is_some() && (e.is::<Stop>() || e.is::<ToTitle>()) => {
+                g.mixer().lock().unwrap().leave(0.3);
+                p = g.into_platform();
+                if !p.quit {
+                    speed::show(&mut p, &measured);
+                }
+                if p.quit {
+                    return;
+                }
+                again = Some(n);
+            }
+            Err(e) if e.is::<SpeedTest>() => {
+                (again, measure) = (Some(n), true);
+                g.mixer().lock().unwrap().leave(0.3);
+                p = g.into_platform();
+            }
             // Back to the choosing screen.
             Ok(()) => {
                 g.mixer().lock().unwrap().leave(0.3);

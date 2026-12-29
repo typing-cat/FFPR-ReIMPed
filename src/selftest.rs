@@ -268,13 +268,15 @@ pub struct Tour {
     left: u64,
     /// The place being measured.
     paced: Option<String>,
+    /// The player may stop it.
+    pub stoppable: bool,
 }
 impl Tour {
     pub fn new(text: &str) -> Tour {
         let orders: std::collections::VecDeque<Vec<String>> = text.lines().map(|l| l.split_whitespace().map(String::from).collect::<Vec<_>>()).filter(|v| !v.is_empty()).collect();
         // (counting many of a kind takes longer than a tour may)
         let told = orders.iter().filter(|o| o[0] == "act").count() as u64;
-        Tour { robot: None, orders, wait: 0, hold: (0, 0), trace: false, left: 30_000 + told * 300, paced: None }
+        Tour { robot: None, orders, wait: 0, hold: (0, 0), trace: false, left: 30_000 + told * 300, paced: None, stoppable: false }
     }
     fn button(n: &str) -> u32 {
         match n {
@@ -304,6 +306,10 @@ impl Driver for Tour {
     fn frame(&mut self, g: &mut Game) -> bool {
         if let Some(r) = &mut self.robot {
             return r.frame(g);
+        }
+        if self.stoppable && g.p.hit & pad::BACK != 0 {
+            crate::speed::note("stopped by the player");
+            return false;
         }
         (g.p.hit, g.p.held) = (0, 0);
         if crate::trace::on() {

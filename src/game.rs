@@ -152,6 +152,8 @@ pub struct Game {
 pub struct Stop;
 /// Raised where the way back is too long: a fight left for the title.
 pub struct ToTitle;
+/// Raised by the settings: the speed test is to run (`speed.rs`).
+pub struct SpeedTest;
 
 impl Game {
     pub fn new(d: Data, p: Platform, dirs: Dirs) -> Game {
