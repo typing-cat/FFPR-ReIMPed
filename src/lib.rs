@@ -64,6 +64,7 @@ mod six_pages;
 mod six_party;
 mod six_sky;
 mod ui;
+mod touch;
 mod unity;
 mod watch;
 mod water;
@@ -277,7 +278,7 @@ fn run_with(raw: Vec<String>) {
     // The screen settings are shared by every game; test runs use the plain
     // 640x480 unless FFPR_SIZE (0-2) asks for a wider one.
     let display_file = base.join("saves/display.json");
-    let mut display: platform::Display = if quiet { None } else { std::fs::read(&display_file).ok().and_then(|b| serde_json::from_slice(&b).ok()) }.unwrap_or_default();
+    let (mut display, upright) = platform::Display::load(if quiet { Path::new("") } else { &display_file });
     if let Some(k) = std::env::var("FFPR_SIZE").ok().and_then(|v| v.parse::<u8>().ok()) {
         display.size = k.min(2);
     }
@@ -286,7 +287,10 @@ fn run_with(raw: Vec<String>) {
     }
     let opened = if alone { Err("self-test".to_string()) } else { platform::Platform::open(a.full, quiet, display) };
     let mut p = match opened {
-        Ok(p) => p,
+        Ok(mut p) => {
+            p.other = upright;
+            p
+        }
         Err(_) if alone => platform::Platform::headless(),
         Err(e) if quiet => {
             eprintln!("{e}; drawing off-screen");

@@ -7,14 +7,16 @@ import android.os.Process;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.view.DisplayCutout;
+import android.view.HapticFeedbackConstants;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import java.io.File;
 import org.libsdl.app.SDLActivity;
 
 /** Starts the program (src/android.rs) through SDL's own activity. */
 public class MainActivity extends SDLActivity {
     /** What the program asks for (src/android.rs), counted from SDL's first free number. */
-    private static final int CHOOSE = 1, OPEN = 2, COPIED = 3, SAVES_OUT = 4, SAVES_IN = 5;
+    private static final int CHOOSE = 1, OPEN = 2, COPIED = 3, SAVES_OUT = 4, SAVES_IN = 5, SHAKE = 6;
     /** What it is told. */
     static final int PICKED = 1, OPENED = 2, DONE = 3, KEEP_FREE = 4;
 
@@ -31,6 +33,9 @@ public class MainActivity extends SDLActivity {
             case COPIED: files.copied(); return true;
             case SAVES_OUT: saves.ask(Saves.OUT); return true;
             case SAVES_IN: saves.ask(Saves.IN); return true;
+            case SHAKE:
+                getWindow().getDecorView().performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                return true;
             default: return false;
         }
     }
@@ -59,6 +64,10 @@ public class MainActivity extends SDLActivity {
         set("HOME", home.getPath());
         set("TMPDIR", getCacheDir().getPath());
         super.onCreate(saved);
+        // The game has 60 pictures a second; on faster screens they would come unevenly.
+        WindowManager.LayoutParams p = getWindow().getAttributes();
+        p.preferredRefreshRate = 60;
+        getWindow().setAttributes(p);
         if (!mBrokenLibraries) {
             getWindow().getDecorView().setOnApplyWindowInsetsListener((v, i) -> {
                 keepFree(i);

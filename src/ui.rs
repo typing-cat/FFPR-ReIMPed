@@ -79,12 +79,12 @@ impl Game {
         if self.p.pad_used {
             match k {
                 Key::Pages | Key::Members => {
-                    for (n, t) in (if k == Key::Pages { ["LT", "RT"] } else { ["LB", "RB"] }).iter().enumerate() {
+                    for (n, t) in (if self.p.on_glass() { ["L", "R"] } else if k == Key::Pages { ["LT", "RT"] } else { ["LB", "RB"] }).iter().enumerate() {
                         self.cap(x + n as i32 * 26, y, t, true);
                     }
                     50
                 }
-                Key::Pause | Key::Mini | Key::Next | Key::Prev => self.cap(x, y, match k { Key::Mini => "SELECT", Key::Prev => "LT", _ => "RT" }, true),
+                Key::Pause | Key::Mini | Key::Next | Key::Prev => self.cap(x, y, match k { Key::Pause | Key::Mini if self.p.on_glass() => "Pause", Key::Prev if self.p.on_glass() => "L", Key::Next if self.p.on_glass() => "R", Key::Mini => "SELECT", Key::Prev => "LT", _ => "RT" }, true),
                 Key::Dirs | Key::Sides => {
                     self.hi.fill(x + 7, y, 7, 20, 0xffc8ccc8);
                     self.hi.fill(x, y + 7, 21, 7, 0xffc8ccc8);

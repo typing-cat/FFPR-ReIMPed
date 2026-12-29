@@ -700,7 +700,7 @@ impl Game {
         } else {
             self.hi.text_c(RX + RW / 2, y, &format!("{name}  {job}"), WHITE);
         }
-        let (l, r) = if self.p.pad_used { ("LB".into(), "RB".into()) } else { (self.p.binds.key_of(8), self.p.binds.key_of(9)) };
+        let (l, r) = if self.p.on_glass() { ("L".into(), "R".into()) } else if self.p.pad_used { ("LB".into(), "RB".into()) } else { (self.p.binds.key_of(8), self.p.binds.key_of(9)) };
         self.hi.tri(RX + 22, y + 7, 6, 3, WHITE);
         self.hi.text(RX + 34, y, &l, CYAN);
         self.hi.text_r(RX + RW - 34, y, &r, CYAN);
@@ -793,7 +793,7 @@ impl Game {
             // (no word for Back then, as in the original)
             let worn = self.d.ways.screens == Screens::Six && on != 0;
             if worn {
-                let b = [(Key::X, self.own(226)), (Key::Menu, self.t(105)), (Key::Next, self.own(185)), (Key::Ok, self.t(184))];
+                let b = [(Key::X, self.own(226)), (Key::Menu, self.t(105)), (Key::Pause, self.own(185)), (Key::Ok, self.t(184))];
                 self.bar(&b);
             } else {
                 self.bar_ok(&[]);
@@ -1397,6 +1397,8 @@ impl Game {
             (Key::Pause, vec![cs(self, 36)]),
             (Key::Mini, vec![cf(self, 115)]),
         ];
+        // (no touch button for the small map: the settings have it)
+        let rows = &rows[..rows.len() - self.p.on_glass() as usize];
         loop {
             self.backdrop();
             self.hi.window(90, 16, 460, 392);

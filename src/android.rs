@@ -21,6 +21,7 @@ const OPEN: u32 = 2;
 const COPIED: u32 = 3;
 pub const SAVES_OUT: u32 = 4;
 pub const SAVES_IN: u32 = 5;
+const SHAKE: u32 = 6;
 /// What it answers.
 const PICKED: i32 = 1;
 const OPENED: i32 = 2;
@@ -55,6 +56,10 @@ extern "C" fn Java_io_github_typingcat_ffpr_MainActivity_tell(_env: *mut c_void,
     }
     HEARD.lock().unwrap().push([what, a, b]);
     NEWS.notify_all();
+}
+/// The little shake of a pressed key, if the phone's own settings allow it.
+pub fn shake() {
+    ask(SHAKE, 0);
 }
 /// Takes the answer of this kind, if it has come.
 fn heard(what: i32) -> Option<[i32; 3]> {

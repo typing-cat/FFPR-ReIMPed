@@ -68,7 +68,8 @@ impl Game {
         // Drawn again only when something changed: the sheet is large.
         let mut drawn = None;
         loop {
-            let now = Some((look, chart.zoom, self.p.pad_used));
+            // (or the display it is on)
+            let now = Some((look, chart.zoom, self.p.pad_used, self.main_w(), self.second.above.is_some()));
             if drawn != now {
                 drawn = now;
                 self.backdrop();

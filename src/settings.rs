@@ -33,6 +33,8 @@ enum Row {
     Window,
     Second,
     Page,
+    Touch,
+    Shake,
     Brightness,
     Classic,
     Boost,
@@ -71,8 +73,12 @@ impl Game {
             v
         };
         v.extend([Fast, Minimap, Shape, Window, Second, Page, Boost, Gamepad, Keyboard]);
-        if pad::PHONE {
+        if pad::phone() {
             v.retain(|r| *r != Window);
+            let at = v.iter().position(|r| *r == Page).unwrap() + 1;
+            v.splice(at..at, [Touch, Shake]);
+        }
+        if pad::PHONE {
             v.extend([SavesOut, SavesIn]);
         }
         if playing && self.d.ways.screens == Screens::Six {
@@ -152,8 +158,10 @@ impl Game {
             }
             Row::Page => {
                 let what = ["Menu", "Map"][self.p.display.page.min(1) as usize];
-                ("2nd Display Shows".into(), what.into(), None, format!("While walking about; {} changes it too, or a click. Fights show their own page.", if self.p.pad_used { "the right stick, pressed," } else { &key }))
+                ("2nd Display Shows".into(), what.into(), None, format!("While walking about; {} changes it too, or a click. Fights show their own page.", if self.p.on_glass() { "a tap on its lower edge" } else if self.p.pad_used { "the right stick, pressed," } else { &key }))
             }
+            Row::Touch => ("Touch Buttons".into(), ["Small", "Medium", "Large"][self.p.display.touch.min(2) as usize].into(), None, "Kept for each way of holding the phone, like the screen's shape and the 2nd display.".into()),
+            Row::Shake => ("Vibration".into(), on(self.p.display.shake), None, "A short shake for each touch button pressed.".into()),
             Row::SavesOut => ("Export Saves".into(), String::new(), None, "Writes all saves to a file. Uninstalling the app deletes them.".into()),
             Row::SavesIn => ("Import Saves".into(), String::new(), None, "Takes saves back from such a file.".into()),
             Row::ToTitle => (cf(6), String::new(), None, cf(106)),
@@ -185,13 +193,17 @@ impl Game {
             Row::CursorMemory => o.cursor_memory = !o.cursor_memory,
             Row::KeepAuto => o.keep_auto = !o.keep_auto,
             Row::ReEquip => o.re_equip_none = !o.re_equip_none,
-            Row::Shape | Row::Window | Row::Second | Row::Page => {
+            Row::Shape | Row::Window | Row::Second | Row::Page | Row::Touch | Row::Shake => {
                 let mut d = self.p.display;
                 let turn = |v: u8, n: i32| (v as i32 + step).rem_euclid(n) as u8;
                 match row {
                     Row::Shape => d.size = turn(d.size, 3),
                     Row::Window => d.window = turn(d.window, 3),
+                    // (a phone has room for it on one side only)
+                    Row::Second if pad::phone() => d.second = if d.second > 0 { 0 } else if self.p.upright { 1 } else { 2 },
                     Row::Second => d.second = turn(d.second, 3),
+                    Row::Touch => d.touch = turn(d.touch, 3),
+                    Row::Shake => d.shake = !d.shake,
                     _ => d.page = turn(d.page, 2),
                 }
                 self.p.set_display(d);

@@ -730,7 +730,8 @@ impl Game {
         let t = self.d.msg(&format!("MSG_SYSTEM_{n}")).to_string();
         let x = crate::field::gw() - 20 - gfx::text_w(&t);
         self.hi.text(x, 444, &t, gfx::WHITE);
-        self.key_cap(crate::ui::Key::Pause, x - 34, 441);
+        let w = self.key_cap(crate::ui::Key::Pause, 0, -100);
+        self.key_cap(crate::ui::Key::Pause, x - (w + 6).max(34), 441);
         if !(self.hit(pad::PAUSE) || self.hit(pad::MENU)) {
             return;
         }

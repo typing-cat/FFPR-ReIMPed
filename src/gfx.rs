@@ -118,7 +118,7 @@ impl Img {
         } else {
             self.clear(0xff000000);
             let ox = std::mem::replace(&mut self.ox, 0);
-            self.part(from, 0, 0, from.w.min(self.w), from.h.min(self.h), (self.w - from.w).max(0) / 2, 0, O);
+            self.part(from, (from.w - self.w).max(0) / 2, 0, from.w.min(self.w), from.h.min(self.h), (self.w - from.w).max(0) / 2, 0, O);
             self.ox = ox;
         }
     }
