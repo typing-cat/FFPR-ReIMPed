@@ -1,19 +1,41 @@
-# FFPR-ReIMPed: Final Fantasy Pixel Remaster I–VI, rebuilt for small Linux handhelds
+# FFPR-ReIMPed: A complete Rust re-implementation of the Final Fantasy Pixel Remaster engine.
 
-A rebuild of the six FINAL FANTASY Pixel Remaster games in Rust, on one shared
-engine, made for 640×480 (4:3) at 60 frames a second on low-end ARM Linux
-devices such as the H700 (4× Cortex-A53, Mali-G31, 1 GB RAM). The program
-itself has no game files in it. On first start its built-in extractor looks
-for every Pixel Remaster game installed through Steam and copies what each one
-needs (pictures, maps, scripts, text, sound, music, water and battle effects)
-from your own copies into the `gamedata/` folder next to it. That folder is for
-your own use: never share or publish it. Only one game is
-loaded at a time, so memory use stays the same however many are installed.
+[Until stated otherwise, everything written here is human-authored.]
 
-When more than one game has been copied, the first screen shows them as a
-carousel of title logos alone on a plain white page: left and right turn it, OK plays the game in the
-middle. Only games whose files were fully copied are shown. Back (B) on a game's title
-screen returns to that choice.
+FFPR ReIMPed is a full reimplementation of the entire game engine in Rust, with an asset extractor to pull copyrighted materials from the games you already purchased and installed.
+
+## Where it stands
+
+Final Fantasy VI is fully playable from beginning to end with minor graphical glitches that are still being ironed out. The public version of the release is Final Fantasy VI alone. Final Fantasy I is also mostly complete but has not been play-tested from beginning to end yet. Every VI bug that gets solved often touches on the other games, so hopefully when it is at 99% polished, dev time for the other games will be shorter.
+
+The developer version of the release contains all six games but II through V will contain game-breaking bugs, so it is probably not worthwhile.
+
+## Why?
+
+The Final Fantasy Pixel Remaster games are an imperfect, but I think still pretty good modern interpretation of Final Fantasy I through VI. I like them better than the PSP version of FFIV, and the "Old Version" of Final Fantasy VI (IMO, mods can't save it).
+
+But there are a couple of things that always bothered me about them:
+
+1. They aren't true low-resolution games. The artwork is pixelated, but they are displayed against a high-resolution canvas. That is why you get jarring smooth fonts, and even when the art is pixels, they don't align on the same pixel grid. It's really a modern 2D game "cosplaying" as a pixel art game.
+2. As a result of #1, the Pixel Remasters are **annoyingly heavy** to run. You need a fairly powerful device to run them properly. It needs to have a 16:9 display or else you'll get letterboxing. And they won't run retro handhelds.
+
+I'm solving those two problems, plus a mess of others, with this project. 
+
+## Benefits of FFPR-ReIMPed
+
+1. A true low-res reinterpretation of the Pixel Remaster games, designed for 640x480 but also with 3:2 and 16:9 modes (both 480p).
+2. Much faster performances and NO LOAD TIMES. The H700 found in Anbernic "XX" range of devices is the performance target.
+3. Second screen for dual-screen handhelds and vertical phones: Monster info during battles, map or menu while walking.
+4. Open source and moddable. Right now I am focused on a rock-solid vanilla base with some QoL and common-sense changes (e.g., removing walking stutter, desaturating the FFVI world map), but this project also represents an open-source platform.
+
+## What about the other Pixel Remaster / Final Fantasy VI recomp projects?
+Props to those devs! Check out ffpr-recompiled https://github.com/ElKiro1311/ffpr-recompiled
+
+The difference between ElKiro1311's project and this one is that ffpr-recompiled **still depends on the original game's dlls**. This project does not. ElKiro1311's project will probably be more stable and bug-free, and will probably advance faster, but I don't think it will have the same performance, compatability, and visual benefits as this project.
+
+Then there's https://github.com/saieno/FF6-HD2D which is the really exciting project! I recommend that for everybody who can. It uses a SNES ROM instead of Pixel Remaster. The only advantage I can claim over that is that Final Fantasy VI Pixel Remaster is easier to acquire legally than an authentic SNES ROM. Maybe **@saieno** would work with me, who knows...
+
+[AI generated text from here on out]
 
 ## Two versions
 
@@ -23,26 +45,6 @@ screen returns to that choice.
 
 Both come from the same code (`tools/cross/build.sh release`); the public one is built with
 `--features public`, which leaves only FFVI in the list of games (`src/base/games.rs`).
-
-## Where it stands
-
-**FINAL FANTASY VI can be played from start to end**, and each of its systems was checked against the original;
-only its speed on a real H700 hasn't been measured yet. FINAL FANTASY I is mostly complete. II to V start,
-play their openings, maps, scenes and fights, and still have many bugs:
-
-- **FFV** has its jobs, ABP, abilities and active-time battles; its damage sums are the old game's.
-- **FFIV** lacks its active-time battles, **FFIII** its jobs, and **FFII** its
-  growth by use and its keywords.
-- In I to V, monsters and heroes stand a little off the original's places in battle.
-
-Work goes game by game from VI back to I, one system at a time, each checked
-against the original running beside it. [docs/STATUS.md](docs/STATUS.md) says
-where each game stands, and [docs/GUIDE.md](docs/GUIDE.md) how the rest gets done.
-
-Long story scenes can be skipped where the original allows it (FFV's opening,
-FFVI's prologue and march on Narshe). While a "Skip" sign shows, press the
-pause button (X on the keyboard, R2 on a pad) or Menu to be asked "Skip the
-scene?".
 
 ## Running it
 
