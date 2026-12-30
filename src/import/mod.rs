@@ -395,9 +395,6 @@ pub fn run_opera(game: &Path, gamedata: &Path) -> Result<(), String> {
 fn opera(x: &mut Ex) -> Result<(), String> {
     use crate::import::opera::{Opera, BUNDLES, PARTS};
     let art = x.open("effects_textures")?;
-    // Only the pictures and shapes that something uses are kept; the old ones go
-    // once the original can be read.
-    let _ = std::fs::remove_dir_all(x.out.join("effect"));
     let mut all = Opera::new(BUNDLES.iter().map(|b| x.open(b)).collect::<Result<_, _>>()?, fxs::pictures(&art)?, x.out.join("opera"));
     for (id, name) in PARTS {
         let (t, effects) = all.part(id, name).map_err(|e| format!("opera {name}: {e}"))?;
@@ -481,6 +478,9 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
         }
     }
     let art = x.open("effects_textures")?;
+    // Only the pictures and shapes that something uses are kept; the old ones go
+    // once the original can be read.
+    let _ = std::fs::remove_dir_all(x.out.join("effect"));
     let mut pics = fxs::pictures(&art)?;
     let mut shapes = BTreeMap::new();
     let mut bad = vec![];

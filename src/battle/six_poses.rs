@@ -268,7 +268,7 @@ impl Battle {
     }
     /// A blade that flies at `t`, strikes and comes back
     /// (`InitThrowingToTarget`, `UpdateThrowingAttack`): from where it was held
-    /// to the target's near side, there under the straight way and back over
+    /// to the target's far edge, there under the straight way and back over
     /// it, by half of what both are high. Answers how long the way back took.
     fn throw_out(&mut self, g: &mut Game, i: usize, t: usize, b: &Blade, h: &Hit) -> f32 {
         let size = b.sheet.as_ref().and_then(|s| s.rects.get("Default_00")).map(|r| (r.2 as f32, r.3 as f32));

@@ -503,6 +503,10 @@ fn ask_for_games(p: &mut platform::Platform, base: &Path, gamedata: &Path) -> bo
         if !picked.is_empty() && picked.iter().all(|g| whole(gamedata, g.0)) {
             android::copied(p);
         }
+        // (what couldn't be copied from this edition isn't asked for again)
+        if has(|d, n| import::playable(&games::own_dir(d, n))) {
+            break;
+        }
     }
     true
 }
