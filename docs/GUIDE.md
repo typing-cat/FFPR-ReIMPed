@@ -7,7 +7,35 @@ where each game stands in `STATUS.md`, the games' rules in `../MECHANICS.md`.
 it is, list every case of it in the game's data, check them all by program,
 and fix the rule. Past attempts failed because they went scene by scene, by eye.
 
-## Order
+## A session
+
+1. Read `STATUS.md`. Its "Now:" line names the work; otherwise take the first system not
+   closed of the first game not closed.
+2. Do its next step. Write counts, not impressions. Before changing code, a bug fix too, find
+   its place in `../CODEREFERENCE.md`.
+3. One fix at a time, each with a short check of its own (its case, or a small tour). At the end
+   of the batch once: `sidebyside.py ours`, the self-tests of all six games
+   (`ffpr-reimped --play N --self-test FILE`), and the step 2 run of this system.
+4. New rules go into `MECHANICS.md`, numbers into `mechanics.json`. What would help
+   with another Pixel Remaster game gets one line in `TO-ADD.md`, in the skill's folder.
+5. Before stopping, update `STATUS.md`: counts, what is open, what comes next.
+
+**Staying on course:**
+
+- Before each push, write in the commit message which system the change belongs to
+  and how it helps close it. If it belongs to another system, it should have been a
+  line in `STATUS.md`, unless it stops the game from being played.
+- Don't start a second topic while the first is unpushed.
+- A reviewer reads changes to battle rules and shared code before they are pushed, and also answers:
+  does this belong to the current system, and does it keep to `../CODEREFERENCE.md`?
+- Keep the "Now:" line in `STATUS.md` and the checkboxes of the running pull request up to date.
+- While the owner lists bugs, only note them; begin when told.
+
+**Don't:** fix by eye what can be measured · fix one scene when the data shows
+forty like it · call something done without the run that shows it · write
+another list of requests: findings go into `STATUS.md`.
+
+## Order of games and systems
 
 Games: **VI, V, IV, III, II, I**. One game at a time, one system at a time,
 in the order of the table below. A system is closed before the next is begun;
@@ -21,21 +49,16 @@ All six games run on one engine, here and in the original. So:
 - A later game's list starts shorter: tick what the shared fix already covers,
   after running its checks, never by assumption.
 
-Finished: FFVI but for system 7 (reopened 2026-12-30), tidying the code, the skill, Android and the 2nd display up to
-their release. What is being done now is the "Now:" line of `STATUS.md`.
-
-**Order now** (2026-12-30): the extractor's report below, together with asking the player which of the games found
-are to be copied; then the rest of system 7 for FFVI; then FFV.
+What is finished and what is being done now stands only in `STATUS.md` (its "Now:" line).
 
 ## Before a game's systems: what the extractor leaves out
 
-**The tool for this doesn't exist yet; building it is the next task.** For each game it is to list every asset the extractor doesn't
+**The tool for this doesn't exist yet.** For each game it is to list every asset the extractor doesn't
 copy, every field it doesn't understand and every link to another file it can't follow, sorted by how often the data uses them: a
 generated page like `SWEEP.md`, so that gaps show up as a list and not as bugs found while playing.
 
 - Before a game's systems are worked through, its report is made and read. Every entry is either handled or gets a written
   reason why it isn't needed.
-- FFVI's systems were worked through without it, so its report is made now and read before system 7 goes on.
 - Changes that need players to copy their files again are collected and released together.
 
 ## The four steps, for every system
@@ -69,7 +92,7 @@ extractor's report that belongs to the system is left unexplained.
 | 4 | **Maps** | every row of `map` | `tools/runall.py N maps`, then pictures against the original | one map per kind: roofs, layers, one-time tiles, effects, water, doors, the world from the air | every map shows its layers, people and effects; one-time things happen once |
 | 5 | **Battle layout** | every row of `monster_party` | `tools/runall.py N battles` | one formation per place pattern; party in both rows; flying, large and many-part monsters | feet match within 2 dots; no unexplained overlap |
 | 6 | **Monster scripts** | every `sc_ai_*` and `sc_b_*` command (`tools/sweep.py`) | sweep first, then each boss against a party made `strong` | bosses with phases, counters or timed moves | every command handled; every boss goes through its phases |
-| 7 | **Battle animations** | everything that moves in a fight, by content or ability id (what looks the same counts once): every weapon, bare hands and thrown thing; every spell, summon, item, command and special move; every blow and ability of a monster; being hit, dodging, conditions, dying, winning. For effects also by where they are placed: on a target, on all, from user to target, full screen | play each once (`strike`, `throw`, `effect N`), one case per group, every picture kept (`strikes-1` to `-9` of FFVI) | the same cases in the original, slowed by `pace`: place and layer, steps and poses, how things are held, path, arc, colours, length, sounds, flashes, when the numbers show | each placement has a rule and no effect is missing; every look on the list was laid beside the original's, picture by picture, and what differed has a rule in `MECHANICS.md` |
+| 7 | **Battle animations** | everything that moves in a fight (section below) | play each once (`strike`, `throw`, `effect N`), one case per group, every picture kept | the same cases, slowed by `pace` | each placement has a rule, no effect is missing, and every look was laid beside the original's; what differed has a rule in `MECHANICS.md` |
 | 8 | **Battle rules** | every value marked `estimated` in `mechanics.json`; every ability function | sweep: functions used by the data but not in the code | the same blow many times in both: damage, hit rate, status, steal, gauge speed | no value is `estimated` without a reason written beside it |
 | 9 | **The game's own systems** | the table below | cases per command or job | each command once | each does what the original's does |
 | 10 | **Menus and screens** | every menu, shop, save, naming and results screen | one tour that opens each | one picture of each, same party on both sides | same windows, texts and numbers. Our layout is 4:3 on purpose |
@@ -79,12 +102,12 @@ extractor's report that belongs to the system is left unexplained.
 Speed is no system of this list: the owner checks it. But a fix that makes
 a frame clearly slower isn't finished.
 
-### System 7, what to record
+### System 7, what to record and compare
 
-**All of it, in slowed film, in every game**; a picture or two or a log from before doesn't count. The groups of FFVI and
-how far they are stand in `STATUS.md`. In this order, what players see most first:
+**All of it, in slowed film, in every game**; a picture or two or a log from before doesn't count. How far each
+group is stands in `STATUS.md`. In this order, what players see most first:
 
-0. **Weapons: every one, in every game** (done in FFVI, `strikes-1` to `-9`), also bare hands, two at once, bows with their
+0. **Weapons: every one, in every game** (FFVI's cases `strikes-1` to `-9` show how), also bare hands, two at once, bows with their
    arrows, and what is thrown.
 1. Magic (black, white, grey), espers, items.
 2. Each command's moves: Lores, Bushido, Blitz, Magitek, tools, dances, Rages, throws and scrolls, Slot, Steal, Control, Jump, Leap,
@@ -94,7 +117,10 @@ how far they are stand in `STATUS.md`. In this order, what players see most firs
 5. What happens to a fighter: being hit, dodging, blocking, every condition coming, staying and going, dying (each `disappear_type_id`),
    reviving, winning, fleeing.
 
-An effect used by several moves is recorded once; the same effect on one, on all and from the foes' side are different looks.
+**What to compare:** place and layer (on a target, on all, from user to target, full screen), steps and poses, how things are held,
+path, arc, colours, length, sounds, flashes, and when the numbers show.
+
+An effect used by several moves is recorded once, a weapon that looks like another too; the same effect on one, on all and from the foes' side are different looks.
 
 ### System 9, game by game
 
@@ -162,31 +188,3 @@ log off
     python3 -I tools/sidebyside.py ours                      after every change: ours against all recordings
 
 All tools and the words a case can use: `../tools/README.md`.
-
-## A session
-
-1. Read `STATUS.md`. Its "Now:" line names the work; otherwise take the first system not
-   closed of the first game not closed.
-2. Do its next step. Write counts, not impressions. Before changing code, a bug fix too, find
-   its place in `../CODEREFERENCE.md`.
-3. One fix at a time, each with a short check of its own (its case, or a small tour). At the end
-   of the batch once: `sidebyside.py ours`, the self-tests of all six games
-   (`ffpr-reimped --play N --self-test FILE`), and the step 2 run of this system.
-4. New rules go into `MECHANICS.md`, numbers into `mechanics.json`. What would help
-   with another Pixel Remaster game gets one line in `TO-ADD.md`, in the skill's folder.
-5. Before stopping, update `STATUS.md`: counts, what is open, what comes next.
-
-**Staying on course:**
-
-- Before each push, write in the commit message which system the change belongs to
-  and how it helps close it. If it belongs to another system, it should have been a
-  line in `STATUS.md`, unless it stops the game from being played.
-- Don't start a second topic while the first is unpushed.
-- A reviewer reads changes to battle rules and shared code before they are pushed, and also answers:
-  does this belong to the current system, and does it keep to `../CODEREFERENCE.md`?
-- Keep the "Now:" line in `STATUS.md` and the checkboxes of the running pull request up to date.
-- While the owner lists bugs, only note them; begin when told.
-
-**Don't:** fix by eye what can be measured · fix one scene when the data shows
-forty like it · call something done without the run that shows it · write
-another list of requests: findings go into `STATUS.md`.
