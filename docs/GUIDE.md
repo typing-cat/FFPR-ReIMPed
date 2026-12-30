@@ -68,6 +68,8 @@ a frame clearly slower isn't finished.
 **All of it, in slowed film, in every game**; a picture or two or a log from before doesn't count. The groups of FFVI and
 how far they are stand in `STATUS.md`. In this order, what players see most first:
 
+0. **Weapons: every one, in every game** (done in FFVI, `strikes-1` to `-9`), also bare hands, two at once, bows with their
+   arrows, and what is thrown.
 1. Magic (black, white, grey), espers, items.
 2. Each command's moves: Lores, Bushido, Blitz, Magitek, tools, dances, Rages, throws and scrolls, Slot, Steal, Control, Jump, Leap,
    Revert, desperation attacks. Other games: their own commands (system 9).

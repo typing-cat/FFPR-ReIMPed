@@ -54,7 +54,8 @@ ours, which is what counts. 466 different effects of abilities, 66 of them seen.
 | Single moves: Jump, Steal, Control, Leap, Revert, Slot, others | about 40 | about half | open |
 | Being hit, dodging, conditions, dying, winning | not counted | parts | open |
 
-I to V: a few weapons and first fights only.
+I to V: only a few weapons and the first fights are recorded. Every weapon of each game is still to be filmed, as FFVI's 91
+were, and then the groups above.
 
 ## Systems
 
