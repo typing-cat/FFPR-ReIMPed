@@ -68,6 +68,8 @@ Shared code reaches it through a setting (`g.d.ways.…`), never through a numbe
 - **`unsafe`** only in `device/`, `base/crew.rs`, `base/clock.rs` and where listed in the gate, each with `// SAFETY:`.
 - **Dependencies:** four, and no new one without the owner.
 - **Format and lints:** `cargo fmt`, `cargo clippy` without a warning. An `#[allow]` stands at the one item, with its reason.
+- **The converter (`import/`) never drops anything silently.** What it doesn't understand is kept in the converted file and
+  reported. (A rule for every change from now on; the code there doesn't do it yet, nor does the report exist: `docs/GUIDE.md`.)
 
 ## Speed
 

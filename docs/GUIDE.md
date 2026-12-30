@@ -24,11 +24,26 @@ All six games run on one engine, here and in the original. So:
 Finished: FFVI but for system 7 (reopened 2026-12-30), tidying the code, the skill, Android and the 2nd display up to
 their release. What is being done now is the "Now:" line of `STATUS.md`.
 
+**Order now** (2026-12-30): the extractor's report below, together with asking the player which of the games found
+are to be copied; then the rest of system 7 for FFVI; then FFV.
+
+## Before a game's systems: what the extractor leaves out
+
+**The tool for this doesn't exist yet; building it is the next task.** For each game it is to list every asset the extractor doesn't
+copy, every field it doesn't understand and every link to another file it can't follow, sorted by how often the data uses them: a
+generated page like `SWEEP.md`, so that gaps show up as a list and not as bugs found while playing.
+
+- Before a game's systems are worked through, its report is made and read. Every entry is either handled or gets a written
+  reason why it isn't needed.
+- FFVI's systems were worked through without it, so its report is made now and read before system 7 goes on.
+- Changes that need players to copy their files again are collected and released together.
+
 ## The four steps, for every system
 
 1. **List.** Everything the game's data holds for the system: scripts, maps,
    formations, abilities, screens. The list is made by a program and is fixed;
-   it is the checklist. Count it, and write the count in `STATUS.md`.
+   it is the checklist. It also takes in what the extractor's report (above) shows for the system.
+   Count it, and write the count in `STATUS.md`.
 2. **Check ours.** Run every item in our build without a window. Log commands
    not handled, crashes, hangs, things off the screen or on top of each other.
    Group the findings by cause and fix the most used cause first.
@@ -41,7 +56,8 @@ their release. What is being done now is the "Now:" line of `STATUS.md`.
    `tests/cases/ffN/`. The case is replayed after every change from then on.
 
 **A system is closed when** its list runs with no finding that isn't explained
-in `STATUS.md`, every kind on it has a measured rule, and its cases pass.
+in `STATUS.md`, every kind on it has a measured rule, its cases pass, and nothing in the
+extractor's report that belongs to the system is left unexplained.
 
 ## The systems
 

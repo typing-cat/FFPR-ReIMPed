@@ -9,7 +9,8 @@ still to be laid beside the original. Releases come in two versions: the develop
 all six games, and the public one with FFVI alone (`--features public`).
 
 **The code audit is done** (2026-12-29) and merged: `AUDIT.md` has its goals and numbers.
-**v0.9.1 is published** (2026-12-30; v0.9.0 the day before). **Next:** the rest of system 7 for FFVI, then FFV, system 1.
+**v0.9.1 is published** (2026-12-30; v0.9.0 the day before). **Next:** the report of what the extractor leaves out (`GUIDE.md`; the
+tool isn't built yet), together with asking which games to copy; then the rest of system 7 for FFVI; then FFV, system 1.
 **In v0.9.1,** four more reports from the owner's playing, fixed for all six games:
 - Flights of effects begin and end where the data says and turn with their way (the Boomerang; FFV's arrow couldn't be seen at all). The effects
   are copied anew for it (format 26, now 27), so an installed game asks for its folder again.
