@@ -8,7 +8,7 @@ FFPR ReIMPed is a full reimplementation of the entire game engine in Rust, with 
 
 Final Fantasy VI is fully playable from beginning to end with minor graphical glitches that are still being ironed out. The public version of the release is Final Fantasy VI alone. Final Fantasy I is also mostly complete but has not been play-tested from beginning to end yet. Every VI bug that gets solved often touches on the other games, so hopefully when it is at 99% polished, dev time for the other games will be shorter.
 
-The developer version of the release contains all six games but II through V will contain game-breaking bugs, so it is probably not worthwhile.
+The developer version of the release contains all six games but II through V will contain game-breaking bugs, so it is probably not worthwhile to download.
 
 ## Why?
 
@@ -17,7 +17,7 @@ The Final Fantasy Pixel Remaster games are an imperfect, but I think still prett
 But there are a couple of things that always bothered me about them:
 
 1. They aren't true low-resolution games. The artwork is pixelated, but they are displayed against a high-resolution canvas. That is why you get jarring smooth fonts, and even when the art is pixels, they don't align on the same pixel grid. It's really a modern 2D game "cosplaying" as a pixel art game.
-2. As a result of #1, the Pixel Remasters are **annoyingly heavy** to run. You need a fairly powerful device to run them properly. It needs to have a 16:9 display or else you'll get letterboxing. And they won't run retro handhelds.
+2. As a result of #1, the Pixel Remasters are **annoyingly heavy** to run. You need a fairly powerful device to run them properly. It needs to have a 16:9 display or else you'll get letterboxing. And they won't run on retro handhelds.
 
 I'm solving those two problems, plus a mess of others, with this project. 
 
