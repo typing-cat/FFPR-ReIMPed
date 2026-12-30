@@ -223,12 +223,8 @@ fn run_with(raw: Vec<String>) {
     let pick = a.play.or(quiet.then_some(games::FIRST));
     copy_missing(&found, pick, &gamedata, &mut p);
     #[cfg(target_os = "android")]
-    while !games::ALL.iter().any(|e| whole(&gamedata, e.n)) {
-        let Some(picked) = android::choose(&mut p, &base) else { return };
-        copy_missing(&picked, None, &gamedata, &mut p);
-        if !picked.is_empty() && picked.iter().all(|g| whole(&gamedata, g.0)) {
-            android::copied(&mut p);
-        }
+    if !ask_for_games(&mut p, &base, &gamedata) {
+        return;
     }
     if import::ready(&gamedata).is_empty() {
         p.give_up(&format!("No {} was found. Install it on Steam, or start with --game <folder of the installed game>.", games::WANTED));
@@ -486,6 +482,29 @@ fn whole(gamedata: &Path, n: u8) -> bool {
     [is_ready, effects_ready, faces_ready, roll_ready, extras_ready, music_ready, arrows_ready].iter().all(|there| there(&own))
         && (n != 6 || opera_ready(&own))
         && se_extras_ready(gamedata, &[n])
+}
+
+/// Has the player choose the folder of their games until one is there whole, or
+/// they go on with an older copy; false when the app is being closed.
+#[cfg(target_os = "android")]
+fn ask_for_games(p: &mut platform::Platform, base: &Path, gamedata: &Path) -> bool {
+    loop {
+        let has = |there: fn(&Path, u8) -> bool| games::ALL.iter().any(|e| there(gamedata, e.n));
+        // (copied by an older version: playable, but some of it is out of date)
+        let old = has(|d, n| import::playable(&games::own_dir(d, n)) && !whole(d, n));
+        if has(whole) && !old {
+            break;
+        }
+        let Some(picked) = android::choose(p, base, old) else { return false };
+        if old && picked.is_empty() {
+            break;
+        }
+        copy_missing(&picked, None, gamedata, p);
+        if !picked.is_empty() && picked.iter().all(|g| whole(gamedata, g.0)) {
+            android::copied(p);
+        }
+    }
+    true
 }
 
 /// Copies what isn't there yet from the installed games.

@@ -61,6 +61,10 @@ const REST: (f32, f32) = (0.68, 0.85);
 pub const SEAS: ([f32; 3], [f32; 3]) = ([0.70, 1.62, 1.13], [0.62; 3]);
 
 pub fn toned(p: u32) -> u32 {
+    // (a clear dot's colour names the light that glows there: `draw/glow.rs`)
+    if p >> 24 == 0 {
+        return p;
+    }
     let rgb = p & 0xffffff;
     if let Ok(i) = TONES.binary_search_by_key(&rgb, |t| t.0) {
         return p & 0xff000000 | TONES[i].1;
@@ -75,7 +79,7 @@ mod tests {
     #[test]
     fn in_order_and_darker() {
         assert_eq!(super::toned(0xff4acd4a), 0xff3f7d41);
-        assert_eq!(super::toned(0), 0);
+        assert_eq!(super::toned(0x008080), 0x008080);
         assert!(super::toned(0xffffffff) < 0xffb0b0b0);
     }
 }

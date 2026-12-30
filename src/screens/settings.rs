@@ -231,6 +231,14 @@ impl Game {
             Row::ToTitle => (cf(6), String::new(), None, cf(106)),
         }
     }
+    /// The map takes on the colours chosen.
+    fn tone_map(&mut self) {
+        let on = self.d.ways.snes_tones && !self.settings.first_tones;
+        // (nobody else holds it while the settings are open)
+        if let Some(m) = self.f.map.as_mut().and_then(std::rc::Rc::get_mut) {
+            m.tone(on);
+        }
+    }
     fn change_setting(&mut self, row: Row, step: i32) {
         let o = &mut self.settings;
         match row {
@@ -252,11 +260,7 @@ impl Game {
             Row::Minimap => o.minimap = !o.minimap,
             Row::Tones => {
                 o.first_tones = !o.first_tones;
-                let on = !o.first_tones;
-                // (nobody else holds the map while the settings are open)
-                if let Some(m) = self.f.map.as_mut().and_then(std::rc::Rc::get_mut) {
-                    m.tone(on);
-                }
+                self.tone_map();
             }
             Row::BattleSpeed if self.d.ways.gauges => o.atb_speed = (o.atb_speed + step).rem_euclid(5),
             Row::BattleSpeed => o.battle_speed = (o.battle_speed + step).rem_euclid(3),
@@ -471,6 +475,7 @@ impl Game {
                 crate::device::android::saves(&mut self.p, crate::device::android::SAVES_IN);
                 self.settings = crate::screens::save::load_options(&self.dirs.saves);
                 self.volumes();
+                self.tone_map();
             }
             Row::Speed if self.ask_over("This takes a minute and a half. Back stops it. Start?", false) => {
                 crate::screens::save::save_options(&self.dirs.saves, &self.settings);

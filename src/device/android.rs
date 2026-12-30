@@ -197,9 +197,10 @@ fn wait(p: &mut Platform, what: i32) -> bool {
 }
 
 /// Lets the player choose where their games are: the games found there, as
-/// folders for `base/install.rs`. Nothing when the app is being closed.
-pub fn choose(p: &mut Platform, base: &Path) -> Option<Vec<(u8, PathBuf)>> {
-    ask(CHOOSE, 0);
+/// folders for `base/install.rs`. Nothing when the app is being closed; no games
+/// when `old` ones are there and the player goes on with those.
+pub fn choose(p: &mut Platform, base: &Path, old: bool) -> Option<Vec<(u8, PathBuf)>> {
+    ask(CHOOSE, i32::from(old));
     if !wait(p, PICKED) {
         return None;
     }

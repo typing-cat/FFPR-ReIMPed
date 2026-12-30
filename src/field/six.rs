@@ -9,7 +9,8 @@ const ARROW: (i32, i32) = (8, 3);
 /// Things on a world made neither for the view from the air nor to stand up in
 /// it: the original films them with the map (Figaro Castle).
 fn lies(e: &Ent) -> bool {
-    matches!(e.obj.kind(), 10 | 11) && e.obj.i("birdview_puppet") == 0 && e.obj.i("building") == 0
+    // (an effect without a picture of its own is drawn as everywhere)
+    e.sheet.is_some() && matches!(e.obj.kind(), 10 | 11) && e.obj.i("birdview_puppet") == 0 && e.obj.i("building") == 0
 }
 
 /// How far from the middle an arrow's row begins, in 1080 lines (its prefab).

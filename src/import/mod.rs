@@ -215,6 +215,12 @@ pub fn effects_ready(out: &Path) -> bool {
     std::fs::read_to_string(out.join("effect/format.txt")).is_ok_and(|s| s.trim() == fxs::FORMAT)
 }
 
+/// Enough is there to play, perhaps with effects copied by an older version.
+#[cfg(target_os = "android")]
+pub fn playable(out: &Path) -> bool {
+    is_ready(out) && out.join("effect/format.txt").exists()
+}
+
 pub fn run_effects(game: &Path, gamedata: &Path, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String> {
     let dir = bundle_dir(game).ok_or_else(|| format!("{} doesn't look like an installed Pixel Remaster game", game.display()))?;
     let n = crate::base::games::which(game).ok_or_else(|| format!("{}: can't tell which game this is", game.display()))?;
@@ -389,6 +395,9 @@ pub fn run_opera(game: &Path, gamedata: &Path) -> Result<(), String> {
 fn opera(x: &mut Ex) -> Result<(), String> {
     use crate::import::opera::{Opera, BUNDLES, PARTS};
     let art = x.open("effects_textures")?;
+    // Only the pictures and shapes that something uses are kept; the old ones go
+    // once the original can be read.
+    let _ = std::fs::remove_dir_all(x.out.join("effect"));
     let mut all = Opera::new(BUNDLES.iter().map(|b| x.open(b)).collect::<Result<_, _>>()?, fxs::pictures(&art)?, x.out.join("opera"));
     for (id, name) in PARTS {
         let (t, effects) = all.part(id, name).map_err(|e| format!("opera {name}: {e}"))?;
@@ -462,8 +471,6 @@ fn faces(x: &mut Ex) -> Result<(), String> {
 fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String> {
     let what = "Copying battle, water and map effects";
     progress(0.0, what);
-    // Only the pictures and shapes that something uses are kept.
-    let _ = std::fs::remove_dir_all(x.out.join("effect"));
     let table = |n: &str| std::fs::read_to_string(x.out.join("master").join(n)).map(|s| csv(&s)).unwrap_or_default();
     let mut list: Vec<(String, &str)> = table("battle_effect_asset.csv").iter().map(|r| (r["asset_name"].to_lowercase(), "battle effect")).collect();
     let mut seen: HashSet<String> = list.iter().map(|l| l.0.clone()).collect();

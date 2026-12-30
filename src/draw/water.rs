@@ -103,7 +103,7 @@ pub struct Sea {
     guide: Img,
     moods: [Mood; 2],
     /// What is left of each of its colours.
-    left: [f32; 3],
+    left: Option<[f32; 3]>,
 }
 impl Sea {
     /// `guide` is the map's own light map; `props` may change the colours
@@ -135,7 +135,7 @@ impl Sea {
             river: get("bg_far_river_tex.png", 128)?.px.iter().map(|p| ch(*p, 0) + ch(*p, 1) + ch(*p, 2)).collect(),
             guide: get(&guide.rsplit('/').next().unwrap_or("").to_lowercase(), 512)?,
             moods,
-            left: [1.0; 3],
+            left: None,
         })
     }
     /// Noise between its dots; `x`, `y` in dots.
@@ -166,11 +166,12 @@ impl Sea {
     /// Changes its colours: what is left of each in a blue sea and in a red one.
     pub fn tone(&mut self, seas: Option<([f32; 3], [f32; 3])>) {
         let [red, _, blue] = self.moods[0].base;
-        self.left = seas.map_or([1.0; 3], |(b, r)| if blue > red { b } else { r });
+        self.left = seas.map(|(b, r)| if blue > red { b } else { r });
     }
     /// The colour that is shown.
     fn shown(&self, o: [i32; 3]) -> u32 {
-        (0..3).fold(0xff, |all, i| all << 8 | ((o[i] as f32 * self.left[i]) as u32).min(255))
+        let o = self.left.map_or(o, |l| [0, 1, 2].map(|i| ((o[i] as f32 * l[i]) as i32).min(255)));
+        0xff000000 | (o[0] as u32) << 16 | (o[1] as u32) << 8 | o[2] as u32
     }
     /// `land` tells which tiles hide the sea altogether, by their place on the
     /// screen's own net of tiles.

@@ -87,7 +87,25 @@ final class GameFiles {
 
     // ---- choosing --------------------------------------------------------
 
-    void choose() {
+    /** The game was copied by an older version and can be played as it is. */
+    private boolean old;
+
+    void choose(boolean old) {
+        this.old = old;
+        choose();
+    }
+
+    /** Closes the app, or goes on with what is there. */
+    private void without() {
+        if (!old) {
+            app.finish();
+            return;
+        }
+        new File(app.getFilesDir(), "picked.txt").delete();
+        MainActivity.tell(MainActivity.PICKED, 0, 0);
+    }
+
+    private void choose() {
         String kept = notes().getString(KEEP, null);
         if (kept != null && permitted(Uri.parse(kept))) {
             // Copying was interrupted.
@@ -95,19 +113,21 @@ final class GameFiles {
                 .setMessage("Go on with the folder you chose before?")
                 .setPositiveButton("Go on", (d, w) -> look(Uri.parse(kept)))
                 .setNeutralButton("Another folder", (d, w) -> pick())
-                .setNegativeButton("Close", (d, w) -> app.finish())
+                .setNegativeButton(old ? "Not now" : "Close", (d, w) -> without())
                 .setCancelable(false).show();
             return;
         }
         new AlertDialog.Builder(app).setTitle("Your copy of " + wanted())
-            .setMessage("This app has no game files in it. Choose the folder of your own copy"
+            .setMessage(old ? "This version copies some of the game anew, mainly the effects in battle. Choose the folder of your copy again. "
+                + "\"Not now\" plays with what was copied before; the app asks again next time."
+                : "This app has no game files in it. Choose the folder of your own copy"
                 + (ONE ? " of FINAL FANTASY VI (Pixel Remaster), \"FINAL FANTASY VI PR\"" : "") + ":\n\n"
                 + "\u2022 a copy of it from your PC's Steam folder, or\n"
                 + "\u2022 a copy made on this device, if the game is installed here in an app like GameNative.\n\n"
                 + "The app copies what it needs" + (ONE ? " (about 1.2 GB)" : "") + ", which can take several minutes. This is needed once.")
             .setPositiveButton("Choose the folder", (d, w) -> pick())
             .setNeutralButton("It's in GameNative", (d, w) -> inside())
-            .setNegativeButton("Close", (d, w) -> app.finish())
+            .setNegativeButton(old ? "Not now" : "Close", (d, w) -> without())
             .setCancelable(false).show();
     }
 

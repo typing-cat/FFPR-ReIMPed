@@ -367,6 +367,7 @@ impl Battle {
             match b.motion {
                 2 => {
                     self.wait(g, STAY);
+                    // (the number's time counts from the start of the hop: `strike-sword`)
                     since = HOP_SECS + STAY;
                 }
                 3 => {

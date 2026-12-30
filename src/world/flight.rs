@@ -432,9 +432,13 @@ impl Lens {
         let half = rw as f32 / 2.0;
         let corners = [(-half, 0.0), (half, 0.0), (-half, -rh as f32), (half, -rh as f32)].map(|(x, y)| self.project(dx + x, dy + y, 0.0, dst.w));
         let (mut a, mut b) = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
+        if corners.iter().all(|c| c.is_none()) {
+            return;
+        }
         for c in corners {
-            let Some((x, y, _)) = c else { return };
-            (a, b) = ((a.0.min(x), a.1.min(y)), (b.0.max(x), b.1.max(y)));
+            // (partly behind the bend or beside the camera: looked for everywhere)
+            let (from, to) = c.map_or(((0.0, 0.0), (dst.w as f32, dst.h as f32)), |(x, y, _)| ((x, y), (x, y)));
+            (a, b) = ((a.0.min(from.0), a.1.min(from.1)), (b.0.max(to.0), b.1.max(to.1)));
         }
         let (hs, hc) = self.head;
         for y in (a.1 as i32 - 2).max(0)..(b.1 as i32 + 3).min(dst.h) {
