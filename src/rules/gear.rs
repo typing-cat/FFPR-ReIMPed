@@ -11,6 +11,9 @@ pub fn is_empty_gear(d: &Data, content: i32) -> bool {
     }
 }
 
+/// The first of FFVI's two places for relics.
+pub const FIRST_RELIC: usize = 4;
+
 /// Which slot a piece of equipment goes in.
 /// Whether this can go in that place.  FFIV's two hands each hold a weapon
 /// or a shield.
@@ -55,7 +58,7 @@ impl Char {
         if !d.ways.relics {
             return 0;
         }
-        self.gear[4..].iter().filter(|&&g| d.kind(g) == Kind::Armor(armor)).count()
+        self.gear[FIRST_RELIC..].iter().filter(|&&g| d.kind(g) == Kind::Armor(armor)).count()
     }
     /// FFVI's Tintinnabulum: a quarter of the wearer's stamina, in HP, with
     /// each step (`Tamanosuzu.CheckUseItem`).

@@ -13,7 +13,7 @@ There are 2832 scripts. These are the scene features that carry the story, with 
 | Forming a party (パーティ編成) | Narshe, the Returners, the airship, Kefka's Tower | **New:** one party. Two or three parties, and the switching between them (RTS, ChangePartySlot), are not done yet. |
 | Battle result (戦闘結果取得) | Scenes that go on after a lost or fled fight (Kefka at Narshe, the Colosseum …) | **New** |
 | Revive after a scene battle | After story fights | **New** |
-| Sepia flashbacks | Locke and Rachel, Celes, Terra's past | Sepia on and off. The mono filter is **new**; the dizzy swirl is not done. |
+| Sepia flashbacks | Locke and Rachel, Celes, Terra's past | Sepia on and off. The mono filter is **new**; the dizzy swirl is done. |
 | Countdowns (SetTimer, タイマー) | Opera House rafters (5 min), Floating Continent (6 min), Zozo …, short unseen ones | **New:** they carry on across maps; pause and resume; unseen ones. The timer doesn't run during battles, and the timeout script switch isn't done. |
 | Shops opened by name | Figaro Castle, South Figaro and Mobliz after the fall, Phantom Train | **New** |
 | The opera (オペラ, music-timed) | Opera House | Its timing is followed now that WaitBgmTiming waits on the tune. Aria choices, the lyrics and the opera's own SysCalls are not done. |

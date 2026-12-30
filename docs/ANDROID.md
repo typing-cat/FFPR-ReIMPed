@@ -45,6 +45,12 @@ Android keeps separate settings for vertical and horizontal. A wider main displa
 
 ## How it is made
 
+While a scene plays, that is whenever the game moves the party and not the player, the 2nd display is dark (`second.rs`,
+`count_led`). A talk or chest the player began keeps it on until it moves the party, the view or the light.
+
+**The camera.** The picture keeps clear of it unless Configuration, *Camera*, says "Draw Over It": then it begins at the very
+edge, and all below moves up (a clip-on pad may cover the 2nd display's lower edge).
+
 **The displays.** `src/device/layout.rs` is a pure function from the screen's size, safe area, shape, 2nd display and touch to
 rectangles, with tests for many screens. `src/device/platform.rs` places both pictures by it. `src/game/second.rs` holds the 2nd display's
 pages: while the menu or the large map is open, its picture takes the place of `Game::hi`, so those pages draw there

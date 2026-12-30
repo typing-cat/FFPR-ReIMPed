@@ -415,16 +415,18 @@ impl Battle {
             let at = sel.get_or_insert_with(|| Self::recalled(g, k, THING).and_then(|c| bag.iter().position(|i| i.0 as usize == c)).unwrap_or(0));
             *at = (*at).min(bag.len().saturating_sub(1));
             let hands: Vec<i32> = g.s.party[k].gear[..2].to_vec();
+            // (a guest keeps what they came with: no key for it then)
+            let key = g.s.party[k].may_change(&g.d, 0).then_some(CHANGE);
             let left = if then == 1 && (up || *at < bag.len()) {
                 Left::With(if up { hand } else { *at })
             } else if then == 2 {
                 Left::Key
             } else if up {
                 let list = self.in_hands(g, k, |c| spell(g, c) > 0);
-                self.six_page(g, &Page { list: &list, cols: 2, above: false, below: true, heads: &[], key: Some(CHANGE), above_bag: true }, &mut hand)
+                self.six_page(g, &Page { list: &list, cols: 2, above: false, below: true, heads: &[], key, above_bag: true }, &mut hand)
             } else {
                 let list: Vec<Entry> = bag.iter().map(|&(c, n)| Self::thing(g, c, n)).collect();
-                self.six_page(g, &Page { list: &list, cols: 2, above: true, below: false, heads: &[], key: Some(CHANGE), above_bag: false }, at)
+                self.six_page(g, &Page { list: &list, cols: 2, above: true, below: false, heads: &[], key, above_bag: false }, at)
             };
             then = 0;
             let place = [marked(&bag, *at), hand, usize::from(up), 0];

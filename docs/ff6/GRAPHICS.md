@@ -28,7 +28,7 @@ The original does these with Unity materials. Ours does each in software:
 | Water (Water op, 35) | Rivers, the Serpent Trench, Lete River | Our water ripple (`draw/water.rs`) for map water. The Water op itself isn't done yet. |
 | Dizzy swirl during sepia (セピア中めまい) | Flashbacks | Not done yet |
 | Layer scrolling (レイヤースクロール) | Falling, flying, the Phantom Train | Not done yet |
-| ScreenEffect kind 3 (flashes) | Battles in scenes | Not done yet |
+| ScreenEffect kind 3 (dizziness) | Terra's waking and memories | Done (MECHANICS.md, "Screen effects") |
 
 ## Effects
 

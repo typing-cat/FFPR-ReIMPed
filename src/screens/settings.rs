@@ -36,6 +36,7 @@ enum Row {
     Touch,
     Letters,
     Shake,
+    Camera,
     Brightness,
     Classic,
     Boost,
@@ -85,7 +86,7 @@ impl Game {
         if pad::phone() {
             v.retain(|r| *r != Window);
             let at = v.iter().position(|r| *r == Page).unwrap() + 1;
-            v.splice(at..at, [Touch, Letters, Shake]);
+            v.splice(at..at, [Touch, Letters, Shake, Camera]);
         }
         if pad::PHONE {
             v.extend([SavesOut, SavesIn]);
@@ -207,6 +208,12 @@ impl Game {
                 "Nintendo: A at the right, B at the bottom. Xbox: A at the bottom, B at the right.".into(),
             ),
             Row::Shake => ("Vibration".into(), on(self.p.display.shake), None, "A short shake for each touch button pressed.".into()),
+            Row::Camera => (
+                "Camera".into(),
+                ["Draw Over It", "Keep Clear"][self.p.display.clear as usize].into(),
+                None,
+                "Keep Clear: the picture begins below or beside the camera. Draw Over It: at the very edge, which leaves more room at the other end.".into(),
+            ),
             Row::SavesOut => ("Export Saves".into(), String::new(), None, "Writes all saves to a file. Uninstalling the app deletes them.".into()),
             Row::SavesIn => ("Import Saves".into(), String::new(), None, "Takes saves back from such a file.".into()),
             Row::Speed => ("Speed Test".into(), String::new(), None, "Visits the heaviest places by itself and shows how fast this device draws them.".into()),
@@ -239,7 +246,7 @@ impl Game {
             Row::CursorMemory => o.cursor_memory = !o.cursor_memory,
             Row::KeepAuto => o.keep_auto = !o.keep_auto,
             Row::ReEquip => o.re_equip_none = !o.re_equip_none,
-            Row::Shape | Row::Window | Row::Second | Row::Page | Row::Touch | Row::Letters | Row::Shake => {
+            Row::Shape | Row::Window | Row::Second | Row::Page | Row::Touch | Row::Letters | Row::Shake | Row::Camera => {
                 let mut d = self.p.display;
                 let turn = |v: u8, n: i32| (v as i32 + step).rem_euclid(n) as u8;
                 match row {
@@ -260,6 +267,7 @@ impl Game {
                     Row::Touch => d.touch = turn(d.touch, 3),
                     Row::Letters => d.xbox = !d.xbox,
                     Row::Shake => d.shake = !d.shake,
+                    Row::Camera => d.clear = !d.clear,
                     _ => d.page = turn(d.page, 2),
                 }
                 self.p.set_display(d);

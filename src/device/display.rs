@@ -32,10 +32,13 @@ pub struct Display {
     pub xbox: bool,
     /// On a device with two screens: the 2nd display is on the other one.
     pub apart: bool,
+    /// The picture keeps clear of the phone's camera; if not it begins at the
+    /// very edge, and the camera's hole lies over it.
+    pub clear: bool,
 }
 impl Default for Display {
     fn default() -> Self {
-        Display { size: if phone() { 2 } else { 0 }, window: WINDOWED, second: 0, page: 0, touch: 1, shake: false, xbox: false, apart: true }
+        Display { size: if phone() { 2 } else { 0 }, window: WINDOWED, second: 0, page: 0, touch: 1, shake: false, xbox: false, apart: true, clear: true }
     }
 }
 /// What is kept: a phone held upright has settings of its own.

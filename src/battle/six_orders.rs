@@ -24,6 +24,8 @@ const STUMBLED: &str = "MSG_SYSTEM_007";
 /// The first dance, the effect it brings its ground with, and how far the
 /// steps on strange ground (`ability_random_group`) lie behind those at home.
 pub(super) const FIRST_DANCE: i32 = 164;
+/// The command Dance.
+const DANCE: i32 = 22;
 const FIRST_GROUND: i32 = 1013;
 const ABROAD: i32 = 36;
 /// The ground each of the eight dances brings (`DanceActFunction`).
@@ -377,13 +379,14 @@ impl Battle {
         false
     }
     /// Mog learns the dance of the ground a fight was won on, as it is at the
-    /// end (who has fallen doesn't: case `learn-fallen-mog`).
+    /// end (who has fallen doesn't: case `learn-fallen-mog`). The other
+    /// Moogles share his job and don't dance: only who has the command learns.
     pub(super) fn dance_learnt(&self, g: &mut Game, h: usize) -> Option<i32> {
         let ab = self.dance_here(g)?;
         let t = g.d.t("learning");
         let job = t.ids.iter().find(|&&r| t.i(r, "type_id") == BY_GROUND).map(|&r| t.i(r, "job_id"))?;
         let c = &mut g.s.party[h];
-        (c.job == job && !c.known.contains(&ab)).then(|| {
+        (c.job == job && c.six_commands(&g.d, false).contains(&DANCE) && !c.known.contains(&ab)).then(|| {
             c.known.push(ab);
             ab
         })
@@ -495,7 +498,7 @@ impl Battle {
                 self.rage(g, me, m)
             }
             _ if known.is_empty() => Act::Attack(foe),
-            22 => {
+            DANCE => {
                 let ab = known[one(g, known.len())];
                 self.dance(g, me, ab)
             }

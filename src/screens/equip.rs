@@ -2,10 +2,19 @@
 use super::menu::{percent, EQUIP};
 use crate::data::ways::Screens;
 use crate::device::platform as pad;
-use crate::draw::gfx::{CYAN, GREEN, RED, WHITE, YELLOW};
+use crate::draw::gfx::{CYAN, GREEN, GREY, RED, WHITE, YELLOW};
 use crate::game::ui::{Key, RW, RX};
 use crate::game::Game;
 use crate::rules::*;
+
+/// A word's colour: grey if it can't be chosen, else yellow under the hand.
+fn ink(on: bool, open: bool) -> u32 {
+    match (on, open) {
+        (_, false) => GREY,
+        (true, _) => YELLOW,
+        _ => WHITE,
+    }
+}
 
 impl Game {
     /// Attack, accuracy, defence and evasion; with `new`, how each would change.
@@ -53,7 +62,7 @@ impl Game {
             for (k, n) in [44, 66, 68].into_iter().enumerate() {
                 let x = RX + 48 + k as i32 * 140;
                 let t = self.t(n);
-                self.hi.text(x, 19, &t, if k == mode { YELLOW } else { WHITE });
+                self.hi.text(x, 19, &t, ink(k == mode, self.gear_word_open(&c, k)));
                 if k == mode {
                     self.hand(x - 4, 19, slot.is_some());
                 }
@@ -67,7 +76,7 @@ impl Game {
                 self.label_word(x, y, &t);
                 self.hi.fill(x, y + 40, 172, 1, 0xff7888d8);
                 let on = slot == Some(s);
-                self.gear_name(x + 8, y + 22, s, c.gear[s], if on { YELLOW } else { WHITE });
+                self.gear_name(x + 8, y + 22, s, c.gear[s], ink(on, c.may_change(&self.d, s)));
                 if on {
                     self.hand(x + 4, y + 22, false);
                 }
@@ -100,7 +109,7 @@ impl Game {
                     self.move_sound();
                     self.show_words = !self.show_words;
                 }
-                if self.hit(pad::PAUSE) {
+                if self.hit(pad::PAUSE) && slot.is_some_and(|s| c.may_change(&self.d, s)) {
                     self.se(903);
                     self.put_on(w, slot.unwrap_or(0), 0);
                     continue;
@@ -128,9 +137,13 @@ impl Game {
                     }
                     if self.hit(pad::OK) || mode == 0 && nav & pad::DOWN != 0 {
                         match mode {
+                            m if !self.gear_word_open(&c, m) => {
+                                self.no_sound();
+                                continue;
+                            }
                             0 => {
                                 self.ok_sound();
-                                slot = Some(0);
+                                slot = (0..crate::rules::gear_slots(&self.d)).find(|&s| c.may_change(&self.d, s));
                             }
                             1 => {
                                 self.se(903);
@@ -167,12 +180,25 @@ impl Game {
                     if self.hit(pad::BACK) {
                         self.back_sound();
                         slot = None;
+                    } else if self.hit(pad::OK) && !c.may_change(&self.d, to) {
+                        self.no_sound();
                     } else if self.hit(pad::OK) {
                         self.ok_sound();
                         self.pick_gear(w, to);
                     }
                 }
             }
+        }
+    }
+    /// Whether Equip (0), Optimal (1) or Remove All (2) can be chosen: the
+    /// last two only if everything may change (`CommandInit`).
+    fn gear_word_open(&self, c: &Char, word: usize) -> bool {
+        let mut places = 0..crate::rules::gear_slots(&self.d);
+        let open = |s| c.may_change(&self.d, s);
+        if word == 0 {
+            places.any(open)
+        } else {
+            places.all(open)
         }
     }
     /// The word for an empty place (FFVI: "Empty" for a hand).

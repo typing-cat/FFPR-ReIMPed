@@ -22,7 +22,7 @@ impl Platform {
             let second = self.display.second();
             // (whoever plays with a pad or keys needs no buttons on the glass)
             let touch = phone() && self.touched;
-            let free = layout::clear_of(covered(), upright);
+            let free = layout::clear_of(covered(), upright, self.display.clear);
             let at = layout::places(&layout::Ask { screen, free, main_w: w, second, upright, touch });
             (self.places, self.glass_size) = (at, screen);
             #[cfg(target_os = "android")]

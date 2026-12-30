@@ -1,0 +1,26 @@
+system = "scene scripts"
+about  = "Terra wakes in the old man's house: the picture sways once, later three times"
+at     = [21, 1]
+party  = "1:3"
+checks = []
+open   = ["people", "picture"]
+steps  = """
+log on
+goto 17 1 sc_e_0013
+wait 7
+press action
+wait 0.3
+shot s0
+wait 0.3
+shot s1
+wait 0.3
+shot s2
+wait 0.3
+shot s3
+wait 0.3
+shot s4
+wait 0.3
+shot s5
+wait 0.3
+log off
+"""

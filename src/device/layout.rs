@@ -71,11 +71,16 @@ pub struct Places {
 }
 
 /// What stays free for what the camera and the system's bars cover. On its
-/// side both ends keep the same, so the picture stays in the middle.
-pub fn clear_of(covered: (i32, i32, i32, i32), upright: bool) -> (i32, i32, i32, i32) {
-    let (l, t, r, b) = covered;
+/// side both ends keep the same, so the picture stays in the middle. Without
+/// `camera` its end (the top, or either side) is used too.
+pub fn clear_of(covered: (i32, i32, i32, i32), upright: bool, camera: bool) -> (i32, i32, i32, i32) {
+    let (l, t, r, b) = match (covered, camera) {
+        (c, true) => c,
+        ((l, _, r, b), _) if upright => (l, 0, r, b),
+        ((_, t, _, b), _) => (0, t, 0, b),
+    };
     if upright {
-        covered
+        (l, t, r, b)
     } else {
         (l.max(r), t.max(b), l.max(r), t.max(b))
     }
@@ -178,12 +183,16 @@ mod tests {
     #[test]
     fn the_picture_starts_below_the_camera() {
         let covered = (0, 96, 0, 40);
-        let up = places(&Ask { screen: (1080, 2400), free: clear_of(covered, true), main_w: 640, upright: true, ..Ask::default() });
+        let up = places(&Ask { screen: (1080, 2400), free: clear_of(covered, true, true), main_w: 640, upright: true, ..Ask::default() });
         assert_eq!(up.main.y, 96);
         // Lying down, the camera is at one end: the picture stays in the middle.
-        let down = places(&Ask { screen: (2400, 1080), free: clear_of((96, 0, 0, 0), false), main_w: 852, ..Ask::default() });
+        let down = places(&Ask { screen: (2400, 1080), free: clear_of((96, 0, 0, 0), false, true), main_w: 852, ..Ask::default() });
         assert!((down.main.x - (2400 - down.main.right())).abs() <= 1);
         assert!(down.main.x >= 96);
+        // Or over it, if the player likes that better.
+        let up = places(&Ask { screen: (1080, 2400), free: clear_of(covered, true, false), main_w: 640, upright: true, ..Ask::default() });
+        assert_eq!(up.main.y, 0);
+        assert_eq!(clear_of((96, 0, 0, 40), false, false), (0, 40, 0, 40));
     }
     #[test]
     fn a_tall_phone_has_room_for_all_three() {
