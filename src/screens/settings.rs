@@ -24,6 +24,7 @@ enum Row {
     Ap,
     Minimap,
     Tones,
+    Foes,
     BattleMode,
     BattleSpeed,
     BattleWords,
@@ -83,7 +84,7 @@ impl Game {
             v.extend([CursorMemory, KeepAuto]);
             v
         };
-        v.extend([Fast, Minimap, Shape, Window, Second, Page, Boost, Gamepad, Keyboard]);
+        v.extend([Fast, Minimap, Shape, Window, Second, Page, Foes, Boost, Gamepad, Keyboard]);
         if self.d.ways.snes_tones {
             let at = v.iter().position(|r| *r == Shape).unwrap();
             v.insert(at, Tones);
@@ -206,6 +207,12 @@ impl Game {
                     ),
                 )
             }
+            Row::Foes => (
+                "Foe Details".into(),
+                if o.foes_kept { "After Libra" } else { "Always" }.into(),
+                None,
+                "What the 2nd display tells of foes in a fight: everything, or only what Libra has shown.".into(),
+            ),
             Row::Touch => (
                 "Touch Buttons".into(),
                 ["Small", "Medium", "Large"][self.p.display.touch.min(2) as usize].into(),
@@ -232,7 +239,7 @@ impl Game {
         }
     }
     /// The map takes on the colours chosen.
-    fn tone_map(&mut self) {
+    pub fn tone_map(&mut self) {
         let on = self.d.ways.snes_tones && !self.settings.first_tones;
         // (nobody else holds it while the settings are open)
         if let Some(m) = self.f.map.as_mut().and_then(std::rc::Rc::get_mut) {
@@ -262,6 +269,7 @@ impl Game {
                 o.first_tones = !o.first_tones;
                 self.tone_map();
             }
+            Row::Foes => o.foes_kept = !o.foes_kept,
             Row::BattleSpeed if self.d.ways.gauges => o.atb_speed = (o.atb_speed + step).rem_euclid(5),
             Row::BattleSpeed => o.battle_speed = (o.battle_speed + step).rem_euclid(3),
             Row::BattleMode => o.atb_active = !o.atb_active,

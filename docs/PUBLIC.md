@@ -58,8 +58,9 @@ takes them back. They are for Android; `saves/ff6/` below is for the other syste
 | Full screen | F11 or Alt+Enter | |
 
 **2nd display** (Configuration, off at first): another 640x480 picture *Below* or to the *Right* of the game. While
-walking it shows the party or the map, whichever you choose; in a fight everyone's HP, MP, gauges and conditions, and an enemy's
-HP once Libra has told it. The menu and the large map open there, and the field stays in sight. A click on the
+walking it shows the party or the map, whichever you choose; in a fight everyone's HP, MP, gauges and conditions, and
+all about the enemies: level, weaknesses, what they hold, whether the group is new for the Veldt, and Lores Strago could learn
+("Foe Details" on *After Libra* keeps to what Libra has told). The menu and the large map open there, and the field stays in sight. A click on the
 page opens it. On the right, the game itself is 640x480.
 
 Saves go in `saves/ff6/`: an autosave, a quick save and ten slots. They are this program's own; the

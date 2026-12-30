@@ -15,6 +15,7 @@ mod effects;
 mod end;
 mod fall;
 mod five;
+mod foe_facts;
 mod foes;
 mod ground;
 mod halt;
@@ -606,6 +607,11 @@ pub struct Battle {
     summoned: Vec<usize>,
     /// FFVI: the Lores Strago has watched in this fight.
     lores: Vec<i32>,
+    /// What the 2nd display tells of each kind of foe, the names of the
+    /// elements, and whether the Veldt didn't have this formation before.
+    facts: Vec<(i32, foe_facts::Facts)>,
+    elements: Vec<(i32, String)>,
+    new_here: bool,
     /// What each member was told to do this round, for the party window.
     said: Vec<String>,
     /// "2 HITS" beside whoever was struck.

@@ -147,17 +147,16 @@ impl Game {
     }
     fn fight_in(&mut self, party: i32, bg: i32, scripted: bool, boss: bool) -> Outcome {
         let m = self.mixer();
-        if self.d.ways.battle == Rules::Six {
-            self.met(party);
-        }
+        let new = self.d.ways.battle == Rules::Six && self.met(party);
         let mut b = Battle::new(self, party, bg);
+        b.new_here = new;
         b.flags = self.d.battle_flags(party);
         let bgm = self.d.i("monster_party", party, "battle_bgm_asset_id");
         let bgm = if bgm > 0 { bgm } else { self.d.ways.fight_tune };
         // Without a tune of its own the fight keeps whatever is playing.
         b.keep_music = bgm == 0 && m.lock().unwrap().tune(PLACE) != 0;
         note!(trace: "fight {party}: tune {bgm}, playing {}, keeps it {}", m.lock().unwrap().tune(PLACE), b.keep_music);
-        crate::base::trace::sound("Suspend", &[&"Primary", &0.2]);
+        crate::base::trace::sound(if b.keep_music { "Resume" } else { "Suspend" }, &[&"Primary", &0.2]);
         m.lock().unwrap().hold_all(!b.keep_music, 0.2);
         let opens = std::mem::take(&mut self.fight_opens);
         self.se(if opens > 0 { self.d.i("encount_effect", opens, "se_asset_id") } else { 13 });
@@ -358,6 +357,9 @@ impl Battle {
             formation: party,
             summoned: Vec::new(),
             lores: Vec::new(),
+            facts: Vec::new(),
+            elements: Vec::new(),
+            new_here: false,
             clock: 0.0,
             cast_at: Vec::new(),
             trance: 0.0,

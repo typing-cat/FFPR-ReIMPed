@@ -107,8 +107,9 @@ impl Game {
         self.s.veldt_at = at;
         Some(list[self.rng.range(0, list.len() as i32 - 1) as usize])
     }
-    /// A formation met anywhere can be met on the Veldt from then on.
-    pub fn met(&mut self, party: i32) {
+    /// A formation met anywhere can be met on the Veldt from then on. Whether
+    /// this one is new there.
+    pub fn met(&mut self, party: i32) -> bool {
         let same = |v: &serde_json::Value| v.as_i64() == Some(party as i64);
         let new: Vec<i32> = self
             .d
@@ -117,7 +118,9 @@ impl Game {
             .filter(|p| same(&p["encount_target_party_id"]) || p["encount_target_other_ids"].as_array().into_iter().flatten().any(same))
             .filter_map(|p| p["flag_index"].as_i64().map(|k| k as i32))
             .collect();
+        let before = self.s.veldt.len();
         self.s.veldt.extend(new);
+        self.s.veldt.len() > before
     }
     /// The number of the party (from 1) that stands on a tile.
     pub(super) fn party_at(&self, x: i32, y: i32) -> Option<usize> {

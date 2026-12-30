@@ -68,6 +68,9 @@ pub struct Ways {
     /// Its worlds are shown in colours near the SNES game's unless the player
     /// wants the original's (`world/tones.rs`).
     pub snes_tones: bool,
+    /// The elements' names in order, where the game's texts have none (read
+    /// off the spells that carry them).
+    pub elements: &'static [&'static str],
     /// Which kinds of weapon (`motion_type`) are struck with the arm drawn
     /// back again, having begun with it out (`RightAttack`).
     pub draws_back: &'static [i32],
@@ -173,6 +176,7 @@ const COMMON: Ways = Ways {
     fixed_gear: &[],
     relics_only: &[],
     snes_tones: false,
+    elements: &[],
     draws_back: &[2, 3],
     reversed_bow: None,
     places: 4,
@@ -217,6 +221,7 @@ static WAYS: [Ways; 6] = [
         battle: Rules::One,
         stacks: true,
         fight_tune: 77,
+        elements: &["Fire", "Ice", "Lightning", "Earth", "Mind", "Poison", "Time", "Death", "Holy"],
         charges: true,
         total_exp: true,
         walks_docks: true,
@@ -237,6 +242,7 @@ static WAYS: [Ways; 6] = [
         lost_heals: true,
         no_levels: true,
         leaver_gear: true,
+        elements: &["Fire", "Ice", "Lightning", "Poison", "Body", "Mind", "Death", "Time"],
         names_first: true,
         skip_word: 346,
         screens: Screens::Two,

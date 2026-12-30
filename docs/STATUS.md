@@ -7,9 +7,15 @@ come from the tools, on the date given.
 all six games, and the public one with FFVI alone (`--features public`).
 
 **The code audit is done** (2026-12-29) and merged: `AUDIT.md` has its goals and numbers.
-**Waiting for the owner:** the release v0.9.0 (Android, the 2nd display; `ANDROID.md`). **Next:** FFV, system 1.
-**Now** (branch `v0.9.0-prep`): eight reports from the owner's try of v0.9.0, all done, the weapons
-compared with slowed films of the originals; left are one full test run and new release files.
+**v0.9.0 is published** (2026-12-29). **Next:** FFV, system 1.
+**Now** (branch `v0.9.0-prep`), four more reports from the owner's playing, fixed for all six games:
+- Flights of effects begin and end where the data says and turn with their way (the Boomerang; FFV's arrow couldn't be seen at all). The effects
+  are copied anew for it (format 26), so an installed game asks for its folder again.
+- No fanfare after fights marked so (the moogles' defence): the map's tune goes on.
+- What an effect turned dark for good stays dark (the end of Terra's memory).
+- The 2nd display tells all about the foes, or only what Libra has shown ("Foe Details").
+
+After these: each of FFVI's 91 weapons recorded in the original and compared.
 
 ## Systems
 

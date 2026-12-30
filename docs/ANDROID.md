@@ -39,8 +39,9 @@ Android keeps separate settings for vertical and horizontal. A wider main displa
 **What the 2nd display shows:** tabs *Menu · Map · Battle*, changed by touch, mouse or a new button that can be reassigned.
 - *Menu*: live party overview. Tapping it or pressing Menu opens the real menu there.
 - *Map*: the town's or cave's paper map or the world map, following the party. The small corner map hides meanwhile.
-- *Battle*: opens by itself in fights. Heroes' HP, MP, gauges and conditions; enemies' names and conditions. An enemy's HP
-  shows only after Libra, so nothing is given away that the game hides.
+- *Battle*: opens by itself in fights. Heroes' HP, MP, gauges and conditions; of each enemy its level, HP, MP, conditions,
+  weaknesses, steals and drops, and in FFVI whether the formation is new for the Veldt and which Lores Strago could learn (`foe_facts.rs`).
+  With "Foe Details" on "After Libra" nothing is given away that the game hides.
 - Shops, saving, naming, the title and messages stay on the main display.
 
 ## How it is made

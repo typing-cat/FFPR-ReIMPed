@@ -52,6 +52,8 @@ pub struct Options {
     pub re_equip_none: bool,
     /// FFVI's worlds in the original's own bright colours.
     pub first_tones: bool,
+    /// The 2nd display tells of a foe only what Libra has told.
+    pub foes_kept: bool,
     /// The small map in the corner while walking.
     pub minimap: bool,
     /// Which button does what (`screens/buttons.rs`).
@@ -83,6 +85,7 @@ impl Default for Options {
             keep_auto: false,
             re_equip_none: false,
             first_tones: false,
+            foes_kept: false,
             minimap: true,
             binds: Default::default(),
             levels: 1,

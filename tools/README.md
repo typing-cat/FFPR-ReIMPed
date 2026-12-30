@@ -73,7 +73,7 @@ words of a case mean the same in both games:
 | `equip CID SLOT CONTENT` | someone wears it (1 and 2 the hands, 5 and 6 the relics). A relic that changes a command needs `original: command CID FROM TO` too |
 | `button N`, `key SCANCODE` | (ours) the button or key pressed while a settings page waits for one |
 | `beaten MONSTER` | (ours) one more of these beaten, for the Bestiary |
-| `look BRIGHTNESS CLASSIC` | the picture's brightness (50 the usual) and the Classic display (0 or 1); no setting is changed in the original |
+| `look BRIGHTNESS CLASSIC [1]` | the picture's brightness (50 the usual) and the Classic display (0 or 1); no setting is changed in the original; 1: ours shows FFVI's worlds in the original's colours |
 | `wound CID HP MP [CONDITION]` | someone's HP and MP now, and a condition they carry; no HP is a knock-out |
 | `original: learn CID ABILITY` · `ours: learn ABILITY MEMBER` | someone knows a move (a dance, a Lore …); members count from 0 |
 | `herohp N` | ours only: the party is down to N HP each |
