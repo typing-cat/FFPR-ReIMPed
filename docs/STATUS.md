@@ -30,6 +30,32 @@ all six games, and the public one with FFVI alone (`--features public`).
 - Sparks of spears and thrusting claws fly further ahead (a stretched part's pivot, six games).
 - Dice are thrown from a step forward.
 
+## System 7 for FFVI: what is recorded
+
+"Seen" = the effect's name is in some recording of the original (counted 2026-12-30, about right); "film" = slowed and laid beside
+ours, which is what counts. 466 different effects of abilities, 66 of them seen.
+
+| Group | Effects | Seen | Film |
+|---|---|---|---|
+| Weapons (91) | all | all | **done** |
+| Monsters' plain hits | 9 | 9 | open |
+| White and grey magic | 30 | 3 | open |
+| Black magic | 24 | 6 | open |
+| Espers | 27 | 4 | open |
+| Items | 29 | 4 | open |
+| Lores | 23 | 4 | open |
+| Bushido | 14 | 4 | open |
+| Blitz | 8 | 2 | open |
+| Magitek | 8 | 2 | open |
+| Dances | 24 | 2 | open |
+| Desperation attacks | 13 | 3 | open |
+| Monsters' abilities (types 3 and 13; scrolls and tools among them) | 133 | 30 | open |
+| Without a name (type 35) | 164 | 3 | open, to be sorted first |
+| Single moves: Jump, Steal, Control, Leap, Revert, Slot, others | about 40 | about half | open |
+| Being hit, dodging, conditions, dying, winning | not counted | parts | open |
+
+I to V: a few weapons and first fights only.
+
 ## Systems
 
 Closed = every item runs, every kind has a measured rule, its cases pass.

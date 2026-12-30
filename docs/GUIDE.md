@@ -63,6 +63,21 @@ in `STATUS.md`, every kind on it has a measured rule, and its cases pass.
 Speed is no system of this list: the owner checks it. But a fix that makes
 a frame clearly slower isn't finished.
 
+### System 7, what to record
+
+**All of it, in slowed film, in every game**; a picture or two or a log from before doesn't count. The groups of FFVI and
+how far they are stand in `STATUS.md`. In this order, what players see most first:
+
+1. Magic (black, white, grey), espers, items.
+2. Each command's moves: Lores, Bushido, Blitz, Magitek, tools, dances, Rages, throws and scrolls, Slot, Steal, Control, Jump, Leap,
+   Revert, desperation attacks. Other games: their own commands (system 9).
+3. Monsters: plain hits, then every ability.
+4. The effects without a name, by number: first sort out which fight or scene plays each.
+5. What happens to a fighter: being hit, dodging, blocking, every condition coming, staying and going, dying (each `disappear_type_id`),
+   reviving, winning, fleeing.
+
+An effect used by several moves is recorded once; the same effect on one, on all and from the foes' side are different looks.
+
 ### System 9, game by game
 
 | Game | Its own systems |
