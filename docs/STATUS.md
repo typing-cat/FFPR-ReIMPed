@@ -54,10 +54,9 @@ ours, which is what counts. 466 different effects of abilities, 66 of them seen.
 | Single moves: Jump, Steal, Control, Leap, Revert, Slot, others | about 40 | about half | open |
 | Being hit, dodging, conditions, dying, winning | not counted | parts | open |
 
-Films of the rest are made since 2026-12-30, unattended: `../reference/runs/ff6-moves/` (`KEY-orig-NNNN.png`, 30 pictures a second,
-7 s each; `aN` = ability N, `iN` = item N, `-all` on a whole side, `-foe` cast by a foe; `done.json` says which failed; `film.py`
-there goes on where it stopped). Nobody has looked at them yet: check that each shows its move, then film ours and compare. Left
-out: effects already in an earlier recording, what happens to a fighter (hits, conditions, dying, winning), and the right hero for each desperation attack.
+The rest was filmed in the original on 2026-12-30: about 540 films in `../reference/runs/ff6-moves/`. **Begin with its `README.md`**;
+`INDEX.tsv` there says what each film shows, `EARLIER.tsv` which older recording has the effects left out. Nearly all are still to be
+looked at: check that each shows its move, then film ours and compare. Not filmed: fleeing, conditions wearing off by themselves.
 
 I to V: only a few weapons and the first fights are recorded. Every weapon of each game is still to be filmed, as FFVI's 91
 were, and then the groups above.
