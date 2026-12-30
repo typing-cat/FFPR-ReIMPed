@@ -148,7 +148,7 @@ namespace AnimLogger
             try
             {
                 int max = Plugin.MaxSeconds.Value;
-                if (max > 0 && Time.unscaledTime - _startUnscaled > max) { End("time limit"); return; }
+                if (!_driven && max > 0 && Time.unscaledTime - _startUnscaled > max) { End("time limit"); return; }
                 Frame();
             }
             catch (Exception e)
@@ -210,8 +210,10 @@ namespace AnimLogger
             if (_w != null) Line("{\"k\":\"shot\",\"file\":" + Q(Path.GetFileName(file)) + ",\"frame\":" + Time.frameCount + ",\"gt\":" + F(Time.time, 4) + "}");
         }
         internal void BurstTo(string prefix) { BurstEnd("new burst"); BurstBegin(prefix); }
+        bool _driven;
         internal void BurstStop() => BurstEnd("driver");
-        internal void Start() { if (_w == null) Begin(); }
+        // (what the driver starts, the driver ends: no time limit)
+        internal void Start() { if (_w == null) Begin(); _driven = true; }
         internal void MarkNow() => Mark();
 
         void BurstBegin(string prefix = null)
@@ -265,6 +267,7 @@ namespace AnimLogger
         {
             if (why == "game closed") BurstEnd(why);
             if (_w == null) return;
+            _driven = false;
             try
             {
                 Line("{\"k\":\"end\",\"why\":" + Q(why) + ",\"frames\":" + _frames + ",\"lines\":" + _lines + ",\"marks\":" + _marks + "}");

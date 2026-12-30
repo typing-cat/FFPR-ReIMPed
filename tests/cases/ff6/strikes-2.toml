@@ -1,0 +1,18 @@
+system = "battle layout"
+about = "Every weapon of FFVI, one blow each, part 2 of 8: Flametongue to Organyx"
+at = [21, 1]
+party = "2:20"
+steps = """
+log on
+strike 1 107  # Flametongue
+strike 1 108  # Icebrand
+strike 1 109  # Thunder Blade
+strike 1 111  # Stoneblade
+strike 1 112  # Blood Sword
+strike 1 113  # Enhancer
+strike 1 114  # Crystal Sword
+strike 1 115  # Falchion
+strike 1 116  # Soul Saber
+strike 1 117  # Organyx
+log off
+"""

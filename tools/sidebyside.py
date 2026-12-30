@@ -41,6 +41,7 @@ Steps mean the same in both games:
   foes PARTY MONSTER X Y ... (who is in that formation in this run)     endbattle (as if fled)     row HERO front|back
   act ABILITY WHO AT [TIMES] (someone in the fight does a move at once: h1-h4 the heroes, f1-f9 the foes, `heroes`, `foes`;
       many TIMES with the check "blows": how often it hits and how hard. One more act of any kind has to follow)     still [0] (the foes let their turns go by)
+  strike WHO CONTENT (someone alone, holding that weapon, strikes once; every picture of it is kept in STRIKES, the original slowed; WHO:LEVEL, else level 20)     throw WHO CONTENT (the same for a throw)
   entities EVENTFILE (the people of that list of the map take their places)
   original: ...     ours: ...                 a raw driver command / tour order for one side
 """
@@ -72,6 +73,9 @@ for k, v in (("MEMORY", "256MiB"), ("MAP", "512MiB"), ("THREAD", "2")):
 ONE_SHEET = threading.Lock()
 SPEED = {"original": 80, "ours": 60}
 
+STRIKES = os.path.expanduser("~/.cache/ffpr-strikes")  # thousands of pictures, on the disk
+STRIKE = 200  # how many pictures of ours one blow gets, one after another
+
 
 class Case:
     def __init__(self, name):
@@ -93,9 +97,23 @@ class Case:
         # entered again, now that the flags say who and what is there
         self.setup += [f"goto {self.at[0]} {self.at[1]}", "until free 20", "wait 0.5"]
         self.checks, self.open = c.get("checks", []), c.get("open", [])
-        self.steps = [s for s in (l.split("#")[0].strip() for l in c["steps"].splitlines()) if s]
+        steps = [s for s in (l.split("#")[0].strip() for l in c["steps"].splitlines()) if s]
+        self.steps = [x for s in steps for x in (self.strike(*s.split()) if s.split()[:1] in (["strike"], ["throw"]) else [s])]
         self.dir = os.path.join(RUNS, name)
         self.orig = os.path.join(self.dir, "orig.jsonl.zst")
+
+    def strike(self, how, who, content):
+        """The steps of one blow with one weapon, or of one throw (Shadow's second order)."""
+        who, _, level = who.partition(":")
+        to = os.path.join(STRIKES, f"ff{self.game}")
+        os.makedirs(to, exist_ok=True)
+        have, chosen = f"equip {who} 1 {content}", ["press action", "wait 0.25"]
+        if how == "throw":
+            have, chosen = f"item {content} 1", ["press down", "wait 0.2", "press action", "wait 0.6", "press action", "wait 0.5"]
+        mine = [f"ours: shot {to}/{content}-ours-{k:04d}.png" for k in range(STRIKE)]
+        return [f"party {who}:{level or 20}", have, f"goto {self.at[0]} {self.at[1]}", "until free 20", "wait 0.5", "battle 26", "until battle 20", "wait 1", "still", "until command 40",
+                "foehp 30000", "wait 0.4", *chosen, "press action", *mine,
+                "original: pace 60", "original: until strike 60", f"original: burst {to}/{content}-orig", "original: frames 80", "original: burst off", "original: pace 0", "wait 4", "endbattle", "until free 40"]
 
     def translate(self, side):
         """The steps as the driver's commands (original) or tour orders (ours)."""
@@ -157,7 +175,7 @@ class Case:
             return False
 
     def limit(self):
-        return 60 + sum(float(w[-1]) if w[0] in ("wait", "until") and re.fullmatch(r"[\d.]+", w[-1]) else 4 * int(w[4]) if w[0] == "act" and len(w) == 5 else 3 for w in map(str.split, self.setup + self.steps))
+        return 60 + sum(float(w[-1]) if w[0] in ("wait", "until") and re.fullmatch(r"[\d.]+", w[-1]) else 4 * int(w[4]) if w[0] == "act" and len(w) == 5 else 3 for w in map(str.split, self.setup + self.steps) if w[0] != "ours:")
 
 
 def record(case):

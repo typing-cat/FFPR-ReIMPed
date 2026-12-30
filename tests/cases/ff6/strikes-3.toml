@@ -1,0 +1,18 @@
+system = "battle layout"
+about = "Every weapon of FFVI, one blow each, part 3 of 8: Excalibur to Holy Lance"
+at = [21, 1]
+party = "2:20"
+steps = """
+log on
+strike 1 118  # Excalibur
+strike 1 119  # Zantetsuken
+strike 1 120  # Lightbringer
+strike 1 121  # Ragnarok
+strike 1:80 122  # Ultima Weapon (below 1000 damage its blade is shorter)
+strike 5 123  # Mythril Spear
+strike 5 124  # Trident
+strike 5 125  # Heavy Lance
+strike 5 126  # Partisan
+strike 5 127  # Holy Lance
+log off
+"""

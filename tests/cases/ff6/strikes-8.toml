@@ -1,0 +1,18 @@
+system = "battle layout"
+about = "Every weapon of FFVI, one blow each, part 8 of 8: Viper Darts to Tigerfang"
+at = [21, 1]
+party = "2:20"
+steps = """
+log on
+strike 10 174  # Viper Darts
+strike 10 175  # Dice
+strike 10 176  # Fixed Dice
+strike 6 177  # Metal Knuckles
+strike 6 178  # Mythril Claws
+strike 6 179  # Kaiser Knuckles
+strike 6 180  # Venom Claws
+strike 6 181  # Burning Fist
+strike 6 182  # Dragon Claws
+strike 6 183  # Tigerfang
+log off
+"""

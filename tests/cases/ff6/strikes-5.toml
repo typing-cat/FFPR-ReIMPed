@@ -1,0 +1,19 @@
+system = "battle layout"
+about = "Every weapon of FFVI, one blow each, part 5 of 8: Kikuichimonji to Ice Rod"
+at = [21, 1]
+party = "2:20"
+checks = ["weapons"]
+steps = """
+log on
+strike 3 139  # Kikuichimonji
+strike 3 140  # Kazekiri
+strike 3 141  # Murasame
+strike 3 142  # Masamune
+strike 3 143  # Murakumo
+strike 3 144  # Mutsunokami
+strike 8 145  # Healing Rod
+strike 8 146  # Mythril Rod
+strike 8 147  # Flame Rod
+strike 8 148  # Ice Rod
+log off
+"""

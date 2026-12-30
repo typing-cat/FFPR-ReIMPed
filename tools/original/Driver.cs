@@ -31,7 +31,9 @@
 //   find WORD           write where shown objects named with WORD (or drawing a
 //                       picture so named) are, and their size
 //   cameras             write every camera's place and view size
-//   speed X             game speed (Time.timeScale), 1 = normal
+//   speed X             game speed (Time.timeScale), 1 = normal (FFVI sets it back at once)
+//   pace N              every picture is 1/N s of the game's time however long it takes, so that
+//                       a burst misses none; pace 0 = as usual
 //   echo WORDS          write WORDS to out.txt (to see where a script has got to)
 //   hooks               how often the game asked each input hook so far (which way a screen reads keys)
 //   newgame [MAP POINT]  a new game from the title, no save touched, starting there
@@ -47,6 +49,7 @@
 //   state               write the main game's state (Player, Event, Battle, Message, ChangeMap ...)
 //   until menu [S]      get past the title's first screen to its menu
 //   until battle [S]    wait until a battle runs
+//   until strike [S]    wait until a hero in the fight steps towards the foes
 //   until state NAME [S]  wait until `state` says NAME
 //   script NAME RIDE    FFVI: with that ride in place of its own, ending after it (needs `birdlog`)
 //   until ridden [S]    FFVI: wait until the ride along the Trench or in the mine cart is over
@@ -391,6 +394,7 @@ namespace AnimLogger
                     break;
                 }
                 case "speed": Time.timeScale = num(1, 1); break;
+                case "pace": Time.captureFramerate = (int)num(1, 0); break;
                 case "layers": _layers = a(1) == "listener" ? 1 : a(1) == "system" ? 2 : 3; Out("layers " + _layers); break;
                 case "echo": Out(rest(1)); break;
                 case "quit": Out("quitting"); Application.Quit(); break;
@@ -461,6 +465,14 @@ namespace AnimLogger
                     else if (what == "scene") _cond = () => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
                     else if (what == "map") _cond = () => MapId() > 0 && PlayerAt() != null;
                     else if (what == "state") _cond = () => State().IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
+                    else if (what == "strike")
+                    {
+                        if (w.Length > 2 && float.TryParse(a(2), NumberStyles.Float, Inv, out var lim7)) _deadline = Time.unscaledTime + lim7;
+                        // (towards the foes: one who is struck is knocked the other way)
+                        var stood = FiguresAt("BattlePlayer");
+                        float way = Mathf.Sign(FiguresAt("BattleEnemy").x - stood.x);
+                        _cond = () => (FiguresAt("BattlePlayer").x - stood.x) * way > 0.5f;
+                    }
                     else if (what == "ridden") _cond = global::AnimLogger.State.Ridden;
                     else if (what == "started")
                     {
@@ -642,6 +654,19 @@ namespace AnimLogger
         }
 
         static string V(Vector3 v) => v.x.ToString("0.###", Inv) + "," + v.y.ToString("0.###", Inv) + "," + v.z.ToString("0.###", Inv);
+
+        // Where the heroes (`BattlePlayer`) or the foes (`BattleEnemy`) of the fight are on average.
+        static Vector3 FiguresAt(string whose)
+        {
+            var sum = Vector3.zero;
+            int n = 0;
+            foreach (var r in UnityEngine.Object.FindObjectsOfType<Renderer>())
+            {
+                var t = r.transform;
+                if (t.name == "Mesh" && t.parent != null && t.parent.parent != null && t.parent.parent.name.StartsWith(whose)) { sum += t.position; n++; }
+            }
+            return n > 0 ? sum / n : sum;
+        }
 
         // Shown objects whose name holds WORD: where they are, their size and
         // what they cover on the screen.

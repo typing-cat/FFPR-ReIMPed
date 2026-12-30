@@ -107,6 +107,8 @@ words of a case mean the same in both games:
 | `nofight` | from now on a scene ends where its fight would begin (the original can't begin one from a scene while it may not save) |
 | `walk DIR N` · `press KEY …` · `wait S` · `until free\|battle\|command\|event S` | playing |
 | `wayout MAP POINT` | ours only: where Teleport leads from here (walking in sets it, `goto` doesn't) |
+| `strike WHO CONTENT` · `throw WHO CONTENT` | someone alone strikes once with that weapon, or throws it; every picture of it, in both, goes to `~/.cache/ffpr-strikes/ffN/CONTENT-orig-NNNN.png` and `-ours-` (`WHO:LEVEL` for another level than 20). FFVI's 81 looks take the original about an hour (`strikes-1` to `strikes-8`) |
+| `original: pace N` · `original: until strike S` | each picture is exactly 1/N s of the game's time, however slow the recording (0: as usual); waits until a hero moves. `speed` does nothing in fights of FFVI, which sets its own |
 | `original: popup yes\|no` | answers a Yes / No box that ignores the driver's keys |
 | `log on\|off` · `shot NAME` | the frame log and pictures that are compared |
 | `below N` · `page` · `tap X Y` · `turn` | ours only: the 2nd display off (0), below (1), right (2); its other page; a click on it. `turn` turns the phone (with `FFPR_TOUCH=1`, which also gives a window touch buttons for the mouse). `shot` then saves its picture too, as `NAME-2nd.png`. `FFPR_SECOND=1` switches it on for any run |
