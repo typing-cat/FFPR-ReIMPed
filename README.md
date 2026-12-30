@@ -1,6 +1,6 @@
 # FFPR-ReIMPed: A complete Rust re-implementation of the Final Fantasy Pixel Remaster engine.
 
-[Until stated otherwise, everything written here is human-authored.]
+[This README is human-authored until stated otherwise]
 
 FFPR ReIMPed is a full reimplementation of the entire game engine in Rust, with an asset extractor to pull copyrighted materials from the games you already purchased and installed.
 
