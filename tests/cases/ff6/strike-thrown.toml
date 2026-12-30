@@ -1,0 +1,24 @@
+system = "battle layout"
+about = "A boomerang (content 163) and a wide foe: its way there and back (bursts in /tmp/ffpr-moogles/71)"
+at = [21, 1]
+party = "2:20"
+checks = ["weapons"]
+steps = """
+equip 2 1 163
+foes 26 67 -13 -8
+battle 26
+until command 40
+still
+wait 0.4
+log on
+press action
+wait 0.25
+original: speed 0.35
+original: burst /tmp/ffpr-moogles/71
+press action
+original: wait 9
+original: burst off
+original: speed 1
+wait 3
+log off
+"""

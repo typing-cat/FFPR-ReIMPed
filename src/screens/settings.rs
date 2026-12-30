@@ -23,6 +23,8 @@ enum Row {
     Gil,
     Ap,
     Minimap,
+    Tones,
+    Foes,
     BattleMode,
     BattleSpeed,
     BattleWords,
@@ -36,6 +38,7 @@ enum Row {
     Touch,
     Letters,
     Shake,
+    Camera,
     Brightness,
     Classic,
     Boost,
@@ -81,11 +84,15 @@ impl Game {
             v.extend([CursorMemory, KeepAuto]);
             v
         };
-        v.extend([Fast, Minimap, Shape, Window, Second, Page, Boost, Gamepad, Keyboard]);
+        v.extend([Fast, Minimap, Shape, Window, Second, Page, Foes, Boost, Gamepad, Keyboard]);
+        if self.d.ways.snes_tones {
+            let at = v.iter().position(|r| *r == Shape).unwrap();
+            v.insert(at, Tones);
+        }
         if pad::phone() {
             v.retain(|r| *r != Window);
             let at = v.iter().position(|r| *r == Page).unwrap() + 1;
-            v.splice(at..at, [Touch, Letters, Shake]);
+            v.splice(at..at, [Touch, Letters, Shake, Camera]);
         }
         if pad::PHONE {
             v.extend([SavesOut, SavesIn]);
@@ -141,6 +148,12 @@ impl Game {
             Row::Exp => (cs(8), boost(o.exp), None, cs(16)),
             Row::Gil => (cs(9), boost(o.gil), None, cs(17)),
             Row::Minimap => (cf(115).split(" On").next().unwrap_or("").to_string(), on(o.minimap), None, String::new()),
+            Row::Tones => (
+                "World Colors".into(),
+                if o.first_tones { "Original" } else { "SNES" }.into(),
+                None,
+                "SNES: the world map in darker colors, near those of the SNES game. Original: as bright as in the Pixel Remaster.".into(),
+            ),
             Row::BattleSpeed if gauges => (cf(136), cf(48 + o.atb_speed.clamp(0, 4)), None, cf(143)),
             Row::BattleSpeed => (format!("{} Speed", self.t(379)), cf([49, 50, 51][o.battle_speed.clamp(0, 2) as usize]), None, String::new()),
             Row::BattleMode => (cf(135), cf(if o.atb_active { 139 } else { 138 }), None, format!("{} {}", cf(140), cf(if o.atb_active { 142 } else { 141 }))),
@@ -194,6 +207,12 @@ impl Game {
                     ),
                 )
             }
+            Row::Foes => (
+                "Foe Details".into(),
+                if o.foes_kept { "After Libra" } else { "Always" }.into(),
+                None,
+                "What the 2nd display tells of foes in a fight: everything, or only what Libra has shown.".into(),
+            ),
             Row::Touch => (
                 "Touch Buttons".into(),
                 ["Small", "Medium", "Large"][self.p.display.touch.min(2) as usize].into(),
@@ -207,10 +226,24 @@ impl Game {
                 "Nintendo: A at the right, B at the bottom. Xbox: A at the bottom, B at the right.".into(),
             ),
             Row::Shake => ("Vibration".into(), on(self.p.display.shake), None, "A short shake for each touch button pressed.".into()),
+            Row::Camera => (
+                "Camera".into(),
+                ["Draw Over It", "Keep Clear"][self.p.display.clear as usize].into(),
+                None,
+                "Keep Clear: the picture begins below or beside the camera. Draw Over It: at the very edge, which leaves more room at the other end.".into(),
+            ),
             Row::SavesOut => ("Export Saves".into(), String::new(), None, "Writes all saves to a file. Uninstalling the app deletes them.".into()),
             Row::SavesIn => ("Import Saves".into(), String::new(), None, "Takes saves back from such a file.".into()),
             Row::Speed => ("Speed Test".into(), String::new(), None, "Visits the heaviest places by itself and shows how fast this device draws them.".into()),
             Row::ToTitle => (cf(6), String::new(), None, cf(106)),
+        }
+    }
+    /// The map takes on the colours chosen.
+    pub fn tone_map(&mut self) {
+        let on = self.d.ways.snes_tones && !self.settings.first_tones;
+        // (nobody else holds it while the settings are open)
+        if let Some(m) = self.f.map.as_mut().and_then(std::rc::Rc::get_mut) {
+            m.tone(on);
         }
     }
     fn change_setting(&mut self, row: Row, step: i32) {
@@ -232,6 +265,11 @@ impl Game {
             Row::Exp => o.exp = (o.exp + step).rem_euclid(5),
             Row::Gil => o.gil = (o.gil + step).rem_euclid(5),
             Row::Minimap => o.minimap = !o.minimap,
+            Row::Tones => {
+                o.first_tones = !o.first_tones;
+                self.tone_map();
+            }
+            Row::Foes => o.foes_kept = !o.foes_kept,
             Row::BattleSpeed if self.d.ways.gauges => o.atb_speed = (o.atb_speed + step).rem_euclid(5),
             Row::BattleSpeed => o.battle_speed = (o.battle_speed + step).rem_euclid(3),
             Row::BattleMode => o.atb_active = !o.atb_active,
@@ -239,7 +277,7 @@ impl Game {
             Row::CursorMemory => o.cursor_memory = !o.cursor_memory,
             Row::KeepAuto => o.keep_auto = !o.keep_auto,
             Row::ReEquip => o.re_equip_none = !o.re_equip_none,
-            Row::Shape | Row::Window | Row::Second | Row::Page | Row::Touch | Row::Letters | Row::Shake => {
+            Row::Shape | Row::Window | Row::Second | Row::Page | Row::Touch | Row::Letters | Row::Shake | Row::Camera => {
                 let mut d = self.p.display;
                 let turn = |v: u8, n: i32| (v as i32 + step).rem_euclid(n) as u8;
                 match row {
@@ -260,6 +298,7 @@ impl Game {
                     Row::Touch => d.touch = turn(d.touch, 3),
                     Row::Letters => d.xbox = !d.xbox,
                     Row::Shake => d.shake = !d.shake,
+                    Row::Camera => d.clear = !d.clear,
                     _ => d.page = turn(d.page, 2),
                 }
                 self.p.set_display(d);
@@ -444,6 +483,7 @@ impl Game {
                 crate::device::android::saves(&mut self.p, crate::device::android::SAVES_IN);
                 self.settings = crate::screens::save::load_options(&self.dirs.saves);
                 self.volumes();
+                self.tone_map();
             }
             Row::Speed if self.ask_over("This takes a minute and a half. Back stops it. Start?", false) => {
                 crate::screens::save::save_options(&self.dirs.saves, &self.settings);

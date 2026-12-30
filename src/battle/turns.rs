@@ -270,6 +270,10 @@ impl Battle {
                     None => acts.clear(),
                 }
             }
+            // (told by a test: heard once the orders are given)
+            if g.probe.remove("end_fight").is_some() {
+                return Outcome::Fled;
+            }
             if !first {
                 for i in self.foes_up() {
                     acts.push((i, Act::Nothing));
@@ -786,22 +790,28 @@ impl Battle {
     /// NoResultNoSave only the fanfare (and not even that with NoFanfare).
     pub(super) fn won(&mut self, g: &mut Game) {
         self.all_down();
-        // The map's music playing on is not cut by the fanfare either.
-        let quiet = self.keep_music || self.flags.contains(&NO_FANFARE) || self.flags.contains(&NO_FANFARE_NO_RESULT);
         if !(self.flags.contains(&NO_RESULT) || self.flags.contains(&NO_FANFARE_NO_RESULT)) {
             return self.victory(g);
         }
         g.auto_battle &= g.settings.keep_auto;
-        if !quiet {
-            if let n @ 1.. = g.d.bgm_constant("BGM_BATTLE_WIN") {
-                g.mixer().lock().unwrap().hold_tune(PLACE, 0.0);
-                g.music_at(OTHER, n, 0.0, 0.0);
-            }
+        // The map's music playing on is not cut by the fanfare either.
+        if !self.keep_music && self.fanfare(g) {
             for i in self.heroes_up() {
                 self.units[i].pose = "Win_00";
             }
             self.pause(g, 2.0);
         }
+    }
+    /// The tune of a won fight, unless the fight's marks forbid it (`ff6/fight-no-fanfare`).
+    pub(super) fn fanfare(&self, g: &mut Game) -> bool {
+        if self.flags.contains(&NO_FANFARE) || self.flags.contains(&NO_FANFARE_NO_RESULT) {
+            return false;
+        }
+        if let n @ 1.. = g.d.bgm_constant("BGM_BATTLE_WIN") {
+            g.mixer().lock().unwrap().hold_tune(PLACE, 0.0);
+            g.music_at(OTHER, n, 0.0, 0.0);
+        }
+        true
     }
     fn end_of_round(&mut self, g: &mut Game) -> Option<Outcome> {
         let mut hurt = false;

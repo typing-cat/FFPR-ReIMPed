@@ -43,6 +43,7 @@ Checks (each prints PASS, FAIL or SKIP with the numbers):
 """
 import difflib
 import json
+import math
 import re
 import subprocess
 import sys
@@ -446,6 +447,48 @@ def rests(orig, ours):
         report("rests", None, "no hero stands still in the original's log")
 
 
+def weapons(orig, ours):
+    """Where a hero holds the weapon: its middle from the hero's foot, and its
+    size as turned. Every place the original showed must be one of ours, or lie
+    on the way between two of ours when it flies (a party attacked from behind
+    stands on the left, and all is mirrored)."""
+    def held(log, hero, arm):
+        seen = {}
+        for _, st in frames(log):
+            who = [r for r in map(hero, st.values()) if r]
+            for x, y, w, h in filter(None, map(arm, st.values())):
+                if who:
+                    foot = min(who, key=lambda f: abs(f[0] - x - w / 2) + abs(f[1] - y - h / 2))
+                    k = round((x + w / 2 - foot[0]) * (-1 if foot[0] < 160 else 1)), round(foot[1] - y - h / 2), round(w), round(h)
+                    seen[k] = seen.get(k, 0) + 1
+        return seen
+
+    def theirs(end):
+        return lambda o: bat(o) if "scr" in o and o.get("path", "").endswith(end) else None
+
+    def mine(side):
+        return lambda o: o["scr"] if o.get("k") == "body" and o["side"] == side else None
+
+    def foot(pick):
+        return lambda o: (lambda r: r and (r[0] + r[2] / 2, r[1] + r[3]))(pick(o))
+    a = held(orig, foot(theirs("BattlePlayer(Clone)/CharaObject/Mesh")), theirs("BattleWeapon/Weapon"))
+    b = held(ours, foot(mine("hero")), mine("weapon"))
+    # (in the order they came: a step of a flight is no longer than this)
+    way = list(b)
+    legs = [(q, q) for q in way] + [(p, q) for p, q in zip(way, way[1:]) if p[2:] == q[2:] and math.dist(p[:2], q[:2]) <= 12]
+
+    def off(p, leg):
+        (ax, ay), (bx, by) = leg[0][:2], leg[1][:2]
+        long = (bx - ax) ** 2 + (by - ay) ** 2
+        k = max(0, min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / long)) if long else 0
+        return max(abs(ax + k * (bx - ax) - p[0]), abs(ay + k * (by - ay) - p[1]))
+    lost = sorted(p for p in a if not any(p[2:] == g[0][2:] and off(p, g) <= 1.5 for g in legs))
+    if a:
+        report("weapons", not lost, f"{len(a)} ways of holding it in the original; not in ours {lost} (ours {sorted(b)})")
+    else:
+        report("weapons", None, "no weapon in the original's log")
+
+
 def fights(log, pick):
     """Per fight of a log: where each foe stood longest, {foe: (x, foot, name)}."""
     out, now, last = [], {}, 0.0
@@ -707,13 +750,14 @@ def learns(orig, ours):
 
 
 def asked(path):
-    """What was asked of the sound: [tunes and places' sounds], [other sounds].
+    """What was asked of the sound: [tunes and places' sounds], [other sounds], and whether the log tells of sound at all.
     Asking for what a channel already has does nothing."""
-    tunes, sounds, there = [], [], {}
+    tunes, sounds, there, any_line = [], [], {}, False
     with read(path) as f:
         for line in f:
             if '"k":"snd"' not in line:
                 continue
+            any_line = True
             o = json.loads(line)
             a, do = o["a"], o["do"]
             if do == "PlaySe":
@@ -726,13 +770,13 @@ def asked(path):
             elif do == "Stop" and len(a) in (2, 3):
                 # (the original's Stop of a tune has a third word, a place's sound none)
                 there.pop(("PlayBgm" if len(a) == 3 else "PlayEnvSe", a[0]), None)
-    return tunes, sounds
+    return tunes, sounds, any_line
 
 
 def heard(orig, ours):
     theirs, mine = asked(orig), asked(ours)
     for check, a, b in zip(("tunes", "sounds"), theirs, mine):
-        if not a:
+        if not theirs[2]:
             report(check, None, "the original's log has none (or is older than the sound lines)")
             continue
         said = []
@@ -752,6 +796,7 @@ def compare(orig, ours, pairs=()):
     if battle:
         battle_checks(orig, ours)
         rests(orig, ours)
+        weapons(orig, ours)
         feet(orig, ours)
     else:
         first_alpha(orig, ours)

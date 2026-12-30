@@ -395,6 +395,7 @@ impl Tour {
                 match a(1) {
                     "fast" => g.settings.fast = n(2) != 0,
                     "active" => g.settings.atb_active = n(2) != 0,
+                    "kept" => g.settings.foes_kept = n(2) != 0,
                     "bgm" => g.settings.bgm = n(2),
                     "se" => g.settings.se = n(2),
                     _ => g.settings.run = n(2) != 0,
@@ -675,8 +676,11 @@ impl Tour {
             }
             // `button N` (0 to 3: A, B, X, Y) or `key SCANCODE`, for the pages that wait for one
             "button" | "key" => g.p.heard = Some((a(0) == "key", n(1) as u32)),
-            // `look BRIGHTNESS CLASSIC`
-            "look" => (g.settings.brightness, g.settings.classic) = (n(1), n(2) != 0),
+            // `look BRIGHTNESS CLASSIC [1]`, 1 for the original's colours on FFVI's worlds
+            "look" => {
+                (g.settings.brightness, g.settings.classic, g.settings.first_tones) = (n(1), n(2) != 0, n(3) != 0);
+                g.tone_map();
+            }
             "herohp" => {
                 g.probe.insert("set_hero_hp", n(1));
             }

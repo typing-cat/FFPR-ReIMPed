@@ -1,0 +1,19 @@
+system = "battle layout"
+about = "Every weapon of FFVI, one blow each, part 6 of 8: Thunder Rod to Chain Flail"
+at = [21, 1]
+party = "2:20"
+checks = ["weapons"]
+steps = """
+log on
+strike 8 149  # Thunder Rod
+strike 8 151  # Holy Rod
+strike 8 152  # Gravity Rod
+strike 8 153  # Punisher
+strike 8 154  # Magus Rod
+strike 9 155  # Chocobo Brush
+strike 9 156  # Da Vinci Brush
+strike 9 157  # Magical Brush
+strike 9 158  # Rainbow Brush
+strike 1 162  # Chain Flail
+log off
+"""

@@ -1,0 +1,48 @@
+system = "several parties"
+about  = "A guard of the moogles' defence is beaten: the map's tune plays on, no fanfare"
+at     = [21, 1]
+party  = "1:5"
+setup  = "strong"
+checks = ["tunes"]
+open   = ["people", "picture"]
+steps  = """
+flag S1:11 1
+flag S1:12 1
+log on
+goto 584 1 sc_e_0017_7
+wait 6
+press action
+wait 1.5
+press down
+wait 0.5
+press action
+wait 1.5
+press action
+wait 1.5
+press action
+wait 1.5
+press action
+wait 1.5
+press action
+wait 1.5
+press action
+wait 1.5
+press action
+until free 20
+wait 2
+battle 18
+until command 40
+wait 1
+endbattle
+wait 1
+shot won
+wait 4
+press action
+wait 1
+press action
+wait 1
+press action
+until free 20
+wait 2
+log off
+"""

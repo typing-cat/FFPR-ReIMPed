@@ -1,0 +1,18 @@
+system = "battle layout"
+about = "Every weapon of FFVI, one blow each, part 7 of 8: Moonring Blade to Darts"
+at = [21, 1]
+party = "2:20"
+steps = """
+log on
+strike 2 163  # Moonring Blade
+strike 1 164  # Morning Star
+strike 2 165  # Boomerang
+strike 2 166  # Rising Sun
+strike 2 167  # Hawkeye
+strike 22 168  # Bone Club
+strike 2 169  # Sniper
+strike 2 170  # Wing Edge
+strike 10 171  # Cards
+strike 10 172  # Darts
+log off
+"""

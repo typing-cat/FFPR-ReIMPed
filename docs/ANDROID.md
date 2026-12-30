@@ -1,8 +1,7 @@
 # Android, and the 2nd display of every version
 
 What was built (2026-12-28 and -29, all of it checked in the emulator), how it is made, and what only real devices
-can show. The release v0.9.0 is ready; it waits for the owner's try on the phone, a copy of the signing key and the
-word to publish (`STATUS.md`, "Now:").
+can show. The app is part of every release since v0.9.0.
 
 **Building:** `tools/cross/android.sh ffvi|dev [debug]`; what it needs is written at its top. The apps are in `android/`,
 the program's way in is `src/device/android.rs`. A debug app takes the program's options and switches:
@@ -39,11 +38,18 @@ Android keeps separate settings for vertical and horizontal. A wider main displa
 **What the 2nd display shows:** tabs *Menu · Map · Battle*, changed by touch, mouse or a new button that can be reassigned.
 - *Menu*: live party overview. Tapping it or pressing Menu opens the real menu there.
 - *Map*: the town's or cave's paper map or the world map, following the party. The small corner map hides meanwhile.
-- *Battle*: opens by itself in fights. Heroes' HP, MP, gauges and conditions; enemies' names and conditions. An enemy's HP
-  shows only after Libra, so nothing is given away that the game hides.
+- *Battle*: opens by itself in fights. Heroes' HP, MP, gauges and conditions; of each enemy its level, HP, MP, conditions,
+  weaknesses, steals and drops, and in FFVI whether the formation is new for the Veldt and which Lores Strago could learn (`foe_facts.rs`).
+  With "Foe Details" on "After Libra" nothing is given away that the game hides.
 - Shops, saving, naming, the title and messages stay on the main display.
 
 ## How it is made
+
+While a scene plays, that is whenever the game moves the party and not the player, the 2nd display is dark (`second.rs`,
+`count_led`). A talk or chest the player began keeps it on until it moves the party, the view or the light.
+
+**The camera.** The picture keeps clear of it unless Configuration, *Camera*, says "Draw Over It": then it begins at the very
+edge, and all below moves up (a clip-on pad may cover the 2nd display's lower edge).
 
 **The displays.** `src/device/layout.rs` is a pure function from the screen's size, safe area, shape, 2nd display and touch to
 rectangles, with tests for many screens. `src/device/platform.rs` places both pictures by it. `src/game/second.rs` holds the 2nd display's

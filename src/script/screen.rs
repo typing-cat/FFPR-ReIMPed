@@ -105,6 +105,12 @@ impl Game {
     pub(super) fn screen_effect(&mut self, op: &Op) {
         let (i, r) = (&op.i, &op.r);
         let l = &mut self.f.looks[(i[0] & 3) as usize];
+        // An end leads down from the full effect, however far its beginning
+        // had come: the one straight after the other is a flash that dies
+        // away (`ScreenEffectTask` goes from `Max` to `Min`; Terra waking).
+        if i[1] != 0 && l.1 == 1.0 {
+            l.0 = 1.0;
+        }
         l.1 = if i[1] == 0 { 1.0 } else { 0.0 };
         if i[0] == 2 {
             // The wave starts at its strongest and dies away.

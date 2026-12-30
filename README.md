@@ -82,7 +82,8 @@ comes with both). It looks for the games in Steam's own folders, including
 libraries on other drives, and keeps `gamedata/` and `saves/` next to itself.
 
 [Downloads](https://github.com/typing-cat/FFPR-ReIMPed/releases), for each version: `…-aarch64` (ARM64 Linux handhelds),
-`…-x86_64` (Linux PCs), `…-windows-x86_64.zip` (Windows 10 or newer).
+`…-x86_64` (Linux PCs), `…-windows-x86_64.zip` (Windows 10 or newer), `…-android.apk` (Android 8 or newer, 64-bit ARM).
+Every release has all four together.
 
 ## Controls
 
@@ -116,8 +117,8 @@ at save points.
 
 The programs of a release, from a Linux PC:
 
-    tools/cross/build.sh linux              (or arm, windows; add `public` for FFVI alone)
-    tools/cross/build.sh release            (both versions for all three systems, into dist/)
+    tools/cross/build.sh linux              (or arm, windows, android; add `public` for FFVI alone)
+    tools/cross/build.sh release            (both versions for all four systems, into dist/)
 
 The ARM program needs glibc 2.17 or newer. Ready-made programs are on the
 [releases page](https://github.com/typing-cat/FFPR-ReIMPed/releases).

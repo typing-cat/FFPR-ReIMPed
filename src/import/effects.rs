@@ -6,7 +6,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
 /// Bumped whenever what is written here changes.
-pub const FORMAT: &str = "24";
+pub const FORMAT: &str = "27";
 /// A kind of our own among the reactions: the blades a leap comes down with.
 const BLADES: i64 = 100;
 
@@ -40,18 +40,35 @@ pub struct Pictures {
     /// The materials of every effect read so far, as some lend theirs to
     /// others, and those that weren't there when one asked for them.
     mats: HashMap<i64, Val>,
+    /// The same of movements and what plays them: in which effect's file each
+    /// is, and those that others have asked for.
+    homes: HashMap<i64, String>,
+    moves: HashMap<i64, (i32, Val)>,
     lost: Vec<i64>,
 }
 impl Pictures {
-    /// The materials the last effect asked for in vain.
+    /// What the last effect asked for in vain.
     pub fn lost(&mut self) -> Vec<i64> {
         std::mem::take(&mut self.lost)
     }
     pub fn lends(&self, id: i64) -> bool {
-        self.mats.contains_key(&id)
+        self.mats.contains_key(&id) || self.homes.contains_key(&id)
     }
-    /// Keeps the materials of a file, for others.
-    pub fn lend(&mut self, b: &Bundle) {
+    /// The file a lent movement is in.
+    pub fn home(&self, id: i64) -> Option<&String> {
+        self.homes.get(&id)
+    }
+    /// Keeps the movements of a file, for those who asked.
+    pub fn lend_moves(&mut self, b: &Bundle) {
+        for o in b.objs.iter().filter(|o| o.class == CLIP || o.class == CONTROL) {
+            if let Ok(v) = b.record(o) {
+                self.moves.insert(o.id, (o.class, v));
+            }
+        }
+    }
+    /// Keeps the materials of a file, for others, and notes its movements.
+    pub fn lend(&mut self, b: &Bundle, name: &str) {
+        self.homes.extend(b.objs.iter().filter(|o| o.class == CLIP || o.class == CONTROL).map(|o| (o.id, name.to_string())));
         for o in b.objs.iter().filter(|o| o.class == MATERIAL) {
             if let Ok(v) = b.record(o) {
                 self.mats.insert(o.id, v);
@@ -68,7 +85,8 @@ struct One<'a> {
     mat_no: HashMap<i64, usize>,
     pics: &'a mut Pictures,
     meshes: Meshes,
-    flying: Vec<(usize, i64)>,
+    /// Parts a reaction throws: whose, and which.
+    flying: Vec<(usize, usize, i64)>,
     /// Reactions that name a part of the effect: the part's number to come.
     points: Vec<(usize, i64)>,
     /// Parts a reaction makes (or holds): whose, and which.
@@ -104,7 +122,13 @@ impl One<'_> {
         Some(self.cells.len() - 1)
     }
     fn rec(&self, id: i64) -> Option<&(i32, Val)> {
-        self.recs.get(&id)
+        self.recs.get(&id).or_else(|| self.pics.moves.get(&id))
+    }
+    /// Notes a movement, or what plays them, that is in another effect's file.
+    fn miss(&mut self, id: i64) {
+        if id != 0 && self.rec(id).is_none() {
+            self.pics.lost.push(id);
+        }
     }
     fn parts(&self, object: &Val) -> Vec<i64> {
         object.at("m_Component").list().iter().map(|c| c.at("component").link().0).collect()
@@ -243,6 +267,7 @@ impl One<'_> {
                 }
                 ANIMATOR => {
                     let c = v.at("m_Controller").link().0;
+                    self.miss(c);
                     if let Some((CONTROL, c)) = self.rec(c) {
                         fx = c.at("m_AnimationClips").list().iter().map(|l| l.link().0).collect::<Vec<_>>();
                     }
@@ -275,6 +300,7 @@ impl One<'_> {
             let next = self.rec(k).map_or(0, |v| v.1.at("m_GameObject").link().0);
             self.walk(next, me as i64, &path, paths);
         }
+        fx.first().iter().for_each(|c| self.miss(**c));
         if let Some((CLIP, c)) = fx.first().and_then(|c| self.rec(*c)).cloned() {
             // track names count from the animated part itself
             let skip = if path.is_empty() { 0 } else { path.len() + 1 };
@@ -357,6 +383,7 @@ impl One<'_> {
     fn reaction_kind(&mut self, me: usize, v: &Val, r: &mut Value) {
         let e = v.at("effectProperty");
         let w = e.at("cruveProperty");
+        let two = |v: &Val| [num(v.at("x").f()), num(v.at("y").f())];
         // What it did stays when its time is over.
         if e.at("isNotReset").i() == 1 {
             r["keep"] = json!(1);
@@ -371,7 +398,6 @@ impl One<'_> {
             }
         }
         // What it does to the figure's (or the field's) picture itself.
-        let two = |v: &Val| [num(v.at("x").f()), num(v.at("y").f())];
         let waves = |w: &Val| json!({"often": num(w.at("frequency").f()), "far": two(w.at("amplitude")), "speed": num(w.at("speed").f())});
         match v.at("currentType").i() {
             8 => {
@@ -435,8 +461,11 @@ impl One<'_> {
         if v.at("currentType").i() == 11 {
             // something thrown from one side to the other
             r["fly"] = json!({"x": keys(w.at("animationCurveX")), "y": keys(w.at("animationCurveY")), "from": w.at("startPositionType").i(),
-                "to": w.at("endPositionType").i(), "turn": w.at("isTurn").i()});
-            self.flying.push((me, w.at("curvePrefab").link().0));
+                "to": w.at("endPositionType").i(), "turn": w.at("isTurn").i(),
+                "off": [two(w.at("startPositionOffsetPos")), two(w.at("endPositionOffsetPos"))]});
+            // (the reaction is added after this)
+            let nth = self.nodes[me]["react"].as_array().map_or(0, Vec::len);
+            self.flying.push((me, nth, w.at("curvePrefab").link().0));
         }
         // What a story fight has someone do: a pose, or a move
         // from one place to another along curves.
@@ -545,12 +574,16 @@ fn tree(recs: Recs, root: i64, shot: Vec<i64>, pics: &mut Pictures, shapes: &mut
         cell_no: HashMap::new(),
     };
     x.walk(root, -1, "", &mut vec![]);
-    for (n, id) in std::mem::take(&mut x.flying) {
-        let at = x.nodes.len();
-        x.walk(id, -1, "", &mut vec![]);
-        for r in x.nodes[n]["react"].as_array_mut().into_iter().flatten().filter(|r| r["fly"].is_object()) {
-            r["fly"]["node"] = json!(at);
+    for (n, k, id) in std::mem::take(&mut x.flying) {
+        // What flies is the effect's own part of that name (the original's
+        // frame logs show one, in the effect); the link only names it.
+        let name = x.rec(id).map(|r| r.1.at("m_Name").s().to_string()).unwrap_or_default();
+        let own = x.nodes.iter().position(|p| p["up"] == 0 && p["name"] == name.as_str());
+        let at = own.unwrap_or(x.nodes.len());
+        if own.is_none() {
+            x.walk(id, -1, "", &mut vec![]);
         }
+        x.nodes[n]["react"][k]["fly"]["node"] = json!(at);
     }
     // (what a made part's own reactions make isn't followed: none does)
     let mut there: HashMap<i64, usize> = HashMap::new();
@@ -647,7 +680,7 @@ pub fn pictures(b: &Bundle) -> Result<Pictures, String> {
         let at = [l / size[0], t / size[1], (l + q.at("width").f()) / size[0], (t + q.at("height").f()) / size[1]];
         cuts.insert(o.id, (tex, at, [whole.at("width").f() / k, whole.at("height").f() / k], [p.at("m_Pivot").at("x").f(), p.at("m_Pivot").at("y").f()]));
     }
-    Ok(Pictures { names, used: BTreeMap::new(), cuts, mats: HashMap::new(), lost: vec![] })
+    Ok(Pictures { names, used: BTreeMap::new(), cuts, mats: HashMap::new(), homes: HashMap::new(), moves: HashMap::new(), lost: vec![] })
 }
 /// How a picture is read beyond its edge and between its dots.
 pub fn picture_mode(b: &Bundle, o: &Obj) -> Result<String, String> {

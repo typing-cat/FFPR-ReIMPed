@@ -214,7 +214,7 @@ impl Battle {
         None
     }
     /// The battle script of unit `i`, if its monster has one.
-    fn script_of(&self, g: &Game, i: usize) -> Option<serde_json::Value> {
+    pub(super) fn script_of(&self, g: &Game, i: usize) -> Option<serde_json::Value> {
         let ai = g.d.i("monster", self.units[i].monster, "script_id");
         let name = g.d.s("monster_ai_script", ai, "script_name").to_lowercase();
         std::fs::read(g.d.root.join("ai").join(format!("{name}.json"))).ok().and_then(|b| serde_json::from_slice(&b).ok())

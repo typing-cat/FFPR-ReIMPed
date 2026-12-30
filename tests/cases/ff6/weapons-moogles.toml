@@ -1,0 +1,142 @@
+system = "battle layout"
+about = "The Moogles' weapons and what they leave in the air (the original's bursts, slowed, go to /tmp/ffpr-moogles)"
+at = [21, 1]
+party = "19:20"
+checks = ["weapons"]
+steps = """
+log on
+party 19:20
+goto 21 1
+until free 20
+wait 0.5
+battle 26
+until command 40
+still
+wait 0.4
+press action
+wait 0.25
+original: speed 0.35
+original: burst /tmp/ffpr-moogles/19
+press action
+original: wait 9
+original: burst off
+original: speed 1
+wait 3
+endbattle
+until free 40
+party 20:20
+goto 21 1
+until free 20
+wait 0.5
+battle 26
+until command 40
+still
+wait 0.4
+press action
+wait 0.25
+original: speed 0.35
+original: burst /tmp/ffpr-moogles/20
+press action
+original: wait 9
+original: burst off
+original: speed 1
+wait 3
+endbattle
+until free 40
+party 21:20
+goto 21 1
+until free 20
+wait 0.5
+battle 26
+until command 40
+still
+wait 0.4
+press action
+wait 0.25
+original: speed 0.35
+original: burst /tmp/ffpr-moogles/21
+press action
+original: wait 9
+original: burst off
+original: speed 1
+wait 3
+endbattle
+until free 40
+party 22:20
+goto 21 1
+until free 20
+wait 0.5
+battle 26
+until command 40
+still
+wait 0.4
+press action
+wait 0.25
+original: speed 0.35
+original: burst /tmp/ffpr-moogles/22
+press action
+original: wait 9
+original: burst off
+original: speed 1
+wait 3
+endbattle
+until free 40
+party 23:20
+goto 21 1
+until free 20
+wait 0.5
+battle 26
+until command 40
+still
+wait 0.4
+press action
+wait 0.25
+original: speed 0.35
+original: burst /tmp/ffpr-moogles/23
+press action
+original: wait 9
+original: burst off
+original: speed 1
+wait 3
+endbattle
+until free 40
+party 25:20
+goto 21 1
+until free 20
+wait 0.5
+battle 26
+until command 40
+still
+wait 0.4
+press action
+wait 0.25
+original: speed 0.35
+original: burst /tmp/ffpr-moogles/25
+press action
+original: wait 9
+original: burst off
+original: speed 1
+wait 3
+endbattle
+until free 40
+party 27:20
+goto 21 1
+until free 20
+wait 0.5
+battle 26
+until command 40
+still
+wait 0.4
+press action
+wait 0.25
+original: speed 0.35
+original: burst /tmp/ffpr-moogles/27
+press action
+original: wait 9
+original: burst off
+original: speed 1
+wait 3
+endbattle
+until free 40
+log off
+"""

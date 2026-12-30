@@ -1,0 +1,19 @@
+system = "battle layout"
+about = "Every weapon of FFVI, one blow each, part 4 of 8: Golden Spear to Kotetsu"
+at = [21, 1]
+party = "2:20"
+checks = ["weapons"]
+steps = """
+log on
+strike 5 128  # Golden Spear
+strike 5 129  # Radiant Lance
+strike 1 130  # Impartisan
+strike 4 131  # Kunai
+strike 4 133  # Sakura
+strike 4 134  # Sasuke
+strike 4 135  # Ichigeki
+strike 4 136  # Kagenui
+strike 3 137  # Ashura
+strike 3 138  # Kotetsu
+log off
+"""

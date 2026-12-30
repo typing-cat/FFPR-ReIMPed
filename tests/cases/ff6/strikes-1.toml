@@ -1,0 +1,20 @@
+system = "battle layout"
+about = "Every weapon of FFVI, one blow each, part 1 of 8: Dagger to Rune Blade"
+at = [21, 1]
+party = "2:20"
+checks = ["weapons"]
+steps = """
+log on
+strike 1 94  # Dagger
+strike 1 95  # Mythril Knife
+strike 2 96  # Main Gauche
+strike 2 97  # Air Knife
+strike 2 99  # Assassin's Dagger
+strike 1 100  # Man-Eater
+strike 2 101  # Swordbreaker
+strike 1 102  # Gladius
+strike 2 103  # Valiant Knife
+strike 1 104  # Mythril Sword
+strike 1 106  # Rune Blade
+log off
+"""

@@ -34,7 +34,7 @@ public class MainActivity extends SDLActivity {
     @Override
     protected boolean onUnhandledMessage(int command, Object param) {
         switch (command - COMMAND_USER) {
-            case CHOOSE: files.choose(); return true;
+            case CHOOSE: files.choose((Integer) param == 1); return true;
             case OPEN: files.open((Integer) param); return true;
             case COPIED: files.copied(); return true;
             case SAVES_OUT: saves.ask(Saves.OUT); return true;

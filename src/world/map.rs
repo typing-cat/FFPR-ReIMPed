@@ -2,6 +2,7 @@
 mod layers;
 
 pub use super::sheets::*;
+use super::tones;
 use crate::base::names::Names;
 use crate::data::Data;
 use crate::draw::gfx::Img;
@@ -135,6 +136,8 @@ pub struct Map {
     /// One of the worlds, walked in small (`Data::is_world`).
     pub world: bool,
     sheet: Img,
+    /// The sheet in the original's colours while others are shown (`tone`).
+    first: Option<Img>,
     glow: Option<Glow>,
     cols: i32,
     cover: Vec<Cover>,
@@ -392,6 +395,51 @@ impl Map {
         let group = parts[..parts.len().min(2)].join("_");
         d.root.join("map").join(group).join(a)
     }
+    /// What each tile hides, and its mean colour.
+    fn measure(&mut self) {
+        (self.means, self.cover) = Default::default();
+        for i in 0..self.cols * (self.sheet.h / 16) {
+            let (sx, sy) = self.tile_at(i as u16);
+            let (mut solid, mut seen, mut full) = (0, 0, 0);
+            let mut sum = [0u32; 3];
+            for y in 0..16 {
+                for x in 0..16 {
+                    let p = self.sheet.px[((sy + y) * self.sheet.w + sx + x) as usize];
+                    seen += i32::from(p >> 24 > 0);
+                    full += i32::from(p >> 24 >= 240);
+                    if p >> 24 > 127 {
+                        solid += 1;
+                        for (k, v) in sum.iter_mut().enumerate() {
+                            *v += p >> (16 - 8 * k) & 255;
+                        }
+                    }
+                }
+            }
+            let n = (solid as u32).max(1);
+            self.means.push(((solid as u32 * 255 / 256) << 24) | (sum[0] / n) << 16 | (sum[1] / n) << 8 | (sum[2] / n));
+            self.cover.push(match (seen, full) {
+                (0, _) => Cover::Clear,
+                (_, 256) => Cover::Solid,
+                _ => Cover::Mixed,
+            });
+        }
+    }
+    /// Shows a world in colours near the SNES game's, or in the original's.
+    pub fn tone(&mut self, on: bool) {
+        if !self.world || on == self.first.is_some() {
+            return;
+        }
+        if on {
+            self.first = Some(self.sheet.clone());
+            self.sheet.px.iter_mut().for_each(|p| *p = tones::toned(*p));
+        } else if let Some(first) = self.first.take() {
+            self.sheet = first;
+        }
+        if let Some(sea) = &mut self.sea {
+            sea.tone(on.then_some(tones::SEAS));
+        }
+        self.measure();
+    }
     pub fn load(d: &Data, id: i32) -> Result<Map, String> {
         let dir = Map::folder(d, id);
         let t = read(&dir.join("tilemap.json")).ok_or(format!("map {id}: {} is missing", dir.display()))?;
@@ -404,7 +452,6 @@ impl Map {
         let glow = Glow::load(&file, &sheet);
         let (w, h) = (t["width"].as_i64().unwrap_or(1) as i32, t["height"].as_i64().unwrap_or(1) as i32);
         let cols = sheet.w / 16;
-        let rows = sheet.h / 16;
         let mut m = Map {
             id,
             dir: dir.clone(),
@@ -437,33 +484,10 @@ impl Map {
             passage_tiles: Default::default(),
             reveal: Default::default(),
             sheet,
+            first: None,
             glow,
         };
-        for i in 0..cols * rows {
-            let (sx, sy) = m.tile_at(i as u16);
-            let (mut solid, mut seen, mut full) = (0, 0, 0);
-            let mut sum = [0u32; 3];
-            for y in 0..16 {
-                for x in 0..16 {
-                    let p = m.sheet.px[((sy + y) * m.sheet.w + sx + x) as usize];
-                    seen += i32::from(p >> 24 > 0);
-                    full += i32::from(p >> 24 >= 240);
-                    if p >> 24 > 127 {
-                        solid += 1;
-                        for (k, v) in sum.iter_mut().enumerate() {
-                            *v += p >> (16 - 8 * k) & 255;
-                        }
-                    }
-                }
-            }
-            let n = (solid as u32).max(1);
-            m.means.push(((solid as u32 * 255 / 256) << 24) | (sum[0] / n) << 16 | (sum[1] / n) << 8 | (sum[2] / n));
-            m.cover.push(match (seen, full) {
-                (0, _) => Cover::Clear,
-                (_, 256) => Cover::Solid,
-                _ => Cover::Mixed,
-            });
-        }
+        m.measure();
         for x in ts["tiles"].as_array().into_iter().flatten() {
             let frames: Vec<(u16, u32)> = x["animation"]
                 .as_array()

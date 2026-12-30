@@ -1,0 +1,47 @@
+system = "menus"
+about  = "Gear that can't be changed: Banon's, and all of Umaro's but the relics"
+at     = [21, 1]
+party  = "15:20 14:20 1:10"
+checks = []
+open   = ["picture"]
+steps  = """
+item 101 1
+wait 2
+press menu
+wait 1.2
+press down
+wait 0.5
+press down
+wait 0.5
+press action
+wait 0.5
+press action
+wait 0.5
+shot banon1
+press action
+wait 0.5
+press right
+wait 0.5
+press action
+wait 0.5
+press right
+wait 0.5
+press action
+wait 0.5
+shot banon2
+press pagedown
+wait 0.8
+shot umaro1
+press left
+wait 0.5
+press left
+wait 0.5
+press action
+wait 0.5
+shot umaro2
+press up
+wait 0.5
+press action
+wait 0.5
+shot umaro3
+"""

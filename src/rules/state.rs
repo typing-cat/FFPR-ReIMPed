@@ -50,6 +50,10 @@ pub struct Options {
     /// FFVI: changing a relic that goes with the gear (`RE_EQUIPS`) takes all
     /// gear off instead of putting on the best.
     pub re_equip_none: bool,
+    /// FFVI's worlds in the original's own bright colours.
+    pub first_tones: bool,
+    /// The 2nd display tells of a foe only what Libra has told.
+    pub foes_kept: bool,
     /// The small map in the corner while walking.
     pub minimap: bool,
     /// Which button does what (`screens/buttons.rs`).
@@ -80,6 +84,8 @@ impl Default for Options {
             cursor_memory: false,
             keep_auto: false,
             re_equip_none: false,
+            first_tones: false,
+            foes_kept: false,
             minimap: true,
             binds: Default::default(),
             levels: 1,

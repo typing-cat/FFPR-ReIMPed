@@ -62,7 +62,8 @@ unless a rule here says otherwise.
   ends the fight). There is no auto-battle switch in such fights.
   NoResultNoSave and NoFanfareNoResult skip the spoils window (no experience,
   gil, items or new levels); the fanfare plays unless NoFanfare or
-  NoFanfareNoResult is set (**estimated**). `ATBGaugeMax`, `BattleAnim` and
+  NoFanfareNoResult is set, with the spoils window or without (the sound log of `ff6/fight-no-fanfare`: the guards of the
+  moogles' defence). `ATBGaugeMax`, `BattleAnim` and
   the AI hooks (`ExecBattleAI`, `SyncBattleAI`) are not drawn.
 - **Victory and defeat music**: `game_constant_int` `BGM_BATTLE_WIN` and
   `BGM_BATTLE_LOSE` (0 = no tune). The later games' title tunes are not known
@@ -121,6 +122,13 @@ unless a rule here says otherwise.
   picture fades to white. The shared field set's engine drone (`se_asset.se_name` `ff0_field`, such as
   FFIV's propeller) is not played while the view is on: the original's
   opening starts on its music alone (owner's report).
+- **FFVI's worlds are always seen like this**, on foot too (`world/flight.rs`). Figures stand in the middle of their
+  tile, 16 dots behind the camera's point (logged: 43.836 units, 2.74 to a dot). What a map marks neither
+  `birdview_puppet` nor `building` is filmed with the map and lies on the ground, wider at its foot: Figaro Castle
+  (cases `ff6/chocobo-off`, `ff6/world-ruin`).
+- **Different on purpose:** FFVI's worlds are shown in colours near the SNES game's (`world/tones.rs`, from the owner's
+  picture of it), because the original's are much brighter. Configuration, "World Colors", brings the original's back.
+  The World of Ruin's ground and sea are only darkened alike (`estimated`).
 - **Changing grounds** (regions such as FFIV's 開いた山, the mountain opened to
   the underworld) show their closed or open picture from the air as on the
   flat map.
@@ -342,8 +350,15 @@ field's music fades in 0.2 s.
   up for 0.1 s, then the strike for 0.13 s (BattlePlayerAnimatorBase
   ReadyRightAttack 0x18040ee90 and RightAttack 0x18040f090; times from the
   battle anim log). A second swing raises the weapon for only a frame or two.
-  The weapon sweeps through its three swing pictures during the strike
-  (**estimated**: the weapon's own picture timing was not read).
+- **The weapon in the hand** has two postures, raised and struck, and nothing in
+  between: `equipment_asset_posture` gives by the weapon's kind the picture
+  (`start_number`), the turn, the place from the hero's foot and the corner of the
+  picture that stands there (`position_type`, laid out as 1 to 3 down the right side,
+  4 to 6 down the middle, 7 to 9 down the left; `BattleUtility.GetPositionBySprite`).
+  Kinds 2 and 3 start with the arm out and strike drawn back (FFV: only 3); FFV's
+  bells ring through five postures, 0.15 s each (`weapon_animation_table`). Bare hands
+  show weapon 1's picture. FFII's drawn bow (pictures from 3 on) is shown mirrored, 21 dots before the foot whatever
+  the table says (`BattleWeapon.isReverseBow`). The same places in the originals: cases `ffN/weapons`.
 - Every strike starts its own hit spark (0.4 s for the white slash), so two
   swings show two overlapping sparks. The damage shows 0.14 s after the last
   spark is gone.
@@ -976,7 +991,7 @@ Both games now write the same frame log: the original's logger (tools/original) 
 - **Ymir.** Condition 67 is "hidden": the head is out of reach and takes no turns. The shell's script asks whether the head (place 2) is hidden (IsCondition [2, 2, 67, …]). Every ten seconds of the scripts' clock (13.3 real ones, see *Time*) it hides the head (776: function 9, condition 67) or brings it out (738: function 11). The shell counters with Mega Volt only once its HP is below 50000. Either part's last move, 735 (SM_ERASER), takes the other with it. IsTimerJump counts again from each jump, and like the gauges it stands still while a script holds the fight (`BattlePause`: the talk before it, however long; `ymir-talk`). With nobody acting the head goes in every 27 s in the original, 26 in ours (`ymir-clock`).
 - **Parts of a foe.** A monster with flag 3 in `monster_flag_group` (Ymir's and the Whelk's head, the Blades, Rahu and Ketu, the Missile Bay) stands 10 nearer than its place says; everyone else's depth is 0.05 × height. So a part is drawn over the rest (`ymir-talk`, `parts`).
 - **The list of foes.** A line for each kind of monster, by number, not name: two Cranes have two (`same-names`). Four foes of several parts have one line together, without a number except Erebus: Ymir 257+309, the Whelk 258+310, Chadarnook 287+329, Erebus 295+353 to 355. FFV: Neo Exdeath 387 to 390 and 511 (no number), Dragon Flowers 320 to 324, Launchers 371+372 (`EnemyInfomationData`).
-- **Effect layers (all six games).** `selectedCameraType` 0 to 3 are filmed by cameras of their own (512 × 256 dots) onto planes: 0 (z −100) and 2 (−150) before everyone, 1 (+100) and 3 (+150) behind. 4 is the battle's own camera (384 × 216): such parts stand among the fighters by depth. One as deep as the figure it is laid on covers it (Slime's mud at Ymir, centre 30 dots above the machine's foot, measured). `maxsize` counts in the camera's width (the Flash, 1, covers a 16:9 screen).
+- **Effect layers (all six games).** `selectedCameraType` 0 to 3 are filmed by cameras of their own (512 × 256 dots) onto planes: 0 (z −100) and 2 (−150) before everyone, 1 (+100) and 3 (+150) behind. 4 is the battle's own camera (384 × 216): such parts stand among the fighters by depth. One as deep as the figure it is laid on covers it (Slime's mud at Ymir, centre 30 dots above the machine's foot, measured). `maxsize` counts in the camera's width (the Flash, 1, covers a 16:9 screen). What 0 to 3 film is laid over the fight as a finished sheet, so even what only adds light covers what is behind it by its alpha (the sword's arc is cyan over yellow sand). A mesh's `pivot` counts its depth the other way (the flail's arc).
 - **Parts made while an effect plays.** Reaction 21 (`EffectReactionCreatePrefab`) puts a prefab at the target's (`who` 0) or user's (3) spot plus an offset, turned and scaled; it ends by itself. 23 (`EffectReactionFollow`) keeps one on a figure as it moves, in `LateUpdate`: `followType` 0 a new one, 1 a part already there; to the effect's end, not the reaction's (the lamp of the Flash stays 2.7 s, its reaction 1 s). `individualFollowProperty` has other offsets for some characters (13, Gogo). Both begin at the reaction's delay; the prefab's `delayViewTime` isn't added (do-chainsaw: the saw shows at 0.24 s, both delays 0.2). Edgar's tools, Bushido's and Blitz's trails are such parts, 138 held and 169 made in FFVI.
 - **Where a machine is hit, and fires from.** Effects meet a hero in armor at the rider, 24 above the armor's foot, and leave from there too.
 - **Ymir's places** in the original: shell (−75,−10), head (−40,−6), exactly what the place grid gives. The head is gone from the screen while hidden.
@@ -1026,6 +1041,18 @@ The presets are read from the running original (driver order `presets`):
 | 3 | `use_raster`, amplitude 0 to 5, time scale 2, `blur_ratio` 0 to 1 | measured: rows swing 3 dots by sin(0.2333 row - 4 pi t); only green is blurred |
 
 The third and fourth numbers name a cell; only kind 2 uses it.
+
+Beginning goes from the low to the high value, ending from the high to the low, each in its own time and **wherever the
+other had got to** (`Misc.ScreenEffectCommon`, `ScreenEffectTask`); if both run, the one given last counts. So an end
+straight after its beginning is a flash that dies away: Terra waking in the old man's house (case `terra-dizzy`).
+
+## Whose gear is fixed (FFVI)
+
+`CharacterInfomationData` names them by their row of `character_status`: Banon 15, Leo 16, the ghosts 17 and 18, the
+Moogles 19 to 28, Mog as a guest 29, Biggs and Wedge 31 and 32 (`CanOpenRestrictionMenuWindow`, menu 3). Their Equip,
+Optimal and Remove All are grey and in a fight they have no "Change Equipment". Umaro (14) may change relics alone
+(`IsChangeEquipmentOnlyAccessory`): only Equip is open, and the hand begins at the relics. In I to V nobody is named.
+Case `gear-fixed`.
 
 ## Split parties (FFVI)
 
@@ -1119,7 +1146,7 @@ Blitz and Bushido; **Trance and Revert** have no step of their own, the effect m
 Reels 2 and 3 may help: 1 time in N they look 5 symbols ahead for the first reel's. N for reel 2 / 3: D 1/1, C 1/1, B 256/2, A 256/2, H 64/4, 7 8/32. Reel 3 only helps if 1 and 2 match; if it doesn't help and would match by itself, it slips one further.
 Wins: DDD 213, CCC 211, BBB 214, AAA 212, HHH 112, 777 216 (the foes die), 77B 215 (the party dies), anything else 210. Back only before the first stop. Auto-battle draws the win: 213 31.25 %, 210 25, 211 18.75, 212 9.375, 214 6.25, 215 6.055, 112 3.125, 216 0.195.
 
-**Dance** (`ActSelectDance`, `DanceActFunction`). `learning.csv` type 3 names the grounds (`battle_background_asset`) each dance is at home on. There, a step comes from `ability_random_group` 1–8 (37/37/19/7); elsewhere from 37–44, where every other step is 262, "Stumbled!", which ends the dance. A step that works elsewhere brings the dance's own ground (1, 4, 3, 44, 12, 36, 11, 19 for 164–171; effects 1013–1020), and it is at home from then on. The dancer confirms on himself; the first step comes 2 s after the dance's own `ability_wait` (six recordings, 1.7 to 2.3 s; why isn't read: estimated), later ones after the step's. The picture changes 0.4 s into that effect of 1 s (case `dance-ground`, 2026-12-27). Fights that began on 38, 49, 8, 42, 33, 14 or 50 keep their picture. Mog learns the dance of the ground a fight is won on, as it is at the end; not if he has fallen (case `learn-fallen-mog`).
+**Dance** (`ActSelectDance`, `DanceActFunction`). `learning.csv` type 3 names the grounds (`battle_background_asset`) each dance is at home on. There, a step comes from `ability_random_group` 1–8 (37/37/19/7); elsewhere from 37–44, where every other step is 262, "Stumbled!", which ends the dance. A step that works elsewhere brings the dance's own ground (1, 4, 3, 44, 12, 36, 11, 19 for 164–171; effects 1013–1020), and it is at home from then on. The dancer confirms on himself; the first step comes 2 s after the dance's own `ability_wait` (six recordings, 1.7 to 2.3 s; why isn't read: estimated), later ones after the step's. The picture changes 0.4 s into that effect of 1 s (case `dance-ground`, 2026-12-27). Fights that began on 38, 49, 8, 42, 33, 14 or 50 keep their picture. Mog learns the dance of the ground a fight is won on, as it is at the end; not if he has fallen (case `learn-fallen-mog`). The other Moogles have his job but not the command Dance, and learn none (`StatusUpProvider.GetLearningAbility` asks first whether the learner owns what is learnt with; case `learn-moogles`).
 
 **Used gear** (`BattleActExection.FixedItemUse`, all six games). What was used as an item is lost by its `destroy_rate` in 100: every rod with a spell (weapons 55 to 60) and shields 11 to 13 of FFVI always, other games' gear never. FFVI also breaks the one in hand.
 
@@ -1307,7 +1334,15 @@ through the list and round. Away from the party: the foe three places of the for
 allows it, else the next higher place, else the first. Towards the party: three, then six places back; else over to the party, or to
 the next lower place if only foes may be aimed at.
 
-**Stretched particles** (render mode 1, all games) lie along their flight: the length is height × length scale + speed × speed scale, and what lies across it is the particle's width (`guard-slash`: a flat cut, not a row of upright lines).
+**A part's materials** (all games): the first is its picture's, the second its trails'. Each one after them draws the same
+picture once more, so what glows is twice as bright (`strikes-6`, `strikes-7`: the core of a burst is (208, 255, 232), one
+layer of it gives (105, 255, 117)). 154 parts: VI's burst weapons, Bio, Firaga and others, Holy in I and II, Crush in IV.
+
+**Stretched particles** (render mode 1, all games) lie along their flight: the length is height × length scale + speed × speed scale, and what lies across it is the particle's width (`guard-slash`: a flat cut, not a row of upright lines). The length runs back from the particle; below nothing it runs ahead of it (`throw-stars`: the burst; `fx-3`: Prismatic Flash's pillars). 630 parts of the six games have a length scale below nothing.
+
+**Trails that stay in the world** (IV to VI, 67 effects) keep all their points there, the first too, while the particles move with their part.
+
+**The window that names a move** (VI, `fx-1`, `throw-stars`) is as wide for a short name as for a long one: 888 of the 1145 that the windows below take. For I to V, and narrower beside a countdown, `estimated`.
 
 ## Battle effects' reactions (all games), read from the original (2026-12-25)
 
@@ -1321,7 +1356,12 @@ the next lower place if only foes may be aimed at.
 36 Dissolve, 37 Dice, 38 Rotation, 39 Offset, 40 ShakeEntity, 41 PlaySe, 42 SwitchBgSprite,
 43 AlwaysUpdatingSprite, 44 MoveCharaV2IgnoreSelfTarget, 45 ConditionEffectView.
 
-- `isNotReset`: what a reaction did stays when its time is over (the sky dimmed at Kefka's end).
+- `isNotReset`: what a reaction did stays when its time is over (the sky dimmed at Kefka's end, the burning
+  ground gone black in Terra's memory: `ff6/scene-flashback-end`).
+- Curve (`EffectReactionCurve.UpdateReactionTransform`): from the user's spot plus `startPositionOffsetPos` to the target's plus
+  `endPositionOffsetPos` (FFVI's Boomerang and Wing Edge turn 60 dots beyond the target; mirrored for the foes' side), each axis by its own curve.
+  With `isTurn` it is turned each picture by the angle from its end point to itself, whatever turn the prefab had
+  (`EffectAngleAdiustment`): FFV's arrow lies edge-on until then.
 - Dissolve: dots whose place in its picture is brighter than the curve's value are gone.
 - MoveCharaProg: away from its place, curves × `maxPosition`; curves shorter than the time repeat.
 - Kefka's end (1041): sky × (0.37, 0.32, 0.29) from 0.8 s over 2 s, he sinks 90 dots in 25 s from
@@ -1341,9 +1381,12 @@ the next lower place if only foes may be aimed at.
   III and IV have that list too and do the same; V has none, there the party stays (`estimated`).
 - What gathers around a hero first: `chanting.csv` by the ability's type, the party's side only (`ActEffectData.Load`). In the
   other five games foes keep the glow of white and black magic (`estimated`).
+- Throw, stars (`throw-stars`): in the hand 0.05 s, on their way 0.36 s, one 0.03 s after the other; the two copies
+  sound together at the start, each star as it strikes, all from the middle. The swish stays with the thrower, the trail follows the first star. They stick to the foe, in front of it, and the
+  damage shows when they have faded, about 1.5 s after the throw.
 - Throw (`ThrowFF6ActFunction`): picture by weapon (26: 1051; 75, 77: 1054; 71, 74: 1055; 73, 78: 1056; stars 67 to 69:
   1057 to 1059, three of them .03 s apart, each to a spot of its own near the middle), else from `thorw_weapon_effect_asset`, else by `category_type`: 1 effect 1049, 3 1051,
-  4 1050, 5 1048, 6 1052, 11 1053. It flies .36 s, from 8 dots ahead and 16 up to the target's middle; numbers on arrival.
+  4 1050, 5 1048, 6 1052, 11 1053. It flies .36 s, from 8 dots ahead and 16 up to the target's middle; numbers when its picture is over (measured for stars).
 - Jump (`JumpEffectActFunction`): ability 21 goes 256 dots up in .3 s and gives condition 28 (out of reach). Ability 22
   follows after its `ability_wait`: down in .3 s with effect 1150, or 1045 with a weapon of kind 1, 3, 4, 5, 6, 11, 14 or 50
   (picture 4, 4, 0, 1, 3, 2, none, 5); the wait counts from the leap's beginning; then 1046 home, or 1047 when another fall follows (Dragon Horn, armor 120:
@@ -1493,13 +1536,29 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
   | 3 | spears | thrust on landing, 0.3 s |
   | 4 | 71, 74 | thrown at 300 dots a second, turning a quarter each 0.05 s, and back |
   | 5, 6 | 79–82 | three pieces 0.033 s apart; 5 spins for 0.5 s first |
-  | 7 | bare fists | left and right by turns, 0.05 s each, for 1 s |
+  | 7 | bare fists | the arm stays out, the fist jabs between its two postures, 0.05 s each, for 1 s |
   | 8 | rods | held up on landing, 0.6 s |
   | 9 | 73, 78 | flies by its own effect, 1 s |
 
-- `equipment_asset_posture` says where the weapon is held (from the hero's foot), how it is turned and by which corner
-  (`position_type` 9 lower left, 3 lower right, 2 the middle of the right side). The arc it leaves is chosen by weapon in the
-  original's code (`WeaponsTrailEffect`).
+- Where the weapon is held: as in all six games (`equipment_asset_posture`, above). It strikes in the middle of the hop.
+  The arc it leaves is chosen by weapon in the original's code (`WeaponsTrailEffect`). It starts at that
+  moment at the hero's middle and stays with the hero through the rest of the hop (measured: `weapons-moogles`); a
+  rod's is at the rod's head (which side of the rod: `estimated`). A spear shows its second picture with the hit, the
+  hero stays on WalkL_02. A boomerang flies through to the far edge of a wide foe and back (`strike-thrown`). Dice
+  aren't seen in the hand, only in the air, and there is no hop: the hero steps 16 dots forward, throws after 0.05 s,
+  stands there until the damage shows and walks back meanwhile (`strikes-8`).
+- **When the damage shows:** once the hero is home and the weapon's effect is over
+  (`FightActFunctionFF6.IsFinishUpdateAttackEffect`), so later for long ones: Fire Sabre, Ice Brand, some katanas, dice.
+- **A weapon's effect may colour the one it hits,** like a spell's: Thunder Blade turns them gold for 0.27 s
+  (`DamageColor`; it runs by the game's clock, so it begins at any point of its cycle).
+- **Ultima Weapon:** its blade shows its strength (`ChangeUltimaWeaponSprite`): below 500 damage, or a miss, the short one
+  (`Default_02`, arc 1124), below 1000 the middling one (`Default_01`, arc 1129), from 1000 on the long one without an arc.
+  That one comes down in 0.25 s in four steps, with three pictures behind it (`AfterImage`) at the places and angles of the
+  fighter's prefab, each 1.5 steps long (the last one step), 0.75 steps after the start and then one step apart. The
+  blade itself is always one place ahead; until it is down it is behind the hero.
+- **Critical hit, all six games:** the field turns white (`critical_effect_info`: 255, 255, 255 at 170 of 255) 0.1 s after the
+  blow, for 0.1 s, at once and gone at once, beneath numbers and windows (`ActFunctionBase.Flash`). The shake that
+  the code starts with it doesn't move the picture (recordings of six critical hits).
 - **Several blows:** two weapons strike in turn (right first), the Master's Scroll makes that four rounds, all in **one**
   hop. Every blow is a blow of its own: hit, critical, damage (9999 each), MP, what the weapon adds. Its number shows
   1.05 s after it began, the next begins 0.15 s later. With the Scroll every blow after the first goes at anyone, and no
@@ -1802,6 +1861,9 @@ Measured against the originals on FFVI maps 22-609, FFV 129-629, FFIII 15-60; co
 - `screen_effect` layers are effects filmed on 512x512 dots and tiled (mist, sparks). FFIII map 20, 14 samples each: mean brightness 11.3 in the original, 11.6 in ours.
 - The mist's shape fades over its outer ring: seen in the pictures, not in its file (estimated).
 - Filmed layers ignore their own offset. The pivot moves a picture only along an axis on which it doesn't follow the camera.
+  A stretched part's second number moves it along its flight, by twice its height each, whatever its length scale (measured on a spear's last
+  sparks against their logged places: `strikes-3`, `strikes-4`: more than once, less than its length; the exact 2 is
+  `estimated`).
 - **Sliding tile layers (FFVI, "レイヤースクロール").** A call sets where a tile layer stands (dots) or how fast it slides (dots a second). Positive x is left, positive y is down. Read from the program (`Current.LayerScroll*`, `*PhantomTrain`); the arriving train and the factory lift compared with the original in pictures. Layers: 0 bottom, 1 ground, 2 upper, 3 ceiling.
   - Train, layers 0 and 1: out of sight at 2000, waiting at -400, stops from -450 to 224 in 12.8 s slowing down (cube), leaves in six steps to 608 over 12.16 s, then 96 a second. The scene waits for the moves. Uncoupling, layers 0 and 3: 0 to -170 in 6 s (cube), then -320.
   - Speeds: desert (48, 0) on 0; Figaro diving (0, -32) on 0; lift (0, -48) on 0-2; Barren Falls (0, 25), then (0, 60) on 1 and 2; the Blackjack (8, 32), then (8, 60) on 0.

@@ -379,6 +379,11 @@ impl Char {
             .flatten()
             .collect()
     }
+    /// Whether the player may change what this member wears in a place:
+    /// guests keep their gear, Umaro changes relics alone.
+    pub fn may_change(&self, d: &Data, slot: usize) -> bool {
+        !d.ways.fixed_gear.contains(&self.cid) && (slot >= FIRST_RELIC || !d.ways.relics_only.contains(&self.cid))
+    }
     pub fn can_equip(&self, d: &Data, content: i32) -> bool {
         match d.kind(content) {
             Kind::Weapon(w) => d.job_allowed(d.i("weapon", w, "equip_job_group_id"), self.job) || self.may_wear(d, content),

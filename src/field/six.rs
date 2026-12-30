@@ -6,6 +6,13 @@ use crate::script::Flow;
 
 /// The arrows' pictures have 8 dots for one of theirs; ours gives each 3.
 const ARROW: (i32, i32) = (8, 3);
+/// Things on a world made neither for the view from the air nor to stand up in
+/// it: the original films them with the map (Figaro Castle).
+fn lies(e: &Ent) -> bool {
+    // (an effect without a picture of its own is drawn as everywhere)
+    e.sheet.is_some() && matches!(e.obj.kind(), 10 | 11) && e.obj.i("birdview_puppet") == 0 && e.obj.i("building") == 0
+}
+
 /// How far from the middle an arrow's row begins, in 1080 lines (its prefab).
 const ARROW_FROM: f32 = 312.0;
 
@@ -100,8 +107,9 @@ impl Game {
         self.s.veldt_at = at;
         Some(list[self.rng.range(0, list.len() as i32 - 1) as usize])
     }
-    /// A formation met anywhere can be met on the Veldt from then on.
-    pub fn met(&mut self, party: i32) {
+    /// A formation met anywhere can be met on the Veldt from then on. Whether
+    /// this one is new there.
+    pub fn met(&mut self, party: i32) -> bool {
         let same = |v: &serde_json::Value| v.as_i64() == Some(party as i64);
         let new: Vec<i32> = self
             .d
@@ -110,7 +118,9 @@ impl Game {
             .filter(|p| same(&p["encount_target_party_id"]) || p["encount_target_other_ids"].as_array().into_iter().flatten().any(same))
             .filter_map(|p| p["flag_index"].as_i64().map(|k| k as i32))
             .collect();
+        let before = self.s.veldt.len();
         self.s.veldt.extend(new);
+        self.s.veldt.len() > before
     }
     /// The number of the party (from 1) that stands on a tile.
     pub(super) fn party_at(&self, x: i32, y: i32) -> Option<usize> {
@@ -211,15 +221,6 @@ impl Game {
         let regions = self.f.regions(self.time);
         let open = |x: i32, y: i32| m.norm(x, y).map_or(-1, |p| regions.ms(p));
         lens.paint(&mut lo, m, self.f.sky.as_deref(), at, crate::world::map::Moment { ms, time: self.time, rough: self.f.rough }, &open);
-        if self.f.looks[1].0 > 0.0 || self.f.sepia {
-            let plain = lo.px.clone();
-            crate::draw::gfx::sepia(&mut lo);
-            if !self.f.sepia && self.f.looks[1].0 < 1.0 {
-                crate::draw::gfx::mix_in(&mut lo, &plain, 1.0 - self.f.looks[1].0);
-            }
-        }
-        self.f.wash.paint(&mut lo, None);
-        self.searchlights(&mut lo, &lens);
         let (w, h) = ((m.w * 16) as f32, (m.h * 16) as f32);
         let spot = |x: f32, y: f32| {
             let (mut dx, mut dy) = (x * 16.0 + 8.0 - at.0, y * 16.0 + 8.0 - at.1);
@@ -229,12 +230,30 @@ impl Game {
             }
             (dx, dy)
         };
-        // Where figures stand in their tile, from its middle.
-        let stand = 8.0;
+        // The castle is filmed with the map and so lies on the ground.
+        for e in self.f.ents.iter().filter(|e| e.alpha > 0.0 && !e.on_screen() && !parked(m, e) && lies(e) && !self.f.bird) {
+            let Some((s, f)) =
+                e.sheet.as_ref().and_then(|s| Some((s, e.pick(s.anims.get(&e.anim).or_else(|| s.anims.get(e.facing())).or_else(|| s.any())?, e.t))))
+            else {
+                continue;
+            };
+            let (dx, dy) = spot(e.x, e.y);
+            let o = Opt { flip: f.flip, alpha: (e.alpha * f.alpha * 256.0) as u32, ..O };
+            lens.lay(&mut lo, &s.img, f.rect, (dx + f.ox, dy + 8.0 - f.oy), o, self.f.sky.as_deref());
+        }
+        if self.f.looks[1].0 > 0.0 || self.f.sepia {
+            let plain = lo.px.clone();
+            crate::draw::gfx::sepia(&mut lo);
+            if !self.f.sepia && self.f.looks[1].0 < 1.0 {
+                crate::draw::gfx::mix_in(&mut lo, &plain, 1.0 - self.f.looks[1].0);
+            }
+        }
+        self.f.wash.paint(&mut lo, None);
+        self.searchlights(&mut lo, &lens);
         let aboard = self.s.ride == 3;
         let mut v: Vec<(f32, bool, &Ent)> = Vec::new();
         for (e, man) in self.f.ents.iter().map(|e| (e, false)).chain(self.f.men.iter().rev().map(|e| (e, true))) {
-            if e.alpha <= 0.0 || e.on_screen() || !man && parked(m, e) || man && aboard {
+            if e.alpha <= 0.0 || e.on_screen() || !man && (parked(m, e) || lies(e)) || man && aboard {
                 continue;
             }
             // From the air only the figures made for that view are seen.
@@ -248,7 +267,7 @@ impl Game {
         for (ride, (x, y)) in self.s.waiting(m.id) {
             if self.s.ride != ride {
                 let (dx, dy) = spot(x as f32, y as f32);
-                if let Some((sx, sy, _)) = lens.project(dx, dy + stand, 0.0, lo.w) {
+                if let Some((sx, sy, _)) = lens.project(dx, dy, 0.0, lo.w) {
                     let mut e = Ent::blank(0);
                     e.dir = 3;
                     let air = if ride == 3 { self.f.air } else { 0.0 };
@@ -261,14 +280,15 @@ impl Game {
             let wide = if m.world && e.obj.w > 1 { (e.obj.w - 1) as f32 * 8.0 } else { 0.0 };
             // (its people stand on the ground while nothing flies: case `chocobo-off`)
             let flies = e.obj.i("birdview_puppet") != 0 && !self.saddled() && (self.f.fly.hangs() > 0.0 || e.obj.kind() != 6);
-            let foot = if flies || man && self.saddled() { 0.0 } else { stand };
+            // Everyone stands in the middle of a tile, what is built on its lower edge.
+            let building = e.obj.i("building") != 0;
+            let foot = if building { 8.0 } else { 0.0 };
             let Some((sx, sy, k)) = lens.project(dx + wide, dy + foot, 0.0, lo.w) else { continue };
             if sx < -80.0 || sx > lo.w as f32 + 80.0 || sy < -80.0 || sy > lo.h as f32 + 80.0 {
                 continue;
             }
             let mut o = Opt { alpha: (e.alpha * 256.0) as u32, ..O };
             // What stands in the mine fades into its haze.
-            let building = e.obj.i("building") != 0;
             if let (true, Some(sky)) = (building, &self.f.sky) {
                 o.tint = lens.haze(sky, lens.depth(dx, dy));
             }

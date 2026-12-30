@@ -3,6 +3,10 @@ use super::*;
 use crate::base::switches;
 use crate::note;
 
+/// A critical hit's flash comes a moment after the blow and is gone at once
+/// (`ActFunctionBase.Flash`), in seconds.
+const FLASH_AFTER: f32 = 0.1;
+pub(super) const FLASH_LASTS: f32 = 0.1;
 impl Battle {
     /// "MISS" over someone.
     pub(super) fn miss(&mut self, g: &Game, i: usize) {
@@ -235,11 +239,12 @@ impl Battle {
         if h.hits == 0 {
             self.se_at(g, 33, t);
             self.miss(g, t);
+            self.six_back(g, i, more);
             self.wait(g, if more { six_poses::NEXT_BLOW } else { 0.35 });
         } else {
             self.blow_lands(g, i, t, h, edge, had, more);
         }
-        self.weapon = None;
+        self.arms.clear();
         self.units[i].pose = "Default_00";
         if !hops {
             self.step_out(g, i, false);
@@ -262,11 +267,13 @@ impl Battle {
             _ => 1,
         };
         let fx_id = g.d.i("weapon", w, "battle_effect_asset_id");
-        let sheet = g.d.s("battle_equipment_asset", g.d.i("weapon", w, "battle_equipment_asset_id"), "asset_name").to_string();
-        let sheet = if gear == 0 { None } else { g.sheets.get(&sheet) };
+        let asset = g.d.i("weapon", w, "battle_equipment_asset_id");
+        let sheet = g.sheets.get(g.d.s("battle_equipment_asset", asset, "asset_name"));
+        let (kind, motion) = (g.d.i("battle_equipment_asset", asset, "type_id"), g.d.i("battle_equipment_asset", asset, "motion_type"));
+        let steps = Self::strike_steps(&g.d, kind);
         // One swing for every few blows (MECHANICS.md, "Battle animation"):
         // a raised pose (0.1 s, a frame or two for later swings) and a
-        // strike of 0.13 s, the weapon sweeping through its frames, with a
+        // strike of 0.13 s, the weapon brought down (arms.rs), with a
         // hit spark at every strike (anim logs of the original).
         // The count of blows shows over the target from the first swing.
         if h.hits > 0 && self.rules != Rules::Six {
@@ -278,9 +285,13 @@ impl Battle {
         let swings = if hops { 0 } else { swing_count(self.units[i].st.hits) };
         for n in 0..swings {
             let left = gear == 0 && n % 2 == 1;
-            let poses = if left { ["LeftAttack_00", "LeftAttack_01"] } else { ["RightAttack_00", "RightAttack_01"] };
+            let mut poses = if left { ["LeftAttack_00", "LeftAttack_01"] } else { ["RightAttack_00", "RightAttack_01"] };
+            // (what is thrust or drawn begins with the arm out)
+            if matches!(motion, 2 | 3) {
+                poses = [poses[1], poses[if g.d.ways.draws_back.contains(&motion) { 0 } else { 1 }]];
+            }
             self.units[i].pose = poses[0];
-            self.weapon = sheet.clone().map(|s| (i, s, 0));
+            self.hold_arm(g, i, sheet.as_deref(), kind, (1, 0));
             self.wait(g, if n == 0 { POSE_SECS } else { RERAISE_SECS });
             self.units[i].pose = poses[1];
             if h.hits > 0 {
@@ -289,12 +300,12 @@ impl Battle {
                 }
                 self.spark(g, fx_id, i, t);
             }
-            for f in 1..=3 {
-                self.weapon = sheet.clone().map(|s| (i, s, f));
-                self.wait(g, STRIKE_SECS / 3.0);
+            for &(shake, secs) in &steps {
+                self.hold_arm(g, i, sheet.as_deref(), kind, (shake, 0));
+                self.wait(g, secs);
             }
         }
-        self.weapon = None;
+        self.arms.clear();
         self.units[i].pose = "Default_00";
         while !self.echoes.is_empty() {
             self.pause(g, 0.001);
@@ -347,6 +358,7 @@ impl Battle {
             None if h.dmg < 0 => self.pop(t, (-h.dmg).to_string(), GREEN),
             None => self.pop(t, h.dmg.to_string(), WHITE),
         }
+        self.six_back(g, i, more);
         // The Blood Sword gives what it takes.
         let u = &self.units[i].six;
         if self.plain && [u.arm, u.arm2][u.hand.min(1)] == BLOOD_SWORD && h.dmg > 0 {
@@ -387,8 +399,9 @@ impl Battle {
     pub(super) fn se_at(&self, g: &mut Game, id: i32, who: usize) {
         g.se_side(id, self.side(who));
     }
+    /// A critical hit's sound, and the white that comes over the field with it.
     pub(super) fn critical(&mut self, g: &mut Game, fx_id: i32, i: usize) {
-        self.flash = 0.8;
+        self.flash = FLASH_AFTER + FLASH_LASTS;
         let own = g.d.i("battle_effect_asset", fx_id, "critical_se_asset_id");
         self.se_at(
             g,

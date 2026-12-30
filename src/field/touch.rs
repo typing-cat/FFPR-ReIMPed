@@ -255,6 +255,7 @@ impl Game {
             self.f.ents[i].dir = ((dir + 2) % 4) as u8;
         }
         self.f.event = true;
+        self.second.talk = Some((self.s.at.map, self.s.at.x, self.s.at.y));
         let script = self.d.s("script", o.i("script_id"), "script_name").to_string();
         let r = match o.i("action_id") {
             6 => self.open_box(&o, &script),
@@ -280,6 +281,7 @@ impl Game {
             }
             _ => Flow::Go,
         };
+        self.second.talk = None;
         if let (Some(e), Flow::Go) = (self.f.ents.iter_mut().find(|e| e.obj.id == o.id && e.obj.name == o.name && matches!(e.obj.kind(), 6 | 17)), &r) {
             e.dir = dir_of_bits(o.i("direction"));
         }

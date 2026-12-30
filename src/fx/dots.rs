@@ -51,7 +51,8 @@ pub(super) fn birth(s: &Shape, d: &mut Dice, part: f32, spread: f32) -> (V3, V3,
     use std::f32::consts::TAU;
     let hole = 1.0 - s.thick;
     let ang = match s.arc_mode {
-        1 => (part * s.arc_speed.at(part, 0.5)).fract() * s.arc,
+        // (backwards it runs from the arc's end: the sparks of `ef_ff6_hitkatanawhite`)
+        1 => (part * s.arc_speed.at(part, 0.5)).rem_euclid(1.0) * s.arc,
         2 => {
             let p = (part * s.arc_speed.at(part, 0.5)).rem_euclid(2.0);
             (if p > 1.0 { 2.0 - p } else { p }) * s.arc
@@ -349,7 +350,7 @@ pub(super) fn live_on(o: &mut Dot, p: &System, node: &State, scale: V3, pull: Op
         }
         let life = o.trail_life;
         o.trail.retain(|q| q.1 < life);
-        let at = if m.world && !p.world { node.out(p, o.pos) } else { o.pos };
+        let at = trail_point(p, m.world, node, o.pos);
         if o.trail_life > 0.0 && o.trail.last().is_none_or(|q| size_of(sub(q.0, at)) > m.gap) && o.trail.len() < 64 {
             o.trail.push((at, 0.0));
         }
@@ -418,8 +419,9 @@ pub(super) fn due(fx: &Effect, root: usize, nodes: &[State], p: &System, sys: &m
         s.t += dt;
         let end = s.t >= p.len && !p.again;
         let now = s.t.min(if p.again { f32::MAX } else { p.len });
-        let part = (now / p.len).fract();
-        let rate = p.rate.at(if end { 1.0 } else { part }, dice.f());
+        // (its last moment is the end and not the start again: the flail's arc)
+        let part = if end { 1.0 } else { (now / p.len).fract() };
+        let rate = p.rate.at(part, dice.f());
         s.acc += rate * (now - was).max(0.0) + p.dist.at(part, 0.5) * moved;
         let k = s.acc.floor().max(0.0);
         s.acc -= k;
@@ -449,6 +451,15 @@ pub(super) fn due(fx: &Effect, root: usize, nodes: &[State], p: &System, sys: &m
         }
     }
     made
+}
+/// Where a trail keeps a dot's place: one that stays behind in the world has all its points there, the
+/// first too, though the dots themselves move with their part.
+fn trail_point(p: &System, world: bool, node: &State, pos: V3) -> V3 {
+    if world && !p.world {
+        node.out(p, pos)
+    } else {
+        pos
+    }
 }
 /// A new dot of source `s`, as the system's shape and curves have it.
 pub(super) fn new_dot(
@@ -511,7 +522,7 @@ pub(super) fn new_dot(
         col: times4(times4(p.col.at(part, dice.f()), s.col), tint),
         base,
         spin: about,
-        trail: if trail_life > 0.0 { vec![(pos, late)] } else { vec![] },
+        trail: p.trail.as_ref().filter(|_| trail_life > 0.0).map_or(vec![], |m| vec![(trail_point(p, m.world, node, pos), late)]),
         trail_life,
     }
 }

@@ -4,6 +4,7 @@
 //! runs it, `orders` asks the player, `foes` thinks for the others, `blows`
 //! carries out, `sums` counts, `draw` shows, `end` hands out the winnings.
 //! `five` is FFV's own; `six_*` and `story` (its battle scripts) FFVI's.
+mod arms;
 mod below;
 mod blows;
 mod come;
@@ -14,6 +15,7 @@ mod effects;
 mod end;
 mod fall;
 mod five;
+mod foe_facts;
 mod foes;
 mod ground;
 mod halt;
@@ -576,11 +578,11 @@ pub struct Battle {
     /// The sheet that some layers of an effect are gathered on.
     sheet: Vec<u32>,
     banner: String,
+    /// What is left of a critical hit's flash, and of the moment before it.
     flash: f32,
     zoom: f32,
-    weapon: Option<(usize, Rc<Sheet>, usize)>,
-    /// FFVI: weapons in a hand or in the air (six_poses.rs).
-    arms: Vec<six_poses::Arm>,
+    /// Weapons in a hand or in the air.
+    arms: Vec<arms::Arm>,
     /// Who paints a monster (Sketch), and its picture.
     drawn: (Option<usize>, usize),
     /// A hero who is light and flies (Possess).
@@ -606,6 +608,11 @@ pub struct Battle {
     summoned: Vec<usize>,
     /// FFVI: the Lores Strago has watched in this fight.
     lores: Vec<i32>,
+    /// What the 2nd display tells of each kind of foe, the names of the
+    /// elements, and whether the Veldt didn't have this formation before.
+    facts: Vec<(i32, foe_facts::Facts)>,
+    elements: Vec<(i32, String)>,
+    new_here: bool,
     /// What each member was told to do this round, for the party window.
     said: Vec<String>,
     /// "2 HITS" beside whoever was struck.

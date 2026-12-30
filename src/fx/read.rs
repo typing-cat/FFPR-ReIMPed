@@ -208,7 +208,15 @@ pub(super) fn react(r: &Value, melts: &HashMap<String, Arc<Tex>>) -> React {
         cspeed: f(&r["cspeed"]),
         shake: n(&r["shake"]),
         each: f(&r["each"]),
-        fly: c.is_object().then(|| Fly { x: keys(&c["x"]), y: keys(&c["y"]), from: n(&c["from"]), to: n(&c["to"]), node: n(&c["node"]) as usize }),
+        fly: c.is_object().then(|| Fly {
+            x: keys(&c["x"]),
+            y: keys(&c["y"]),
+            from: n(&c["from"]),
+            to: n(&c["to"]),
+            node: n(&c["node"]) as usize,
+            off: [0, 1].map(|k| [f(&c["off"][k][0]), f(&c["off"][k][1]), 0.0]),
+            turns: n(&c["turn"]) == 1,
+        }),
         keep: n(&r["keep"]) == 1,
         melt: r["melt"][0].as_str().and_then(|n| melts.get(n)).map(|t| (t.clone(), keys(&r["melt"][1]))),
         make: r["make"]["node"].as_u64().map(|node| {

@@ -1,0 +1,13 @@
+system = "battle layout"
+about = "The three weapons that are only thrown: Shuriken, Fuma Shuriken, Pinwheel"
+at = [21, 1]
+party = "4:30"
+checks = []
+open = ["picture"]
+steps = """
+log on
+throw 4 159  # Shuriken
+throw 4 160  # Fuma Shuriken
+throw 4 161  # Pinwheel
+log off
+"""

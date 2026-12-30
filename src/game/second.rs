@@ -8,6 +8,7 @@ use crate::device::platform as pad;
 use crate::draw::gfx::{self, Img, CYAN, GREY, WHITE, YELLOW};
 use crate::game::ui::BAR_Y;
 use crate::game::{Game, H, W};
+use crate::note;
 use crate::world::minimap::{Chart, Paper, Signs};
 use crate::world::worldmap::World;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -18,6 +19,9 @@ pub const GROUND: u32 = 0xff080a1c;
 pub const MENU: u8 = 0;
 pub const MAP: u8 = 1;
 const FIGHT: u8 = 2;
+/// How long the game may lead the party before the page goes dark (estimated:
+/// a door that opens by itself is no scene).
+const LED: f32 = 0.5;
 /// The world's picture on it.
 const WORLD: i32 = 416;
 
@@ -39,6 +43,10 @@ pub struct Second {
     field: Img,
     /// A fight is on.
     pub fight: bool,
+    /// What the player asked for (a talk, a chest) plays, begun at this map and place.
+    pub talk: Option<(i32, i32, i32)>,
+    /// For how long the game has led the party.
+    led: f32,
     paper: Option<(Paper, Signs)>,
     /// The paper is read beside the game (30 ms), before a map needs it.
     reading: Option<std::thread::JoinHandle<Option<(Paper, Signs)>>>,
@@ -180,10 +188,29 @@ impl Game {
         }
     }
 
-    /// The page while no fight and no menu is on.
+    /// Counts how long the game has had the party in its hands: any scene, but
+    /// a talk the player began only once it moves them, the view or the light.
+    fn count_led(&mut self) {
+        let f = &self.f;
+        let still = |(map, x, y): (i32, i32, i32)| {
+            let there = f.men.first().is_some_and(|e| (e.x, e.y) == (x as f32, y as f32) && e.alpha_to > 0.0);
+            self.s.at.map == map && there && f.cam.is_none() && f.fade.1 <= 0.0 && f.men.iter().skip(1).all(|e| e.alpha_to <= 0.0)
+        };
+        let before = self.second.led;
+        let led = if !f.event || before == 0.0 && self.second.talk.is_some_and(still) { 0.0 } else { before + self.dt };
+        if (before > LED) != (led > LED) {
+            note!(trace: "2nd display {} for {} {}", if led > LED { "dark" } else { "on again" }, self.trace_script, self.at_op);
+        }
+        self.second.led = led;
+    }
+    /// The page while no fight and no menu is on; dark while a scene plays.
     pub fn live_page(&mut self) {
         if self.second.fight || self.second.above.is_some() {
             return;
+        }
+        self.count_led();
+        if self.second.led > LED {
+            return self.draw_below("dark", |g| g.hi.clear(0xff000000));
         }
         let Some(m) = self.f.map.clone().filter(|_| !self.f.men.is_empty()) else {
             return self.draw_below(0, |_| ());
@@ -286,7 +313,7 @@ impl Game {
     /// The button that turns its page, and taps on it.
     pub fn second_buttons(&mut self) {
         let tap = self.p.tap.take();
-        if !self.second_on() || self.second.above.is_some() || self.second.fight || self.f.map.is_none() {
+        if !self.second_on() || self.second.above.is_some() || self.second.fight || self.second.led > LED || self.f.map.is_none() {
             return;
         }
         let page = self.p.display.page.min(MAP);

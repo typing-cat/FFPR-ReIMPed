@@ -1,7 +1,7 @@
 //! How FFVI's heroes come into a fight, stand and step
 //! (`FF6BattlePlayerAnimatorBase`; MECHANICS, "How FFVI's heroes move").
+use super::arms::{grip, Arm};
 use super::*;
-use crate::draw::gfx::Img;
 
 const WALK: [&str; 4] = ["WalkL_00", "WalkL_01", "WalkL_02", "WalkL_01"];
 const STEP: f32 = 0.1;
@@ -40,6 +40,7 @@ fn entrance(cid: i32, opening: u8, turned: bool) -> Option<i32> {
 /// damage shows after the hop's beginning.
 const HOP: (f32, f32) = (24.0, 8.0);
 const HOP_SECS: f32 = 0.125;
+const HOP_PARTS: i32 = 8;
 const STAY: f32 = 0.54;
 const SHOWS: f32 = 1.05;
 /// Between a number showing and the next blow of the same attack.
@@ -59,9 +60,33 @@ const GIVE: (f32, f32) = (2.0, 0.07);
 /// How fast a thrown weapon flies, dots a second, and one quarter turn of it.
 const FLIGHT: f32 = 300.0;
 const TURN: f32 = 0.05;
-/// The arc a blade leaves in the air, by weapon (`WeaponsTrailEffect`).
-fn trail(w: i32) -> i32 {
+/// How long the hero still stands there with it caught again.
+const CAUGHT: f32 = 0.2;
+/// How many cards or darts are thrown at once, how big one is, how long after
+/// one another, and how long each sticks.
+const PIECES: u32 = 3;
+const PIECE: f32 = 16.0;
+const APART: f32 = 0.033;
+const STUCK: f32 = 0.067;
+/// Ways of being used (`motion_type`), and where a rod's head is in its
+/// picture.
+/// (dice aren't seen in the hand, only thrown: `strikes-8`)
+const DICE: i32 = 1;
+const DARTS: i32 = 6;
+const ROD: i32 = 8;
+const ROD_HEAD: (f32, f32) = (0.3125, 0.75);
+/// How long the Ultima Weapon at full strength takes to come down, with its
+/// pictures behind it (half a strike's time: `UpdateHoppingAttack`).
+const FAN_SECS: f32 = 0.25;
+/// Below this damage its blade is short, and below that middling
+/// (`DoEffectActFunction.ChangeUltimaWeaponSprite`).
+const SHORT: i32 = 500;
+const MIDDLING: i32 = 1000;
+/// The arc a blade leaves in the air, by weapon and which of its pictures it
+/// shows (`WeaponsTrailEffect`, `LoadUltimaWeaponEffect`).
+fn trail(w: i32, look: i32) -> i32 {
     match w {
+        ULTIMA => [0, 1129, 1124][look as usize],
         2 | 3 | 6 | 9 | 11..=13 | 16 | 18 | 21 | 23 | 39 | 40 | 42 | 43 | 46..=48 | 75 | 76 => 1117,
         4 | 5 | 10 | 22 | 45 | 66 => 1118,
         7 => 1119,
@@ -91,51 +116,6 @@ fn trail(w: i32) -> i32 {
         _ => 0,
     }
 }
-/// A weapon drawn somewhere: its picture, turned, and where its corner is.
-pub(super) struct Arm {
-    img: Img,
-    pub(super) x: i32,
-    pub(super) y: i32,
-    flip: bool,
-}
-impl Arm {
-    /// Picture `n` of a weapon's sheet, `turns` quarters round (against the
-    /// clock) about the point `at`; `corner` says which of its points that is
-    /// (9 lower left, 3 lower right, 2 the middle of the right side, 0 the
-    /// middle).
-    fn new(s: &Sheet, n: i32, turns: i32, corner: i32, at: (f32, f32), flip: bool) -> Option<Arm> {
-        let &(x, y, w, h) = s.rects.get(&format!("Default_{n:02}")).or_else(|| s.rects.get("Default_00"))?;
-        let mut img = Img::new(w, h);
-        for py in 0..h {
-            for px in 0..w {
-                img.px[(py * w + px) as usize] = s.img.px[((y + py) * s.img.w + x + px) as usize];
-            }
-        }
-        // The point turned about, from the picture's upper left.
-        let mut p = match corner {
-            9 => (0, h),
-            3 => (w, h),
-            0 => (w / 2, h / 2),
-            _ => (w, h / 2),
-        };
-        for _ in 0..turns.rem_euclid(4) {
-            let (w, h) = (img.w, img.h);
-            let mut to = Img::new(h, w);
-            for py in 0..h {
-                for px in 0..w {
-                    to.px[((w - 1 - px) * h + py) as usize] = img.px[(py * w + px) as usize];
-                }
-            }
-            p = (p.1, w - p.0);
-            img = to;
-        }
-        let left = if flip { img.w - p.0 } else { p.0 };
-        Some(Arm { x: at.0.round() as i32 - left, y: at.1.round() as i32 - p.1, img, flip })
-    }
-    pub(super) fn draw(&self, lo: &mut Img) {
-        lo.part(&self.img, (0, 0, self.img.w, self.img.h), self.x, self.y, Opt { flip: self.flip, ..O });
-    }
-}
 /// What a hero strikes with: its row, its sheet, how it is moved
 /// (`motion_type`) and its hit effect.
 struct Blade {
@@ -144,6 +124,15 @@ struct Blade {
     kind: i32,
     motion: i32,
     fx: i32,
+    /// Which of its pictures it shows: the Ultima Weapon's are shorter when it
+    /// does little.
+    look: i32,
+}
+impl Blade {
+    /// Whether it leaves pictures behind as it comes down.
+    fn fans(&self) -> bool {
+        self.row == ULTIMA && self.look == 0
+    }
 }
 impl Battle {
     /// The picture of someone walking for `t` seconds.
@@ -208,16 +197,26 @@ impl Battle {
         let u = &self.units[i];
         -(16.0 + if u.six.back && !matches!(self.opening, six_places::PINCER | six_places::SIDE) { 11.0 } else { 0.0 }) * u.way()
     }
-    /// The weapon in the hand, raised (1) or brought down (2), as
-    /// `equipment_asset_posture` places it.
+    /// The weapon in the hand, raised (1) or brought down (2).
     fn hold(&mut self, g: &Game, i: usize, b: &Blade, shake: i32) {
-        self.arms.clear();
-        let t = g.d.t("equipment_asset_posture");
-        let of = |n: i32| t.ids.iter().copied().find(|&r| t.i(r, "equipment_asset_type_id") == b.kind && t.i(r, "shake_type_id") == n);
-        let (Some(s), Some(r)) = (&b.sheet, of(shake).or_else(|| of(1))) else { return };
-        let u = &self.units[i];
-        let at = (u.x as f32 + u.shift + t.i(r, "x_position") as f32 * u.way(), (u.y - t.i(r, "y_position")) as f32);
-        self.arms.extend(Arm::new(s, t.i(r, "start_number"), t.i(r, "rotation") / 90, t.i(r, "position_type"), at, u.turn));
+        if b.motion != DICE {
+            self.hold_arm(g, i, b.sheet.as_deref(), b.kind, (shake, b.look));
+        }
+    }
+    /// The blade `secs` seconds into coming down, with its pictures behind it.
+    fn fan(&mut self, g: &Game, i: usize, b: &Blade, secs: f32) {
+        if let Some(s) = &b.sheet {
+            self.fan_arm(g, i, s, b.kind, secs / FAN_SECS);
+        }
+    }
+    /// The rest of its way down, from `secs` on; answers when it was down.
+    fn fan_down(&mut self, g: &mut Game, i: usize, b: &Blade, mut secs: f32) -> f32 {
+        while secs < FAN_SECS {
+            self.fan(g, i, b, secs);
+            self.pause(g, 0.001);
+            secs += g.dt * self.speed / 1.5;
+        }
+        secs
     }
     /// The hit's effect on the target.
     fn hit(&mut self, g: &mut Game, i: usize, t: usize, b: &Blade, h: &Hit) {
@@ -235,52 +234,68 @@ impl Battle {
             }
         }
     }
+    /// What the weapon leaves in the air: at the hero, a rod's at its head
+    /// (`WeaponsTrailEffect.PlayEffect`). It stays with the hero through the
+    /// rest of the hop (`weapons-moogles`): called again, it only moves on.
     fn arc(&mut self, g: &mut Game, i: usize, b: &Blade) {
-        if let Some(e) = g.effect(trail(b.row)) {
-            let at = self.spot(&g.d, i);
-            self.echoes.push(fx::Show::new(e, (i, self.spot(&g.d, i)), &[(i, at)], self.units[i].turn, g.frame as u32 + 1));
+        let Some(e) = g.effect(trail(b.row, b.look)) else { return };
+        let mut at = self.spot(&g.d, i);
+        if let (ROD, Some(&(_, _, w, h)), Some((x, y))) = (b.motion, b.sheet.as_ref().and_then(|s| s.rects.get("Default_00")), grip(&g.d, b.kind, 1)) {
+            at.x += (x as f32 + ROD_HEAD.0 * w as f32) * self.units[i].way();
+            at.y += y as f32 + ROD_HEAD.1 * h as f32;
+            (at.w, at.h) = (0.0, 0.0);
+        }
+        match self.echoes.iter_mut().find(|s| s.plays(&e) && s.from == i) {
+            Some(s) => s.stand(0, at, vec![at]),
+            None => self.echoes.push(fx::Show::new(e, (i, at), &[(i, at)], self.units[i].turn, g.frame as u32 + 1)),
         }
     }
     /// A way of `HOP.0` dots there (or back) in `HOP_SECS`.
-    fn hop(&mut self, g: &mut Game, i: usize, out: bool, mut each: impl FnMut(&mut Battle, &Game, f32)) {
+    fn hop(&mut self, g: &mut Game, i: usize, out: bool, mut each: impl FnMut(&mut Battle, &mut Game, f32)) {
         let (home, way) = (self.units[i].y, self.units[i].way());
-        let n = 8;
-        for k in 1..=n {
-            let f = k as f32 / n as f32;
-            self.units[i].shift = -HOP.0 * if out { f } else { 1.0 - f } * way;
+        let far = if out { HOP.0 } else { self.units[i].shift.abs() };
+        for k in 1..=HOP_PARTS {
+            let f = k as f32 / HOP_PARTS as f32;
+            self.units[i].shift = -far * if out { f } else { 1.0 - f } * way;
             self.units[i].y = home - if out { (HOP.1 * 4.0 * f * (1.0 - f)).round() as i32 } else { 0 };
             each(self, g, f);
-            self.wait(g, HOP_SECS / n as f32);
+            self.wait(g, HOP_SECS / HOP_PARTS as f32);
         }
     }
-    /// Throws `count` pictures of the weapon at `t` and has the hit when the
-    /// first arrives; one alone turns and comes back.
-    fn fling(&mut self, g: &mut Game, i: usize, t: usize, b: &Blade, h: &Hit, count: i32) {
-        let u = &self.units[i];
-        let from = (u.x as f32 + u.shift - 8.0 * u.way(), u.y as f32 - 12.0);
-        let v = &self.units[t];
-        let to = (v.x as f32 + if v.hero.is_none() { v.w as f32 * 0.5 } else { 0.0 }, v.y as f32 - v.h as f32 * 0.5);
-        let flip = u.turn;
-        let far = ((to.0 - from.0).hypot(to.1 - from.1) / FLIGHT).max(0.05);
-        let end = if count == 1 { 2.0 * far } else { far + 0.033 * (count - 1) as f32 };
+    /// Throws three cards or darts at `t`, one after the other, with the hit
+    /// when the first arrives; each sticks for a moment in a picture of its
+    /// own (`InitMultiThrowingWeapons`, `MultiThrowingWeapon.Update`; where
+    /// they leave the hand is `estimated`).
+    fn fling(&mut self, g: &mut Game, i: usize, t: usize, b: &Blade, h: &Hit) {
+        let (u, v) = (&self.units[i], &self.units[t]);
+        let (way, flip) = (u.way(), u.turn);
+        let from = (u.x as f32 + u.shift - 8.0 * way, u.y as f32 - 12.0);
+        let mid = v.x as f32;
+        let (w, high) = (v.w as f32, v.h as f32);
+        // The near side of the target, up to a quarter of its size off.
+        let off = |n: u32| ((g.frame as u32).wrapping_mul(2_654_435_761) >> (n * 5) & 31) as f32 / 15.5 - 1.0;
+        let to: Vec<(f32, f32)> = (0..PIECES)
+            .map(|k| (mid + (w - PIECE) * 0.5 * way + off(2 * k) * w * 0.25, v.y as f32 - (high + PIECE) * 0.5 + off(2 * k + 1) * high * 0.25))
+            .collect();
+        let far: Vec<f32> = to.iter().map(|to| ((to.0 - from.0).hypot(to.1 - from.1) / FLIGHT).max(0.05)).collect();
+        // (a dart's sheet has the pipe first)
+        let first = if b.motion == DARTS { 1 } else { 0 };
+        let end = (0..PIECES).map(|k| APART * k as f32 + far[k as usize]).fold(0.0, f32::max) + STUCK;
         let (mut now, mut hit) = (0.0, false);
         while now < end {
             self.arms.clear();
-            for k in 0..count {
-                let f = (now - 0.033 * k as f32) / far;
-                if f < 0.0 || count > 1 && f > 1.0 {
+            for (k, (to, far)) in to.iter().zip(&far).enumerate() {
+                let since = now - APART * k as f32;
+                if !(0.0..far + STUCK).contains(&since) {
                     continue;
                 }
-                let (back, f) = (f > 1.0, if f > 1.0 { 2.0 - f } else { f });
-                // (an arc of its own each way; its height is `estimated`)
-                let lift = if count == 1 { 16.0 * 4.0 * f * (1.0 - f) * if back { -1.0 } else { 1.0 } } else { 0.0 };
-                let at = (from.0 + (to.0 - from.0) * f, from.1 + (to.1 - from.1) * f - lift);
+                let f = (since / far).min(1.0);
+                let at = (from.0 + (to.0 - from.0) * f, from.1 + (to.1 - from.1) * f);
                 if let Some(s) = &b.sheet {
-                    let (n, turns) = if count == 1 { (0, -((now / TURN) as i32)) } else { (k, 0) };
-                    self.arms.extend(Arm::new(s, n, turns, 0, at, flip));
+                    self.arms.extend(Arm::new(s, first + (f >= 1.0) as i32, 0, 5, at, flip));
                 }
             }
-            if now >= far && !hit {
+            if now >= far[0] && !hit {
                 hit = true;
                 self.hit(g, i, t, b, h);
             }
@@ -288,27 +303,75 @@ impl Battle {
             now += 1.0 / 60.0;
         }
         self.arms.clear();
-        if !hit {
+    }
+    /// A blade that flies at `t`, strikes and comes back
+    /// (`InitThrowingToTarget`, `UpdateThrowingAttack`): from where it was held
+    /// to the target's far edge, there under the straight way and back over
+    /// it, by half of what both are high. Answers how long the way back took.
+    fn throw_out(&mut self, g: &mut Game, i: usize, t: usize, b: &Blade, h: &Hit) -> f32 {
+        let size = b.sheet.as_ref().and_then(|s| s.rects.get("Default_00")).map(|r| (r.2 as f32, r.3 as f32));
+        let (Some((w, high)), Some(held)) = (size, grip(&g.d, b.kind, 1)) else {
             self.hit(g, i, t, b, h);
+            return 0.0;
+        };
+        let (u, v) = (&self.units[i], &self.units[t]);
+        let (way, flip) = (u.way(), u.turn);
+        // (measured from the hero's foot, forward and up; the place aimed at
+        // counts from the weapon's own and not from the hero's, as in the original)
+        let foot = (u.x as f32 + u.shift, u.y as f32);
+        let mid = v.x as f32;
+        let half = ((v.w as f32 + w) * 0.5, (v.h as f32 + high) * 0.5);
+        let a = (held.0 as f32, held.1 as f32);
+        let z = ((mid - foot.0) * way - a.0 - half.0, foot.1 - v.y as f32 - a.1 + half.1);
+        let far = ((z.0 - a.0).hypot(z.1 - a.1) / FLIGHT).max(0.05);
+        let mut now = 0.0;
+        for back in [false, true] {
+            let (a, z, lift) = if back { (z, a, half.1) } else { (a, z, -half.1) };
+            let mut k = 0.0;
+            while k < far {
+                let f = k / far;
+                let at = (a.0 + (z.0 - a.0) * f, a.1 + (z.1 - a.1) * f + lift * 4.0 * f * (1.0 - f));
+                self.arms.clear();
+                if let Some(s) = &b.sheet {
+                    let middle = (foot.0 + (at.0 + w * 0.5) * way, foot.1 - at.1 - high * 0.5);
+                    self.arms.extend(Arm::new(s, 0, -90 * (now / TURN) as i32, 5, middle, flip));
+                }
+                self.wait(g, 1.0 / 60.0);
+                k += 1.0 / 60.0;
+                now += 1.0 / 60.0;
+            }
+            if !back {
+                self.hit(g, i, t, b, h);
+            }
         }
+        self.arms.clear();
+        far
     }
     /// A hero's plain attack on `t` until the damage shows: one hop, all the
     /// blows, and the way back (`UpdateHoppingAttack` and the others).
     pub(super) fn six_strike(&mut self, g: &mut Game, i: usize, t: usize, h: &Hit) {
         let mut blades: Vec<Blade> = Vec::new();
-        for row in self.six_arms(g, i) {
+        let mut rows = self.six_arms(g, i);
+        if rows.is_empty() {
+            // (bare hands are a weapon too)
+            rows.push(1);
+        }
+        for row in rows {
             let asset = g.d.i("weapon", row, "battle_equipment_asset_id");
-            let name = g.d.s("battle_equipment_asset", asset, "asset_name").to_string();
             blades.push(Blade {
                 row,
-                sheet: g.sheets.get(&name),
+                sheet: g.sheets.get(g.d.s("battle_equipment_asset", asset, "asset_name")),
                 kind: g.d.i("battle_equipment_asset", asset, "type_id"),
                 motion: g.d.i("battle_equipment_asset", asset, "motion_type"),
                 fx: g.d.i("weapon", row, "battle_effect_asset_id"),
+                look: match h.dmg {
+                    _ if row != ULTIMA => 0,
+                    _ if h.hits == 0 => 2,
+                    ..SHORT => 2,
+                    SHORT..MIDDLING => 1,
+                    _ => 0,
+                },
             });
-        }
-        if blades.is_empty() {
-            blades.push(Blade { row: 1, sheet: None, kind: 3, motion: 7, fx: g.d.i("weapon", 1, "battle_effect_asset_id") });
         }
         let (k, count) = self.blow;
         let hand = self.units[i].six.hand.min(blades.len() - 1);
@@ -319,52 +382,74 @@ impl Battle {
         let pose = |me: &mut Battle, p: &'static str| me.units[i].pose = p;
         // How long the hit has been there when the hero is home again.
         let mut since;
+        let mut stays = false;
         if self.units[i].shift != 0.0 {
             // Another blow, on the spot.
             since = self.again(g, i, t, b, h, hand == 1);
-        } else if b.motion == 1 {
+        } else if b.motion == DICE {
+            // Thrown from a step forward, where the hero stays until the
+            // damage shows (tests/cases/ff6/strikes-8).
+            self.step_out(g, i, true);
             pose(self, "RightAttack_00");
-            self.hold(g, i, b, 1);
-            self.wait(g, 0.1);
+            self.wait(g, 0.05);
             pose(self, "WalkL_02");
-            self.hold(g, i, b, 2);
-            self.arc(g, i, b);
             self.hit(g, i, t, b, h);
-            self.wait(g, 0.1);
-            self.arms.clear();
-            since = 0.1;
+            self.wait(g, 0.117);
+            pose(self, "Default_00");
+            since = 0.117;
+            stays = true;
         } else {
-            let swings = b.motion == 2;
-            if swings {
-                self.hit(g, i, t, b, h);
-            }
+            // A swung weapon comes down in the middle of the hop, with its
+            // hit and its trail; one that flies is held up all the way.
+            let (swings, flies) = (b.motion == 2, matches!(b.motion, 4 | 9));
+            let mut down = false;
+            // (how long the blade has been coming down, if it fans out)
+            let (fans, mut fan) = (b.fans(), 0.0);
             self.hop(g, i, true, |me, g, f| {
-                me.units[i].pose = if swings && f <= 0.5 { "RightAttack_00" } else { "WalkL_02" };
-                if swings {
-                    me.hold(g, i, b, if f <= 0.5 { 1 } else { 2 });
+                me.units[i].pose = if (swings || flies) && f < 0.5 { "RightAttack_00" } else { "WalkL_02" };
+                if swings || flies {
+                    if fans && f >= 0.5 {
+                        me.fan(g, i, b, fan);
+                        fan += HOP_SECS / HOP_PARTS as f32;
+                    } else {
+                        me.hold(g, i, b, if swings && f >= 0.5 { 2 } else { 1 });
+                    }
+                }
+                if swings && f >= 0.5 && !down {
+                    down = true;
+                    me.arc(g, i, b);
+                    me.hit(g, i, t, b, h);
+                } else if down {
+                    me.arc(g, i, b);
                 }
             });
+            if fans {
+                fan = self.fan_down(g, i, b, fan);
+            }
             self.arms.clear();
-            since = 0.0;
             match b.motion {
                 2 => {
-                    self.arc(g, i, b);
-                    self.wait(g, STAY);
+                    self.wait(g, STAY - (fan - HOP_SECS * 0.5).max(0.0));
+                    // (the number's time counts from the start of the hop: `strike-sword`)
                     since = HOP_SECS + STAY;
                 }
                 3 => {
-                    pose(self, "Default_00");
+                    // A spear is thrust: it shows its second picture with the hit.
                     self.hold(g, i, b, 1);
                     self.wait(g, 0.03);
-                    pose(self, "Default_01");
                     self.hit(g, i, t, b, h);
+                    self.hold_arm(g, i, b.sheet.as_deref(), b.kind, (1, 1));
                     self.wait(g, 0.27);
                     self.arms.clear();
                     self.wait(g, 0.2);
                     since = 0.47;
                 }
-                4 => self.fling(g, i, t, b, h, 1),
-                5 | 6 => {
+                4 => {
+                    self.arc(g, i, b);
+                    since = self.throw_out(g, i, t, b, h) + CAUGHT;
+                    self.wait(g, CAUGHT);
+                }
+                5 | DARTS => {
                     if b.motion == 5 {
                         // (the pictures: `battle_anim_alias_table`)
                         for k in 0..8 {
@@ -373,33 +458,36 @@ impl Battle {
                         }
                         pose(self, "WalkL_02");
                     }
-                    self.fling(g, i, t, b, h, 3);
-                    self.wait(g, 0.2);
-                    since = 0.2;
+                    self.arc(g, i, b);
+                    self.fling(g, i, t, b, h);
+                    self.wait(g, CAUGHT);
+                    since = CAUGHT;
                 }
                 7 => {
                     self.hit(g, i, t, b, h);
+                    // (the fist jabs: `ChangePunchingWeaponView`)
                     for k in 0..20 {
-                        pose(self, if k % 2 == 0 { "WalkL_02" } else { "WalkL_00" });
+                        self.hold(g, i, b, 1 + k % 2);
                         self.wait(g, 0.05);
                     }
+                    self.arms.clear();
                     since = 1.0;
                 }
                 _ => {
                     // Rods, and what flies by its own effect.
-                    if b.motion == 8 {
+                    if b.motion == ROD {
                         self.hold(g, i, b, 1);
                         self.arc(g, i, b);
                     }
                     self.hit(g, i, t, b, h);
-                    let stay = if b.motion == 8 { 0.6 } else { 1.0 };
+                    let stay = if b.motion == ROD { 0.6 } else { 1.0 + CAUGHT };
                     self.wait(g, stay);
                     self.arms.clear();
                     since = stay;
                 }
             }
         }
-        if k + 1 >= count {
+        if k + 1 >= count && !stays {
             since += if self.units[i].shift != 0.0 { HOP_SECS } else { 0.0 };
             self.six_home(g, i);
         }
@@ -419,9 +507,21 @@ impl Battle {
         self.hold(g, i, b, 2);
         self.arc(g, i, b);
         self.hit(g, i, t, b, h);
-        self.wait(g, HOP_SECS);
+        let stay = if b.fans() {
+            self.fan_down(g, i, b, 0.0)
+        } else {
+            self.wait(g, HOP_SECS);
+            HOP_SECS
+        };
         self.arms.clear();
-        HOP_SECS
+        stay
+    }
+    /// Whoever still stands forward when the last blow's number shows (after
+    /// throwing dice) walks back meanwhile.
+    pub(super) fn six_back(&mut self, g: &mut Game, i: usize, more: bool) {
+        if self.rules == Rules::Six && self.plain && !more && self.units[i].hero.is_some() && self.mech.is_none() && self.units[i].shift != 0.0 {
+            self.step_out(g, i, false);
+        }
     }
     /// Back to the hero's own place.
     pub(super) fn six_home(&mut self, g: &mut Game, i: usize) {
@@ -492,7 +592,7 @@ impl Battle {
         if !icons.is_empty() {
             let n = icons[g.rng.range(0, icons.len() as i32 - 1) as usize];
             let name = g.d.s("battle_equipment_asset", n, "asset_name").to_string();
-            let b = Blade { row: 0, sheet: g.sheets.get(&name), kind: g.d.i("battle_equipment_asset", n, "type_id"), motion: 0, fx: 0 };
+            let b = Blade { row: 0, sheet: g.sheets.get(&name), kind: g.d.i("battle_equipment_asset", n, "type_id"), motion: 0, fx: 0, look: 0 };
             self.hold(g, t, &b, 1);
         }
         self.wait(g, 0.5);

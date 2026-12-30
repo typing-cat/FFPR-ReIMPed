@@ -284,6 +284,23 @@ fn paint_lean(scene: &Scene, dst: &mut Img, apart: bool, n: usize) {
         }
     }
 }
+/// The columns and rows a scene can touch.
+fn reach(scene: &Scene, ox: f32, size: (usize, usize)) -> [std::ops::Range<usize>; 2] {
+    if scene.batches.iter().any(|b| b.look.is_rush()) {
+        return [0..size.0, 0..size.1];
+    }
+    let (mut a, mut b) = ([f32::MAX; 2], [f32::MIN; 2]);
+    for v in scene.batches.iter().flat_map(|b| &scene.tris[b.tris.clone()]).flatten().map(|&i| &scene.v[i as usize]) {
+        for (k, at) in [v.x + ox, v.y].into_iter().enumerate() {
+            (a[k], b[k]) = (a[k].min(at), b[k].max(at));
+        }
+    }
+    let span = |k: usize, most: usize| {
+        let end = (b[k] + 2.0).clamp(0.0, most as f32) as usize;
+        ((a[k] - 2.0).max(0.0) as usize).min(end)..end
+    };
+    [span(0, size.0), span(1, size.1)]
+}
 fn paint_full(scene: &Scene, dst: &mut Img, apart: Option<&mut Vec<u32>>, dots: f32) {
     let (w, h) = (dst.w as usize, dst.h as usize);
     // Effects are placed in the middle zone of a wider picture.
@@ -291,14 +308,20 @@ fn paint_full(scene: &Scene, dst: &mut Img, apart: Option<&mut Vec<u32>>, dots: 
     let hands = if dots > 6000.0 { crate::base::crew::hands() } else { 1 };
     // Low strips, handed out in turn, keep all helpers busy.
     let tall = if hands == 1 { h } else { (h / 15).clamp(3, STRIP) };
+    let [cols, lines] = reach(scene, ox, (w, h));
     let done = |d: &mut [u32], sheet: Option<&mut [u32]>, y: usize| match sheet {
         None => rows(scene, d, w, y as i32, ox),
         Some(s) => {
-            s.fill(0);
+            // (only where the scene reaches: most are a spark on a clear sheet)
+            let lines = lines.start.max(y)..lines.end.min(y + d.len() / w);
+            let of = |l: usize| (l - y) * w + cols.start..(l - y) * w + cols.end;
+            lines.clone().for_each(|l| s[of(l)].fill(0));
             rows(scene, s, w, y as i32, ox);
-            for (d, s) in d.iter_mut().zip(s.iter()) {
-                if *s != 0 {
-                    put_sheet(d, *s);
+            for l in lines {
+                for (d, s) in d[of(l)].iter_mut().zip(&s[of(l)]) {
+                    if *s != 0 {
+                        put_sheet(d, *s);
+                    }
                 }
             }
         }

@@ -1,0 +1,30 @@
+system = "battle layout"
+about = "How weapons are held, raised and struck: weapon rows 2, 43 (equipment_asset_posture)"
+at = [3, 1]
+party = "1:2"
+checks = ["weapons"]
+steps = """
+log on
+strong
+equip 1 1 63
+battle 5
+until command 40
+wait 0.5
+press action
+wait 0.5
+press action
+wait 3.5
+endbattle
+until free 20
+equip 1 1 104
+battle 5
+until command 40
+wait 0.5
+press action
+wait 0.5
+press action
+wait 3.5
+endbattle
+until free 20
+log off
+"""

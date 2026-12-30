@@ -9,7 +9,7 @@ pub mod unity;
 use crate::import::effects as fxs;
 use crate::import::unity::{Bundle, Image};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub const FORMAT: &str = "9";
@@ -213,6 +213,12 @@ fn bundle_names(dir: &Path) -> Result<HashMap<String, PathBuf>, String> {
 /// so an older copy of the files gets just these added.
 pub fn effects_ready(out: &Path) -> bool {
     std::fs::read_to_string(out.join("effect/format.txt")).is_ok_and(|s| s.trim() == fxs::FORMAT)
+}
+
+/// Enough is there to play, perhaps with effects copied by an older version.
+#[cfg(target_os = "android")]
+pub fn playable(out: &Path) -> bool {
+    is_ready(out) && out.join("effect/format.txt").exists()
 }
 
 pub fn run_effects(game: &Path, gamedata: &Path, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String> {
@@ -462,8 +468,6 @@ fn faces(x: &mut Ex) -> Result<(), String> {
 fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String> {
     let what = "Copying battle, water and map effects";
     progress(0.0, what);
-    // Only the pictures and shapes that something uses are kept.
-    let _ = std::fs::remove_dir_all(x.out.join("effect"));
     let table = |n: &str| std::fs::read_to_string(x.out.join("master").join(n)).map(|s| csv(&s)).unwrap_or_default();
     let mut list: Vec<(String, &str)> = table("battle_effect_asset.csv").iter().map(|r| (r["asset_name"].to_lowercase(), "battle effect")).collect();
     let mut seen: HashSet<String> = list.iter().map(|l| l.0.clone()).collect();
@@ -474,6 +478,9 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
         }
     }
     let art = x.open("effects_textures")?;
+    // Only the pictures and shapes that something uses are kept; the old ones go
+    // once the original can be read.
+    let _ = std::fs::remove_dir_all(x.out.join("effect"));
     let mut pics = fxs::pictures(&art)?;
     let mut shapes = BTreeMap::new();
     let mut bad = vec![];
@@ -481,7 +488,7 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
     for (i, (n, kind)) in list.iter().enumerate() {
         progress(0.5 * i as f32 / list.len() as f32, what);
         let read = x.open(n).and_then(|b| {
-            pics.lend(&b);
+            pics.lend(&b, n);
             fxs::effect(&b, &mut pics, &mut shapes)
         });
         let lost = pics.lost();
@@ -496,22 +503,26 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
             Err(e) => bad.push(format!("effect {n}: {e}")),
         }
     }
-    // Some use the materials of an effect read after them, or of one that no
-    // table names.
+    // Some use the materials or the movement of an effect read after them, or
+    // of one that no table names.
     if later.iter().any(|l| l.1.iter().any(|&id| !pics.lends(id))) {
         let more: Vec<String> = x.names.keys().filter(|k| k.starts_with("ef_") && !seen.contains(*k)).cloned().collect();
         for n in more {
             if let Ok(b) = x.open(&n) {
-                pics.lend(&b);
+                pics.lend(&b, &n);
             }
         }
+    }
+    let homes: BTreeSet<String> = later.iter().flat_map(|l| &l.1).filter_map(|&id| pics.home(id).cloned()).collect();
+    for n in homes {
+        pics.lend_moves(&x.open(&n)?);
     }
     for (n, _) in later {
         match x.open(n).and_then(|b| fxs::effect(&b, &mut pics, &mut shapes)) {
             Ok(t) => x.save(&format!("effect/{n}.json"), t.as_bytes())?,
             Err(e) => bad.push(format!("effect {n}: {e}")),
         }
-        bad.extend(pics.lost().iter().map(|id| format!("effect {n}: its material {id} is nowhere")));
+        bad.extend(pics.lost().iter().map(|id| format!("effect {n}: its part {id} is nowhere")));
     }
     let mut modes = String::new();
     openings(x, &mut pics, &mut shapes, &mut modes, &mut bad);

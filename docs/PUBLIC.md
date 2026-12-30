@@ -33,7 +33,7 @@ If the game isn't found: `--game "/path/to/FINAL FANTASY VI PR"`. Other options:
    any more on the phone, and the app offers to remove a folder you had copied there yourself.
 
 Held upright, the game is at the top, the 2nd display below it and the touch buttons at the bottom. Held sideways the
-buttons lie see-through on the picture. Both ways have their own settings (Configuration: screen, 2nd display, size of
+buttons lie see-through on the picture. Both ways have their own settings (Configuration: camera, screen, 2nd display, size of
 the touch buttons, vibration). A, B, X and Y lie as on Nintendo's pads, with A at the right; *Button Layout* changes them to
 Xbox's (A at the bottom). A gamepad or keyboard can be connected at any time; the touch buttons hide until you touch the
 screen again. On a device with two screens the 2nd display goes to the other one; **this hasn't been tried on a real device yet**.
@@ -58,8 +58,9 @@ takes them back. They are for Android; `saves/ff6/` below is for the other syste
 | Full screen | F11 or Alt+Enter | |
 
 **2nd display** (Configuration, off at first): another 640x480 picture *Below* or to the *Right* of the game. While
-walking it shows the party or the map, whichever you choose; in a fight everyone's HP, MP, gauges and conditions, and an enemy's
-HP once Libra has told it. The menu and the large map open there, and the field stays in sight. A click on the
+walking it shows the party or the map, whichever you choose; in a fight everyone's HP, MP, gauges and conditions, and
+all about the enemies: level, weaknesses, what they hold, whether the group is new for the Veldt, and Lores Strago could learn
+("Foe Details" on *After Libra* keeps to what Libra has told). The menu and the large map open there, and the field stays in sight. A click on the
 page opens it. On the right, the game itself is 640x480.
 
 Saves go in `saves/ff6/`: an autosave, a quick save and ten slots. They are this program's own; the

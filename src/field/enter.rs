@@ -2,6 +2,12 @@
 use super::*;
 
 impl Game {
+    /// A map as the player wants to see it.
+    pub fn load_map(&self, id: i32) -> Result<Map, String> {
+        let mut m = Map::load(&self.d, id)?;
+        m.tone(self.d.ways.snes_tones && !self.settings.first_tones);
+        Ok(m)
+    }
     /// Loads a map and stands the party on one of its entry points.
     pub fn enter_map(&mut self, map: i32, point: i32) {
         // Off the world on a chocobo: it waits at the entrance.
@@ -17,7 +23,7 @@ impl Game {
         }
         let m = match &self.f.map {
             Some(m) if m.id == map => m.clone(),
-            _ => Rc::new(Map::load(&self.d, map).unwrap_or_else(|e| panic!("{e}"))),
+            _ => Rc::new(self.load_map(map).unwrap_or_else(|e| panic!("{e}"))),
         };
         let (mut x, mut y, mut dir, mut layer) = (m.w / 2, m.h / 2, 2, 2);
         let found = m

@@ -1,0 +1,9 @@
+system = "battle layout"
+about = "Every weapon of FFVI, one blow each: Death Tarot, left out of parts 1 to 8 (93, 98, 105, 110, 132 and 150 look like others there)"
+at = [21, 1]
+party = "2:20"
+steps = """
+log on
+strike 10 173  # Death Tarot
+log off
+"""

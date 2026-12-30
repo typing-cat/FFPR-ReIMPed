@@ -2,7 +2,6 @@
 use super::story::KEFKA_STEP;
 use super::*;
 use crate::battle::story::Story;
-use crate::draw::dye;
 use crate::fx::Deed;
 
 /// The pictures of `MotionType`, in its order.
@@ -244,10 +243,8 @@ impl Battle {
                 }
             }
             if over {
-                // What the last end did to the sky stays (Kefka's).
-                if p.target.is_some_and(|t| self.units[t].ends) {
-                    self.story.dim = p.show.as_ref().map(|s| s.backdrop()).filter(|d| *d != dye::PLAIN);
-                }
+                // What it did to the field stays (the sky at Kefka's end).
+                self.story.dim = p.show.as_ref().and_then(fx::Show::leaves_field).or(self.story.dim);
                 p.show = None;
             }
             p.t += dt;

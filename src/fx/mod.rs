@@ -94,6 +94,8 @@ struct State {
     wp: V3,
     wq: Q,
     ws: V3,
+    /// Its axes in the picture, from which places are reckoned.
+    wm: M3,
     over: Vec<(String, f32)>,
     sys: Sys,
     tail: Vec<(V3, f32)>,
@@ -207,6 +209,8 @@ impl Show {
         if roots.is_empty() {
             roots.push(0);
         }
+        // (what a reaction throws starts with it)
+        roots.retain(|&r| !fx.reacts.iter().any(|x| x.fly.as_ref().is_some_and(|w| w.node == r)));
         for r in roots {
             let x = &fx.nodes[r];
             let (kind, layer, at, delay, big) = x.place.as_ref().map_or((4, 0, 5, 0.0, false), |p| (p.kind, p.layer, p.at, p.delay, p.big));
@@ -240,7 +244,10 @@ impl Show {
                 // Parts of the world stand at the middle, once, whoever is meant
                 // (Dive Bomb's airship: tests/cases/ff6/fx-6).
                 let world = m.hold.is_none() && fx.nodes[m.node].place.as_ref().is_some_and(|p| p.kind == 1);
-                let whom: Vec<Option<usize>> = if r.who == 3 || world { vec![None] } else { (0..targets.len().min(9)).map(Some).collect() };
+                // (a part of the user's stays with them: the swish of FFVI's thrown stars)
+                let users = fx.nodes[m.node].place.as_ref().is_some_and(|p| matches!(p.kind, 2 | 3));
+                let whom: Vec<Option<usize>> =
+                    if r.who == 3 || world || users && m.hold.is_some() { vec![None] } else { (0..targets.len().min(9)).map(Some).collect() };
                 if m.hold == Some(false) {
                     // one of the effect's own parts (for no time at all: it
                     // stays where it is, `ef_ff6_bushimoon` in case `fx-3`)
@@ -272,9 +279,15 @@ impl Show {
             }
             if let Some(w) = &r.fly {
                 for t in targets {
-                    let (a, b) = (from.1.at(w.from, reverse), t.1.at(w.to, reverse));
+                    let off = |o: V3| if reverse { [-o[0], o[1], 0.0] } else { o };
+                    let (a, b) = (add(from.1.at(w.from, reverse), off(w.off[0])), add(t.1.at(w.to, reverse), off(w.off[1])));
                     crate::base::trace::fx("fly", (MIDDLE.0 + a[0], MIDDLE.1 - a[1]), (MIDDLE.0 + b[0], MIDDLE.1 - b[1]), 0);
-                    s.place(w.node, 0, r.delay, reverse, a, fx.nodes[w.node].scale, Some((i, a, b)));
+                    // It shows after its own time, on its own layer.
+                    let x = &fx.nodes[w.node];
+                    let (layer, wait) = x.place.as_ref().map_or((0, r.delay), |p| (p.layer, p.delay));
+                    s.front_next = covers(&fx.nodes[w.node..x.end], false);
+                    s.place(w.node, layer, wait, reverse, add(a, [0.0, 0.0, x.pos[2]]), x.scale, Some((i, a, b)));
+                    s.front_next = false;
                 }
             }
         }
@@ -367,6 +380,7 @@ impl Show {
                 wp: [0.0; 3],
                 wq: [0.0, 0.0, 0.0, 1.0],
                 ws: [1.0; 3],
+                wm: STILL,
                 over: vec![],
                 sys: Sys::default(),
                 tail: vec![],
@@ -423,8 +437,13 @@ impl Show {
             if let Some((r, a, b)) = c.fly {
                 let r = &fx.reacts[r];
                 let w = r.fly.as_ref().unwrap();
-                let k = (c.t / r.time.max(0.01)).min(1.0);
-                c.nodes[0].pos = [a[0] + (b[0] - a[0]) * on_keys(&w.x, k), a[1] + (b[1] - a[1]) * on_keys(&w.y, k), 0.0];
+                let k = ((self.t - r.delay) / r.time.max(0.01)).clamp(0.0, 1.0);
+                let deep = c.nodes[0].pos[2];
+                c.nodes[0].pos = [a[0] + (b[0] - a[0]) * on_keys(&w.x, k), a[1] + (b[1] - a[1]) * on_keys(&w.y, k), deep];
+                if w.turns && k < 1.0 {
+                    let at = c.nodes[0].pos;
+                    c.nodes[0].rot = euler([0.0, 0.0, (at[1] - b[1]).atan2(at[0] - b[0])]);
+                }
                 if k >= 1.0 {
                     c.nodes[0].on = false;
                 }
@@ -459,14 +478,15 @@ impl Show {
             }
             for i in 0..c.nodes.len() {
                 let up = fx.nodes[c.root + i].up;
-                let (pp, pq, ps, pseen) = if i == 0 {
-                    ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3], true)
+                let (pp, pq, ps, pm, pseen) = if i == 0 {
+                    ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3], STILL, true)
                 } else {
                     let p = &c.nodes[up as usize - c.root];
-                    (p.wp, p.wq, p.ws, p.seen)
+                    (p.wp, p.wq, p.ws, p.wm, p.seen)
                 };
                 let s = &mut c.nodes[i];
-                s.wp = add(pp, turn(pq, each(ps, s.pos)));
+                s.wp = add(pp, through(&pm, s.pos));
+                s.wm = within(&pm, s.rot, s.scale);
                 s.wq = qmul(pq, s.rot);
                 s.ws = each(ps, s.scale);
                 // Well behind the camera: out of the picture.
@@ -670,6 +690,10 @@ impl Show {
             d.signum() as i32
         }
     }
+    /// The tint an effect leaves on the field when it is over (`isNotReset`).
+    pub fn leaves_field(&self) -> Option<Dye> {
+        self.fx.reacts.iter().any(|r| r.kind == 3 && r.keep && r.who == 1 && self.t >= r.delay).then(|| self.backdrop())
+    }
     pub fn backdrop(&self) -> Dye {
         self.dyes(|r| r.who == 1)
     }
@@ -761,7 +785,7 @@ impl Show {
     /// Follows someone who moved.
     pub fn move_to(&mut self, s: Spot) {
         let fx = self.fx.clone();
-        for c in &mut self.casts {
+        for c in self.casts.iter_mut().filter(|c| c.held.is_empty()) {
             let x = &fx.nodes[c.root];
             let at = x.place.as_ref().map_or(5, |p| p.at);
             let z = c.nodes[0].pos[2];
@@ -771,6 +795,17 @@ impl Show {
             }
             c.nodes[0].pos[2] = z;
         }
+    }
+    /// Takes a thrown blade along with its trail and what bursts from it; what is held by someone stays
+    /// with them (`throw-stars`). The trail doesn't make the flight of its own that the effect has for it.
+    pub fn carry(&mut self, s: Spot) {
+        let fx = self.fx.clone();
+        for c in &mut self.casts {
+            c.fly = None;
+            // (as near as the figure it is thrown at, which it covers)
+            c.front = c.layer == 4 && covers(&fx.nodes[c.root..fx.nodes[c.root].end], false);
+        }
+        self.move_to(s);
     }
     /// How far one of those it plays on is moved from their place right now
     /// (dots, right and up): Control's trembling, Flurry's blows.

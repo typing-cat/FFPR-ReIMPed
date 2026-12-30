@@ -1,0 +1,46 @@
+system = "own systems"
+about = "Mog learns the dance of the ground, the other Moogles don't"
+at = [21, 1]
+party = "1:40 21:40 11:40"
+checks = ["learns"]
+steps = """
+original: owned
+ours: owned
+foes 26 213 0 0
+battle 26 2
+until command 40
+still
+act 11 h1 h1
+act 1351 f1 h1
+act 11 h1 h1
+wait 3
+foehp 1
+until command 20
+press action
+wait 0.6
+press action
+wait 0.6
+press action
+wait 4
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+wait 2
+press action
+until free 40
+original: owned
+ours: owned
+log on
+wait 0.5
+log off
+"""
