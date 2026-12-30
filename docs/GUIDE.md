@@ -21,7 +21,7 @@ All six games run on one engine, here and in the original. So:
 - A later game's list starts shorter: tick what the shared fix already covers,
   after running its checks, never by assumption.
 
-Finished: FFVI with its first twelve systems, tidying the code, the skill, Android and the 2nd display up to
+Finished: FFVI but for system 7 (reopened 2026-12-30), tidying the code, the skill, Android and the 2nd display up to
 their release. What is being done now is the "Now:" line of `STATUS.md`.
 
 ## The four steps, for every system
@@ -53,13 +53,12 @@ in `STATUS.md`, every kind on it has a measured rule, and its cases pass.
 | 4 | **Maps** | every row of `map` | `tools/runall.py N maps`, then pictures against the original | one map per kind: roofs, layers, one-time tiles, effects, water, doors, the world from the air | every map shows its layers, people and effects; one-time things happen once |
 | 5 | **Battle layout** | every row of `monster_party` | `tools/runall.py N battles` | one formation per place pattern; party in both rows; flying, large and many-part monsters | feet match within 2 dots; no unexplained overlap |
 | 6 | **Monster scripts** | every `sc_ai_*` and `sc_b_*` command (`tools/sweep.py`) | sweep first, then each boss against a party made `strong` | bosses with phases, counters or timed moves | every command handled; every boss goes through its phases |
-| 7 | **Battle effects** | every effect an ability, item or weapon names, by where it is placed: on a target, on all, from user to target, full screen | play each effect once (`effect N`) | one per placement: place, layer, length, and when the numbers appear | each placement has a rule; no effect is missing |
+| 7 | **Battle animations** | everything that moves in a fight, by content or ability id (what looks the same counts once): every weapon, bare hands and thrown thing; every spell, summon, item, command and special move; every blow and ability of a monster; being hit, dodging, conditions, dying, winning. For effects also by where they are placed: on a target, on all, from user to target, full screen | play each once (`strike`, `throw`, `effect N`), one case per group, every picture kept (`strikes-1` to `-9` of FFVI) | the same cases in the original, slowed by `pace`: place and layer, steps and poses, how things are held, path, arc, colours, length, sounds, flashes, when the numbers show | each placement has a rule and no effect is missing; every look on the list was laid beside the original's, picture by picture, and what differed has a rule in `MECHANICS.md` |
 | 8 | **Battle rules** | every value marked `estimated` in `mechanics.json`; every ability function | sweep: functions used by the data but not in the code | the same blow many times in both: damage, hit rate, status, steal, gauge speed | no value is `estimated` without a reason written beside it |
 | 9 | **The game's own systems** | the table below | cases per command or job | each command once | each does what the original's does |
 | 10 | **Menus and screens** | every menu, shop, save, naming and results screen | one tour that opens each | one picture of each, same party on both sides | same windows, texts and numbers. Our layout is 4:3 on purpose |
 | 11 | **Sound** | every sound and tune asked for by scripts, abilities, maps and menus | each one asked for is found and plays | when it starts, loops, fades; which tune after a battle | nothing asked for is silent |
 | 12 | **System interactions** | every pair in `INTERACTIONS.md`, for each part of the story | `tools/interact.py N` | each pair where two rules meet and neither says who wins | every check runs with no finding that isn't explained, for every part of the story |
-| 13 | **Battle animations** | everything that moves in a fight, by content or ability id (what looks the same counts once): every weapon, bare hands and thrown thing; every spell, summon, item, command and special move; every blow and ability of a monster; being hit, dodging, conditions, dying, winning. System 7 has the rules of placement; here each one is watched | one case per group, each animation played once, every picture kept (`strikes-1` to `-9` of FFVI for weapons, `effect N` for the rest) | the same cases in the original, slowed by `pace`: steps and poses, how things are held, path, arc, colours, length, sounds, flashes, when the numbers show | every look on the list was laid beside the original's, picture by picture, and what differed has a rule in `MECHANICS.md` |
 
 Speed is no system of this list: the owner checks it. But a fix that makes
 a frame clearly slower isn't finished.
@@ -77,7 +76,7 @@ a frame clearly slower isn't finished.
 
 ## When a game is finished
 
-Its thirteen systems are closed; before the next game is begun, in this order:
+Its twelve systems are closed; before the next game is begun, in this order:
 
 1. **A pass over the code it added**, by `../CODEREFERENCE.md`: every exception its gate still
    lists for the game's files is removed or gets its reason.
