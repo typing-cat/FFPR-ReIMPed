@@ -67,13 +67,14 @@ impl Arm {
     }
 }
 impl Battle {
-    /// The weapon in fighter `i`'s hand, raised (1) or brought down (2).
-    pub(super) fn hold_arm(&mut self, g: &Game, i: usize, s: Option<&Sheet>, kind: i32, shake: i32) {
+    /// The weapon in fighter `i`'s hand, raised (1) or brought down (2), so many
+    /// pictures on.
+    pub(super) fn hold_arm(&mut self, g: &Game, i: usize, s: Option<&Sheet>, kind: i32, (shake, on): (i32, i32)) {
         self.arms.clear();
         let t = g.d.t("equipment_asset_posture");
         let (Some(s), Some(r)) = (s, posture(&g.d, kind, shake)) else { return };
         let u = &self.units[i];
-        let n = t.i(r, "start_number");
+        let n = t.i(r, "start_number") + on;
         let back = g.d.ways.reversed_bow.filter(|b| n >= b.0);
         let x = back.map_or(t.i(r, "x_position"), |b| b.1);
         let at = (u.x as f32 + u.shift + x as f32 * u.way(), (u.y - t.i(r, "y_position")) as f32);

@@ -286,7 +286,7 @@ impl Battle {
                 poses = [poses[1], poses[if g.d.ways.draws_back.contains(&motion) { 0 } else { 1 }]];
             }
             self.units[i].pose = poses[0];
-            self.hold_arm(g, i, sheet.as_deref(), kind, 1);
+            self.hold_arm(g, i, sheet.as_deref(), kind, (1, 0));
             self.wait(g, if n == 0 { POSE_SECS } else { RERAISE_SECS });
             self.units[i].pose = poses[1];
             if h.hits > 0 {
@@ -296,7 +296,7 @@ impl Battle {
                 self.spark(g, fx_id, i, t);
             }
             for &(shake, secs) in &steps {
-                self.hold_arm(g, i, sheet.as_deref(), kind, shake);
+                self.hold_arm(g, i, sheet.as_deref(), kind, (shake, 0));
                 self.wait(g, secs);
             }
         }

@@ -43,6 +43,7 @@ Checks (each prints PASS, FAIL or SKIP with the numbers):
 """
 import difflib
 import json
+import math
 import re
 import subprocess
 import sys
@@ -448,8 +449,9 @@ def rests(orig, ours):
 
 def weapons(orig, ours):
     """Where a hero holds the weapon: its middle from the hero's foot, and its
-    size as turned. Every place the original showed must be one of ours (a party
-    attacked from behind stands on the left, and all is mirrored)."""
+    size as turned. Every place the original showed must be one of ours, or lie
+    on the way between two of ours when it flies (a party attacked from behind
+    stands on the left, and all is mirrored)."""
     def held(log, hero, arm):
         seen = {}
         for _, st in frames(log):
@@ -471,7 +473,16 @@ def weapons(orig, ours):
         return lambda o: (lambda r: r and (r[0] + r[2] / 2, r[1] + r[3]))(pick(o))
     a = held(orig, foot(theirs("BattlePlayer(Clone)/CharaObject/Mesh")), theirs("BattleWeapon/Weapon"))
     b = held(ours, foot(mine("hero")), mine("weapon"))
-    lost = sorted(p for p in a if not any(p[2:] == q[2:] and abs(p[0] - q[0]) <= 1 and abs(p[1] - q[1]) <= 1 for q in b))
+    # (in the order they came: a step of a flight is no longer than this)
+    way = list(b)
+    legs = [(q, q) for q in way] + [(p, q) for p, q in zip(way, way[1:]) if p[2:] == q[2:] and math.dist(p[:2], q[:2]) <= 12]
+
+    def off(p, leg):
+        (ax, ay), (bx, by) = leg[0][:2], leg[1][:2]
+        long = (bx - ax) ** 2 + (by - ay) ** 2
+        k = max(0, min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / long)) if long else 0
+        return max(abs(ax + k * (bx - ax) - p[0]), abs(ay + k * (by - ay) - p[1]))
+    lost = sorted(p for p in a if not any(p[2:] == g[0][2:] and off(p, g) <= 1.5 for g in legs))
     if a:
         report("weapons", not lost, f"{len(a)} ways of holding it in the original; not in ours {lost} (ours {sorted(b)})")
     else:

@@ -610,7 +610,7 @@ impl Battle {
         s.scene(layer, scene);
         // (4 and 5 are among the fighters, straight onto the picture: Tiger's
         // sphere turns the fight itself into its negative, tests/cases/ff6/tiger)
-        crate::fx::paint::paint(scene, lo, (1..=3).contains(&layer).then_some(sheet));
+        crate::fx::paint::paint(scene, lo, (0..=3).contains(&layer).then_some(sheet));
     }
     /// Moves the effects on and keeps the signs of lasting conditions in step
     /// with who has them.

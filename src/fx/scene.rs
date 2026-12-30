@@ -359,7 +359,8 @@ pub(super) fn draw_dot(out: &mut Scene, s: &State, d: &Draw, p: &System, (sheet,
             let b = out.v.len() as u32;
             let mirror = if flip != d.flip[0] { -1.0 } else { 1.0 };
             for ((v, w), &a) in m.v.iter().zip(&m.uv).zip(&m.a) {
-                let v = [v[0] * mirror + d.pivot[0], v[1] + d.pivot[1], v[2] + d.pivot[2]];
+                // (its depth counts towards the viewer: the flail's arc in `weapons-moogles`)
+                let v = [v[0] * mirror + d.pivot[0], v[1] + d.pivot[1], v[2] - d.pivot[2]];
                 let r = add(at, turn(q, each(v, z)));
                 out.v.push(V {
                     x: MIDDLE.0 + r[0],

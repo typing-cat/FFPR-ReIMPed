@@ -418,8 +418,9 @@ pub(super) fn due(fx: &Effect, root: usize, nodes: &[State], p: &System, sys: &m
         s.t += dt;
         let end = s.t >= p.len && !p.again;
         let now = s.t.min(if p.again { f32::MAX } else { p.len });
-        let part = (now / p.len).fract();
-        let rate = p.rate.at(if end { 1.0 } else { part }, dice.f());
+        // (its last moment is the end and not the start again: the flail's arc)
+        let part = if end { 1.0 } else { (now / p.len).fract() };
+        let rate = p.rate.at(part, dice.f());
         s.acc += rate * (now - was).max(0.0) + p.dist.at(part, 0.5) * moved;
         let k = s.acc.floor().max(0.0);
         s.acc -= k;

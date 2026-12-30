@@ -178,7 +178,7 @@ impl Battle {
     }
     /// The weapon in the hand, raised (1) or brought down (2).
     fn hold(&mut self, g: &Game, i: usize, b: &Blade, shake: i32) {
-        self.hold_arm(g, i, b.sheet.as_deref(), b.kind, shake);
+        self.hold_arm(g, i, b.sheet.as_deref(), b.kind, (shake, 0));
     }
     /// The hit's effect on the target.
     fn hit(&mut self, g: &mut Game, i: usize, t: usize, b: &Blade, h: &Hit) {
@@ -197,7 +197,8 @@ impl Battle {
         }
     }
     /// What the weapon leaves in the air: at the hero, a rod's at its head
-    /// (`WeaponsTrailEffect.PlayEffect`).
+    /// (`WeaponsTrailEffect.PlayEffect`). It stays with the hero through the
+    /// rest of the hop (`weapons-moogles`): called again, it only moves on.
     fn arc(&mut self, g: &mut Game, i: usize, b: &Blade) {
         let Some(e) = g.effect(trail(b.row)) else { return };
         let mut at = self.spot(&g.d, i);
@@ -206,7 +207,10 @@ impl Battle {
             at.y += y as f32 + ROD_HEAD.1 * h as f32;
             (at.w, at.h) = (0.0, 0.0);
         }
-        self.echoes.push(fx::Show::new(e, (i, at), &[(i, at)], self.units[i].turn, g.frame as u32 + 1));
+        match self.echoes.iter_mut().find(|s| s.plays(&e) && s.from == i) {
+            Some(s) => s.stand(0, at, vec![at]),
+            None => self.echoes.push(fx::Show::new(e, (i, at), &[(i, at)], self.units[i].turn, g.frame as u32 + 1)),
+        }
     }
     /// A way of `HOP.0` dots there (or back) in `HOP_SECS`.
     fn hop(&mut self, g: &mut Game, i: usize, out: bool, mut each: impl FnMut(&mut Battle, &mut Game, f32)) {
@@ -228,7 +232,7 @@ impl Battle {
         let (u, v) = (&self.units[i], &self.units[t]);
         let (way, flip) = (u.way(), u.turn);
         let from = (u.x as f32 + u.shift - 8.0 * way, u.y as f32 - 12.0);
-        let mid = v.x as f32 + if v.hero.is_none() { v.w as f32 * 0.5 } else { 0.0 };
+        let mid = v.x as f32;
         let (w, high) = (v.w as f32, v.h as f32);
         // The near side of the target, up to a quarter of its size off.
         let off = |n: u32| ((g.frame as u32).wrapping_mul(2_654_435_761) >> (n * 5) & 31) as f32 / 15.5 - 1.0;
@@ -277,7 +281,7 @@ impl Battle {
         // (measured from the hero's foot, forward and up; the place aimed at
         // counts from the weapon's own and not from the hero's, as in the original)
         let foot = (u.x as f32 + u.shift, u.y as f32);
-        let mid = v.x as f32 + if v.hero.is_none() { v.w as f32 * 0.5 } else { 0.0 };
+        let mid = v.x as f32;
         let half = ((v.w as f32 + w) * 0.5, (v.h as f32 + high) * 0.5);
         let a = (held.0 as f32, held.1 as f32);
         let z = ((mid - foot.0) * way - a.0 - half.0, foot.1 - v.y as f32 - a.1 + half.1);
@@ -361,6 +365,8 @@ impl Battle {
                     down = true;
                     me.arc(g, i, b);
                     me.hit(g, i, t, b, h);
+                } else if down {
+                    me.arc(g, i, b);
                 }
             });
             self.arms.clear();
@@ -371,11 +377,11 @@ impl Battle {
                     since = HOP_SECS + STAY;
                 }
                 3 => {
-                    pose(self, "Default_00");
+                    // A spear is thrust: it shows its second picture with the hit.
                     self.hold(g, i, b, 1);
                     self.wait(g, 0.03);
-                    pose(self, "Default_01");
                     self.hit(g, i, t, b, h);
+                    self.hold_arm(g, i, b.sheet.as_deref(), b.kind, (1, 1));
                     self.wait(g, 0.27);
                     self.arms.clear();
                     self.wait(g, 0.2);
