@@ -3,11 +3,12 @@
 Kept up to date by whoever works on it; how to work is in `GUIDE.md`. Numbers
 come from the tools, on the date given.
 
-**FFVI is finished: all twelve systems are closed** (2026-12-29); v0.7.1 is out, in two versions: the developer's with
+**FFVI is finished: its first twelve systems are closed** (2026-12-29). System 13, attack animations, was added on
+2026-12-30: FFVI's 91 weapons are done, its monsters' blows are still to do. Releases come in two versions: the developer's with
 all six games, and the public one with FFVI alone (`--features public`).
 
 **The code audit is done** (2026-12-29) and merged: `AUDIT.md` has its goals and numbers.
-**v0.9.1 is published** (2026-12-30; v0.9.0 the day before). **Next:** FFV, system 1.
+**v0.9.1 is published** (2026-12-30; v0.9.0 the day before). **Next:** system 13 for FFVI's monsters, then FFV, system 1.
 **In v0.9.1,** four more reports from the owner's playing, fixed for all six games:
 - Flights of effects begin and end where the data says and turn with their way (the Boomerang; FFV's arrow couldn't be seen at all). The effects
   are copied anew for it (format 26, now 27), so an installed game asks for its folder again.
@@ -15,7 +16,7 @@ all six games, and the public one with FFVI alone (`--features public`).
 - What an effect turned dark for good stays dark (the end of Terra's memory).
 - The 2nd display tells all about the foes, or only what Libra has shown ("Foe Details").
 
-**Checked:** each of FFVI's 91 weapons against the original (cases `strikes-1` to `-9`, `throw-stars`, `strike-fist`). Next: I to V's. Fixed on the way:
+**Checked:** each of FFVI's 91 weapons against the original (cases `strikes-1` to `-9`, `throw-stars`, `strike-fist`). I to V's follow as system 13 of each game. Fixed on the way:
 - Slashes that never faded (Assassin's Dagger, claws and others): their movement lies in another effect's file. Copied anew: format 27.
 - Critical hits of all six games: the flash's moment, length and strength come from the data.
 - Sparks on the wrong side of the stroke, in 34 effects of III to VI (katanas, brushes, flame sword, Aeroga, Razor Gale).
@@ -46,6 +47,7 @@ Closed = every item runs, every kind has a measured rule, its cases pass.
 | 10 | Menus | **closed 2026-12-28** | open | open | open | open | open |
 | 11 | Sound | **closed 2026-12-28** | open | open | open | open | open |
 | 12 | System interactions | **closed 2026-12-29** | open | open | open | open | open |
+| 13 | Attack animations | open (91 weapons done, monsters' blows not) | open | open | open | open | open |
 
 **FFVI plays from start to end (2026-12-26).** Three runs of the story robot began at the
 opening with nothing set (`FFPR_STORY=9000000`, `FFPR_SEED` 1 to 3). Two reached THE END and the title

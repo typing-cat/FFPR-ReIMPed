@@ -21,7 +21,7 @@ All six games run on one engine, here and in the original. So:
 - A later game's list starts shorter: tick what the shared fix already covers,
   after running its checks, never by assumption.
 
-Finished: FFVI with its twelve systems, tidying the code, the skill, Android and the 2nd display up to
+Finished: FFVI with its first twelve systems, tidying the code, the skill, Android and the 2nd display up to
 their release. What is being done now is the "Now:" line of `STATUS.md`.
 
 ## The four steps, for every system
@@ -59,6 +59,7 @@ in `STATUS.md`, every kind on it has a measured rule, and its cases pass.
 | 10 | **Menus and screens** | every menu, shop, save, naming and results screen | one tour that opens each | one picture of each, same party on both sides | same windows, texts and numbers. Our layout is 4:3 on purpose |
 | 11 | **Sound** | every sound and tune asked for by scripts, abilities, maps and menus | each one asked for is found and plays | when it starts, loops, fades; which tune after a battle | nothing asked for is silent |
 | 12 | **System interactions** | every pair in `INTERACTIONS.md`, for each part of the story | `tools/interact.py N` | each pair where two rules meet and neither says who wins | every check runs with no finding that isn't explained, for every part of the story |
+| 13 | **Attack animations** | every weapon, by content id (those with the same picture, effect and arc count once), bare hands, what can be thrown, and every blow of a monster (`battle_effect_asset_id` of `monster`) | `strike` and `throw` cases, one blow each, every picture kept (`strikes-1` to `-9` of FFVI show how) | the same cases in the original, slowed by `pace`: the hero's steps and poses, how the weapon is held and swung, its arc, the hit effect, the critical flash, when the damage shows | every look on the list was laid beside the original's, picture by picture, and what differed has a rule in `MECHANICS.md` |
 
 Speed is no system of this list: the owner checks it. But a fix that makes
 a frame clearly slower isn't finished.
@@ -76,7 +77,7 @@ a frame clearly slower isn't finished.
 
 ## When a game is finished
 
-Its twelve systems are closed; before the next game is begun, in this order:
+Its thirteen systems are closed; before the next game is begun, in this order:
 
 1. **A pass over the code it added**, by `../CODEREFERENCE.md`: every exception its gate still
    lists for the game's files is removed or gets its reason.
