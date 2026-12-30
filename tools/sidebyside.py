@@ -99,7 +99,9 @@ class Case:
 
     def translate(self, side):
         """The steps as the driver's commands (original) or tour orders (ours)."""
-        o, out = side == "original", []
+        o = side == "original"
+        # (ours shows FFVI's worlds in the SNES's colours otherwise)
+        out = [] if o else ["look 50 0 1"]
         for s in self.setup + self.steps:
             m = re.match(r"(original|ours):\s*(.*)", s)
             if m:

@@ -62,7 +62,8 @@ unless a rule here says otherwise.
   ends the fight). There is no auto-battle switch in such fights.
   NoResultNoSave and NoFanfareNoResult skip the spoils window (no experience,
   gil, items or new levels); the fanfare plays unless NoFanfare or
-  NoFanfareNoResult is set (**estimated**). `ATBGaugeMax`, `BattleAnim` and
+  NoFanfareNoResult is set, with the spoils window or without (the sound log of `ff6/fight-no-fanfare`: the guards of the
+  moogles' defence). `ATBGaugeMax`, `BattleAnim` and
   the AI hooks (`ExecBattleAI`, `SyncBattleAI`) are not drawn.
 - **Victory and defeat music**: `game_constant_int` `BGM_BATTLE_WIN` and
   `BGM_BATTLE_LOSE` (0 = no tune). The later games' title tunes are not known
@@ -1347,7 +1348,12 @@ the next lower place if only foes may be aimed at.
 36 Dissolve, 37 Dice, 38 Rotation, 39 Offset, 40 ShakeEntity, 41 PlaySe, 42 SwitchBgSprite,
 43 AlwaysUpdatingSprite, 44 MoveCharaV2IgnoreSelfTarget, 45 ConditionEffectView.
 
-- `isNotReset`: what a reaction did stays when its time is over (the sky dimmed at Kefka's end).
+- `isNotReset`: what a reaction did stays when its time is over (the sky dimmed at Kefka's end, the burning
+  ground gone black in Terra's memory: `ff6/scene-flashback-end`).
+- Curve (`EffectReactionCurve.UpdateReactionTransform`): from the user's spot plus `startPositionOffsetPos` to the target's plus
+  `endPositionOffsetPos` (FFVI's Boomerang and Wing Edge turn 60 dots beyond the target; mirrored for the foes' side), each axis by its own curve.
+  With `isTurn` it is turned each picture by the angle from its end point to itself, whatever turn the prefab had
+  (`EffectAngleAdiustment`): FFV's arrow lies edge-on until then.
 - Dissolve: dots whose place in its picture is brighter than the curve's value are gone.
 - MoveCharaProg: away from its place, curves × `maxPosition`; curves shorter than the time repeat.
 - Kefka's end (1041): sky × (0.37, 0.32, 0.29) from 0.8 s over 2 s, he sinks 90 dots in 25 s from

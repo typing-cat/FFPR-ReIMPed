@@ -371,12 +371,17 @@ impl Effect {
         v
     }
 }
+/// Something thrown from one figure to another (`EffectReactionCurve`).
 pub(super) struct Fly {
     pub(super) x: Keys,
     pub(super) y: Keys,
     pub(super) from: i32,
     pub(super) to: i32,
     pub(super) node: usize,
+    /// How far beside the figures it starts and ends.
+    pub(super) off: [V3; 2],
+    /// It turns with its way.
+    pub(super) turns: bool,
 }
 
 /// An effect as it was read, ready to be played any number of times.

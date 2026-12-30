@@ -750,13 +750,14 @@ def learns(orig, ours):
 
 
 def asked(path):
-    """What was asked of the sound: [tunes and places' sounds], [other sounds].
+    """What was asked of the sound: [tunes and places' sounds], [other sounds], and whether the log tells of sound at all.
     Asking for what a channel already has does nothing."""
-    tunes, sounds, there = [], [], {}
+    tunes, sounds, there, any_line = [], [], {}, False
     with read(path) as f:
         for line in f:
             if '"k":"snd"' not in line:
                 continue
+            any_line = True
             o = json.loads(line)
             a, do = o["a"], o["do"]
             if do == "PlaySe":
@@ -769,13 +770,13 @@ def asked(path):
             elif do == "Stop" and len(a) in (2, 3):
                 # (the original's Stop of a tune has a third word, a place's sound none)
                 there.pop(("PlayBgm" if len(a) == 3 else "PlayEnvSe", a[0]), None)
-    return tunes, sounds
+    return tunes, sounds, any_line
 
 
 def heard(orig, ours):
     theirs, mine = asked(orig), asked(ours)
     for check, a, b in zip(("tunes", "sounds"), theirs, mine):
-        if not a:
+        if not theirs[2]:
             report(check, None, "the original's log has none (or is older than the sound lines)")
             continue
         said = []

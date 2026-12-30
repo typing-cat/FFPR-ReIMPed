@@ -6,7 +6,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
 /// Bumped whenever what is written here changes.
-pub const FORMAT: &str = "25";
+pub const FORMAT: &str = "26";
 /// A kind of our own among the reactions: the blades a leap comes down with.
 const BLADES: i64 = 100;
 
@@ -358,6 +358,7 @@ impl One<'_> {
     fn reaction_kind(&mut self, me: usize, v: &Val, r: &mut Value) {
         let e = v.at("effectProperty");
         let w = e.at("cruveProperty");
+        let two = |v: &Val| [num(v.at("x").f()), num(v.at("y").f())];
         // What it did stays when its time is over.
         if e.at("isNotReset").i() == 1 {
             r["keep"] = json!(1);
@@ -372,7 +373,6 @@ impl One<'_> {
             }
         }
         // What it does to the figure's (or the field's) picture itself.
-        let two = |v: &Val| [num(v.at("x").f()), num(v.at("y").f())];
         let waves = |w: &Val| json!({"often": num(w.at("frequency").f()), "far": two(w.at("amplitude")), "speed": num(w.at("speed").f())});
         match v.at("currentType").i() {
             8 => {
@@ -436,7 +436,8 @@ impl One<'_> {
         if v.at("currentType").i() == 11 {
             // something thrown from one side to the other
             r["fly"] = json!({"x": keys(w.at("animationCurveX")), "y": keys(w.at("animationCurveY")), "from": w.at("startPositionType").i(),
-                "to": w.at("endPositionType").i(), "turn": w.at("isTurn").i()});
+                "to": w.at("endPositionType").i(), "turn": w.at("isTurn").i(),
+                "off": [two(w.at("startPositionOffsetPos")), two(w.at("endPositionOffsetPos"))]});
             // (the reaction is added after this)
             let nth = self.nodes[me]["react"].as_array().map_or(0, Vec::len);
             self.flying.push((me, nth, w.at("curvePrefab").link().0));

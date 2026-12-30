@@ -691,7 +691,10 @@ impl Battle {
             self.show = Some(s);
         }
         if self.show.as_mut().is_some_and(|s| !s.step(dt)) {
-            if let Some(s) = self.show.take().filter(|_| g.time < self.vanished.1) {
+            let done = self.show.take();
+            // (the burning ground in Terra's memory: `ff6/scene-flashback-end`)
+            self.story.dim = done.as_ref().and_then(fx::Show::leaves_field).or(self.story.dim);
+            if let Some(s) = done.filter(|_| g.time < self.vanished.1) {
                 self.vanished.0 = (0..self.units.len()).filter(|&i| s.vanished(i)).collect();
             }
         }

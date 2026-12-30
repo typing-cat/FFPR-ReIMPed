@@ -1,0 +1,28 @@
+system = "battle layout"
+about = "Cosmog's Boomerang, which flies by an effect of its own (the original's burst, slowed, goes to /tmp/ffpr-moogles)"
+at = [21, 1]
+party = "28:20"
+checks = ["weapons"]
+steps = """
+log on
+party 28:20
+goto 21 1
+until free 20
+wait 0.5
+battle 26
+until command 40
+still
+wait 0.4
+press action
+wait 0.25
+original: speed 0.35
+original: burst /tmp/ffpr-moogles/28
+press action
+original: wait 9
+original: burst off
+original: speed 1
+wait 3
+endbattle
+until free 40
+log off
+"""
