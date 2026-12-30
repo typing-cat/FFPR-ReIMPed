@@ -162,7 +162,7 @@ pub(super) fn six_physical(d: &Data, rng: &mut crate::base::rng::Rng, a: &Unit, 
 /// Lightbringer, Ragnarok, Punisher, for who can use magic. And the rod that heals whom it strikes.
 const MP_BLADES: [i32; 5] = [14, 25, 28, 29, 61];
 const HEALING_ROD: i32 = 53;
-const ULTIMA: i32 = 30;
+pub(super) const ULTIMA: i32 = 30;
 const VALIANT: i32 = 11;
 pub(super) const BLOOD_SWORD: i32 = 20;
 

@@ -40,6 +40,7 @@ fn entrance(cid: i32, opening: u8, turned: bool) -> Option<i32> {
 /// damage shows after the hop's beginning.
 const HOP: (f32, f32) = (24.0, 8.0);
 const HOP_SECS: f32 = 0.125;
+const HOP_PARTS: i32 = 8;
 const STAY: f32 = 0.54;
 const SHOWS: f32 = 1.05;
 /// Between a number showing and the next blow of the same attack.
@@ -69,12 +70,23 @@ const APART: f32 = 0.033;
 const STUCK: f32 = 0.067;
 /// Ways of being used (`motion_type`), and where a rod's head is in its
 /// picture.
+/// (dice aren't seen in the hand, only thrown: `strikes-8`)
+const DICE: i32 = 1;
 const DARTS: i32 = 6;
 const ROD: i32 = 8;
 const ROD_HEAD: (f32, f32) = (0.3125, 0.75);
-/// The arc a blade leaves in the air, by weapon (`WeaponsTrailEffect`).
-fn trail(w: i32) -> i32 {
+/// How long the Ultima Weapon at full strength takes to come down, with its
+/// pictures behind it (half a strike's time: `UpdateHoppingAttack`).
+const FAN_SECS: f32 = 0.25;
+/// Below this damage its blade is short, and below that middling
+/// (`DoEffectActFunction.ChangeUltimaWeaponSprite`).
+const SHORT: i32 = 500;
+const MIDDLING: i32 = 1000;
+/// The arc a blade leaves in the air, by weapon and which of its pictures it
+/// shows (`WeaponsTrailEffect`, `LoadUltimaWeaponEffect`).
+fn trail(w: i32, look: i32) -> i32 {
     match w {
+        ULTIMA => [0, 1129, 1124][look as usize],
         2 | 3 | 6 | 9 | 11..=13 | 16 | 18 | 21 | 23 | 39 | 40 | 42 | 43 | 46..=48 | 75 | 76 => 1117,
         4 | 5 | 10 | 22 | 45 | 66 => 1118,
         7 => 1119,
@@ -112,6 +124,15 @@ struct Blade {
     kind: i32,
     motion: i32,
     fx: i32,
+    /// Which of its pictures it shows: the Ultima Weapon's are shorter when it
+    /// does little.
+    look: i32,
+}
+impl Blade {
+    /// Whether it leaves pictures behind as it comes down.
+    fn fans(&self) -> bool {
+        self.row == ULTIMA && self.look == 0
+    }
 }
 impl Battle {
     /// The picture of someone walking for `t` seconds.
@@ -178,7 +199,24 @@ impl Battle {
     }
     /// The weapon in the hand, raised (1) or brought down (2).
     fn hold(&mut self, g: &Game, i: usize, b: &Blade, shake: i32) {
-        self.hold_arm(g, i, b.sheet.as_deref(), b.kind, (shake, 0));
+        if b.motion != DICE {
+            self.hold_arm(g, i, b.sheet.as_deref(), b.kind, (shake, b.look));
+        }
+    }
+    /// The blade `secs` seconds into coming down, with its pictures behind it.
+    fn fan(&mut self, g: &Game, i: usize, b: &Blade, secs: f32) {
+        if let Some(s) = &b.sheet {
+            self.fan_arm(g, i, s, b.kind, secs / FAN_SECS);
+        }
+    }
+    /// The rest of its way down, from `secs` on; answers when it was down.
+    fn fan_down(&mut self, g: &mut Game, i: usize, b: &Blade, mut secs: f32) -> f32 {
+        while secs < FAN_SECS {
+            self.fan(g, i, b, secs);
+            self.pause(g, 0.001);
+            secs += g.dt * self.speed / 1.5;
+        }
+        secs
     }
     /// The hit's effect on the target.
     fn hit(&mut self, g: &mut Game, i: usize, t: usize, b: &Blade, h: &Hit) {
@@ -200,7 +238,7 @@ impl Battle {
     /// (`WeaponsTrailEffect.PlayEffect`). It stays with the hero through the
     /// rest of the hop (`weapons-moogles`): called again, it only moves on.
     fn arc(&mut self, g: &mut Game, i: usize, b: &Blade) {
-        let Some(e) = g.effect(trail(b.row)) else { return };
+        let Some(e) = g.effect(trail(b.row, b.look)) else { return };
         let mut at = self.spot(&g.d, i);
         if let (ROD, Some(&(_, _, w, h)), Some((x, y))) = (b.motion, b.sheet.as_ref().and_then(|s| s.rects.get("Default_00")), grip(&g.d, b.kind, 1)) {
             at.x += (x as f32 + ROD_HEAD.0 * w as f32) * self.units[i].way();
@@ -215,13 +253,13 @@ impl Battle {
     /// A way of `HOP.0` dots there (or back) in `HOP_SECS`.
     fn hop(&mut self, g: &mut Game, i: usize, out: bool, mut each: impl FnMut(&mut Battle, &mut Game, f32)) {
         let (home, way) = (self.units[i].y, self.units[i].way());
-        let n = 8;
-        for k in 1..=n {
-            let f = k as f32 / n as f32;
-            self.units[i].shift = -HOP.0 * if out { f } else { 1.0 - f } * way;
+        let far = if out { HOP.0 } else { self.units[i].shift.abs() };
+        for k in 1..=HOP_PARTS {
+            let f = k as f32 / HOP_PARTS as f32;
+            self.units[i].shift = -far * if out { f } else { 1.0 - f } * way;
             self.units[i].y = home - if out { (HOP.1 * 4.0 * f * (1.0 - f)).round() as i32 } else { 0 };
             each(self, g, f);
-            self.wait(g, HOP_SECS / n as f32);
+            self.wait(g, HOP_SECS / HOP_PARTS as f32);
         }
     }
     /// Throws three cards or darts at `t`, one after the other, with the hit
@@ -326,6 +364,13 @@ impl Battle {
                 kind: g.d.i("battle_equipment_asset", asset, "type_id"),
                 motion: g.d.i("battle_equipment_asset", asset, "motion_type"),
                 fx: g.d.i("weapon", row, "battle_effect_asset_id"),
+                look: match h.dmg {
+                    _ if row != ULTIMA => 0,
+                    _ if h.hits == 0 => 2,
+                    ..SHORT => 2,
+                    SHORT..MIDDLING => 1,
+                    _ => 0,
+                },
             });
         }
         let (k, count) = self.blow;
@@ -337,29 +382,38 @@ impl Battle {
         let pose = |me: &mut Battle, p: &'static str| me.units[i].pose = p;
         // How long the hit has been there when the hero is home again.
         let mut since;
+        let mut stays = false;
         if self.units[i].shift != 0.0 {
             // Another blow, on the spot.
             since = self.again(g, i, t, b, h, hand == 1);
-        } else if b.motion == 1 {
+        } else if b.motion == DICE {
+            // Thrown from a step forward, where the hero stays until the
+            // damage shows (tests/cases/ff6/strikes-8).
+            self.step_out(g, i, true);
             pose(self, "RightAttack_00");
-            self.hold(g, i, b, 1);
-            self.wait(g, 0.1);
+            self.wait(g, 0.05);
             pose(self, "WalkL_02");
-            self.hold(g, i, b, 2);
-            self.arc(g, i, b);
             self.hit(g, i, t, b, h);
-            self.wait(g, 0.1);
-            self.arms.clear();
-            since = 0.1;
+            self.wait(g, 0.117);
+            pose(self, "Default_00");
+            since = 0.117;
+            stays = true;
         } else {
             // A swung weapon comes down in the middle of the hop, with its
             // hit and its trail; one that flies is held up all the way.
             let (swings, flies) = (b.motion == 2, matches!(b.motion, 4 | 9));
             let mut down = false;
+            // (how long the blade has been coming down, if it fans out)
+            let (fans, mut fan) = (b.fans(), 0.0);
             self.hop(g, i, true, |me, g, f| {
                 me.units[i].pose = if (swings || flies) && f < 0.5 { "RightAttack_00" } else { "WalkL_02" };
                 if swings || flies {
-                    me.hold(g, i, b, if swings && f >= 0.5 { 2 } else { 1 });
+                    if fans && f >= 0.5 {
+                        me.fan(g, i, b, fan);
+                        fan += HOP_SECS / HOP_PARTS as f32;
+                    } else {
+                        me.hold(g, i, b, if swings && f >= 0.5 { 2 } else { 1 });
+                    }
                 }
                 if swings && f >= 0.5 && !down {
                     down = true;
@@ -369,10 +423,13 @@ impl Battle {
                     me.arc(g, i, b);
                 }
             });
+            if fans {
+                fan = self.fan_down(g, i, b, fan);
+            }
             self.arms.clear();
             match b.motion {
                 2 => {
-                    self.wait(g, STAY);
+                    self.wait(g, STAY - (fan - HOP_SECS * 0.5).max(0.0));
                     // (the number's time counts from the start of the hop: `strike-sword`)
                     since = HOP_SECS + STAY;
                 }
@@ -430,7 +487,7 @@ impl Battle {
                 }
             }
         }
-        if k + 1 >= count {
+        if k + 1 >= count && !stays {
             since += if self.units[i].shift != 0.0 { HOP_SECS } else { 0.0 };
             self.six_home(g, i);
         }
@@ -450,9 +507,21 @@ impl Battle {
         self.hold(g, i, b, 2);
         self.arc(g, i, b);
         self.hit(g, i, t, b, h);
-        self.wait(g, HOP_SECS);
+        let stay = if b.fans() {
+            self.fan_down(g, i, b, 0.0)
+        } else {
+            self.wait(g, HOP_SECS);
+            HOP_SECS
+        };
         self.arms.clear();
-        HOP_SECS
+        stay
+    }
+    /// Whoever still stands forward when the last blow's number shows (after
+    /// throwing dice) walks back meanwhile.
+    pub(super) fn six_back(&mut self, g: &mut Game, i: usize, more: bool) {
+        if self.rules == Rules::Six && self.plain && !more && self.units[i].hero.is_some() && self.mech.is_none() && self.units[i].shift != 0.0 {
+            self.step_out(g, i, false);
+        }
     }
     /// Back to the hero's own place.
     pub(super) fn six_home(&mut self, g: &mut Game, i: usize) {
@@ -523,7 +592,7 @@ impl Battle {
         if !icons.is_empty() {
             let n = icons[g.rng.range(0, icons.len() as i32 - 1) as usize];
             let name = g.d.s("battle_equipment_asset", n, "asset_name").to_string();
-            let b = Blade { row: 0, sheet: g.sheets.get(&name), kind: g.d.i("battle_equipment_asset", n, "type_id"), motion: 0, fx: 0 };
+            let b = Blade { row: 0, sheet: g.sheets.get(&name), kind: g.d.i("battle_equipment_asset", n, "type_id"), motion: 0, fx: 0, look: 0 };
             self.hold(g, t, &b, 1);
         }
         self.wait(g, 0.5);

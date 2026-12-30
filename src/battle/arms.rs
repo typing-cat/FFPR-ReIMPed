@@ -16,12 +16,21 @@ pub(super) fn grip(d: &Data, kind: i32, shake: i32) -> Option<(i32, i32)> {
     let t = d.t("equipment_asset_posture");
     posture(d, kind, shake).map(|r| (t.i(r, "x_position"), t.i(r, "y_position")))
 }
+/// The three pictures a blade leaves behind as it comes down, first to last:
+/// where their middles are from where the weapon is held, and how they are
+/// turned (`AfterImage1` to `3` of the fighter's prefab). All turn with the
+/// weapon's own posture. In these places the blade is behind who holds it.
+const GHOSTS: [(f32, f32, i32); 3] = [(24.0, -2.0, -50), (23.0, 6.0, -30), (20.0, 12.0, -15)];
+/// By how much of a step each comes early and goes late.
+const LAP: f32 = 0.25;
 /// A weapon drawn somewhere: its picture, turned, and where its corner is.
 pub(super) struct Arm {
     img: Img,
     x: i32,
     y: i32,
     flip: bool,
+    /// Behind who holds it.
+    pub(super) behind: bool,
 }
 impl Arm {
     /// Picture `n` of a weapon's sheet, turned by `angle` degrees (against the
@@ -29,7 +38,10 @@ impl Arm {
     /// (`BattleUtility.GetPositionBySprite`): 1 to 3 the right side from top
     /// to bottom, 4 to 6 the middle, 7 to 9 the left side.
     pub(super) fn new(s: &Sheet, n: i32, angle: i32, corner: i32, at: (f32, f32), flip: bool) -> Option<Arm> {
-        let &(x, y, w, h) = s.rects.get(&format!("Default_{n:02}")).or_else(|| s.rects.get("Default_00"))?;
+        let &part = s.rects.get(&format!("Default_{n:02}")).or_else(|| s.rects.get("Default_00"))?;
+        Some(Arm::turned(s, part, angle, corner, at, flip))
+    }
+    fn turned(s: &Sheet, (x, y, w, h): (i32, i32, i32, i32), angle: i32, corner: i32, at: (f32, f32), flip: bool) -> Arm {
         // The point turned about, from the picture's upper left.
         let (col, row) = ((corner.clamp(1, 9) - 1) / 3, (corner.clamp(1, 9) - 1) % 3);
         let p = (w as f32 * (1.0 - col as f32 * 0.5), h as f32 * row as f32 * 0.5);
@@ -59,7 +71,7 @@ impl Arm {
             }
         }
         let left = if flip { -left - img.w as f32 } else { left };
-        Some(Arm { x: (at.0 + left).round() as i32, y: (at.1 + top).round() as i32, img, flip })
+        Arm { x: (at.0 + left).round() as i32, y: (at.1 + top).round() as i32, img, flip, behind: false }
     }
     pub(super) fn draw(&self, lo: &mut Img) {
         lo.part(&self.img, (0, 0, self.img.w, self.img.h), self.x, self.y, Opt { flip: self.flip, ..O });
@@ -79,6 +91,44 @@ impl Battle {
         let x = back.map_or(t.i(r, "x_position"), |b| b.1);
         let at = (u.x as f32 + u.shift + x as f32 * u.way(), (u.y - t.i(r, "y_position")) as f32);
         self.arms.extend(Arm::new(s, n, t.i(r, "rotation"), t.i(r, "position_type"), at, u.turn != back.is_some()));
+    }
+    /// The blade coming down with its pictures behind it, at share `f` of the
+    /// way (`BattleWeapon.StartViewAfterImages`, `UpdateViewAfterImages`): the
+    /// blade itself is always one place ahead of the last picture that came.
+    pub(super) fn fan_arm(&mut self, g: &Game, i: usize, s: &Sheet, kind: i32, f: f32) {
+        self.arms.clear();
+        let t = g.d.t("equipment_asset_posture");
+        let Some(r) = posture(&g.d, kind, 2) else { return };
+        let u = &self.units[i];
+        let (hx, hy, turn) = (t.i(r, "x_position") as f32, t.i(r, "y_position") as f32, t.i(r, "rotation"));
+        let (sin, cos) = (turn as f32).to_radians().sin_cos();
+        let place = |k: usize| {
+            let (x, y, a) = GHOSTS[k];
+            let (x, y) = (hx + x * cos - y * sin, hy + x * sin + y * cos);
+            ((u.x as f32 + u.shift + x * u.way(), u.y as f32 - y), turn + a)
+        };
+        let now = f * (GHOSTS.len() + 1) as f32;
+        let last = GHOSTS.len() - 1;
+        let mut ahead = 0;
+        for k in 0..GHOSTS.len() {
+            let from = (k + 1) as f32 - LAP;
+            let to = (k + 2) as f32 + if k < last { LAP } else { -LAP };
+            if now < from {
+                break;
+            }
+            ahead = k + 1;
+            if let (true, Some(&part)) = (now < to, s.rects.get("AfterImage")) {
+                let (at, a) = place(k);
+                self.arms.push(Arm { behind: true, ..Arm::turned(s, part, a, 5, at, u.turn) });
+            }
+        }
+        let n = t.i(r, "start_number");
+        self.arms.extend(if ahead <= last {
+            let (at, a) = place(ahead);
+            Arm::new(s, n, a, 5, at, u.turn).map(|a| Arm { behind: true, ..a })
+        } else {
+            Arm::new(s, n, turn, t.i(r, "position_type"), (u.x as f32 + u.shift + hx * u.way(), u.y as f32 - hy), u.turn)
+        });
     }
     /// How a weapon moves while it strikes: brought down once, or by its own
     /// list of postures and times (`weapon_animation_table`: FFV's bells).

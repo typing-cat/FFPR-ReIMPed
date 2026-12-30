@@ -365,6 +365,12 @@ impl Data {
     pub fn extra_rows(&self, list: &str) -> impl Iterator<Item = &serde_json::Value> {
         self.extra.get(list).and_then(|v| v.as_array()).into_iter().flatten()
     }
+    /// The colour that covers the field at a critical hit, and how strongly
+    /// (`critical_effect_info`; its fading is 0 s in all six games).
+    pub fn critical_flash(&self) -> (u32, f32) {
+        let n = |k: &str| self.extra["critical_effect_info"][k].as_u64().unwrap_or(255) as u32;
+        (0xff << 24 | n("flash_color_red") << 16 | n("flash_color_green") << 8 | n("flash_color_blue"), n("flash_color_alpha") as f32 / 255.0)
+    }
     /// A function group: up to three (function, v1, v2, v3).
     pub fn functions(&self, group: i32) -> Vec<[i32; 4]> {
         let t = self.t("function_group");

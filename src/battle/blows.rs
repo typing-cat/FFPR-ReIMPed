@@ -3,6 +3,10 @@ use super::*;
 use crate::base::switches;
 use crate::note;
 
+/// A critical hit's flash comes a moment after the blow and is gone at once
+/// (`ActFunctionBase.Flash`), in seconds.
+const FLASH_AFTER: f32 = 0.1;
+pub(super) const FLASH_LASTS: f32 = 0.1;
 impl Battle {
     /// "MISS" over someone.
     pub(super) fn miss(&mut self, g: &Game, i: usize) {
@@ -235,6 +239,7 @@ impl Battle {
         if h.hits == 0 {
             self.se_at(g, 33, t);
             self.miss(g, t);
+            self.six_back(g, i, more);
             self.wait(g, if more { six_poses::NEXT_BLOW } else { 0.35 });
         } else {
             self.blow_lands(g, i, t, h, edge, had, more);
@@ -353,6 +358,7 @@ impl Battle {
             None if h.dmg < 0 => self.pop(t, (-h.dmg).to_string(), GREEN),
             None => self.pop(t, h.dmg.to_string(), WHITE),
         }
+        self.six_back(g, i, more);
         // The Blood Sword gives what it takes.
         let u = &self.units[i].six;
         if self.plain && [u.arm, u.arm2][u.hand.min(1)] == BLOOD_SWORD && h.dmg > 0 {
@@ -393,8 +399,9 @@ impl Battle {
     pub(super) fn se_at(&self, g: &mut Game, id: i32, who: usize) {
         g.se_side(id, self.side(who));
     }
+    /// A critical hit's sound, and the white that comes over the field with it.
     pub(super) fn critical(&mut self, g: &mut Game, fx_id: i32, i: usize) {
-        self.flash = 0.8;
+        self.flash = FLASH_AFTER + FLASH_LASTS;
         let own = g.d.i("battle_effect_asset", fx_id, "critical_se_asset_id");
         self.se_at(
             g,

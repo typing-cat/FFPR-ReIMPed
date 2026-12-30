@@ -9,7 +9,7 @@ pub mod unity;
 use crate::import::effects as fxs;
 use crate::import::unity::{Bundle, Image};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub const FORMAT: &str = "9";
@@ -488,7 +488,7 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
     for (i, (n, kind)) in list.iter().enumerate() {
         progress(0.5 * i as f32 / list.len() as f32, what);
         let read = x.open(n).and_then(|b| {
-            pics.lend(&b);
+            pics.lend(&b, n);
             fxs::effect(&b, &mut pics, &mut shapes)
         });
         let lost = pics.lost();
@@ -503,22 +503,26 @@ fn effects(x: &mut Ex, progress: &mut dyn FnMut(f32, &str)) -> Result<(), String
             Err(e) => bad.push(format!("effect {n}: {e}")),
         }
     }
-    // Some use the materials of an effect read after them, or of one that no
-    // table names.
+    // Some use the materials or the movement of an effect read after them, or
+    // of one that no table names.
     if later.iter().any(|l| l.1.iter().any(|&id| !pics.lends(id))) {
         let more: Vec<String> = x.names.keys().filter(|k| k.starts_with("ef_") && !seen.contains(*k)).cloned().collect();
         for n in more {
             if let Ok(b) = x.open(&n) {
-                pics.lend(&b);
+                pics.lend(&b, &n);
             }
         }
+    }
+    let homes: BTreeSet<String> = later.iter().flat_map(|l| &l.1).filter_map(|&id| pics.home(id).cloned()).collect();
+    for n in homes {
+        pics.lend_moves(&x.open(&n)?);
     }
     for (n, _) in later {
         match x.open(n).and_then(|b| fxs::effect(&b, &mut pics, &mut shapes)) {
             Ok(t) => x.save(&format!("effect/{n}.json"), t.as_bytes())?,
             Err(e) => bad.push(format!("effect {n}: {e}")),
         }
-        bad.extend(pics.lost().iter().map(|id| format!("effect {n}: its material {id} is nowhere")));
+        bad.extend(pics.lost().iter().map(|id| format!("effect {n}: its part {id} is nowhere")));
     }
     let mut modes = String::new();
     openings(x, &mut pics, &mut shapes, &mut modes, &mut bad);

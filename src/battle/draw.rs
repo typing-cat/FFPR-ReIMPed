@@ -1,4 +1,5 @@
 //! What a fight looks like: figures, shadows, numbers, effects and windows.
+use super::blows::FLASH_LASTS;
 use super::*;
 use crate::draw::dye;
 
@@ -188,10 +189,13 @@ impl Battle {
         let mut order: Vec<usize> = (0..self.units.len()).collect();
         order.sort_by_key(|&i| (-self.show.as_ref().map_or(0, |s| s.deep(i)), self.units[i].y + if self.is_part(&g.d, i) { PART_NEARER } else { 0 }));
         self.watch_parts(&g.d, &order);
+        for a in self.arms.iter().filter(|a| a.behind) {
+            a.draw(&mut g.lo);
+        }
         for i in order {
             self.draw_unit(g, i, rest[i], cheer);
         }
-        for a in &self.arms {
+        for a in self.arms.iter().filter(|a| !a.behind) {
             a.draw(&mut g.lo);
         }
         for m in self.marks.iter().filter(|m| !self.room.away || self.units[m.0].hero.is_none()) {
@@ -234,8 +238,12 @@ impl Battle {
             g.hi.tri(x, y, 9, 2, WHITE);
         }
         if self.flash > 0.0 {
-            self.flash -= g.dt * 5.0;
-            g.hi.fade(0xffffffff, self.flash.clamp(0.0, 0.7));
+            if self.flash <= FLASH_LASTS {
+                let (color, alpha) = g.d.critical_flash();
+                g.hi.fade(color, alpha);
+            }
+            // (real time, whatever the battle speed: `Task.Delay`)
+            self.flash -= g.dt;
         }
         self.draw_numbers(g);
         // Doom's count over the head.
@@ -246,9 +254,8 @@ impl Battle {
         }
         self.draw_hits(g);
         if !self.banner.is_empty() {
-            let w = gfx::text_w(&self.banner) + 60;
-            g.hi.window((W - w) / 2, 8, w, 40);
-            g.hi.text_c(W / 2, 21, &self.banner, WHITE);
+            let timed = g.d.ways.gauges && !g.s.timer_hidden && g.s.timer.is_some();
+            name_window(g, &self.banner, timed);
         }
         // The scene's countdown, where the field shows it.
         if let Some((t, _)) = g.s.timer.as_ref().filter(|_| g.d.ways.gauges && !g.s.timer_hidden) {
@@ -321,15 +328,16 @@ impl Battle {
     fn draw_unit(&mut self, g: &mut Game, i: usize, rest: &'static str, cheer: Option<&'static str>) {
         let dye = self
             .show
-            .as_ref()
+            .iter()
+            // (a weapon's effects play beside: Thunder Blade's gold, `strikes-1`)
+            .chain(&self.echoes)
             .map(|s| s.dye(i))
-            .into_iter()
             .chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()).map(|s| s.dye(i)))
             .chain(self.marks.iter().filter(|m| m.0 == i).map(|m| m.2.dye(i)))
             // What a scene's effect left on them.
             .chain(self.story.worn.iter().filter(|w| w.0 == i).map(|w| dye::Dye { mul: w.1, ..dye::PLAIN }))
             .find(|d| *d != dye::PLAIN);
-        let shows = || self.show.iter().chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()));
+        let shows = || self.show.iter().chain(&self.echoes).chain(self.story.plays.iter().filter_map(|p| p.show.as_ref()));
         let melt = shows().find_map(|s| s.melt(i));
         let sway = shows().map(|s| s.sway(i)).find(|w| *w != (0.0, 0.0)).unwrap_or_default();
         let clear = self.story.party.map_or(1.0, |p| p.0);
@@ -612,11 +620,15 @@ impl Battle {
         // sphere turns the fight itself into its negative, tests/cases/ff6/tiger)
         crate::fx::paint::paint(scene, lo, (0..=3).contains(&layer).then_some(sheet));
     }
+    /// How far this picture moves effects on, and what flies with them. At the
+    /// usual battle speed they run at the original's own pace.
+    pub(super) fn effect_time(&self, g: &Game) -> f32 {
+        g.dt * if g.auto_battle { 2.0 } else { self.speed / 1.5 }
+    }
     /// Moves the effects on and keeps the signs of lasting conditions in step
     /// with who has them.
     fn play_effects(&mut self, g: &mut Game) {
-        // At the usual battle speed they run at the original's own pace.
-        let dt = g.dt * if g.auto_battle { 2.0 } else { self.speed / 1.5 };
+        let dt = self.effect_time(g);
         self.falls(g, dt);
         // `frail` in a tour: any blow fells a monster, to get on with a scene.
         if g.probe.contains_key("frail") {
@@ -785,4 +797,13 @@ impl Game {
             }
         });
     }
+}
+/// The window at the top that names a move: as wide for
+/// a short name as for a long one, 888 of the 1145 that the windows below take
+/// (FFVI's `fx-1`, `throw-stars`; estimated for the other games). Beside the
+/// scene's countdown (`timed`) it leaves that its corner (estimated).
+fn name_window(g: &mut Game, text: &str, timed: bool) {
+    let w = (gfx::text_w(text) + 60).max(if timed { 390 } else { 490 });
+    g.hi.window((W - w) / 2, 8, w, 40);
+    g.hi.text_c(W / 2, 21, text, WHITE);
 }

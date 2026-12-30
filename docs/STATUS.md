@@ -10,12 +10,23 @@ all six games, and the public one with FFVI alone (`--features public`).
 **v0.9.0 is published** (2026-12-29). **Next:** FFV, system 1.
 **Now** (branch `v0.9.0-prep`), four more reports from the owner's playing, fixed for all six games:
 - Flights of effects begin and end where the data says and turn with their way (the Boomerang; FFV's arrow couldn't be seen at all). The effects
-  are copied anew for it (format 26), so an installed game asks for its folder again.
+  are copied anew for it (format 26, now 27), so an installed game asks for its folder again.
 - No fanfare after fights marked so (the moogles' defence): the map's tune goes on.
 - What an effect turned dark for good stays dark (the end of Terra's memory).
 - The 2nd display tells all about the foes, or only what Libra has shown ("Foe Details").
 
-After these: each of FFVI's 91 weapons recorded in the original and compared.
+**Checked:** each of FFVI's 91 weapons against the original (cases `strikes-1` to `-9`, `throw-stars`, `strike-fist`). Next: I to V's. Fixed on the way:
+- Slashes that never faded (Assassin's Dagger, claws and others): their movement lies in another effect's file. Copied anew: format 27.
+- Critical hits of all six games: the flash's moment, length and strength come from the data.
+- Sparks on the wrong side of the stroke, in 34 effects of III to VI (katanas, brushes, flame sword, Aeroga, Razor Gale).
+- Bursts and rays that pointed backwards: 630 parts in the six games (thrown stars, Prismatic Flash, Bushido, Blitz).
+- Thrown stars: swish, trail, sounds and moment of the damage. Light trails no longer start in the middle of the picture (67 effects of IV to VI).
+- The window naming a move has the original's width.
+- The Ultima Weapon shows its three blades by the damage and the fan it leaves; dice no longer show in the hand.
+- The bright white middle of bursts: a part with a third material is drawn twice (154 parts in I, II, IV and VI).
+- Thunder Blade turns its target gold: a weapon's effect may colour the one it hits, as a spell's does.
+- Sparks of spears and thrusting claws fly further ahead (a stretched part's pivot, six games).
+- Dice are thrown from a step forward.
 
 ## Systems
 

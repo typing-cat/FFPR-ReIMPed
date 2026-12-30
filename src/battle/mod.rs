@@ -578,6 +578,7 @@ pub struct Battle {
     /// The sheet that some layers of an effect are gathered on.
     sheet: Vec<u32>,
     banner: String,
+    /// What is left of a critical hit's flash, and of the moment before it.
     flash: f32,
     zoom: f32,
     /// Weapons in a hand or in the air.

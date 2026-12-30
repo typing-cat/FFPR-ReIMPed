@@ -244,7 +244,10 @@ impl Show {
                 // Parts of the world stand at the middle, once, whoever is meant
                 // (Dive Bomb's airship: tests/cases/ff6/fx-6).
                 let world = m.hold.is_none() && fx.nodes[m.node].place.as_ref().is_some_and(|p| p.kind == 1);
-                let whom: Vec<Option<usize>> = if r.who == 3 || world { vec![None] } else { (0..targets.len().min(9)).map(Some).collect() };
+                // (a part of the user's stays with them: the swish of FFVI's thrown stars)
+                let users = fx.nodes[m.node].place.as_ref().is_some_and(|p| matches!(p.kind, 2 | 3));
+                let whom: Vec<Option<usize>> =
+                    if r.who == 3 || world || users && m.hold.is_some() { vec![None] } else { (0..targets.len().min(9)).map(Some).collect() };
                 if m.hold == Some(false) {
                     // one of the effect's own parts (for no time at all: it
                     // stays where it is, `ef_ff6_bushimoon` in case `fx-3`)
@@ -782,7 +785,7 @@ impl Show {
     /// Follows someone who moved.
     pub fn move_to(&mut self, s: Spot) {
         let fx = self.fx.clone();
-        for c in &mut self.casts {
+        for c in self.casts.iter_mut().filter(|c| c.held.is_empty()) {
             let x = &fx.nodes[c.root];
             let at = x.place.as_ref().map_or(5, |p| p.at);
             let z = c.nodes[0].pos[2];
@@ -792,6 +795,17 @@ impl Show {
             }
             c.nodes[0].pos[2] = z;
         }
+    }
+    /// Takes a thrown blade along with its trail and what bursts from it; what is held by someone stays
+    /// with them (`throw-stars`). The trail doesn't make the flight of its own that the effect has for it.
+    pub fn carry(&mut self, s: Spot) {
+        let fx = self.fx.clone();
+        for c in &mut self.casts {
+            c.fly = None;
+            // (as near as the figure it is thrown at, which it covers)
+            c.front = c.layer == 4 && covers(&fx.nodes[c.root..fx.nodes[c.root].end], false);
+        }
+        self.move_to(s);
     }
     /// How far one of those it plays on is moved from their place right now
     /// (dots, right and up): Control's trembling, Flurry's blows.

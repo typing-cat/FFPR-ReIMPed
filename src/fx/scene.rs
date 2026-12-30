@@ -131,9 +131,17 @@ impl Show {
                 v.y = MIDDLE.1 + (v.y - MIDDLE.1) * 1.2;
             }
         }
-        self.batch(out, s, mat, d.order, s.wp[2] + d.fudge, from, false);
-        if let (Some(t), Some(l)) = (own, out.batches.last_mut().filter(|l| l.tris.start == from)) {
-            l.look.shows(t);
+        // The second material is the trails'; every one after it draws the same
+        // dots once more (the bright middle of tests/cases/ff6/strikes-6's bursts).
+        let end = out.tris.len();
+        for m in d.mats.iter().enumerate().filter(|m| m.0 != 1).map(|m| *m.1) {
+            if m.is_none() || out.tris.len() < end {
+                break;
+            }
+            self.batch(out, s, m, d.order, s.wp[2] + d.fudge, from, false);
+            if let (Some(t), Some(l)) = (&own, out.batches.last_mut().filter(|l| l.tris.start == from)) {
+                l.look.shows(t.clone());
+            }
         }
         if let Some(m) = p.trail.as_ref().filter(|m| m.joined && !dots.is_empty()) {
             let from = out.tris.len();
@@ -281,11 +289,15 @@ pub(super) fn quad(out: &mut Scene, p: [[f32; 2]; 4], uv: [f32; 4], c: [f32; 4])
 }
 
 /// The corners of a particle stretched along its flight: its height lies
-/// along the way it goes, its width across (tests/cases/ff6/guard-slash).
+/// along the way it goes, its width across (tests/cases/ff6/guard-slash). So
+/// its pivot's second number shifts it forwards, by twice its height each
+/// (the sparks of `strikes-3`, `strikes-4`; the length scale doesn't count),
+/// the first to its right (estimated).
 pub(super) fn stretched(at: (f32, f32), (wide, high): (f32, f32), (ux, uy): (f32, f32), speed: f32, d: &Draw) -> [[f32; 2]; 4] {
-    let long = high * d.lscale.abs() + speed * d.vscale;
+    let long = high * d.lscale + speed * d.vscale;
     let half = wide * 0.5;
-    let (hx, hy) = (at.0 + ux * d.pivot[0] * long, at.1 + uy * d.pivot[0] * long);
+    let (on, right) = (d.pivot[1] * high * 2.0, d.pivot[0] * wide);
+    let (hx, hy) = (at.0 + ux * on + uy * right, at.1 + uy * on - ux * right);
     let (tx, ty) = (hx - ux * long, hy - uy * long);
     let (nx, ny) = (-uy * half, ux * half);
     [[hx - nx, hy - ny], [tx - nx, ty - ny], [hx + nx, hy + ny], [tx + nx, ty + ny]]

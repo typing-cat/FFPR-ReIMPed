@@ -1334,7 +1334,15 @@ through the list and round. Away from the party: the foe three places of the for
 allows it, else the next higher place, else the first. Towards the party: three, then six places back; else over to the party, or to
 the next lower place if only foes may be aimed at.
 
-**Stretched particles** (render mode 1, all games) lie along their flight: the length is height × length scale + speed × speed scale, and what lies across it is the particle's width (`guard-slash`: a flat cut, not a row of upright lines).
+**A part's materials** (all games): the first is its picture's, the second its trails'. Each one after them draws the same
+picture once more, so what glows is twice as bright (`strikes-6`, `strikes-7`: the core of a burst is (208, 255, 232), one
+layer of it gives (105, 255, 117)). 154 parts: VI's burst weapons, Bio, Firaga and others, Holy in I and II, Crush in IV.
+
+**Stretched particles** (render mode 1, all games) lie along their flight: the length is height × length scale + speed × speed scale, and what lies across it is the particle's width (`guard-slash`: a flat cut, not a row of upright lines). The length runs back from the particle; below nothing it runs ahead of it (`throw-stars`: the burst; `fx-3`: Prismatic Flash's pillars). 630 parts of the six games have a length scale below nothing.
+
+**Trails that stay in the world** (IV to VI, 67 effects) keep all their points there, the first too, while the particles move with their part.
+
+**The window that names a move** (VI, `fx-1`, `throw-stars`) is as wide for a short name as for a long one: 888 of the 1145 that the windows below take. For I to V, and narrower beside a countdown, `estimated`.
 
 ## Battle effects' reactions (all games), read from the original (2026-12-25)
 
@@ -1373,9 +1381,12 @@ the next lower place if only foes may be aimed at.
   III and IV have that list too and do the same; V has none, there the party stays (`estimated`).
 - What gathers around a hero first: `chanting.csv` by the ability's type, the party's side only (`ActEffectData.Load`). In the
   other five games foes keep the glow of white and black magic (`estimated`).
+- Throw, stars (`throw-stars`): in the hand 0.05 s, on their way 0.36 s, one 0.03 s after the other; the two copies
+  sound together at the start, each star as it strikes, all from the middle. The swish stays with the thrower, the trail follows the first star. They stick to the foe, in front of it, and the
+  damage shows when they have faded, about 1.5 s after the throw.
 - Throw (`ThrowFF6ActFunction`): picture by weapon (26: 1051; 75, 77: 1054; 71, 74: 1055; 73, 78: 1056; stars 67 to 69:
   1057 to 1059, three of them .03 s apart, each to a spot of its own near the middle), else from `thorw_weapon_effect_asset`, else by `category_type`: 1 effect 1049, 3 1051,
-  4 1050, 5 1048, 6 1052, 11 1053. It flies .36 s, from 8 dots ahead and 16 up to the target's middle; numbers on arrival.
+  4 1050, 5 1048, 6 1052, 11 1053. It flies .36 s, from 8 dots ahead and 16 up to the target's middle; numbers when its picture is over (measured for stars).
 - Jump (`JumpEffectActFunction`): ability 21 goes 256 dots up in .3 s and gives condition 28 (out of reach). Ability 22
   follows after its `ability_wait`: down in .3 s with effect 1150, or 1045 with a weapon of kind 1, 3, 4, 5, 6, 11, 14 or 50
   (picture 4, 4, 0, 1, 3, 2, none, 5); the wait counts from the leap's beginning; then 1046 home, or 1047 when another fall follows (Dragon Horn, armor 120:
@@ -1533,7 +1544,21 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
   The arc it leaves is chosen by weapon in the original's code (`WeaponsTrailEffect`). It starts at that
   moment at the hero's middle and stays with the hero through the rest of the hop (measured: `weapons-moogles`); a
   rod's is at the rod's head (which side of the rod: `estimated`). A spear shows its second picture with the hit, the
-  hero stays on WalkL_02. A boomerang flies through to the far edge of a wide foe and back (`strike-thrown`).
+  hero stays on WalkL_02. A boomerang flies through to the far edge of a wide foe and back (`strike-thrown`). Dice
+  aren't seen in the hand, only in the air, and there is no hop: the hero steps 16 dots forward, throws after 0.05 s,
+  stands there until the damage shows and walks back meanwhile (`strikes-8`).
+- **When the damage shows:** once the hero is home and the weapon's effect is over
+  (`FightActFunctionFF6.IsFinishUpdateAttackEffect`), so later for long ones: Fire Sabre, Ice Brand, some katanas, dice.
+- **A weapon's effect may colour the one it hits,** like a spell's: Thunder Blade turns them gold for 0.27 s
+  (`DamageColor`; it runs by the game's clock, so it begins at any point of its cycle).
+- **Ultima Weapon:** its blade shows its strength (`ChangeUltimaWeaponSprite`): below 500 damage, or a miss, the short one
+  (`Default_02`, arc 1124), below 1000 the middling one (`Default_01`, arc 1129), from 1000 on the long one without an arc.
+  That one comes down in 0.25 s in four steps, with three pictures behind it (`AfterImage`) at the places and angles of the
+  fighter's prefab, each 1.5 steps long (the last one step), 0.75 steps after the start and then one step apart. The
+  blade itself is always one place ahead; until it is down it is behind the hero.
+- **Critical hit, all six games:** the field turns white (`critical_effect_info`: 255, 255, 255 at 170 of 255) 0.1 s after the
+  blow, for 0.1 s, at once and gone at once, beneath numbers and windows (`ActFunctionBase.Flash`). The shake that
+  the code starts with it doesn't move the picture (recordings of six critical hits).
 - **Several blows:** two weapons strike in turn (right first), the Master's Scroll makes that four rounds, all in **one**
   hop. Every blow is a blow of its own: hit, critical, damage (9999 each), MP, what the weapon adds. Its number shows
   1.05 s after it began, the next begins 0.15 s later. With the Scroll every blow after the first goes at anyone, and no
@@ -1836,6 +1861,9 @@ Measured against the originals on FFVI maps 22-609, FFV 129-629, FFIII 15-60; co
 - `screen_effect` layers are effects filmed on 512x512 dots and tiled (mist, sparks). FFIII map 20, 14 samples each: mean brightness 11.3 in the original, 11.6 in ours.
 - The mist's shape fades over its outer ring: seen in the pictures, not in its file (estimated).
 - Filmed layers ignore their own offset. The pivot moves a picture only along an axis on which it doesn't follow the camera.
+  A stretched part's second number moves it along its flight, by twice its height each, whatever its length scale (measured on a spear's last
+  sparks against their logged places: `strikes-3`, `strikes-4`: more than once, less than its length; the exact 2 is
+  `estimated`).
 - **Sliding tile layers (FFVI, "レイヤースクロール").** A call sets where a tile layer stands (dots) or how fast it slides (dots a second). Positive x is left, positive y is down. Read from the program (`Current.LayerScroll*`, `*PhantomTrain`); the arriving train and the factory lift compared with the original in pictures. Layers: 0 bottom, 1 ground, 2 upper, 3 ceiling.
   - Train, layers 0 and 1: out of sight at 2000, waiting at -400, stops from -450 to 224 in 12.8 s slowing down (cube), leaves in six steps to 608 over 12.16 s, then 96 a second. The scene waits for the moves. Uncoupling, layers 0 and 3: 0 to -170 in 6 s (cube), then -320.
   - Speeds: desert (48, 0) on 0; Figaro diving (0, -32) on 0; lift (0, -48) on 0-2; Barren Falls (0, 25), then (0, 60) on 1 and 2; the Blackjack (8, 32), then (8, 60) on 0.
