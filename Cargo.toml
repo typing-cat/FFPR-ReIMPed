@@ -1,6 +1,6 @@
 [package]
 name = "ffpr-reimped"
-version = "0.9.0"
+version = "0.9.1"
 edition = "2021"
 description = "FFPR-ReIMPed: an asset-free rebuild of the six Final Fantasy Pixel Remaster games with a built-in extractor, for small Arm handhelds, Linux and Windows"
 publish = false

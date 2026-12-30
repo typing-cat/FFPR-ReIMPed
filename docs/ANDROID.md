@@ -1,8 +1,7 @@
 # Android, and the 2nd display of every version
 
 What was built (2026-12-28 and -29, all of it checked in the emulator), how it is made, and what only real devices
-can show. The release v0.9.0 is ready; it waits for the owner's try on the phone, a copy of the signing key and the
-word to publish (`STATUS.md`, "Now:").
+can show. The app is part of every release since v0.9.0.
 
 **Building:** `tools/cross/android.sh ffvi|dev [debug]`; what it needs is written at its top. The apps are in `android/`,
 the program's way in is `src/device/android.rs`. A debug app takes the program's options and switches:
