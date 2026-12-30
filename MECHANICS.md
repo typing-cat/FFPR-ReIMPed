@@ -121,6 +121,13 @@ unless a rule here says otherwise.
   picture fades to white. The shared field set's engine drone (`se_asset.se_name` `ff0_field`, such as
   FFIV's propeller) is not played while the view is on: the original's
   opening starts on its music alone (owner's report).
+- **FFVI's worlds are always seen like this**, on foot too (`world/flight.rs`). Figures stand in the middle of their
+  tile, 16 dots behind the camera's point (logged: 43.836 units, 2.74 to a dot). What a map marks neither
+  `birdview_puppet` nor `building` is filmed with the map and lies on the ground, wider at its foot: Figaro Castle
+  (cases `ff6/chocobo-off`, `ff6/world-ruin`).
+- **Different on purpose:** FFVI's worlds are shown in colours near the SNES game's (`world/tones.rs`, from the owner's
+  picture of it), because the original's are much brighter. Configuration, "World Colors", brings the original's back.
+  The World of Ruin's ground and sea are only darkened alike (`estimated`).
 - **Changing grounds** (regions such as FFIV's 開いた山, the mountain opened to
   the underworld) show their closed or open picture from the air as on the
   flat map.
@@ -342,8 +349,15 @@ field's music fades in 0.2 s.
   up for 0.1 s, then the strike for 0.13 s (BattlePlayerAnimatorBase
   ReadyRightAttack 0x18040ee90 and RightAttack 0x18040f090; times from the
   battle anim log). A second swing raises the weapon for only a frame or two.
-  The weapon sweeps through its three swing pictures during the strike
-  (**estimated**: the weapon's own picture timing was not read).
+- **The weapon in the hand** has two postures, raised and struck, and nothing in
+  between: `equipment_asset_posture` gives by the weapon's kind the picture
+  (`start_number`), the turn, the place from the hero's foot and the corner of the
+  picture that stands there (`position_type`, laid out as 1 to 3 down the right side,
+  4 to 6 down the middle, 7 to 9 down the left; `BattleUtility.GetPositionBySprite`).
+  Kinds 2 and 3 start with the arm out and strike drawn back (FFV: only 3); FFV's
+  bells ring through five postures, 0.15 s each (`weapon_animation_table`). Bare hands
+  show weapon 1's picture. FFII's drawn bow (pictures from 3 on) is shown mirrored, 21 dots before the foot whatever
+  the table says (`BattleWeapon.isReverseBow`). The same places in the originals: cases `ffN/weapons`.
 - Every strike starts its own hit spark (0.4 s for the white slash), so two
   swings show two overlapping sparks. The damage shows 0.14 s after the last
   spark is gone.
@@ -1505,13 +1519,14 @@ Blows from behind (× 1.5) are written in the original but nothing found there s
   | 3 | spears | thrust on landing, 0.3 s |
   | 4 | 71, 74 | thrown at 300 dots a second, turning a quarter each 0.05 s, and back |
   | 5, 6 | 79–82 | three pieces 0.033 s apart; 5 spins for 0.5 s first |
-  | 7 | bare fists | left and right by turns, 0.05 s each, for 1 s |
+  | 7 | bare fists | the arm stays out, the fist jabs between its two postures, 0.05 s each, for 1 s |
   | 8 | rods | held up on landing, 0.6 s |
   | 9 | 73, 78 | flies by its own effect, 1 s |
 
-- `equipment_asset_posture` says where the weapon is held (from the hero's foot), how it is turned and by which corner
-  (`position_type` 9 lower left, 3 lower right, 2 the middle of the right side). The arc it leaves is chosen by weapon in the
-  original's code (`WeaponsTrailEffect`).
+- Where the weapon is held: as in all six games (`equipment_asset_posture`, above). It strikes in the middle of the hop.
+  The arc it leaves is chosen by weapon in the original's code (`WeaponsTrailEffect`). It starts at the hero's middle at
+  that moment and stays there while the hero lands; a rod's is at the rod's head and moves with it (which side of the
+  rod: `estimated`).
 - **Several blows:** two weapons strike in turn (right first), the Master's Scroll makes that four rounds, all in **one**
   hop. Every blow is a blow of its own: hit, critical, damage (9999 each), MP, what the weapon adds. Its number shows
   1.05 s after it began, the next begins 0.15 s later. With the Scroll every blow after the first goes at anyone, and no

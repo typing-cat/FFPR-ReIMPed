@@ -259,6 +259,18 @@ impl Battle {
         self.screen = keep;
         a
     }
+    /// FFVI's time flows on while the menu is open; whether something breaks in.
+    fn flows_on(&mut self, g: &Game) -> bool {
+        self.flowing = self.rules == Rules::Six && self.owed <= 0.0;
+        self.owed = (self.owed - g.dt).max(0.0);
+        if self.flowing {
+            self.listed += g.dt * six_time::gauge_pace(g);
+        }
+        match self.until {
+            Some(t) => self.lived >= t,
+            None => self.flowing && self.six_breaks_in(&g.d),
+        }
+    }
     fn ask_orders(&mut self, g: &mut Game, k: usize, _can_back: bool) -> Option<Act> {
         let i = self.hero_at(k);
         self.active = Some(i);
@@ -293,6 +305,10 @@ impl Battle {
             (sel, page, run_held, slid, turn) = (was.1, was.2, was.3, was.4, was.5);
         }
         let r = loop {
+            // (a test ends the fight: whoever is asked lets the turn go by)
+            if g.probe.contains_key("end_fight") {
+                break Some(Act::Nothing);
+            }
             // (Control may have ended, or an imp's spells gone, meanwhile)
             if deep != 0 && self.rules == Rules::Six && !self.six_commands(g, k).iter().any(|c| c.0 == deep && c.2) {
                 deep = 0;
@@ -314,15 +330,7 @@ impl Battle {
                     break a;
                 }
             }
-            self.flowing = self.rules == Rules::Six && self.owed <= 0.0;
-            self.owed = (self.owed - g.dt).max(0.0);
-            if self.flowing {
-                self.listed += g.dt * six_time::gauge_pace(g);
-            }
-            let leaves = match self.until {
-                Some(t) => self.lived >= t,
-                None => self.flowing && self.six_breaks_in(&g.d),
-            };
+            let leaves = self.flows_on(g);
             if leaves || self.rules == Rules::Six && ["end_fight", "do_act"].iter().any(|k| g.probe.contains_key(k)) {
                 (self.paused, self.flowing) = (true, false);
                 self.resume = Some((i, sel, page, run_held, slid, turn, 0));

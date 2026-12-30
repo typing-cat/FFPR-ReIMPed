@@ -270,6 +270,10 @@ impl Battle {
                     None => acts.clear(),
                 }
             }
+            // (told by a test: heard once the orders are given)
+            if g.probe.remove("end_fight").is_some() {
+                return Outcome::Fled;
+            }
             if !first {
                 for i in self.foes_up() {
                     acts.push((i, Act::Nothing));

@@ -35,6 +35,22 @@ pub(super) fn turn(q: Q, v: V3) -> V3 {
     let t = mul(cross(u, v), 2.0);
     add(add(v, mul(t, q[3])), cross(u, t))
 }
+/// A turn and a stretch in one: where the three axes come to lie. A turned
+/// child of something stretched unevenly is skewed, which a turn and a scale
+/// of its own can't tell.
+pub(super) type M3 = [V3; 3];
+pub(super) const STILL: M3 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+pub(super) fn through(m: &M3, v: V3) -> V3 {
+    add(add(mul(m[0], v[0]), mul(m[1], v[1])), mul(m[2], v[2]))
+}
+/// The axes of a child turned by `q` and stretched by `scale`.
+pub(super) fn within(m: &M3, q: Q, scale: V3) -> M3 {
+    [0, 1, 2].map(|k| {
+        let mut a = [0.0; 3];
+        a[k] = scale[k];
+        through(m, turn(q, a))
+    })
+}
 pub(super) fn qmul(a: Q, b: Q) -> Q {
     [
         a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],

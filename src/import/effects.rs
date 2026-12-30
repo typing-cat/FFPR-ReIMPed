@@ -6,7 +6,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
 /// Bumped whenever what is written here changes.
-pub const FORMAT: &str = "24";
+pub const FORMAT: &str = "25";
 /// A kind of our own among the reactions: the blades a leap comes down with.
 const BLADES: i64 = 100;
 
@@ -68,7 +68,8 @@ struct One<'a> {
     mat_no: HashMap<i64, usize>,
     pics: &'a mut Pictures,
     meshes: Meshes,
-    flying: Vec<(usize, i64)>,
+    /// Parts a reaction throws: whose, and which.
+    flying: Vec<(usize, usize, i64)>,
     /// Reactions that name a part of the effect: the part's number to come.
     points: Vec<(usize, i64)>,
     /// Parts a reaction makes (or holds): whose, and which.
@@ -436,7 +437,9 @@ impl One<'_> {
             // something thrown from one side to the other
             r["fly"] = json!({"x": keys(w.at("animationCurveX")), "y": keys(w.at("animationCurveY")), "from": w.at("startPositionType").i(),
                 "to": w.at("endPositionType").i(), "turn": w.at("isTurn").i()});
-            self.flying.push((me, w.at("curvePrefab").link().0));
+            // (the reaction is added after this)
+            let nth = self.nodes[me]["react"].as_array().map_or(0, Vec::len);
+            self.flying.push((me, nth, w.at("curvePrefab").link().0));
         }
         // What a story fight has someone do: a pose, or a move
         // from one place to another along curves.
@@ -545,12 +548,16 @@ fn tree(recs: Recs, root: i64, shot: Vec<i64>, pics: &mut Pictures, shapes: &mut
         cell_no: HashMap::new(),
     };
     x.walk(root, -1, "", &mut vec![]);
-    for (n, id) in std::mem::take(&mut x.flying) {
-        let at = x.nodes.len();
-        x.walk(id, -1, "", &mut vec![]);
-        for r in x.nodes[n]["react"].as_array_mut().into_iter().flatten().filter(|r| r["fly"].is_object()) {
-            r["fly"]["node"] = json!(at);
+    for (n, k, id) in std::mem::take(&mut x.flying) {
+        // What flies is the effect's own part of that name (the original's
+        // frame logs show one, in the effect); the link only names it.
+        let name = x.rec(id).map(|r| r.1.at("m_Name").s().to_string()).unwrap_or_default();
+        let own = x.nodes.iter().position(|p| p["up"] == 0 && p["name"] == name.as_str());
+        let at = own.unwrap_or(x.nodes.len());
+        if own.is_none() {
+            x.walk(id, -1, "", &mut vec![]);
         }
+        x.nodes[n]["react"][k]["fly"]["node"] = json!(at);
     }
     // (what a made part's own reactions make isn't followed: none does)
     let mut there: HashMap<i64, usize> = HashMap::new();

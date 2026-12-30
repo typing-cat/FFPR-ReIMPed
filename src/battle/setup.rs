@@ -343,7 +343,6 @@ impl Battle {
             banner: String::new(),
             flash: 0.0,
             zoom: 1.0,
-            weapon: None,
             arms: vec![],
             drawn: (None, 0),
             light: None,

@@ -557,26 +557,6 @@ impl Battle {
                 }
                 crate::base::trace::body("hero", i, pose, (x, u.y - h, w, h), 1.0, false);
             }
-            self.draw_blade(lo, i);
-        }
-    }
-    /// The weapon in the hand of the one who strikes.
-    fn draw_blade(&self, lo: &mut Img, i: usize) {
-        let u = &self.units[i];
-        if let Some((who, ws, n)) = &self.weapon {
-            if *who == i {
-                let k = format!("Default_{n:02}");
-                if let Some(&(wx, wy, ww, wh)) = ws.rects.get(&k).or_else(|| ws.rects.get("Default_00")) {
-                    // Every frame is held by its lowest dots, the grip,
-                    // which stays in the hand while the blade swings over.
-                    let solid = |px: i32, py: i32| ws.img.px[((wy + py) * ws.img.w + wx + px) as usize] >> 24 > 127;
-                    let foot = (0..wh).rev().find(|&py| (0..ww).any(|px| solid(px, py))).unwrap_or(wh - 1);
-                    let grip = (0..ww).find(|&px| solid(px, foot)).unwrap_or(0);
-                    let (hand, y) = (u.x + u.shift as i32 - 8 * u.way() as i32, u.y - 11 - foot);
-                    let x = if u.turn { hand - (ww - 1 - grip) } else { hand - grip };
-                    lo.part(&ws.img, (wx, wy, ww, wh), x, y, Opt { flip: u.turn, ..O });
-                }
-            }
         }
     }
     /// The numbers that hop up, and the words in their place.

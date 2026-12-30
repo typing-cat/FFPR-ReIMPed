@@ -94,6 +94,8 @@ struct State {
     wp: V3,
     wq: Q,
     ws: V3,
+    /// Its axes in the picture, from which places are reckoned.
+    wm: M3,
     over: Vec<(String, f32)>,
     sys: Sys,
     tail: Vec<(V3, f32)>,
@@ -207,6 +209,8 @@ impl Show {
         if roots.is_empty() {
             roots.push(0);
         }
+        // (what a reaction throws starts with it)
+        roots.retain(|&r| !fx.reacts.iter().any(|x| x.fly.as_ref().is_some_and(|w| w.node == r)));
         for r in roots {
             let x = &fx.nodes[r];
             let (kind, layer, at, delay, big) = x.place.as_ref().map_or((4, 0, 5, 0.0, false), |p| (p.kind, p.layer, p.at, p.delay, p.big));
@@ -274,7 +278,12 @@ impl Show {
                 for t in targets {
                     let (a, b) = (from.1.at(w.from, reverse), t.1.at(w.to, reverse));
                     crate::base::trace::fx("fly", (MIDDLE.0 + a[0], MIDDLE.1 - a[1]), (MIDDLE.0 + b[0], MIDDLE.1 - b[1]), 0);
-                    s.place(w.node, 0, r.delay, reverse, a, fx.nodes[w.node].scale, Some((i, a, b)));
+                    // It shows after its own time, on its own layer.
+                    let x = &fx.nodes[w.node];
+                    let (layer, wait) = x.place.as_ref().map_or((0, r.delay), |p| (p.layer, p.delay));
+                    s.front_next = covers(&fx.nodes[w.node..x.end], false);
+                    s.place(w.node, layer, wait, reverse, add(a, [0.0, 0.0, x.pos[2]]), x.scale, Some((i, a, b)));
+                    s.front_next = false;
                 }
             }
         }
@@ -367,6 +376,7 @@ impl Show {
                 wp: [0.0; 3],
                 wq: [0.0, 0.0, 0.0, 1.0],
                 ws: [1.0; 3],
+                wm: STILL,
                 over: vec![],
                 sys: Sys::default(),
                 tail: vec![],
@@ -423,8 +433,9 @@ impl Show {
             if let Some((r, a, b)) = c.fly {
                 let r = &fx.reacts[r];
                 let w = r.fly.as_ref().unwrap();
-                let k = (c.t / r.time.max(0.01)).min(1.0);
-                c.nodes[0].pos = [a[0] + (b[0] - a[0]) * on_keys(&w.x, k), a[1] + (b[1] - a[1]) * on_keys(&w.y, k), 0.0];
+                let k = ((self.t - r.delay) / r.time.max(0.01)).clamp(0.0, 1.0);
+                let deep = c.nodes[0].pos[2];
+                c.nodes[0].pos = [a[0] + (b[0] - a[0]) * on_keys(&w.x, k), a[1] + (b[1] - a[1]) * on_keys(&w.y, k), deep];
                 if k >= 1.0 {
                     c.nodes[0].on = false;
                 }
@@ -459,14 +470,15 @@ impl Show {
             }
             for i in 0..c.nodes.len() {
                 let up = fx.nodes[c.root + i].up;
-                let (pp, pq, ps, pseen) = if i == 0 {
-                    ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3], true)
+                let (pp, pq, ps, pm, pseen) = if i == 0 {
+                    ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3], STILL, true)
                 } else {
                     let p = &c.nodes[up as usize - c.root];
-                    (p.wp, p.wq, p.ws, p.seen)
+                    (p.wp, p.wq, p.ws, p.wm, p.seen)
                 };
                 let s = &mut c.nodes[i];
-                s.wp = add(pp, turn(pq, each(ps, s.pos)));
+                s.wp = add(pp, through(&pm, s.pos));
+                s.wm = within(&pm, s.rot, s.scale);
                 s.wq = qmul(pq, s.rot);
                 s.ws = each(ps, s.scale);
                 // Well behind the camera: out of the picture.

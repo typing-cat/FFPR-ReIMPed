@@ -65,6 +65,15 @@ pub struct Ways {
     /// (`CharacterInfomationData`; only FFVI's names anyone).
     pub fixed_gear: &'static [i32],
     pub relics_only: &'static [i32],
+    /// Its worlds are shown in colours near the SNES game's unless the player
+    /// wants the original's (`world/tones.rs`).
+    pub snes_tones: bool,
+    /// Which kinds of weapon (`motion_type`) are struck with the arm drawn
+    /// back again, having begun with it out (`RightAttack`).
+    pub draws_back: &'static [i32],
+    /// From which picture on a bow is the reversed one, shown mirrored, and
+    /// where it is held whatever the table says (`BattleWeapon.isReverseBow`).
+    pub reversed_bow: Option<(i32, i32)>,
     /// Places for members in the menu.
     pub places: usize,
     /// Airships of its own numbers (4, 5), boarded and left in scenes.
@@ -163,6 +172,9 @@ const COMMON: Ways = Ways {
     leaver_gear: false,
     fixed_gear: &[],
     relics_only: &[],
+    snes_tones: false,
+    draws_back: &[2, 3],
+    reversed_bow: None,
     places: 4,
     two_airships: false,
     birds_seat: false,
@@ -231,6 +243,7 @@ static WAYS: [Ways; 6] = [
         panel: true,
         signs: [0, 3, 4, 2, 5, 0, 1, 0, 6, 0],
         sign_file: "ui_ff2_minimapicon",
+        reversed_bow: Some((3, -21)),
         more_rows: &[5],
         magic_words: [60, 58, 14, 69],
         item_words: [60, 59, 61, 65, 66],
@@ -263,6 +276,7 @@ static WAYS: [Ways; 6] = [
     },
     Ways {
         battle: Rules::Five,
+        draws_back: &[3],
         gauges: true,
         jobs: true,
         feet: 2.0,
@@ -287,6 +301,7 @@ static WAYS: [Ways; 6] = [
         // Banon, Leo, the ghosts, the Moogles, Biggs and Wedge; Umaro.
         fixed_gear: &[15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32],
         relics_only: &[14],
+        snes_tones: true,
         magicite: true,
         own_lists: true,
         waiting: true,

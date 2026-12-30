@@ -4,6 +4,7 @@
 //! runs it, `orders` asks the player, `foes` thinks for the others, `blows`
 //! carries out, `sums` counts, `draw` shows, `end` hands out the winnings.
 //! `five` is FFV's own; `six_*` and `story` (its battle scripts) FFVI's.
+mod arms;
 mod below;
 mod blows;
 mod come;
@@ -578,9 +579,8 @@ pub struct Battle {
     banner: String,
     flash: f32,
     zoom: f32,
-    weapon: Option<(usize, Rc<Sheet>, usize)>,
-    /// FFVI: weapons in a hand or in the air (six_poses.rs).
-    arms: Vec<six_poses::Arm>,
+    /// Weapons in a hand or in the air.
+    arms: Vec<arms::Arm>,
     /// Who paints a monster (Sketch), and its picture.
     drawn: (Option<usize>, usize),
     /// A hero who is light and flies (Possess).

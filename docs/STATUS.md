@@ -8,6 +8,8 @@ all six games, and the public one with FFVI alone (`--features public`).
 
 **The code audit is done** (2026-12-29) and merged: `AUDIT.md` has its goals and numbers.
 **Waiting for the owner:** the release v0.9.0 (Android, the 2nd display; `ANDROID.md`). **Next:** FFV, system 1.
+**Now** (branch `v0.9.0-prep`): eight reports from the owner's try of v0.9.0, all changed in the code; the weapons' arcs in
+FFVI are still to be filmed in the original (case `ff6/weapons-moogles`), then one full test run and new release files.
 
 ## Systems
 

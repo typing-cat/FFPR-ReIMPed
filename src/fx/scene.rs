@@ -51,7 +51,7 @@ impl Show {
                         // (a point hangs on its bone, if the shape has bones)
                         let hung = m.bone.get(k).and_then(|b| x.bones.get(*b)).and_then(|b| c.nodes.get(b.checked_sub(c.root)?));
                         let (s, a) = hung.map_or((s, 1.0), |b| (b, m.a[k]));
-                        let w = add(s.wp, turn(s.wq, each(s.ws, *p)));
+                        let w = add(s.wp, through(&s.wm, *p));
                         out.v.push(V { x: MIDDLE.0 + w[0], y: MIDDLE.1 - w[1], u: uv[0], v: uv[1], c: [1.0, 1.0, 1.0, a] });
                     }
                     out.tris.extend(m.i.iter().map(|t| t.map(|k| k + b)));
@@ -183,7 +183,7 @@ impl Show {
             let Some(e) = n.and_then(|n| self.fx.cells.get(n)) else { return false };
             for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
                 let side = |k: usize, i: i32| if q.flip[k] { e.pivot[k] - i as f32 } else { i as f32 - e.pivot[k] };
-                let w = add(s.wp, turn(s.wq, each(s.ws, [e.size[0] * side(0, i), e.size[1] * side(1, j), 0.0])));
+                let w = add(s.wp, through(&s.wm, [e.size[0] * side(0, i), e.size[1] * side(1, j), 0.0]));
                 out.v.push(V { x: MIDDLE.0 + w[0], y: MIDDLE.1 - w[1], u: e.at[i as usize * 2], v: e.at[j as usize * 2 + 1], c });
             }
             if c[3] > 0.0 {
@@ -204,7 +204,7 @@ impl Show {
             _ => [0.5; 2],
         };
         for (i, j) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-            let w = add(s.wp, turn(s.wq, each(s.ws, [size[0] * 0.5 * i, size[1] * 0.5 * j, 0.0])));
+            let w = add(s.wp, through(&s.wm, [size[0] * 0.5 * i, size[1] * 0.5 * j, 0.0]));
             out.v.push(V { x: MIDDLE.0 + w[0], y: MIDDLE.1 - w[1], u: 0.5 + part[0] * i, v: 0.5 + part[1] * j, c });
         }
         if c[3] > 0.0 {

@@ -73,7 +73,7 @@ impl Game {
             Some(at) if !stay && at != self.s.at => {
                 let m = match &self.f.map {
                     Some(m) if m.id == at.map => m.clone(),
-                    _ => match crate::world::map::Map::load(&self.d, at.map) {
+                    _ => match self.load_map(at.map) {
                         Ok(m) => std::rc::Rc::new(m),
                         Err(_) => return,
                     },

@@ -7,7 +7,7 @@
 //! from the running game (driver orders `bird` and `birdlog`, 2026-12-25).
 //! Its units are half map dots; here everything is in map dots of the view
 //! from the air. On foot the ground is laid wider (`WIDE_AFOOT`).
-use crate::draw::gfx::Img;
+use crate::draw::gfx::{blend, Img, Opt};
 use crate::world::bird::Sky;
 use crate::world::map::{Map, Moment};
 
@@ -27,9 +27,9 @@ const FOV: (f32, f32) = (35.0, 60.0);
 /// behind it the ground is level.
 const STRIPS: [(f32, f32); 10] =
     [(45.0, 1.0), (45.0, 2.0), (22.5, 3.0), (22.5, 4.0), (11.25, 5.0), (11.25, 6.0), (5.625, 7.0), (5.625, 8.0), (5.625, 9.0), (5.625, 10.0)];
-/// On foot the camera's point lies half a tile ahead of the party's tile (map
-/// dots); the feet stand on the tile's lower edge, 43.8 units behind the point.
-pub const AFOOT: f32 = 8.0;
+/// On foot the camera's point lies a tile ahead of the party (map dots), whose
+/// feet stand in the middle of its tile (logged: 43.836 units, 2.74 to a dot).
+pub const AFOOT: f32 = 16.0;
 /// The ship's spot on the ground lies so far behind the camera's point, and
 /// the ship hangs above it by the first number, and so much more high up.
 pub const BEHIND: f32 = 16.0;
@@ -410,6 +410,50 @@ impl Lens {
         let (qx, qy) = (px * c + py * s, -px * s + py * c);
         Some((w as f32 / 2.0 + qx, (self.tall / 2) as f32 - qy, k))
     }
+    /// What a dot of the picture shows: how far ahead and to the right the ground
+    /// lies there; above it, the dot's place across the sky. And the row it is of.
+    #[inline]
+    fn seen(&self, x: i32, y: i32, (w, h): (i32, i32)) -> (Result<(f32, f32), f32>, usize) {
+        let (vx, vy) = (x as f32 + 0.5 - w as f32 / 2.0, (h / 2) as f32 - (y as f32 + 0.5));
+        let (rs, rc) = self.roll;
+        let level = rs.abs() < 1e-4;
+        let (px, py) = if level { (vx, vy) } else { (vx * rc - vy * rs, vx * rs + vy * rc) };
+        let r = ((h / 2) as f32 - py - 0.5 + SPARE as f32).max(0.0);
+        let i = (r as usize).min(self.rows.len() - 2);
+        let f = if level { 0.0 } else { r - i as f32 };
+        match (self.rows[i], self.rows[i + 1]) {
+            (Some(a), Some(b)) => (Ok((a.0 + (b.0 - a.0) * f, px * (a.1 + (b.1 - a.1) * f))), i),
+            _ => (Err(px), i),
+        }
+    }
+    /// Lays a picture on the ground, the middle of its lower edge on that spot of
+    /// the map: what isn't made to stand up in this view is filmed with the map.
+    pub fn lay(&self, dst: &mut Img, s: &Img, (rx, ry, rw, rh): (i32, i32, i32, i32), (dx, dy): (f32, f32), o: Opt, sky: Option<&Sky>) {
+        let half = rw as f32 / 2.0;
+        let corners = [(-half, 0.0), (half, 0.0), (-half, -rh as f32), (half, -rh as f32)].map(|(x, y)| self.project(dx + x, dy + y, 0.0, dst.w));
+        let (mut a, mut b) = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
+        for c in corners {
+            let Some((x, y, _)) = c else { return };
+            (a, b) = ((a.0.min(x), a.1.min(y)), (b.0.max(x), b.1.max(y)));
+        }
+        let (hs, hc) = self.head;
+        for y in (a.1 as i32 - 2).max(0)..(b.1 as i32 + 3).min(dst.h) {
+            for x in (a.0 as i32 - 2).max(0)..(b.0 as i32 + 3).min(dst.w) {
+                let (Ok((u, side)), _) = self.seen(x, y, (dst.w, dst.h)) else { continue };
+                let px = (side * hc - u * hs - dx + half).floor() as i32;
+                let py = (rh as f32 - side * hs - u * hc - dy).floor() as i32;
+                if px < 0 || py < 0 || px >= rw || py >= rh {
+                    continue;
+                }
+                let dot = s.px[((ry + py) * s.w + rx + if o.flip { rw - 1 - px } else { px }) as usize];
+                let a = ((dot >> 24) * o.alpha) >> 8;
+                let fog = sky.map_or(0, |s| self.fog(s, u));
+                let fa = fog >> 24;
+                let at = &mut dst.px[(y * dst.w + x) as usize];
+                *at = blend(*at, blend(dot, fog, fa + (fa >> 7)), a + (a >> 7));
+            }
+        }
+    }
     fn fog(&self, sky: &Sky, u: f32) -> u32 {
         let (near, ahead) = sky.thick.unwrap_or(self.haze);
         sky.haze(near + ahead * u)
@@ -443,25 +487,17 @@ impl Lens {
         let nothing = m.backdrop.load(std::sync::atomic::Ordering::Relaxed);
         let horizon = self.horizon();
         let haze: Vec<u32> = (0..self.rows.len() as i32).map(|r| sky.zip(self.rows[r as usize]).map_or(0, |(s, (u, _))| self.fog(s, u))).collect();
-        let (rs, rc) = self.roll;
         let (hs, hc) = self.head;
-        let level = rs.abs() < 1e-4;
         let line = |y: i32, row: &mut [u32]| {
-            let vy = (h / 2) as f32 - (y as f32 + 0.5);
             let mut last = (i32::MIN, i32::MIN, [u16::MAX; 3]);
             for (x, p) in row.iter_mut().enumerate() {
-                let vx = x as f32 + 0.5 - w as f32 / 2.0;
-                let (px, py) = if level { (vx, vy) } else { (vx * rc - vy * rs, vx * rs + vy * rc) };
-                let r = (h / 2) as f32 - py - 0.5 + SPARE as f32;
-                let r = r.max(0.0);
-                let i = (r as usize).min(self.rows.len() - 2);
-                let f = if level { 0.0 } else { r - i as f32 };
-                let (Some(a), Some(b)) = (self.rows[i], self.rows[i + 1]) else {
-                    *p = sky.map_or(0xff0070c0, |s| s.above(px, i as i32 - SPARE - horizon));
-                    continue;
+                let (u, side, i) = match self.seen(x as i32, y, (w, h)) {
+                    (Ok((u, side)), i) => (u, side, i),
+                    (Err(px), i) => {
+                        *p = sky.map_or(0xff0070c0, |s| s.above(px, i as i32 - SPARE - horizon));
+                        continue;
+                    }
                 };
-                let (u, k) = (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
-                let side = px * k;
                 let wx = (at.0 + side * hc - u * hs).floor() as i32;
                 let wy = (at.1 - side * hs - u * hc).floor() as i32;
                 let place = (wx, wy);
@@ -475,7 +511,7 @@ impl Lens {
                 });
                 let fog = haze[i];
                 let fa = fog >> 24;
-                *p = if fa > 0 { crate::draw::gfx::blend(c, fog, fa + (fa >> 7)) } else { c };
+                *p = if fa > 0 { blend(c, fog, fa + (fa >> 7)) } else { c };
             }
         };
         crate::draw::water::strips(&mut dst.px, w as usize, |y0, part| {

@@ -446,6 +446,38 @@ def rests(orig, ours):
         report("rests", None, "no hero stands still in the original's log")
 
 
+def weapons(orig, ours):
+    """Where a hero holds the weapon: its middle from the hero's foot, and its
+    size as turned. Every place the original showed must be one of ours (a party
+    attacked from behind stands on the left, and all is mirrored)."""
+    def held(log, hero, arm):
+        seen = {}
+        for _, st in frames(log):
+            who = [r for r in map(hero, st.values()) if r]
+            for x, y, w, h in filter(None, map(arm, st.values())):
+                if who:
+                    foot = min(who, key=lambda f: abs(f[0] - x - w / 2) + abs(f[1] - y - h / 2))
+                    k = round((x + w / 2 - foot[0]) * (-1 if foot[0] < 160 else 1)), round(foot[1] - y - h / 2), round(w), round(h)
+                    seen[k] = seen.get(k, 0) + 1
+        return seen
+
+    def theirs(end):
+        return lambda o: bat(o) if "scr" in o and o.get("path", "").endswith(end) else None
+
+    def mine(side):
+        return lambda o: o["scr"] if o.get("k") == "body" and o["side"] == side else None
+
+    def foot(pick):
+        return lambda o: (lambda r: r and (r[0] + r[2] / 2, r[1] + r[3]))(pick(o))
+    a = held(orig, foot(theirs("BattlePlayer(Clone)/CharaObject/Mesh")), theirs("BattleWeapon/Weapon"))
+    b = held(ours, foot(mine("hero")), mine("weapon"))
+    lost = sorted(p for p in a if not any(p[2:] == q[2:] and abs(p[0] - q[0]) <= 1 and abs(p[1] - q[1]) <= 1 for q in b))
+    if a:
+        report("weapons", not lost, f"{len(a)} ways of holding it in the original; not in ours {lost} (ours {sorted(b)})")
+    else:
+        report("weapons", None, "no weapon in the original's log")
+
+
 def fights(log, pick):
     """Per fight of a log: where each foe stood longest, {foe: (x, foot, name)}."""
     out, now, last = [], {}, 0.0
@@ -752,6 +784,7 @@ def compare(orig, ours, pairs=()):
     if battle:
         battle_checks(orig, ours)
         rests(orig, ours)
+        weapons(orig, ours)
         feet(orig, ours)
     else:
         first_alpha(orig, ours)

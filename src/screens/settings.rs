@@ -23,6 +23,7 @@ enum Row {
     Gil,
     Ap,
     Minimap,
+    Tones,
     BattleMode,
     BattleSpeed,
     BattleWords,
@@ -83,6 +84,10 @@ impl Game {
             v
         };
         v.extend([Fast, Minimap, Shape, Window, Second, Page, Boost, Gamepad, Keyboard]);
+        if self.d.ways.snes_tones {
+            let at = v.iter().position(|r| *r == Shape).unwrap();
+            v.insert(at, Tones);
+        }
         if pad::phone() {
             v.retain(|r| *r != Window);
             let at = v.iter().position(|r| *r == Page).unwrap() + 1;
@@ -142,6 +147,12 @@ impl Game {
             Row::Exp => (cs(8), boost(o.exp), None, cs(16)),
             Row::Gil => (cs(9), boost(o.gil), None, cs(17)),
             Row::Minimap => (cf(115).split(" On").next().unwrap_or("").to_string(), on(o.minimap), None, String::new()),
+            Row::Tones => (
+                "World Colors".into(),
+                if o.first_tones { "Original" } else { "SNES" }.into(),
+                None,
+                "SNES: the world map in darker colors, near those of the SNES game. Original: as bright as in the Pixel Remaster.".into(),
+            ),
             Row::BattleSpeed if gauges => (cf(136), cf(48 + o.atb_speed.clamp(0, 4)), None, cf(143)),
             Row::BattleSpeed => (format!("{} Speed", self.t(379)), cf([49, 50, 51][o.battle_speed.clamp(0, 2) as usize]), None, String::new()),
             Row::BattleMode => (cf(135), cf(if o.atb_active { 139 } else { 138 }), None, format!("{} {}", cf(140), cf(if o.atb_active { 142 } else { 141 }))),
@@ -239,6 +250,14 @@ impl Game {
             Row::Exp => o.exp = (o.exp + step).rem_euclid(5),
             Row::Gil => o.gil = (o.gil + step).rem_euclid(5),
             Row::Minimap => o.minimap = !o.minimap,
+            Row::Tones => {
+                o.first_tones = !o.first_tones;
+                let on = !o.first_tones;
+                // (nobody else holds the map while the settings are open)
+                if let Some(m) = self.f.map.as_mut().and_then(std::rc::Rc::get_mut) {
+                    m.tone(on);
+                }
+            }
             Row::BattleSpeed if self.d.ways.gauges => o.atb_speed = (o.atb_speed + step).rem_euclid(5),
             Row::BattleSpeed => o.battle_speed = (o.battle_speed + step).rem_euclid(3),
             Row::BattleMode => o.atb_active = !o.atb_active,
