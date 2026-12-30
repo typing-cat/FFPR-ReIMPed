@@ -5,6 +5,7 @@
   python3 -I tools/baseline.py check [--quick | --spot]  play it again and compare; exit code 1 when anything differs
   python3 -I tools/baseline.py look OLD PIECE …  where the pictures of a program OLD and ours part, in every item of these pieces
                                                  (`ff2/scripts-003`), with both pictures side by side
+  check says for each piece whether only pictures differ or what is done, too.
   The first two take games (1 to 6) and kinds (robot scripts maps fights selftest) to do only those.
 
 What is kept, for each piece: the trace (scripts, flags, blows), each sound asked
@@ -184,13 +185,17 @@ def main():
                 with open(path, "rb") as f:
                     was = zstd.decompress(f.read())
                 if was != out:
-                    bad.append(f"{piece[0]}: {first_difference(was, out)}")
+                    deeds = [re.sub(rb"(?m)^frame .*\n", b"", o) for o in (was, out)]
+                    what = "pictures only" if deeds[0] == deeds[1] else "deeds too, " + first_difference(*deeds)
+                    bad.append(f"{piece[0]}: {what}; {first_difference(was, out)}")
     for b in bad[:40]:
         print("  " + b)
     if len(bad) > 40:
         print("  and " + " ".join(b.split(":")[0] for b in bad[40:]))
     for s in slow:
         print("  too slow: " + s)
+    if bad:
+        print(f"  {sum('pictures only' in b for b in bad)} of them in pictures only; in deeds too: " + " ".join(b.split(":")[0] for b in bad if "pictures only" not in b))
     did = "recorded" if args[0] == "record" else f"{len(todo) - len(bad)} the same, {len(bad)} different"
     print(f"{len(todo)} pieces {did}, {time.time() - began:.0f} s")
     sys.exit(bool(bad))
