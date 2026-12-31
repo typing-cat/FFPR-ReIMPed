@@ -52,9 +52,8 @@ Both come from the same code (`tools/cross/build.sh release`); the public one is
    their install folders somewhere you can reach.
 2. Start `ffpr-reimped`. It looks for the games in the usual Steam folders. For a game
    somewhere else: `ffpr-reimped --game "/path/to/FINAL FANTASY IV PR"`.
-   On a handheld, copy the game folders over once and run
-   `ffpr-reimped extract --game <folder>` for each (or plain `ffpr-reimped extract` to copy
-   every game found); the game folders can be deleted again afterwards.
+   `ffpr-reimped extract` only copies the files of every game found and stops (with `--game <folder>`, of that one).
+   For a handheld, see [Retro handhelds](#retro-handhelds-linux) below.
    Everything needed then lives in `gamedata/`: one folder per game
    (`ff1/` … `ff6/`, about 100–500 MB each) and `shared/` (about 700 MB) for
    the sounds, characters, monsters and effect pictures the games share.
@@ -86,6 +85,83 @@ libraries on other drives, and keeps `gamedata/` and `saves/` next to itself.
 [Downloads](https://github.com/typing-cat/FFPR-ReIMPed/releases), for each version: `…-aarch64` (ARM64 Linux handhelds),
 `…-x86_64` (Linux PCs), `…-windows-x86_64.zip` (Windows 10 or newer), `…-android.apk` (Android 8 or newer, 64-bit ARM).
 Every release has all four together.
+
+## Retro handhelds (Linux)
+
+For retro handhelds, you should download both the x86 and Arm versions. Use the x86 version to extract the files from
+the Steam installs on your computer. Then copy the Arm version alongside the `gamedata` and `saves` folders to your
+retro handheld.
+
+1. On the computer, put `ffpr-reimped-ffvi-x86_64` in a folder of its own and run it there:
+
+       chmod +x ffpr-reimped-ffvi-x86_64
+       ./ffpr-reimped-ffvi-x86_64 extract
+
+   This makes `gamedata/` beside it (about 1.2 GB for FFVI). If the game isn't found, add
+   `--game "/path/to/FINAL FANTASY VI PR"`. On a Windows computer, use the Windows version with `extract` instead.
+2. Copy `ffpr-reimped-ffvi-aarch64` and `gamedata/` to the same folder on the handheld. `saves/` only exists once you
+   have played on the computer: copy it to carry on from there, or leave it out and the handheld makes its own.
+
+The handheld needs a 64-bit Arm system with SDL2. For the developer's version, read `dev` for `ffvi` in the names.
+
+### MustardOS (muOS) and other firmwares with PortMaster
+
+The program and its folders go into a new folder where your firmware keeps its PortMaster games, and a small script
+in the Ports list starts it. PortMaster must be installed, because the script takes the button layout from it.
+
+| Firmware | The game's folder | The script |
+|---|---|---|
+| MustardOS, first card | `/mnt/mmc/ports/ffpr-reimped/` | `/mnt/mmc/ROMS/Ports/` |
+| MustardOS, second card | `/mnt/sdcard/ports/ffpr-reimped/` | `/mnt/sdcard/ROMS/Ports/` |
+| Most others (ArkOS, ROCKNIX, AmberELEC) | `/roms/ports/ffpr-reimped/` | `/roms/ports/` |
+| Knulli | `/userdata/roms/ports/ffpr-reimped/` | `/userdata/roms/ports/` |
+
+Keep both on the same card. With the card in your computer, leave out the first part (`/mnt/mmc/`). The folder should
+then look like this:
+
+    ports/ffpr-reimped/
+        ffpr-reimped-ffvi-aarch64
+        gamedata/
+        saves/          (if you have one)
+
+Save this as `FFPR-ReIMPed.sh` where the table says, with Linux line endings (LF):
+
+```bash
+#!/bin/bash
+# Starts FFPR-ReIMPed from <card>/ports/ffpr-reimped
+
+# Where PortMaster is
+XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
+if [ -d "/opt/system/Tools/PortMaster/" ]; then
+  controlfolder="/opt/system/Tools/PortMaster"
+elif [ -d "/opt/tools/PortMaster/" ]; then
+  controlfolder="/opt/tools/PortMaster"
+elif [ -d "$XDG_DATA_HOME/PortMaster/" ]; then
+  controlfolder="$XDG_DATA_HOME/PortMaster"
+else
+  controlfolder="/roms/ports/PortMaster"
+fi
+
+# Sets $directory (the card), $ESUDO and the button layout
+source "$controlfolder/control.txt"
+[ -f "${controlfolder}/mod_${CFW_NAME}.txt" ] && source "${controlfolder}/mod_${CFW_NAME}.txt"
+get_controls
+export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
+
+GAMEDIR="/$directory/ports/ffpr-reimped"
+GAME="ffpr-reimped-ffvi-aarch64"
+
+cd "$GAMEDIR" || exit 1
+exec > "$GAMEDIR/log.txt" 2>&1
+
+$ESUDO chmod +x "$GAME"
+pm_platform_helper "$GAMEDIR/$GAME"
+"./$GAME" --fullscreen
+pm_finish
+```
+
+It then appears among the Ports (refresh the list if it doesn't). If it doesn't start, `log.txt` in the game's folder says why.
+The script follows PortMaster's own template; it hasn't been tried on every firmware.
 
 ## Controls
 
