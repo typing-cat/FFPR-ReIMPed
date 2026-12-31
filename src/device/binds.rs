@@ -3,8 +3,8 @@
 use crate::device::platform as pad;
 use serde::{Deserialize, Serialize};
 
-/// What a button or key stands for; the first four are also the pad's A, B, X
-/// and Y, in SDL's order.
+/// What a button or key stands for; the first four are the pad's face
+/// buttons, in SDL's A, B, X and Y order by default.
 pub const DEEDS: [(u32, u32); 16] = [
     (pad::OK, 40),
     (pad::BACK, 42),
@@ -52,7 +52,8 @@ pub struct Binds {
 
 impl Default for Binds {
     fn default() -> Self {
-        Binds { pad: vec![0, 1, 2, 3], keys: DEEDS.map(|d| d.1).to_vec() }
+        // Nintendo's face buttons: X opens the menu, Y the map.
+        Binds { pad: vec![0, 1, 3, 2], keys: DEEDS.map(|d| d.1).to_vec() }
     }
 }
 
@@ -137,8 +138,9 @@ mod tests {
     #[test]
     fn a_button_given_away_takes_the_old_one() {
         let mut b = Binds::default();
+        assert_eq!((b.letter(2), b.letter(3)), (pad::MENU, pad::AUTO | pad::MAP));
         Binds::give(&mut b.pad, 0, 1);
-        assert_eq!(b.pad, [1, 0, 2, 3]);
+        assert_eq!(b.pad, [1, 0, 3, 2]);
         assert_eq!((b.letter(1), b.letter(0)), (pad::OK, pad::BACK));
         // A free key just replaces the old one; an arrow gives way to nothing.
         Binds::give(&mut b.keys, 3, 16);

@@ -48,8 +48,8 @@ takes them back. They are for Android; `saves/ff6/` below is for the other syste
 | Move | WASD / arrow keys | D-pad / stick |
 | Confirm, talk, search | Enter | A |
 | Back, cancel (hold to walk fast in towns and dungeons) | Backspace, Shift or Esc | B |
-| Menu | Tab | Y / Start |
-| Map; auto-battle; suggested names | Q | X |
+| Menu | Tab | X / Start |
+| Map; auto-battle; suggested names | Q | Y |
 | Mini-map on/off | Space | Select |
 | Switch party member | 2 and 3 | L1 / R1 |
 | Scroll a page; next party while split up | Z and X | L2 / R2 |
@@ -68,9 +68,9 @@ original's saves are neither read nor changed.
 
 ## Known limits
 
-- The speed on a real H700 hasn't been measured yet. *Speed Test* (title screen: Options, Configuration) or `--speed 6`
-  measures it in a minute and a half and writes `speed-ff6.txt`; on Android the result can be shared.
-  On a slow machine, large soft battle effects are drawn a little softer.
+- The speed on a real RG28XX (H700) was reported perfect on 2026-12-30. *Speed Test* (title screen: Options,
+  Configuration) or `--speed 6` measures it in a minute and a half and writes `speed-ff6.txt`; on Android the result can be
+  shared. On a slow machine, large soft battle effects are drawn a little softer.
 - Menus have their own 4:3 layout with larger letters.
 
 ## Credits

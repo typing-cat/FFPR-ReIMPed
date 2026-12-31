@@ -132,7 +132,6 @@ api! {
     SetWindowFullscreen: fn(P, u32) -> c_int;
     SetWindowBordered: fn(P, c_int);
     SetWindowSize: fn(P, c_int, c_int);
-    GetWindowSize: fn(P, *mut c_int, *mut c_int);
     SetWindowPosition: fn(P, c_int, c_int);
     GetDesktopDisplayMode: fn(c_int, P) -> c_int;
     DestroyTexture: fn(P);
@@ -252,6 +251,14 @@ pub struct Platform {
     glass: Option<((i32, i32), std::path::PathBuf)>,
 }
 
+/// The desktop's size, when SDL can tell.
+fn desktop_size(api: &Api) -> Option<(i32, i32)> {
+    let mut mode = [0i32; 8];
+    // SAFETY: the buffer is larger than SDL_DisplayMode (24 bytes)
+    let ok = unsafe { (api.GetDesktopDisplayMode)(0, mode.as_mut_ptr().cast()) } == 0 && mode[1] > 0 && mode[2] > 0;
+    ok.then_some((mode[1], mode[2]))
+}
+
 /// What a camera or the system's bars cover at the left, top, right and
 /// bottom of the screen (tests: FFPR_COVERED=0,110,0,0).
 fn covered() -> (i32, i32, i32, i32) {
@@ -342,7 +349,7 @@ impl Platform {
         }
         if d.shape() != was.shape() {
             if let (Some(api), Some(s)) = (&self.api, &self.scr) {
-                Self::fit_window(api, s, was.shape(), d.shape());
+                Self::fit_window(api, s, d.shape());
             }
         }
     }
@@ -350,20 +357,22 @@ impl Platform {
     pub fn second(&self) -> layout::Second {
         self.display.second()
     }
-    /// A framed window takes the shape of what it shows, and keeps the size of
-    /// the dots if the desktop has room for that.
-    fn fit_window(api: &Api, s: &Screen, was: (i32, i32), now: (i32, i32)) {
+    /// A device whose only screen is 640x480: no room beside or below the game.
+    pub fn small_screen(&self) -> bool {
+        !other_screen() && self.api.as_ref().is_some_and(|api| desktop_size(api).is_some_and(|(w, h)| w <= 640 && h <= 480))
+    }
+    /// A framed window takes the shape of what it shows, at one dot a pixel
+    /// unless the desktop is too small for two displays.
+    fn fit_window(api: &Api, s: &Screen, now: (i32, i32)) {
         if s.full || PHONE {
             return;
         }
-        // SAFETY: the window is alive; the buffer is larger than SDL_DisplayMode (24 bytes)
+        let mut nh = now.1;
+        if Self::two(now) {
+            nh = Self::room(api, now).map_or(nh, |r| nh.min(r));
+        }
+        // SAFETY: the window is alive
         unsafe {
-            let (mut ww, mut wh) = (0, 0);
-            (api.GetWindowSize)(s.win, &mut ww, &mut wh);
-            let mut nh = wh.max(240) * now.1 / was.1;
-            if Self::two(now) {
-                nh = Self::room(api, now).map_or(nh, |r| nh.min(r));
-            }
             (api.SetWindowSize)(s.win, nh * now.0 / now.1, nh);
             (api.SetWindowPosition)(s.win, 0x2fff0000, 0x2fff0000);
         }
@@ -385,10 +394,7 @@ impl Platform {
     /// How high a window of this shape can be on the desktop, less a tenth
     /// for the desktop's own bars.
     fn room(api: &Api, shape: (i32, i32)) -> Option<i32> {
-        let mut mode = [0i32; 8];
-        // SAFETY: the buffer is larger than SDL_DisplayMode (24 bytes)
-        let ok = unsafe { (api.GetDesktopDisplayMode)(0, mode.as_mut_ptr().cast()) } == 0 && mode[1] > 0 && mode[2] > 0;
-        ok.then(|| (mode[2] * 9 / 10).min(mode[1] * 9 / 10 * shape.1 / shape.0))
+        desktop_size(api).map(|(w, h)| (h * 9 / 10).min(w * 9 / 10 * shape.1 / shape.0))
     }
     /// Makes the picture buffer `w` wide.
     fn resize(api: &Api, s: &mut Screen, w: i32) {
@@ -404,7 +410,7 @@ impl Platform {
         }
     }
 
-    pub fn open(full: bool, quiet: bool, display: Display) -> Result<Platform, String> {
+    pub fn open(full: bool, quiet: bool, mut display: Display) -> Result<Platform, String> {
         let api = Api::load()?;
         let mut p = Platform::headless();
         p.display = display;
@@ -433,6 +439,10 @@ impl Platform {
             let err = || CStr::from_ptr((api.GetError)()).to_string_lossy().into_owned();
             if (api.Init)(0x20) != 0 {
                 return Err(format!("can't open a screen: {}", err()));
+            }
+            if !other_screen() && desktop_size(&api).is_some_and(|(w, h)| w <= 640 && h <= 480) {
+                display.second = 0;
+                p.display = display;
             }
             let t = CString::new("FFPR-ReIMPed").unwrap();
             // Full screen, or a window that can be resized (and borderless).

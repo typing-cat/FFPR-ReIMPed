@@ -170,8 +170,8 @@ The script follows PortMaster's own template; it hasn't been tried on every firm
 | Move (two directions together walk diagonally) | WASD / arrow keys | D-pad / stick |
 | Confirm, talk, search | Enter | A |
 | Back, cancel (hold to walk fast in towns and dungeons) | Backspace, Shift or Esc | B |
-| Menu | Tab | Y / Start |
-| Map; auto-battle; suggested names | Q | X |
+| Menu | Tab | X / Start |
+| Map; auto-battle; suggested names | Q | Y |
 | Mini-map on/off | Space | Select |
 | Switch party member | 2 and 3 | L1 / R1 |
 | Scroll a page | Z and X | L2 / R2 |

@@ -155,8 +155,7 @@ Found on the way, belonging to other systems: the capital's searchlights (7), th
 
 
 Layers over and under the map are drawn since 2026-12-25. Still open there:
-- the cost of filmed layers on the H700 isn't measured (`ffpr-reimped --speed 6`, system 12).
-  with the floor alone, and on some maps nothing. The boarding signs over vehicles on the world maps aren't drawn
+- the boarding signs over vehicles on the world maps aren't drawn
   (the original puts the vehicle's own sign over the hero standing on it; not photographed).
 - VI: getting off a chocobo is compared (case `chocobo-off`): the rider hops down to the bird's left.
 
@@ -354,8 +353,8 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   behind the fighters were in front. Parts an effect makes or holds on a figure as it moves are drawn
   (307 in VI: Edgar's tools, trails of Bushido and Blitz). A beaten foe goes as in the original: after
   its number, dot by dot, a great one in ten seconds (MECHANICS.md, *How a beaten foe goes*). Compared: Chainsaw, Flash,
-  a soldier's and a boss's end in VI. Open: V's last boss, foes that slide off (V, one in VI), the
-  cost of the long crumbling on the H700. Reaction kind 27 (a figure nearer or farther: Slam, V's arrows and Kick) is
+  a soldier's and a boss's end in VI. Open: V's last boss, foes that slide off (V, one in VI).
+  Reaction kind 27 (a figure nearer or farther: Slam, V's arrows and Kick) is
   built since 2026-12-27; in V not compared. Kind 45 hides the numbers of poison and regeneration for the moment
   someone is swallowed (VI): nothing of ours shows then.
 - All games, 2026-12-27: the squares that wipe the field away as a fight opens have the field's colours, mirrored left to
@@ -363,7 +362,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
   place on the tilted ground, with nobody shown (case `opening-world`).
 - All games, 2026-12-27: battlefields move (MECHANICS.md, *Moving battlefields*; cases `fields-1`, `fields-2`): VI's river and
   raft, train roof, mine cart, clouds, falls, dream maze; V's water, torches and ships; IV's 22. In V and IV not compared yet.
-  Not built: the last battlefields of IV (23) and V (31), solid scenes with their own camera. Their cost on the H700 (system 12) is unmeasured.
+  Not built: the last battlefields of IV (23) and V (31), solid scenes with their own camera.
 - VI, 2026-12-27: missed targets get no effect, the party makes room for a summon, things thrown fly, Jump goes up and
   comes down later (MECHANICS.md, *What plays when*; cases `fx-1` to `fx-7`). Which effects missed targets get in the
   other five games is unread. V's Jump is still one move that waits half a second out of sight. Whoever can't come down by
@@ -411,7 +410,7 @@ small maps. Read in the code only: walkers of types 2 and 3, below. Fixed with i
 - 49 values in `mechanics.json` are `estimated` (2026-12-27). FFVI has two of its own left, both with a reason: the dizzy sway and the staff roll. The rest are V's and the shared engine's.
 - Fixed 2026-12-26, VI: the opera kept every picture it had cut to size, up to 12 GB; now it stays near 200 MB. Slow
   zooms are drawn from halved copies (89 to 27 ms a frame on the busy laptop, 12 without a zoom),
-  and a slow machine leaves out pictures while the music goes on. Not yet tried on the H700.
+  and a slow machine leaves out pictures while the music goes on. Reported perfect on the H700 (2026-12-30).
 - Fixed 2026-12-26, VI: hats, belts and orbs raise maximum HP or MP, in the menu too (until then only the Muscle Belt, in fights).
 - VI, on purpose: with nobody giving orders the original's Blue Dragon acts every 13 s, ours every 20 s. The original takes orders while a move
   is shown and ours can't, so our time stands still on the list for as long as the hero had to wait (`owed`, MECHANICS.md).
@@ -509,4 +508,4 @@ Gordon and Guy are now seen while they speak).
 - Memory: about 160 MB at most in the speed test.
 - Open, VI: the opera and the ending's films (`src/opera/mod.rs`) take 3 to 5 ms a picture, 9 at times; on a slow machine they are painted at half
   the size (1.9 ms). The ending stands still for 0.6 s where its films load.
-- **What is still to be measured: `ffpr-reimped --speed 6` on the H700.** It takes a minute and a half by itself and writes `speed-ff6.txt`. Nobody has run it there yet; the owner closed the system on 2026-12-28 and will run it.
+- **On the RG28XX (H700):** the owner reported the speed perfect on 2026-12-30. `ffpr-reimped --speed 6` takes a minute and a half by itself and writes `speed-ff6.txt`.

@@ -94,6 +94,9 @@ impl Game {
             let at = v.iter().position(|r| *r == Page).unwrap() + 1;
             v.splice(at..at, [Touch, Letters, Shake, Camera]);
         }
+        if self.p.small_screen() {
+            v.retain(|r| !matches!(r, Second | Page));
+        }
         if pad::PHONE {
             v.extend([SavesOut, SavesIn]);
         }
