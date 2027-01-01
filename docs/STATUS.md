@@ -476,6 +476,7 @@ Gordon and Guy are now seen while they speak).
 - Also in all six: who stands visible when one scene hands over to the next. Companions are gone once the next script starts (unless it asks to
   keep them) and after a fight in a scene (a second Terra and Locke stood on foot by the armors in the ride from Figaro, `chocobo-escape`); whom a scene
   hid stays hidden when his set is asked for again (a second Sabin in the Imperial camp, `camp-sabin`); the leader keeps a scene's last pose until he walks.
+- Fixed: Magitek soldiers seated as scene NPCs are gone after the Magitek armor battle in the chocobo escape (issue #84; case `chocobo-escape`).
 - Found by the owner in Narshe, fixed: the command menu closed for every move of someone else (it stays open now, and takes orders meanwhile);
   Bio Blast and the other moves for one side reached both sides of a pincer. A hero whose target had just fallen struck the next one backwards.
   Moves also go on beneath an open list, as in the original.

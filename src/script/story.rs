@@ -90,6 +90,14 @@ impl Game {
             for e in self.f.men.iter_mut().skip(1) {
                 (e.alpha, e.alpha_to) = (0.0, 0.0);
             }
+            // Map actors seated in a vehicle are companions of that scene too.
+            // They leave after the fight; a following script may add them back.
+            let next = Code::load(self, &op.s[0], self.s.at.map);
+            let kept: std::collections::BTreeSet<i32> =
+                next.as_ref().into_iter().flat_map(|code| &code.ops).filter(|op| op.name == "RideVehicleNPC" && op.i[1] != 0).map(|op| op.i[1]).collect();
+            for e in self.f.ents.iter_mut().filter(|e| e.ride > 0 && !kept.contains(&e.id)) {
+                (e.alpha, e.alpha_to, e.ride) = (0.0, 0.0, 0);
+            }
             return Some(End::Then(op.s[0].clone()));
         }
         None
